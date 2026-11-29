@@ -228,6 +228,70 @@ def test_t2_backup_con_fichero_nuevo_ilegible_desactiva_dedup_y_publica_unreadab
     assert "unreadable" in r2 and any("bloqueado.md" in u for u in r2["unreadable"]), r2
 
 
+def test_t2_p1_restore_aborta_si_snapshot_de_seguridad_es_incompleto(tmp_path, monkeypatch):
+    """P1 Codex Review: restaurar() debe abortar sin borrar notas vivas si `antes-de-restaurar` omite ilegibles."""
+    import shutil
+    import vault_restore as vr
+    from vault.durabilidad.snapshot import ServicioSnapshot
+    from vault.kernel import construir
+
+    raiz = _crear_vault_basico(tmp_path / "vault")
+    (raiz / "07_Knowledge" / "base.md").write_text("---\ntitle: Base\n---\n\nBase.\n", encoding="utf-8")
+
+    ctx = construir(raiz)
+    b0 = ServicioSnapshot(ctx).crear("inicial")
+
+    nota_viva = raiz / "07_Knowledge" / "no-perder.md"
+    nota_viva.write_text("---\ntitle: No Perder\n---\n\nTrabajo vivo.\n", encoding="utf-8")
+
+    orig_copy2 = shutil.copy2
+
+    def _copy2_bloqueado(src, dst, *args, **kwargs):
+        if Path(src).name == "no-perder.md":
+            raise PermissionError("copia bloqueada simulada")
+        return orig_copy2(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", _copy2_bloqueado)
+
+    res = vr.vault_restore(b0["name"], confirm=True, root=raiz)
+    assert res["ok"] is False, f"restore debia abortar ante snapshot incompleto: {res}"
+    assert res["error_code"] == "BACKUP_ERROR", res
+    assert res.get("causa") == "BACKUP_INCOMPLETO", res
+    assert any("no-perder.md" in u for u in res.get("unreadable", [])), res
+    assert nota_viva.exists(), "la nota viva fue borrada pese a que el snapshot de seguridad fue incompleto"
+
+
+def test_t2_p1_verificar_reporta_incompleto_si_manifiesto_registra_unreadable(tmp_path, monkeypatch):
+    """P1 Codex Review: verificar() no puede reportar como integro un snapshot cuyo manifiesto registra ilegibles."""
+    import shutil
+    from vault.durabilidad.snapshot import ServicioSnapshot
+    from vault.kernel import construir
+
+    raiz = _crear_vault_basico(tmp_path / "vault")
+    (raiz / "07_Knowledge" / "normal.md").write_text("---\ntitle: Normal\n---\n\nTexto.\n", encoding="utf-8")
+    (raiz / "07_Knowledge" / "ilegible.md").write_text("---\ntitle: Ilegible\n---\n\nTexto.\n", encoding="utf-8")
+
+    orig_copy2 = shutil.copy2
+
+    def _copy2_bloqueado(src, dst, *args, **kwargs):
+        if Path(src).name == "ilegible.md":
+            raise PermissionError("copia bloqueada simulada")
+        return orig_copy2(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", _copy2_bloqueado)
+
+    svc = ServicioSnapshot(construir(raiz))
+    creado = svc.crear("incompleto")
+    assert any("ilegible.md" in u for u in creado.get("unreadable", [])), creado
+
+    ver = svc.verificar(creado["name"])
+    assert ver["ok"] is False, f"verificar() no debe devolver ok=True en backup incompleto: {ver}"
+    assert ver["intact"] is False, f"verificar() no debe reportar intact=True en backup incompleto: {ver}"
+    assert ver.get("incomplete") is True, ver
+    assert any("ilegible.md" in u for u in ver.get("unreadable", [])), ver
+    assert "INCOMPLETO" in ver.get("status", ""), ver
+
+
 # ── T-3: Desempate por posición de línea en vault_change_log --query ─────────
 
 

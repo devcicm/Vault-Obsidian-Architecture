@@ -101,6 +101,16 @@ class ServicioRestauracion:
         from .snapshot import ServicioSnapshot
 
         seguro = ServicioSnapshot(self._ctx).crear("antes-de-restaurar")
+        ilegibles = seguro.get("unreadable") or []
+        if ilegibles:
+            raise FalloDeDominio(
+                "BACKUP_INCOMPLETO",
+                "Safety snapshot is incomplete; aborting destructive restore to "
+                f"prevent data loss ({len(ilegibles)} unreadable file(s))",
+                unreadable=list(ilegibles),
+                safety_snapshot=seguro.get("name"),
+                safety_snapshot_path=seguro.get("path"),
+            )
 
         for item in raiz.iterdir():
             if item.name.startswith(".") or item.name in NO_BORRAR:

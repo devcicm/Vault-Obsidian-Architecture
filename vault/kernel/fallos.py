@@ -55,6 +55,10 @@ CAUSAS: Dict[str, str] = {
     "BACKUP_NO_ENCONTRADO":
         "no hay snapshot con ese nombre en ninguna de las ubicaciones que el "
         "adaptador declaró buscar.",
+    "BACKUP_INCOMPLETO":
+        "el snapshot de seguridad omitió uno o más ficheros ilegibles y no puede "
+        "garantizar la conservación íntegra del estado vivo antes de una operación "
+        "destructiva (restore abortado).",
     "MANIFIESTO_AUSENTE":
         "el snapshot existe pero no lleva manifiesto, así que no hay huella "
         "sellada contra la que comparar.",

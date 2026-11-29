@@ -340,25 +340,38 @@ class ServicioSnapshot:
         algo = datos.get("merkle_algo", 1)
         ilegibles: list[str] = []
         actual, cuenta = merkle_de(ruta, algo, ilegibles)
-        intacto = actual == sellada and not ilegibles
+        omitidos_al_crear = [
+            str(x) for x in (datos.get("unreadable") or [])
+            if isinstance(x, str) and x
+        ]
+        ilegibles_totales = sorted(set(ilegibles) | set(omitidos_al_crear))
+        intacto = actual == sellada and not ilegibles_totales
+        if intacto:
+            estado = "OK — backup integro"
+        elif ilegibles:
+            estado = "CORRUPTO — ficheros ilegibles: " + ", ".join(ilegibles)
+        elif omitidos_al_crear:
+            estado = (
+                "INCOMPLETO — ficheros ilegibles al crear: "
+                + ", ".join(omitidos_al_crear)
+            )
+        else:
+            estado = "CORRUPTO — merkle_root no coincide"
         return {
-            # `ok` dice si la verificación pudo caracterizar el backup.
-            # Con ficheros ilegibles la respuesta es «no se pudo verificar»:
-            # un `ok: true` con `intact: false` se leía como un backup
-            # verificado (AP-51). El merkle y el estado siguen publicados.
-            "ok": not ilegibles,
+            # `ok` dice si la verificación pudo caracterizar el backup como completo.
+            # Con ficheros ilegibles —al crear o al verificar— la respuesta es
+            # «no se pudo certificar integridad completa» (AP-51).
+            "ok": not ilegibles_totales,
             "backup": nombre,
             "merkle_algo": algo,
             "intact": intacto,
+            "incomplete": bool(omitidos_al_crear),
             "stored_merkle_root": sellada,
             "current_merkle_root": actual,
             "stored_file_count": datos.get("merkle_file_count"),
             "current_file_count": cuenta,
-            "unreadable": ilegibles,
-            "status": "OK — backup integro" if intacto
-                      else ("CORRUPTO — ficheros ilegibles: " + ", ".join(ilegibles)
-                            if ilegibles
-                            else "CORRUPTO — merkle_root no coincide"),
+            "unreadable": ilegibles_totales,
+            "status": estado,
         }
 
 
