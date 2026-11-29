@@ -79,6 +79,13 @@ class ServicioCuarentena:
 
     def _guardar_ledger(self, datos: dict) -> None:
         self.carpeta.mkdir(parents=True, exist_ok=True)
+        if self.fichero_ledger.exists():
+            try:
+                json.loads(self.fichero_ledger.read_text(encoding="utf-8-sig"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                from ..kernel.escritura import apartar_ilegible
+
+                apartar_ilegible(self.fichero_ledger)
         self._ctx.escritor.escribir_json(self.fichero_ledger, datos)
 
     def _relativa(self, ruta: Path) -> str:

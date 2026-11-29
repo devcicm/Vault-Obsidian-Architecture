@@ -759,6 +759,24 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": "vault-obsidian-architecture.md §Versionado del estándar",
         },
     },
+    "UPGRADE_INCOMPLETE": {
+        "category": "validation",
+        "severity": "error",
+        "message": "La migración de estándar corrió pero uno o más fixes fallaron: la versión no se sella.",
+        "recovery": {
+            "action": "run_tool",
+            "tool": "vault_standard_upgrade",
+            "args": [],
+            "hint": (
+                "Leer `fixes_failed[]` del envelope, resolver la causa de cada "
+                "fix (script ausente, salida distinta de cero) y repetir el "
+                "upgrade. Repetir es seguro: las carpetas ya creadas se saltan "
+                "y los fixes son idempotentes; `applied_version` solo se sella "
+                "cuando todos pasan."
+            ),
+            "docs": None,
+        },
+    },
     # ── Baselines de deuda ────────────────────────────────────────────────────
     # Los tres audits con baseline (AP-37, AP-51, AP-52) fallan de tres maneras
     # que el consumidor tiene que poder distinguir: el formato es viejo, la
@@ -2191,6 +2209,7 @@ MAPA_DE_FALLOS: Dict[str, str] = {
     "CARPETA_NO_ENCONTRADA": "FOLDER_NOT_FOUND",
     "BACKUP_NO_ENCONTRADO": "BACKUP_NOT_FOUND",
     "BACKUP_INCOMPLETO": "BACKUP_ERROR",
+    "RESTAURACION_A_MEDIAS": "BACKUP_ERROR",
     "MANIFIESTO_AUSENTE": "BACKUP_MANIFEST_INVALID",
     "MANIFIESTO_ILEGIBLE": "BACKUP_MANIFEST_INVALID",
     "MANIFIESTO_SIN_HUELLA": "BACKUP_MANIFEST_INVALID",

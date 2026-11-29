@@ -59,6 +59,11 @@ CAUSAS: Dict[str, str] = {
         "el snapshot de seguridad omitió uno o más ficheros ilegibles y no puede "
         "garantizar la conservación íntegra del estado vivo antes de una operación "
         "destructiva (restore abortado).",
+    "RESTAURACION_A_MEDIAS":
+        "el restore vació el vault vivo, la copia desde el snapshot falló a "
+        "mitad y la compensación automática desde el snapshot de seguridad "
+        "tampoco pudo completarse. El vault vivo queda incompleto: se "
+        "recupera a mano desde `safety_snapshot_path`.",
     "MANIFIESTO_AUSENTE":
         "el snapshot existe pero no lleva manifiesto, así que no hay huella "
         "sellada contra la que comparar.",

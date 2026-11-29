@@ -280,15 +280,45 @@ def spec_status() -> Dict[str, Any]:
 _SPEC_STATUS: Dict[str, Any] = {"estado": "sin_leer", "path": None, "detail": None}
 
 
-@lru_cache(maxsize=1)
-def load_registry() -> Dict[str, Fragment]:
-    """Construye el índice de fragmentos. Cacheado — el catálogo es estático."""
+#: Centinela de `_spec_cache_key`: la firma del spec no se pudo leer y
+#: `load_registry()` construye sin caché en vez de reutilizar otra entrada.
+_SIN_CACHE = object()
+
+
+def _spec_cache_key():
+    """Clave de caché ligada a la ruta y firma del tool-spec activo.
+
+    Evita que `load_registry()` sirva el contrato del primer vault cuando
+    `VAULT_ROOT` o `set_vault_root()` cambia en el mismo proceso.
+
+    Sin spec (`None`) la clave es la misma para todos los vaults porque el
+    registro sale solo del catálogo. Si la ruta o su firma no se pueden leer,
+    devuelve `_SIN_CACHE`: compartir una clave fija ahí serviría el contrato de
+    otro vault en silencio, que es el defecto F18 que esta clave cierra.
+    """
+    try:
+        from vault_io import resolve_tool_spec
+    except ImportError:
+        return _SIN_CACHE
+    try:
+        path = resolve_tool_spec()
+    except OSError:
+        return _SIN_CACHE
+    if path is None:
+        return None
+    try:
+        st = path.stat()
+    except OSError:
+        return _SIN_CACHE
+    return (str(path), st.st_mtime_ns, st.st_size)
+
+
+@lru_cache(maxsize=8)
+def _load_registry_cached(_cache_key) -> tuple[Dict[str, Fragment], Dict[str, Any]]:
     from vault_mcp_catalog import TOOLS_CATALOG, distribution_metadata
 
     spec, estado = _leer_spec()
     distribucion = distribution_metadata()
-    _SPEC_STATUS.clear()
-    _SPEC_STATUS.update(estado)
     contrato_conocido = estado["estado"] != "ilegible"
     registry: Dict[str, Fragment] = {}
 
@@ -311,7 +341,23 @@ def load_registry() -> Dict[str, Fragment]:
             contract_known=contrato_conocido,
             distribution=distribucion[name],
         )
+    return registry, estado
+
+
+def load_registry() -> Dict[str, Fragment]:
+    """Construye el índice de fragmentos, invalidando al cambiar vault o tool-spec."""
+    clave = _spec_cache_key()
+    if clave is _SIN_CACHE:
+        registry, estado = _load_registry_cached.__wrapped__(clave)
+    else:
+        registry, estado = _load_registry_cached(clave)
+    _SPEC_STATUS.clear()
+    _SPEC_STATUS.update(estado)
     return registry
+
+
+load_registry.cache_clear = _load_registry_cached.cache_clear  # type: ignore[attr-defined]
+load_registry.cache_info = _load_registry_cached.cache_info  # type: ignore[attr-defined]
 
 
 def get(name: str) -> Optional[Fragment]:

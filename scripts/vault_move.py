@@ -615,6 +615,15 @@ def move_note(
     if rechazo:
         return rechazo
 
+    if reclasificado:
+        try:
+            prot_dest = motivo_proteccion_nota(destination, _raiz(), accion="write")
+        except PoliticaInvalidaError as exc:
+            return emit_error("vault_move", "INVALID_INPUT", str(exc))
+        if prot_dest:
+            codigo_prot, mensaje_prot = prot_dest
+            return emit_error("vault_move", codigo_prot, mensaje_prot)
+
     if dry_run:
         return _mover_nota(source, destination, from_path, to_path, dry_run, backup,
                            reclasificado, refrescar_secciones)
@@ -673,7 +682,10 @@ def _mover_nota(
         comprobar_toma(source)
         shutil.move(str(source), str(destination))
         if reclasificado:
-            _escribir_tipo(destination, reclasificado["to"])
+            err_tipo = _escribir_tipo(destination, reclasificado["to"])
+            if isinstance(err_tipo, dict) and err_tipo.get("ok") is False:
+                shutil.move(str(destination), str(source))
+                return err_tipo
 
     old_stem = source.stem
     # AP-14: mover o renombrar no deja enlaces rotos, porque todo enlace que

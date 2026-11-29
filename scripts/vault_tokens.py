@@ -46,31 +46,50 @@ def _tokens_file() -> Path:
     return _repo().fichero_tokens
 
 
+def _parse_iso_utc(raw: str) -> datetime:
+    """Parsea una fecha ISO-8601 a datetime UTC-aware compatible con Python 3.10+."""
+    from datetime import timezone as _tz
+
+    texto = raw.strip()
+    if texto.endswith("Z"):
+        texto = texto[:-1] + "+00:00"
+    dt = datetime.fromisoformat(texto)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=_tz.utc)
+    return dt.astimezone(_tz.utc)
+
+
+class _LogIlegible(Exception):
+    """El token log existe pero no se puede leer como lista JSON.
+
+    No es lo mismo que no existir: devolver `[]` lo haria pasar por «sin datos»
+    (`action: empty`, `ok: True`) y ocultaria la corrupcion (AP-51).
+    """
+
+
 def _load_entries(since: Optional[str] = None) -> List[Dict[str, Any]]:
     if not _tokens_file().exists():
         return []
     try:
-        entries = json.loads(_tokens_file().read_text(encoding="utf-8"))
-        if not isinstance(entries, list):
-            emit_error("vault_tokens", "DATA_FILE_CORRUPT",
-                      f"Token log no es una lista: {_tokens_file()}")
-            return []
+        entries = json.loads(_tokens_file().read_text(encoding="utf-8-sig"))
     except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
-        emit_error("vault_tokens", "DATA_FILE_CORRUPT", str(exc))
-        return []
+        raise _LogIlegible(f"{_tokens_file()}: {type(exc).__name__}: {exc}") from exc
+    if not isinstance(entries, list):
+        raise _LogIlegible(f"Token log no es una lista: {_tokens_file()}")
 
     if since:
-        try:
-            cutoff = datetime.fromisoformat(since)
-            entries = [
-                e for e in entries
-                if datetime.fromisoformat(e.get("timestamp", "")[:19]) >= cutoff
-            ]
-        except (ValueError, TypeError) as exc:
-            emit_error("vault_tokens", "INVALID_VALUE",
-                      f"Fecha --since inválida: {exc}")
-        except Exception as exc:
-            emit_error("vault_tokens", "UNEXPECTED_ERROR", str(exc))
+        cutoff = _parse_iso_utc(since)
+        filtradas = []
+        for e in entries:
+            ts = str(e.get("timestamp", "")).strip()
+            if not ts:
+                continue
+            try:
+                if _parse_iso_utc(ts) >= cutoff:
+                    filtradas.append(e)
+            except (ValueError, TypeError):
+                continue
+        entries = filtradas
 
     return entries
 
@@ -110,7 +129,12 @@ def vault_tokens(
         reiniciar_tokens()
         return {"ok": True, "action": "reset", "message": "Token log cleared."}
 
-    entries = _load_entries(since)
+    try:
+        entries = _load_entries(since)
+    except _LogIlegible as exc:
+        return emit_error("vault_tokens", "DATA_FILE_CORRUPT", str(exc))
+    except (ValueError, TypeError) as exc:
+        return emit_error("vault_tokens", "INVALID_VALUE", f"Fecha --since inválida: {exc}")
 
     if not entries:
         return {

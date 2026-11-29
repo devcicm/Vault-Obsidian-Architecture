@@ -10315,6 +10315,18 @@
         "docs": null
       }
     },
+    "UPGRADE_INCOMPLETE": {
+      "category": "validation",
+      "severity": "error",
+      "message": "La migración de estándar corrió pero uno o más fixes fallaron: la versión no se sella.",
+      "recovery": {
+        "action": "run_tool",
+        "tool": "vault_standard_upgrade",
+        "args": [],
+        "hint": "Leer `fixes_failed[]` del envelope, resolver la causa de cada fix (script ausente, salida distinta de cero) y repetir el upgrade. Repetir es seguro: las carpetas ya creadas se saltan y los fixes son idempotentes; `applied_version` solo se sella cuando todos pasan.",
+        "docs": null
+      }
+    },
     "VALIDATION_FAILED": {
       "category": "validation",
       "severity": "error",

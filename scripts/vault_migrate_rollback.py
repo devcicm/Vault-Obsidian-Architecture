@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 
-from vault_io import atomic_write_json
+from vault_io import assert_within_vault, atomic_write_json
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -173,7 +173,10 @@ def vault_migrate_rollback(report_path_str: str, confirm: bool = False) -> Dict[
 
     """
 
-    report_path = _raiz() / report_path_str
+    try:
+        report_path = assert_within_vault(_raiz() / report_path_str, _raiz())
+    except ValueError as exc:
+        return emit_error("vault_migrate_rollback", "INVALID_PATH", str(exc))
 
 
     if not report_path.exists():
@@ -208,9 +211,20 @@ def vault_migrate_rollback(report_path_str: str, confirm: bool = False) -> Dict[
     kept_stubs = [p for p in stub_paths if p in conservados]
     all_paths = [p for p in all_paths if p not in conservados]
 
-    existing_files = [_raiz() / p for p in all_paths if (_raiz() / p).exists()]
+    resolved_paths = []
+    for p in all_paths:
+        try:
+            resolved_paths.append((p, assert_within_vault(_raiz() / p, _raiz())))
+        except ValueError as exc:
+            return emit_error(
+                "vault_migrate_rollback",
+                "INVALID_PATH",
+                f"AP-36: ruta fuera del vault en el reporte de migración ({p!r}): {exc}",
+            )
 
-    not_found = [p for p in all_paths if not (_raiz() / p).exists()]
+    existing_files = [rp for _, rp in resolved_paths if rp.exists()]
+
+    not_found = [p for p, rp in resolved_paths if not rp.exists()]
 
 
     if not confirm:
@@ -268,9 +282,8 @@ def vault_migrate_rollback(report_path_str: str, confirm: bool = False) -> Dict[
             errors.append({"path": f.relative_to(_raiz()).as_posix(), "error": str(e)})
 
 
-    # Remove entries from search index
-
-    index_removed = remove_from_index(all_paths)
+    # Remove only actually deleted entries from search index
+    index_removed = remove_from_index(deleted) if deleted else 0
 
 
     # Delete the report itself, but only when the migration is fully undone.

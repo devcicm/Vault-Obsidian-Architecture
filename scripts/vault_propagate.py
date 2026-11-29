@@ -388,9 +388,9 @@ def vault_propagate_clear(note_path: str) -> Dict[str, Any]:
             # (auditoría del 2026-10-15). `wrap_main` lo da como NOTE_LOCKED.
             raise
         except (OSError, UnicodeDecodeError, PermissionError) as exc:
-            emit_error("vault_propagate", "CLEAR_FM_ERROR", str(exc))
+            return emit_error("vault_propagate", "CLEAR_FM_ERROR", str(exc))
         except Exception as exc:
-            emit_error("vault_propagate", "UNEXPECTED_ERROR", str(exc))
+            return emit_error("vault_propagate", "UNEXPECTED_ERROR", str(exc))
 
     cleared_queue = False
     queue = _read_propagation_queue()

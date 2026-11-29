@@ -568,7 +568,7 @@ def _read_version_file() -> Dict[str, Any]:
             "migrations_applied": [],
         }
     try:
-        return json.loads(_version_file().read_text(encoding="utf-8"))
+        return json.loads(_version_file().read_text(encoding="utf-8-sig"))
     except (json.JSONDecodeError, IOError):
         return {
             "applied_version": None,
@@ -579,9 +579,19 @@ def _read_version_file() -> Dict[str, Any]:
 
 
 def _write_version_file(data: Dict[str, Any]) -> None:
+    from vault_io import atomic_write_text
+
     _system_dir().mkdir(parents=True, exist_ok=True)
-    # Como lo escribe `vault init`: LF y salto final, en cualquier plataforma.
-    _version_file().write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    vf = _version_file()
+    if vf.exists():
+        try:
+            json.loads(vf.read_text(encoding="utf-8-sig"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            from vault.kernel.escritura import apartar_ilegible
+
+            apartar_ilegible(vf)
+    # Como lo escribe `vault init`: escritura atómica, LF y salto final.
+    atomic_write_text(vf, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 def _catalogo_de_versiones() -> Dict[str, Any]:
@@ -1148,18 +1158,38 @@ def vault_standard_upgrade(
             "would_apply_fixes": all_fixes_applied,
         }
 
-    state["applied_version"] = to_version
-    state["applied_at"] = utcnow()
-    state["applied_by"] = agent
-    already = state.get("migrations_applied", [])
-    already.extend(pending)
-    state["migrations_applied"] = already
     # Se escriben siempre, incluso vacías. Con el `if` anterior, un fallo
     # resuelto quedaba fijado en el registro para siempre: la migración
     # siguiente no lo sobrescribía porque no tenía nada que escribir, y el
     # vault seguía declarando un error que ya no existía.
     state["fixes_applied"] = all_fixes_applied
     state["fixes_failed"] = all_fixes_failed
+    hay_fallos_de_fix = bool(all_fixes_failed)
+    if hay_fallos_de_fix:
+        _write_version_file(state)
+        return {
+            **emit_error(
+                "vault_standard_upgrade",
+                "UPGRADE_INCOMPLETE",
+                f"Upgrade a {to_version} incompleto: {len(all_fixes_failed)} fix(es) fallaron; "
+                "no se sella applied_version hasta resolverlos.",
+            ),
+            "action": "upgrade_incomplete",
+            "from": current_applied,
+            "to": to_version,
+            "migrations_applied": applied_list,
+            "folders_created": all_folders_created,
+            "fixes_applied": all_fixes_applied,
+            "fixes_failed": all_fixes_failed,
+            "version_file": str(_version_file().relative_to(_raiz())).replace("\\", "/"),
+        }
+
+    state["applied_version"] = to_version
+    state["applied_at"] = utcnow()
+    state["applied_by"] = agent
+    already = state.get("migrations_applied", [])
+    already.extend(pending)
+    state["migrations_applied"] = already
     _write_version_file(state)
 
     result = {

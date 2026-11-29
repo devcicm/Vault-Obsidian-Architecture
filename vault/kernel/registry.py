@@ -1284,7 +1284,7 @@ def _leer_json_secciones(raiz: Path) -> Optional[Dict]:
     if not ruta.is_file():
         return None
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        datos = json.loads(ruta.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{SECCIONES_PROPIAS_RUTA} no se puede leer: {e}") from e
     if not isinstance(datos, dict):

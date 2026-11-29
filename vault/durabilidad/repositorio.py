@@ -81,6 +81,13 @@ class RepositorioDurabilidad:
 
     def guardar_registro(self, datos: dict) -> None:
         self.raiz_backups.mkdir(parents=True, exist_ok=True)
+        if self.fichero_registro.exists():
+            try:
+                json.loads(self.fichero_registro.read_text(encoding="utf-8-sig"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                from ..kernel.escritura import apartar_ilegible
+
+                apartar_ilegible(self.fichero_registro)
         self._ctx.escritor.escribir_json(self.fichero_registro, datos)
 
     def registro(self) -> RegistroBackups:

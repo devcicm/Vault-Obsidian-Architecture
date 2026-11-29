@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Optional
 
 from ..kernel import rutas
 from ..kernel.contexto import VaultContext
@@ -100,7 +101,27 @@ class ServicioRestauracion:
         # y es idempotente por la huella Merkle.
         from .snapshot import ServicioSnapshot
 
-        seguro = ServicioSnapshot(self._ctx).crear("antes-de-restaurar")
+        # Verificar integridad del snapshot origen antes de tocar el vault vivo
+        # (solo para copias canonicas que declaran merkle_root; copias pre-v29 o
+        # legacy sin huella siguen permitidas por no-derogacion).
+        svc_snap = ServicioSnapshot(self._ctx)
+        if ruta.parent == self._repo.raiz_backups:
+            try:
+                ver_origen = svc_snap.verificar(nombre)
+            except FalloDeDominio as exc_ver:
+                if exc_ver.causa != "MANIFIESTO_SIN_HUELLA":
+                    raise
+                ver_origen = None
+            if ver_origen is not None and not ver_origen.get("intact"):
+                raise FalloDeDominio(
+                    "BACKUP_INCOMPLETO",
+                    f"Source snapshot '{nombre}' failed integrity check; aborting restore: "
+                    f"{ver_origen.get('status')}",
+                    unreadable=ver_origen.get("unreadable", []),
+                    source_status=ver_origen.get("status"),
+                )
+
+        seguro = svc_snap.crear("antes-de-restaurar")
         ilegibles = seguro.get("unreadable") or []
         if ilegibles:
             raise FalloDeDominio(
@@ -112,25 +133,65 @@ class ServicioRestauracion:
                 safety_snapshot_path=seguro.get("path"),
             )
 
-        for item in raiz.iterdir():
-            if item.name.startswith(".") or item.name in NO_BORRAR:
-                continue
-            if item.is_dir():
-                shutil.rmtree(item)
-            else:
-                item.unlink()
+        def _limpiar_vivo() -> None:
+            for item in raiz.iterdir():
+                if item.name.startswith(".") or item.name in NO_BORRAR:
+                    continue
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
 
-        restaurados = 0
-        for item in ruta.iterdir():
-            if item.name.startswith("."):
-                continue
-            destino = self._ctx.ruta(item.name)
-            if item.is_dir():
-                shutil.copytree(item, destino)
-                restaurados += sum(1 for p in destino.rglob("*") if p.is_file())
-            else:
-                shutil.copy2(item, destino)
-                restaurados += 1
+        def _copiar_desde(fuente: Path) -> int:
+            cuenta = 0
+            for item in fuente.iterdir():
+                if item.name.startswith("."):
+                    continue
+                destino = self._ctx.ruta(item.name)
+                if item.is_dir():
+                    shutil.copytree(item, destino)
+                    cuenta += sum(1 for p in destino.rglob("*") if p.is_file())
+                else:
+                    shutil.copy2(item, destino)
+                    cuenta += 1
+            return cuenta
+
+        def _compensar() -> Optional[str]:
+            """Vuelve al snapshot de seguridad; devuelve por qué no pudo, o None."""
+            seguro_nombre = seguro.get("name")
+            if not seguro_nombre:
+                return "el snapshot de seguridad no declara nombre"
+            seguro_ruta = self._repo.ruta_de(seguro_nombre)
+            if not seguro_ruta.exists():
+                return f"el snapshot de seguridad no existe: {seguro_ruta}"
+            try:
+                _limpiar_vivo()
+                _copiar_desde(seguro_ruta)
+            except OSError as exc_comp:
+                return f"{type(exc_comp).__name__}: {exc_comp}"
+            return None
+
+        _limpiar_vivo()
+        try:
+            restaurados = _copiar_desde(ruta)
+        except Exception as exc_copia:
+            # Compensacion automatica desde el snapshot de seguridad para no
+            # dejar el vault vivo destruido ante fallo a mitad de la copia. Si
+            # la compensacion tambien falla, el llamante tiene que saberlo: el
+            # vault vivo esta a medias y la unica copia integra es `seguro`.
+            motivo = _compensar()
+            if motivo is not None:
+                raise FalloDeDominio(
+                    "RESTAURACION_A_MEDIAS",
+                    f"Restore from '{nombre}' failed mid-copy and the automatic "
+                    f"rollback also failed; recover manually from "
+                    f"'{seguro.get('name')}': {motivo}",
+                    copy_error=f"{type(exc_copia).__name__}: {exc_copia}",
+                    compensation_error=motivo,
+                    safety_snapshot=seguro.get("name"),
+                    safety_snapshot_path=seguro.get("path"),
+                ) from exc_copia
+            raise
 
         return {
             "restored_from": nombre,
