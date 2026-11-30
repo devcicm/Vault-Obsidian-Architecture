@@ -843,6 +843,48 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Lista los vaults de la casa con su version y su git",
                 "validators": [],
             },
+            "access-policy": {
+                "type": "string",
+                "required": False,
+                "description": (
+                    "Politica de acceso entre baules de este vault "
+                    "(00_System/access-policy.json): show, init, validate, grant o revoke"
+                ),
+                "validators": [],
+            },
+            "grant": {
+                "type": "string",
+                "required": False,
+                "description": "Con --access-policy grant: el grant en JSON (principal.vault, roles, max_sensitivity, secciones)",
+                "validators": [],
+            },
+            "revoke-vault": {
+                "type": "string",
+                "required": False,
+                "description": "Con --access-policy revoke: el vault cuyo grant se retira",
+                "validators": [],
+            },
+            "migrate-to": {
+                "type": "string",
+                "required": False,
+                "description": "Migra el vault a otra ruta con verificacion SHA-256; sin --execute solo planifica",
+                "validators": [],
+            },
+            "execute": {
+                "type": "boolean",
+                "required": False,
+                "description": "Con --migrate-to: copia, verifica y actualiza el registro maestro (nunca borra el origen)",
+                "validators": [],
+            },
+            "register": {
+                "type": "boolean",
+                "required": False,
+                "description": (
+                    "Registra el vault en el registro maestro de la casa "
+                    "(registry.json); con --name es automatico"
+                ),
+                "validators": [],
+            },
             "sections-preset": {
                 "type": "string",
                 "required": False,
@@ -866,9 +908,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
         "side_effects": [
             "Crea carpetas, versiona, indexa, audit",
             "Con --name: crea el vault en la casa y le hace su repositorio git",
+            "Con --name o --register: escribe el vault en <VAULT_MASTER>/registry.json",
+            "Con --access-policy init|grant|revoke: escribe 00_System/access-policy.json (validada)",
+            "Con --migrate-to --execute: copia el vault a otra ruta y actualiza registry.json; no borra el origen",
         ],
         "example": ("python vault_init.py\npython vault_init.py --name mi-vault\n"
-                    "python vault_init.py --list"),
+                    "python vault_init.py --register\npython vault_init.py --list"),
         "related": ["vault_standard_upgrade", "vault_onboard", "vault_audit"],
     },
     "vault_onboard": {
@@ -1550,8 +1595,10 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "language": {
                 "type": "string",
                 "required": True,
-                "description": "Lenguaje: python, javascript, typescript, go, rust",
-                "validators": ["enum:python,javascript,typescript,go,rust"],
+                # E-29: sin enum; la función normaliza con lower() y admite
+                # LANGUAGES completo (java, c, cpp...), que el enum rechazaba.
+                "description": "Lenguaje (p. ej. python, javascript, typescript, go, rust, java); sin distinguir mayúsculas",
+                "validators": [],
             },
         },
         "guards": [],
@@ -1996,8 +2043,10 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "environment": {
                 "type": "string",
                 "required": True,
-                "description": "Entorno: dev, staging, prod",
-                "validators": ["enum:dev,staging,prod"],
+                # E-29: la CLI admite cualquier entorno (su ejemplo usa
+                # "production"); el enum dev/staging/prod lo rechazaba por MCP.
+                "description": "Entorno (p. ej. dev, staging, production, test, ci)",
+                "validators": [],
             },
         },
         "guards": ["No guardar secrets en texto plano"],
@@ -4201,8 +4250,10 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "trigger": {
                 "type": "string",
                 "required": True,
-                "description": "Trigger: manual, alert, schedule",
-                "validators": ["enum:manual,alert,schedule"],
+                # E-29: texto libre en la CLI ("Manual deploy"); el enum
+                # manual/alert/schedule rechazaba por MCP lo que la CLI acepta.
+                "description": "Cuándo se dispara el runbook (texto libre)",
+                "validators": [],
             },
             "steps": {
                 "type": "string",
@@ -5242,7 +5293,9 @@ _TIPO_DE_CONVERSOR = {"int": "integer", "float": "number", "json.loads": "object
 #: ejecuta la CLI sin ninguna alternativa y comprueba que la rechaza: una
 #: entrada que la CLI no exige no puede quedarse aquí.
 REQUISITOS_EN_CODIGO: Dict[str, List[List[str]]] = {
-    "vault_write": [["title", "content"], ["scan-path"]],
+    # Sin `content`: reescribir solo el frontmatter de una nota existente
+    # conserva su cuerpo (CRUD-4); la CLI lo admite y el MCP no debe negarlo.
+    "vault_write": [["title"], ["scan-path"]],
     "vault_knowledge_save": [["title", "content"], ["scan-path"]],
 }
 
@@ -5379,7 +5432,12 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
 
         opciones = []
         elecciones = kw.get("choices")
-        if isinstance(elecciones, (ast.List, ast.Tuple)):
+        if isinstance(elecciones, (ast.List, ast.Tuple)) and all(
+                isinstance(e, ast.Constant) for e in elecciones.elts):
+            # E-28: `choices=["", *TIPOS_BANDERA]` es una lista con un
+            # desempaquetado; tomarla por literal dejaba solo `""` y el
+            # esquema MCP rechazaba `--kind gap`. Si algún elemento no es
+            # constante, se evalúa la lista entera en el módulo (rama de abajo).
             # También los enteros: `--likelihood choices=[1, 2, 3, 4, 5]` se
             # descartaba por no ser texto y salía sin enum.
             opciones = [

@@ -236,7 +236,6 @@
     "lanzador_privado::test_lock_dueno_vivo.py::_pid_muerto::7e2314e1",
     "lanzador_privado::test_mcp_descripcion_calculada.py::_ayuda_de_la_cli._help::9e679244",
     "lanzador_privado::test_mcp_descripcion_calculada.py::_ayuda_de_la_cli::dae31c22",
-    "lanzador_privado::test_mcp_enum_de_choices.py::test_el_enum_es_lo_que_argparse_acepta::25e8637b",
     "lanzador_privado::test_mcp_instalado.py::_mcp_path::56c404c0",
     "lanzador_privado::test_mcp_requisitos_alternativos.py::_cli::2ad39df3",
     "lanzador_privado::test_mcp_runner.py::_init_vault::45d79403",

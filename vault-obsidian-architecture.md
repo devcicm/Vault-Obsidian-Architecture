@@ -7971,12 +7971,14 @@ PASO 3 — Baseline de salud:
   → anotar el healthScore inicial de la sesión
 
 PASO 4 — Operar normalmente (toda escritura debe pasar por vault_write)
+  vault_ronda --abrir --agente <a> --objetivo <o>  ← opcional: agrupa la tanda bajo un round_id
 
 PASO 5 — Al cerrar la sesión:
   vault_drift_detect --mode report  ← verificar cobertura documental
   → si action_required: true → documentar archivos faltantes antes de continuar
   vault_reindex --graph             ← reconstruye índice + grafo con el estado final
   vault_audit()                     ← verificar que healthScore ≥ baseline de inicio
+  vault_ronda --cerrar --resumen <r> ← si se abrió ronda: nota de sesión + exit_checks
 ```
 
 ### Reglas específicas para LLMs remotos

@@ -12,5 +12,6 @@ GUARD = [
     'scripts/vault_ronda.py::main',
     'scripts/vault_propagate.py::main',
     'vault/ciclo_de_vida/curacion.py::planificar_curacion',
+    'vault/ciclo_de_vida/curacion.py::_curar_candidatas',
     'vault/ciclo_de_vida/curacion.py::aplicar_curacion',
 ]

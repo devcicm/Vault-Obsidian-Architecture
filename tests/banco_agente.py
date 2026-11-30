@@ -271,12 +271,17 @@ def cerrar(agente: Agente, repo: Path, slug: str = "banco-proyecto") -> dict:
     if not all(e.get("ok") is True for e in alta):
         return {"ok": False, "alta": alta}
     pasos = []
+    # Lo que solo el agente sabe. `<agente>`/`<objetivo>` abren la ronda y
+    # `<resumen>` la cierra: el paso de cierre de `vault_ronda` es condicional
+    # («se abrió una ronda»), así que el banco la abre como dice el protocolo.
+    valores = {"<slug>": slug, "<agente>": AGENTE, "<objetivo>": "sesion del banco",
+               "<resumen>": "cierre de la sesion del banco"}
 
     def dar(momento, filtro):
         for paso in PROTOCOLO_DE_SESION[momento]["pasos"]:
             if not filtro(paso):
                 continue
-            args = agente.args_de_uso(paso["tool"], paso["uso"], {"<slug>": slug})
+            args = agente.args_de_uso(paso["tool"], paso["uso"], valores)
             env = agente(paso["tool"], args) if args is not None else {}
             pasos.append({"momento": momento, "tool": paso["tool"],
                           "ok": env.get("ok") is True, "error_code": env.get("error_code")})
@@ -285,6 +290,7 @@ def cerrar(agente: Agente, repo: Path, slug: str = "banco-proyecto") -> dict:
                     u.get("file") for u in env.get("undocumented", [])]
 
     dar("inicio", lambda p: p.get("cuando"))
+    dar("escribir", lambda p: p["tool"] == "vault_ronda")
     (repo / "nuevo.py").write_text("y = 2\n", encoding="utf-8")
     dar("cierre", lambda p: True)
     return {"ok": bool(pasos) and all(p["ok"] and p.get("cambio_visto", True) for p in pasos),

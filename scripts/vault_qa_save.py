@@ -35,7 +35,6 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
 )
@@ -48,6 +47,7 @@ from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir, proyectos as _proyectos  # noqa: E402
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio, leer_previa  # noqa: E402
 
 QA_TYPES = ["test-plan", "qa-metrics", "qa-report", "qa-strategy", "coverage-report"]
 
@@ -122,11 +122,22 @@ def vault_qa_save(
 
     with indice_compartido(_index_file(), {"qa": []}) as index:
         project_docs = [d for d in index["qa"] if es_del(d.get("project"))]
-        doc_number = len(project_docs) + 1
-        doc_id = f"QA-{doc_number:03d}"
-        note_id = str(uuid.uuid4())
         filename = f"{safe_project}-{title_slug}.md"
         note_path = _qa_dir() / qa_type / filename
+        rel_previsto = str(note_path.relative_to(_raiz())).replace("\\", "/")
+        # Identidad por ruta, como `vault_test_save`: re-guardar el mismo
+        # documento conserva `qa_id` e `id` y sustituye su entrada. Antes cada
+        # llamada anexaba una entrada nueva con `QA-NNN` = longitud + 1.
+        existente = next((d for d in index["qa"]
+                          if d.get("relPath") == rel_previsto), None)
+        if existente is not None and existente.get("qa_id"):
+            doc_id = str(existente["qa_id"])
+            note_id = str(existente.get("docId") or "") or str(uuid.uuid4())
+        else:
+            numeros = [int(m.group(1)) for d in project_docs
+                       if (m := re.fullmatch(r"QA-(\d+)", str(d.get("qa_id") or "")))]
+            doc_id = f"QA-{max(numeros, default=len(project_docs)) + 1:03d}"
+            note_id = str(uuid.uuid4())
 
         try:
             assert_within_vault(note_path, _raiz())
@@ -152,7 +163,8 @@ def vault_qa_save(
             frontmatter.set("coverage_target", coverage_target)
         if execution_frequency:
             frontmatter.set("execution_frequency", execution_frequency)
-        frontmatter.set("createdAt", now)
+        previa = leer_previa(note_path) if existente is not None else None
+        frontmatter.set("createdAt", (previa.campo("createdAt") if previa is not None else None) or now)
         frontmatter.set("updatedAt", now)
         if tags_list:
             frontmatter.set("tags", list(dict.fromkeys(tags_list)))
@@ -200,7 +212,7 @@ def vault_qa_save(
         final_content = (frontmatter.render() + "\n\n" + nota_escalonada(title, lead)
                          + "\n" + "\n\n".join(body_sections))
         note_path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(note_path, final_content)
+        escribir_nota_de_dominio(note_path, final_content)
 
         entry = {
             "docId": note_id,
@@ -213,14 +225,17 @@ def vault_qa_save(
             "relPath": str(note_path.relative_to(_raiz())).replace("\\", "/"),
             "updatedAt": now,
         }
-        index["qa"].append(entry)
+        if existente is not None:
+            index["qa"][index["qa"].index(existente)] = entry
+        else:
+            index["qa"].append(entry)
 
     return {
         "ok": True,
         **write_report(),
         "path": str(note_path.relative_to(_raiz())).replace("\\", "/"),
         "qa_id": doc_id,
-        "action": "created",
+        "action": "updated" if existente is not None else "created",
     }
 
 

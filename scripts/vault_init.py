@@ -1145,6 +1145,57 @@ Notas:
         help="Lista los vaults de la casa (nombre, version y si tienen git).",
     )
     parser.add_argument(
+        "--access-policy",
+        dest="access_policy",
+        choices=ACCIONES_POLITICA,
+        default=None,
+        help=(
+            "Politica de acceso entre baules de ESTE vault "
+            "(00_System/access-policy.json, fail-closed): show, init (plantilla "
+            "deny por defecto, no pisa), validate, grant (con --grant) o revoke "
+            "(con --revoke-vault)."
+        ),
+    )
+    parser.add_argument(
+        "--grant",
+        default=None,
+        help=(
+            "Con --access-policy grant: el grant en JSON, p. ej. "
+            '\'{"principal": {"vault": "otro", "roles": ["lector"]}, '
+            '"max_sensitivity": "internal", "allowed_sections": ["03_Decisions"]}\'. '
+            "Sustituye el grant que ya hubiera para ese vault."
+        ),
+    )
+    parser.add_argument(
+        "--revoke-vault",
+        dest="revoke_vault",
+        default=None,
+        help="Con --access-policy revoke: el vault cuyo grant se retira.",
+    )
+    parser.add_argument(
+        "--migrate-to",
+        dest="migrate_to",
+        default=None,
+        help=(
+            "Migra este vault a otra ruta con verificacion SHA-256 y paridad de "
+            "HEAD git. Sin --execute solo planifica; nunca borra el origen."
+        ),
+    )
+    parser.add_argument(
+        "--execute",
+        action="store_true",
+        help="Con --migrate-to: copia, verifica y actualiza el registro maestro.",
+    )
+    parser.add_argument(
+        "--register",
+        action="store_true",
+        help=(
+            "Registra este vault en el registro maestro de la casa "
+            "(<VAULT_MASTER>/registry.json) para que `--list` y el acceso "
+            "cruzado lo encuentren. Con --name es automatico."
+        ),
+    )
+    parser.add_argument(
         "--sections-preset",
         dest="sections_preset",
         default=None,
@@ -1185,6 +1236,17 @@ Notas:
     if args.list:
         print(json.dumps(_listar_vaults_de_la_casa(), indent=2, ensure_ascii=False))
         return 0
+
+    if args.access_policy:
+        salida = _politica_de_acceso(_raiz(), args.access_policy,
+                                     grant=args.grant, revoke_vault=args.revoke_vault)
+        print(json.dumps(salida, indent=2, ensure_ascii=False))
+        return 0 if salida.get("ok") else 1
+
+    if args.migrate_to:
+        salida = _migrar(_raiz(), Path(args.migrate_to), ejecutar=args.execute)
+        print(json.dumps(salida, indent=2, ensure_ascii=False))
+        return 0 if salida.get("ok") else 1
 
     destino = None
     if args.name:
@@ -1243,6 +1305,17 @@ Notas:
         objetivo = destino if args.name else (raiz_previa or _raiz())
         if not (objetivo / ".git").exists():
             result["git"] = _inicializar_git(objetivo)
+    if result.get("ok") and not args.dry_run and (args.name or args.register):
+        raiz_registro = destino if args.name else _raiz()
+        result["registry"] = _registrar_en_maestro(
+            raiz_registro, args.name or raiz_registro.name)
+        if not result["registry"].get("ok"):
+            # El vault existe y esta sano; lo que fallo es el registro. No
+            # tumba el init, pero tampoco se calla (AP-51).
+            result.setdefault("degraded", []).append(
+                {"step": "registro_maestro",
+                 "error_code": result["registry"].get("error_code"),
+                 "error": result["registry"].get("message")})
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1
 
@@ -1312,6 +1385,169 @@ def _inicializar_git(destino: Path) -> Dict[str, Any]:
                 "repo": str(destino / ".git")}
     commit = _git("rev-parse", "--short", "HEAD").stdout.strip()
     return {"ok": True, "repo": str(destino / ".git"), "commit": commit}
+
+
+#: Lo que `--access-policy` sabe hacer con `00_System/access-policy.json`.
+ACCIONES_POLITICA = ("show", "init", "validate", "grant", "revoke")
+
+
+def _politica_de_acceso(raiz: Path, accion: str, *, grant: str | None = None,
+                        revoke_vault: str | None = None) -> Dict[str, Any]:
+    """La politica de acceso entre baules de este vault (S-08).
+
+    El motor (`vault.kernel.acceso_baules`) ya la evaluaba fail-closed —y el
+    servidor MCP con su paridad JS— pero nadie podia escribirla sin editar el
+    JSON a mano. Aqui solo se escribe la politica del vault propio: quien
+    concede es el dueño del baul destino, nunca el que pide (AP-36).
+
+    `init` no pisa una politica existente; `grant` crea la plantilla si falta
+    y sustituye el grant previo del mismo vault; `revoke` lo retira. Toda
+    escritura pasa por `escribir_politica_acceso`, que valida antes de tocar
+    disco: una politica invalida nunca llega a existir.
+    """
+    from vault.kernel import acceso_baules as ab
+
+    ruta = raiz / ab.RUTA_POLITICA_ACCESO
+    base: Dict[str, Any] = {"tool": "vault_init", "action": f"access_policy_{accion}",
+                            "policy_path": str(ruta)}
+    crudo = None
+    if ruta.is_file():
+        try:
+            crudo = json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            if accion in ("show", "validate"):
+                return {**base, "ok": False, "exists": True, "valid": False,
+                        "errors": [f"politica ilegible: {exc}"]}
+            return emit_error("vault_init", "DATA_FILE_CORRUPT",
+                              f"La politica existente es ilegible ({exc}); "
+                              "repárala o apártala antes de modificarla.")
+
+    if accion == "show":
+        errores = ab.validar_politica_acceso(crudo) if crudo is not None else []
+        return {**base, "ok": True, "exists": crudo is not None,
+                "valid": crudo is not None and not errores, "errors": errores,
+                "policy": crudo,
+                "effective_default": "deny"}
+    if accion == "validate":
+        if crudo is None:
+            return {**base, "ok": True, "exists": False, "valid": True, "errors": [],
+                    "note": "sin politica: todo acceso cruzado se deniega (no_policy_fail_closed)"}
+        errores = ab.validar_politica_acceso(crudo)
+        return {**base, "ok": not errores, "exists": True, "valid": not errores,
+                "errors": errores}
+
+    if crudo is not None and ab.validar_politica_acceso(crudo):
+        return emit_error("vault_init", "INVALID_INPUT",
+                          "La politica existente es invalida; corre "
+                          "`--access-policy validate` y corrígela antes de modificarla.")
+
+    if accion == "init":
+        if crudo is not None:
+            return {**base, "ok": True, "written": 0, "already_exists": True,
+                    "policy": crudo}
+        politica = ab.crear_plantilla_politica_acceso()
+        ab.escribir_politica_acceso(raiz, politica)
+        return {**base, "ok": True, "written": 1, "policy": politica}
+
+    politica = dict(crudo) if crudo is not None else ab.crear_plantilla_politica_acceso()
+    grants = [dict(g) for g in politica.get("grants") or []]
+
+    if accion == "grant":
+        if not grant:
+            return emit_error("vault_init", "MISSING_REQUIRED_ARG",
+                              "--access-policy grant necesita --grant '<json>'.")
+        try:
+            nuevo = json.loads(grant)
+        except json.JSONDecodeError as exc:
+            return emit_error("vault_init", "ARG_JSON_INVALID", f"--grant no es JSON valido: {exc}")
+        if not isinstance(nuevo, dict):
+            return emit_error("vault_init", "INVALID_INPUT", "--grant debe ser un objeto JSON.")
+        nuevo.setdefault("mode", "read_only")
+        quien = str((nuevo.get("principal") or {}).get("vault") or "").strip()
+        if quien == raiz.name:
+            return emit_error("vault_init", "INVALID_INPUT",
+                              "Un vault no se concede acceso a si mismo: ya lo tiene (self_vault).")
+        previos = len(grants)
+        grants = [g for g in grants
+                  if str((g.get("principal") or {}).get("vault") or "").strip() != quien]
+        grants.append(nuevo)
+        candidata = {**politica, "grants": grants}
+        errores = ab.validar_politica_acceso(candidata)
+        if errores:
+            return emit_error("vault_init", "INVALID_INPUT",
+                              "Grant invalido: " + "; ".join(errores))
+        ab.escribir_politica_acceso(raiz, candidata)
+        return {**base, "ok": True, "written": 1, "principal_vault": quien,
+                "replaced": len(grants) == previos, "grants": len(grants)}
+
+    # revoke
+    quien = (revoke_vault or "").strip()
+    if not quien:
+        return emit_error("vault_init", "MISSING_REQUIRED_ARG",
+                          "--access-policy revoke necesita --revoke-vault NOMBRE.")
+    quedan = [g for g in grants
+              if str((g.get("principal") or {}).get("vault") or "").strip() != quien]
+    if crudo is None or len(quedan) == len(grants):
+        return {**base, "ok": True, "written": 0, "principal_vault": quien,
+                "revoked": False, "note": "no habia grant para ese vault"}
+    ab.escribir_politica_acceso(raiz, {**politica, "grants": quedan})
+    return {**base, "ok": True, "written": 1, "principal_vault": quien,
+            "revoked": True, "grants": len(quedan)}
+
+
+def _migrar(origen: Path, destino: Path, *, ejecutar: bool) -> Dict[str, Any]:
+    """Migra el vault con verificacion SHA-256 y paridad de HEAD git (S-08).
+
+    Sin `--execute` es un plan (cuantos ficheros y bytes, el HEAD de origen).
+    Con `--execute` copia, verifica fichero a fichero y, si la paridad es
+    total, actualiza el registro maestro con `previous_path`. El origen no se
+    borra nunca: retirarlo es decision del usuario, con la verificacion delante.
+    """
+    from vault.kernel.acceso_baules import verificar_migracion_baul
+    from vault.kernel.vault_home import master_home
+
+    try:
+        salida = verificar_migracion_baul(
+            origen, destino, ejecutar=ejecutar,
+            registrar_en_casa=master_home() if ejecutar else None)
+    except (ValueError, TimeoutError, OSError) as exc:
+        return emit_error("vault_init", "FILE_WRITE_ERROR",
+                          f"{type(exc).__name__}: {exc}. El origen no se ha tocado.")
+    salida.setdefault("tool", "vault_init")
+    salida["action"] = "migrate" if ejecutar else "migrate_plan"
+    if not ejecutar and salida.get("ok"):
+        salida["next"] = f"vault_init --migrate-to {destino} --execute"
+    return salida
+
+
+def _registrar_en_maestro(raiz: Path, nombre: str) -> Dict[str, Any]:
+    """Escribe el vault en `<VAULT_MASTER>/registry.json` (S-01).
+
+    Sin esto el registro maestro solo se leia: un vault en ruta propia era
+    invisible para `--list` y para `evaluar_acceso_cruzado`. Con `--name` el
+    vault ya vive en la casa y se registra siempre (queda con `tenant_id` y
+    `registered_at`); en ruta propia es opt-in con `--register`, porque
+    escribe fuera del vault, en la casa del usuario.
+
+    Re-registrar el mismo nombre en la misma ruta es idempotente. Un nombre
+    que ya apunta a otra ruta (o una ruta con otro nombre) NO se pisa: se
+    devuelve el conflicto y se deja al usuario decidir.
+    """
+    from vault.kernel.acceso_baules import registrar_baul_maestro
+
+    try:
+        hecho = registrar_baul_maestro(nombre, raiz)
+    except (ValueError, TimeoutError, OSError) as exc:
+        # Conflicto de identidad (ValueError) es un dato del usuario; lock o
+        # disco, una escritura que no se pudo hacer. El vault quedo creado.
+        codigo = "INVALID_INPUT" if isinstance(exc, ValueError) else "FILE_WRITE_ERROR"
+        return emit_error("vault_init", codigo,
+                          f"{type(exc).__name__}: {exc}. El vault quedo creado; revisa "
+                          "<VAULT_MASTER>/registry.json o registra con otro nombre de carpeta.")
+    vault = hecho.get("vault") or {}
+    return {"ok": True, "registry_path": hecho.get("registry_path"),
+            "name": vault.get("name"), "origin": vault.get("origin"),
+            "path": vault.get("path")}
 
 
 def _listar_vaults_de_la_casa() -> Dict[str, Any]:

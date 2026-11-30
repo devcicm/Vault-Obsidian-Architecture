@@ -150,10 +150,10 @@ Dentro de **Vault-Obsidian-Architecture**, el almacenamiento sigue siendo 100% M
 
 | Prioridad | Incremento | Qué protege | Mecanismo sin dependencias externas |
 |---|---|---|---|
-| **P1** | **Saga / Compensación por pre-SHA Git en lotes** | Escrituras compuestas (`vault_propagate --curate-apply`, lotes multi-nota) | Capturar `HEAD` pre-lote; ante fallo parcial, restaurar/compensar determinísticamente y registrar evento en `.change-log.jsonl`. |
-| **P2** | **Checkpoints y Replay JSONL en rondas y lotes largos** | `vault_ronda`, `vault_onboard`, `vault_sanacion` | Persistir checkpoints idempotentes en JSONL dentro de `00_System/` para reanudar sin duplicar notas ni trabajo ya validado. |
+| **P1** | **Saga / Compensación por pre-SHA Git en lotes** | Escrituras compuestas (`vault_propagate --curate-apply`, lotes multi-nota) | Capturar `HEAD` pre-lote; ante fallo parcial, restaurar/compensar determinísticamente y registrar evento en `.change-log.jsonl`. **Cableado en `aplicar_curacion`** (sin git: bytes previos por nota). |
+| **P2** | **Checkpoints y Replay JSONL en rondas y lotes largos** | `vault_ronda`, `vault_onboard`, `vault_sanacion` | Persistir checkpoints idempotentes en JSONL dentro de `00_System/` para reanudar sin duplicar notas ni trabajo ya validado. **Primitiva lista (`CheckpointLog`), sin cablear.** |
 | **P3** | **DAG topológico en `vault_fix_all`** | Los 12 pasos derivados de `scripts/vault_fix_all.py` | Declarar dependencias explícitas con `graphlib.TopologicalSorter` (stdlib) en vez de lista lineal rígida, detectando ciclos y permitiendo ejecución por capas. |
-| **P4** | **Heartbeat / Lease + `Dispose` / `Graceful Shutdown` estricto** | Locks de `vault_lock`, subprocesos en `aislamiento.py` y servidor MCP Node (`SIGTERM`/`SIGINT`) | Leases con renovación acotada, `ExitStack` en operaciones compuestas y drenaje ordenado del coordinador CQRS en `vault-mcp-server.mjs`. |
+| **P4** | **Heartbeat / Lease + `Dispose` / `Graceful Shutdown` estricto** | Locks de `vault_lock`, subprocesos en `aislamiento.py` y servidor MCP Node (`SIGTERM`/`SIGINT`) | Leases con renovación acotada, `ExitStack` en operaciones compuestas y drenaje ordenado del coordinador CQRS en `vault-mcp-server.mjs`. **Primitivas listas (`LeaseHeartbeat`, `instalar_cierre_ordenado`), sin cablear;** `GestorDispose` sí corre en `vault_fix_all`. |
 
 ---
 

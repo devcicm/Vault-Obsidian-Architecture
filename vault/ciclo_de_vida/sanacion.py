@@ -354,8 +354,8 @@ def plan_de_sanacion(root=None):
     # contra el antes, y el antes es esta misma ejecución.
     fases.append(_fase(
         12, "applies",
-        "vuelve a correr esta tool al terminar y contrasta fase a fase; los "
-        "contadores discreparán, y la discrepancia informa",
+        "guarda este sobre y, al terminar, vuelve a correr la tool con "
+        "--baseline <sobre.json>: cierra esta fase con los deltas fase a fase",
     ))
 
     aplican = [f["phase"] for f in fases if f["verdict"] == "applies"]
@@ -376,6 +376,58 @@ def plan_de_sanacion(root=None):
     }
 
 
+#: Fases cuyo contador baja cuando la sanación avanza. La 2 es el inventario:
+#: no mejora ni empeora, pero si baja es que se perdieron notas, y eso la
+#: sanación —que no borra— no puede hacerlo sin que sea un artefacto.
+_FASES_CON_DEUDA = tuple(range(3, 12))
+
+
+def contrastar_con_baseline(plan, baseline):
+    """P-10: cierra la fase 12 comparando este plan con el sobre de antes.
+
+    `baseline` es el JSON que esta misma tool emitió antes de sanar. Por fase
+    medida en los dos: `avance` si el contador bajó, `regresion` si subió,
+    `igual` si no cambió. La fase 12 queda `clean` solo si no hay regresiones
+    ni notas perdidas; si no, `applies` con cuáles. Devuelve el plan nuevo; no
+    escribe nada.
+    """
+    antes = {f.get("phase"): f for f in (baseline or {}).get("phases", [])
+             if isinstance(f, dict)}
+    deltas = []
+    for fase in plan["phases"]:
+        n = fase["phase"]
+        if n not in (2, *_FASES_CON_DEUDA):
+            continue
+        a, d = antes.get(n, {}).get("measured"), fase.get("measured")
+        if not isinstance(a, int) or not isinstance(d, int):
+            deltas.append({"phase": n, "before": a, "after": d, "change": "sin_medida"})
+            continue
+        if n == 2:
+            cambio = "notas_perdidas" if d < a else ("notas_nuevas" if d > a else "igual")
+        else:
+            cambio = "avance" if d < a else ("regresion" if d > a else "igual")
+        deltas.append({"phase": n, "before": a, "after": d, "delta": d - a, "change": cambio})
+
+    malas = [x for x in deltas if x["change"] in ("regresion", "notas_perdidas")]
+    avances = [x["phase"] for x in deltas if x["change"] == "avance"]
+    if malas:
+        fase_12 = _fase(12, "applies",
+                        "contra la baseline empeoró: " + ", ".join(
+                            f"fase {x['phase']} {x['before']}→{x['after']}" for x in malas)
+                        + "; decide si es artefacto de la sanación o deuda nueva",
+                        len(malas))
+    else:
+        fase_12 = _fase(12, "clean",
+                        f"contra la baseline: {len(avances)} fase(s) mejoraron, "
+                        "ninguna empeoró y no se perdió ninguna nota", 0)
+    fase_12["baseline_deltas"] = deltas
+    fases = [fase_12 if f["phase"] == 12 else f for f in plan["phases"]]
+    aplican = [f["phase"] for f in fases if f["verdict"] == "applies"]
+    return {**plan, "phases": fases, "phases_apply": aplican,
+            "next": (f"empieza por la fase {aplican[0]}" if aplican
+                     else "ninguna fase con deuda medible; la 1 es siempre tuya")}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="vault_sanacion — plan de sanación medido; no escribe nada",
@@ -389,9 +441,31 @@ def main() -> int:
         action="store_true",
         help="Exit 1 si alguna fase aplica o no se pudo medir",
     )
+    parser.add_argument(
+        "--baseline", metavar="SOBRE_JSON",
+        help="Sobre JSON de una ejecución anterior: cierra la fase 12 con los deltas fase a fase",
+    )
     args = parser.parse_args()
 
     plan = plan_de_sanacion()
+    if args.baseline:
+        try:
+            baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_VALUE",
+                           f"--baseline ilegible ({type(exc).__name__}): {exc}"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
+        if not isinstance(baseline, dict) or not isinstance(baseline.get("phases"), list):
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_VALUE",
+                           "--baseline no es un sobre de vault_sanacion (falta `phases`)"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
+        plan = contrastar_con_baseline(plan, baseline)
     if args.phase:
         elegida = [f for f in plan["phases"] if f["phase"] == args.phase]
         if not elegida:

@@ -44,7 +44,8 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import yaml_scalar, slugify_strict, utcnow, campos_de_texto
 from datetime import datetime, timezone
 from vault_encoding import sanitize_content
-from vault_io import atomic_write_text, assert_within_vault, write_report
+from vault_io import assert_within_vault, write_report
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -63,7 +64,6 @@ from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 def _raiz() -> Path:
     """La raiz del vault, resuelta al usarse."""
@@ -240,7 +240,7 @@ def vault_flow_save(
 
     flow_dir.mkdir(parents=True, exist_ok=True)
 
-    atomic_write_text(note_path, conservar_nota_generada(note_path, sanitize_content(final_content, dry_run=False)[0]))
+    escribir_nota_de_dominio(note_path, sanitize_content(final_content, dry_run=False)[0])
 
     return {
         "ok": True,

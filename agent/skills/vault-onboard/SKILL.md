@@ -59,7 +59,7 @@ owns them. This table must list exactly the flags of the argparse —
 | `--skip` | Two-digit section codes to leave alone (`07`, `13`, …). Any other value is rejected with exit 2, and the tool's help lists the accepted ones |
 | `--lang` | The project's programming language. When given it replaces detection from the manifest and file extensions |
 | `--agent` | Agent name recorded in the frontmatter |
-| `--mode` | Onboarding mode: `auto` (detects greenfield vs brownfield), `greenfield` (emits layered checklist without inventing notes), or `brownfield` |
+| `--mode` | Onboarding mode: `auto` (detects greenfield vs brownfield; the evidence and reason land in `mode_resolution`), `greenfield` (emits `greenfield_checklist` without inventing notes), or `brownfield` (emits `brownfield_checklist`: verify claims, `--deep-ast`, retroactive ADRs, sanación when prior notes exist, drift baseline). With prior notes in brownfield the measured, read-only sanación plan lands in `sanacion_plan` (`phases_apply`, `next`); otherwise `ran: false` with the reason. A forced mode that contradicts the evidence is reported in `warnings` |
 | `--deep-ast` | Enables deterministic AST analysis (`PAT-10`) for official patterns in `05_Patterns` and value-stream flows in `13_Flows` |
 | `--post-check` | After writing (non-dry-run), runs `vault_audit` (including `toReach100`) and takes an initial `vault_drift_detect --mode snapshot` |
 

@@ -85,6 +85,17 @@ VOCABULARIOS: Dict[str, Vocabulario] = {
         valores=("critical", "high", "medium", "low", "N/A"),
         amplia="severidad",
     ),
+    "familia_de_error": Vocabulario(
+        nombre="familia_de_error",
+        contexto="gobernanza",
+        proposito=(
+            "Familia canónica del antipatrón recurrente que delata un defecto "
+            "(skill vault-mejora-continua, tabla F1..F13). La usa "
+            "`vault_bug_save --family` para contar recurrencia: una familia "
+            "con >=2 defectos se escala a guard+test (P-11)."
+        ),
+        valores=tuple(f"F{n}" for n in range(1, 14)),
+    ),
     "cia_integrity": Vocabulario(
         nombre="cia_integrity",
         contexto="gobernanza",

@@ -40,7 +40,6 @@ from vault_io import (
     indice_compartido,
     file_lock,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
     safe_wikilink,
@@ -92,6 +91,7 @@ from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio  # noqa: E402
 
 
 def _raiz() -> Path:
@@ -351,7 +351,7 @@ def vault_pattern_save(
 
     pattern_path.parent.mkdir(parents=True, exist_ok=True)
 
-    atomic_write_text(pattern_path, final_content)
+    escribir_nota_de_dominio(pattern_path, final_content)
 
     # Aqui el upsert es leer-modificar-escribir sobre un indice compartido: sin
     # tramo exclusivo, dos guardados concurrentes leen la misma lista, cada uno

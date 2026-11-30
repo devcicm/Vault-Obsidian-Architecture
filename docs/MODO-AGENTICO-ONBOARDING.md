@@ -85,6 +85,35 @@ que sí se revisó.
 | 6 | Escribir a mano lo que se declaró omitido | `vault_write` y las `*_save` | todo: esta fase es la que no se automatiza |
 | 7 | Índices, grafo y vocabulario | `vault_reindex`, `vault_graph`, `vault_tags` | el vocabulario propio del dominio |
 
+### Greenfield y Brownfield: qué decide el modo y qué devuelve
+
+`auto` resuelve **greenfield** cuando no hay módulos mapeados, hay como mucho
+2 commits y el vault no tiene overview previo del proyecto; cualquier otra cosa
+es **brownfield**. La respuesta lo deja dicho en `mode_resolution`
+(`resolved`, `suggested_by_evidence`, `reason`, `evidence`), y un `--mode`
+forzado que contradice esa evidencia sale en `warnings` con
+`contradicts_evidence: true`: forzar greenfield sobre un repo con historia
+deja sin documentar justo lo que ya existe.
+
+Cada modo trae su guía ordenada por capas, y la otra lista sale vacía:
+
+- `greenfield_checklist` — gobierno, requisitos, decisiones e infraestructura,
+  calidad: lo que hay que **decidir**, porque el código aún no lo dice.
+- `brownfield_checklist` — verificar lo que el onboard afirmó (`degraded[]`,
+  `skipped_no_evidence[]`), lógica de negocio con `--deep-ast`, ADR
+  retroactivos desde las fases de la historia, sanación si el vault ya tenía
+  notas del proyecto, y línea base de deriva. Cada paso depende de lo que la
+  corrida hizo: no recomienda `--deep-ast` ni `--post-check` si ya se usaron.
+
+Cuando el modo resuelve **brownfield** y el vault ya tenía overview del
+proyecto, el onboard mide el plan de sanación (`plan_de_sanacion`, read-only)
+sobre el vault que deja y lo integra en `sanacion_plan`: `phases_apply`,
+`phases_unknown`, `next` y las fases que aplican o no se pudieron medir, con su
+tool. La capa 3 de `brownfield_checklist` cita esas fases en vez de solo
+recomendar `vault_sanacion`. En cualquier otro caso `sanacion_plan` sale con
+`ran: false` y el motivo (el plan corre audit y normas, no es gratis), y si la
+medida falla el error va a `degraded[]`: un plan sin medir no es un vault limpio.
+
 La fase 3 va **antes** que la 4 a propósito. Si el proyecto ya tenía documentación
 suelta y se corre el onboard primero, el onboard vuelve a escribir desde el código
 lo que ya estaba escrito a mano — y lo escribe peor, porque lo deduce en vez de

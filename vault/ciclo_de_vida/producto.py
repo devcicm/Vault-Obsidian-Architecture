@@ -217,10 +217,13 @@ def diagnosticar_runtime(target: str | Path) -> dict[str, Any]:
                 "expected_version": seed.standard_version}
     try:
         version_data = json.loads(version_path.read_text(encoding="utf-8"))
-        version = version_data["applied_version"]
+        # Sello legacy (<= v27) usa `version`; mismo criterio que
+        # vault_standard_upgrade._read_version_file. Antes el KeyError
+        # salía como mensaje "'applied_version'" (2026-11-29).
+        version = version_data.get("applied_version") or version_data.get("version")
         if not isinstance(version, str):
             raise ValueError("applied_version inválida")
-    except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except (OSError, json.JSONDecodeError, KeyError, ValueError, AttributeError) as exc:
         return {"ok": False, "state": "STANDARD_VERSION_INVALID", "runtime": str(root), "detail": str(exc),
                 "expected_version": seed.standard_version}
     missing = [section for section in seed.sections if not (root / section).is_dir()]

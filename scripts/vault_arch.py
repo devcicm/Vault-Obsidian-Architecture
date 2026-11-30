@@ -320,6 +320,10 @@ CONTEXTS: dict[str, dict] = {
             # search row, domain indexes, graph and section indexes through
             # the owner of moving instead of leaving them stale.
             "reubicar_indices": "vault_move:reubicar_indices",
+            # G-09 / SP-03 (2026-11-29): las operaciones en lote de índices y
+            # de ciclo de vida toman la línea base de `vault_delta` antes de
+            # escribir, por este puerto y no por el detector entero.
+            "instantanea_sp03": "vault_delta:instantanea_previa",
         },
         "prohibe": [],
         "modulos": [
@@ -2061,6 +2065,11 @@ _cruce("durabilidad", "autoria", "permanente", "durabilidad",
        "`reubicar_indices`, en vez de una segunda copia de esa lógica (AP-57). "
        "Grafo y autoría ya se cruzan así en las dos direcciones.",
        revisado="2026-11-17")
+_cruce("indices", "autoria", "permanente", "indices",
+       "SP-03: `vault_tags --rename` reescribe muchas notas de una tanda y toma "
+       "antes la línea base de `vault_delta` por el puerto `instantanea_sp03`. "
+       "Sin ella no hay contra qué medir lo que cambió la tanda (G-09).",
+       revisado="2026-11-29")
 _cruce("consulta", "autoria", "permanente", "consulta",
        "El paquete de contexto busca notas: la búsqueda tiene dueño en Autoría.")
 _cruce("consulta", "grafo", "permanente", "consulta",

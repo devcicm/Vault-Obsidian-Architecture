@@ -21,6 +21,12 @@ from pathlib import Path
 import pytest
 
 from apoyo import correr_tool, git_en  # noqa: E402
+from vault.kernel.estado_del_vault import negaciones_de_git
+
+#: Lo que no es nota y viaja igual: la memoria de gobierno que declara
+#: `vault/kernel/estado_del_vault.py` (G-07, 2026-11-29). Antes eran solo
+#: los dos change-logs, escritos a mano aquí.
+_MEMORIA_QUE_VIAJA = frozenset(linea[1:] for linea in negaciones_de_git())
 
 CUERPO = (
     "# Nota de la operacion\n\n"
@@ -85,9 +91,11 @@ def test_el_repo_del_vault_solo_versiona_notas(vault_con_repo):
     Un vault es memoria documental: su repo versiona notas. El estado del
     sistema (`graph.json`, `hash-index.json`, `tool-spec.json`, trazas,
     contadores) se regenera y no es memoria; los `.gitkeep` son andamiaje.
-    La única excepción es `00_System/.change-log.json`: F8 (no-repudio) lo
-    exige por nota y `vault_impact` lo lee como dato — con la política de
-    `solo .md` se perdería del repo y no hay de dónde regenerarla.
+    La excepción es la memoria que no sale de ninguna nota: el change-log
+    (F8, no-repudio) y, desde G-07 (2026-11-29), la memoria de gobierno que
+    `estado_del_vault` declara —banderas, políticas, registros, el ledger de
+    cuarentena y el de etiquetas—. Con `solo .md` se perdían del clon y no
+    hay de dónde regenerarlas.
     """
     cuerpo = vault_con_repo / "cuerpo.md"
     cuerpo.write_text(CUERPO, encoding="utf-8")
@@ -100,7 +108,7 @@ def test_el_repo_del_vault_solo_versiona_notas(vault_con_repo):
                    if l.strip()]
     intrusos = [f for f in versionados
                 if not f.endswith(".md") and f != ".gitignore"
-                and f not in ("00_System/.change-log.json", "00_System/.change-log.jsonl")]
+                and f not in _MEMORIA_QUE_VIAJA]
     assert not intrusos, f"el repo versiona algo que no es una nota: {intrusos}"
     assert any(f.endswith("nota-versionada.md") for f in versionados), versionados
     assert "00_System/.change-log.jsonl" in versionados, (
@@ -331,7 +339,7 @@ def test_reparar_indice_saca_lo_ignorado_del_index_y_nada_del_disco(vault_con_re
     # `test_el_repo_del_vault_solo_versiona_notas`.
     intrusos = [f for f in despues
                 if not f.endswith(".md") and f != ".gitignore"
-                and f not in ("00_System/.change-log.json", "00_System/.change-log.jsonl")]
+                and f not in _MEMORIA_QUE_VIAJA]
     assert not intrusos, despues
     assert "00_System/.change-log.jsonl" in despues, (
         "la reparación sacó del índice la bitácora, que la política versiona")

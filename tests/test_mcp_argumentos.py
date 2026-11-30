@@ -229,11 +229,12 @@ def test_un_enum_de_enteros_acepta_el_entero(sesion):
 
 
 def test_un_condicional_en_codigo_se_rechaza_sin_ejecutar(sesion):
-    """`vault_write {folder}` llegaba al hijo; `title + content` o `scan-path`
-    son obligatorios aunque argparse no lo sepa."""
+    """`vault_write {folder}` llegaba al hijo; `title` o `scan-path` son
+    obligatorios aunque argparse no lo sepa. `content` ya no: sin él se
+    actualiza solo el frontmatter de una nota existente (E-17)."""
     env = _envelope(sesion.llamar("vault_write", {"folder": "07_Knowledge"}))
     assert env["error_code"] == "INVALID_ARGS", env
-    assert "title + content | scan-path" in env["message"], env
+    assert "uno de title | scan-path" in env["message"], env
 
 
 def test_un_grupo_excluyente_obligatorio_se_rechaza_sin_ejecutar(sesion):

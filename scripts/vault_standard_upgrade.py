@@ -568,7 +568,15 @@ def _read_version_file() -> Dict[str, Any]:
             "migrations_applied": [],
         }
     try:
-        return json.loads(_version_file().read_text(encoding="utf-8-sig"))
+        datos = json.loads(_version_file().read_text(encoding="utf-8-sig"))
+        # Sello legacy (<= v27): `{"version": "v27", ...}` sin `applied_version`.
+        # Sin esta lectura el vault se tomaba por v20 y --check proponía
+        # re-migrar v21..v27 ya aplicadas (medido 2026-11-29 en una copia
+        # real). Mismo criterio que vault_manifest y vault_home.
+        if (isinstance(datos, dict) and not datos.get("applied_version")
+                and isinstance(datos.get("version"), str)):
+            datos["applied_version"] = datos["version"]
+        return datos
     except (json.JSONDecodeError, IOError):
         return {
             "applied_version": None,
@@ -1131,6 +1139,11 @@ def vault_standard_upgrade(
     all_folders_created = []
     all_fixes_applied = []
     all_fixes_failed = []
+    # SP-03: una migración del estándar es la operación masiva por excelencia.
+    instantanea = None
+    if not dry_run:
+        from vault_delta import instantanea_previa
+        instantanea = instantanea_previa("vault_standard_upgrade")
 
     for version in pending:
         migration_result = _apply_migration(
@@ -1182,6 +1195,7 @@ def vault_standard_upgrade(
             "fixes_applied": all_fixes_applied,
             "fixes_failed": all_fixes_failed,
             "version_file": str(_version_file().relative_to(_raiz())).replace("\\", "/"),
+            "sp03_snapshot": instantanea,
         }
 
     state["applied_version"] = to_version
@@ -1202,6 +1216,7 @@ def vault_standard_upgrade(
         "fixes_applied": all_fixes_applied,
         "fixes_failed": all_fixes_failed,
         "version_file": str(_version_file().relative_to(_raiz())).replace("\\", "/"),
+        "sp03_snapshot": instantanea,
     }
     if validate:
         result["compliance"] = _run_compliance_check(to_version)

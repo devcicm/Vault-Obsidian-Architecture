@@ -1405,6 +1405,11 @@ _MARCADORES_DE_CONVENCION: List[Tuple[str, str]] = [
     ("stub", ""),
     ("null", ""),  # Null Object (GoF): NullFooService vs FooService
     ("noop", ""),
+    # El diagrama de entidades de un proyecto, que `vault_relation_add` titula
+    # `<proyecto> ERD`: es otro artefacto del mismo proyecto, no su copia. En la
+    # copia de SMART POS CR (2026-11-30) daba el único par AP-17 que quedaba
+    # (`smart-pos-cr erd` frente a `smart-pos-cr`, similitud 0.857).
+    ("", "erd"),
 ]
 #: Lo que NO entra en la lista importa tanto como lo que entra. `Async`,
 #: `Secure`, `Cached` y compañía describen una VARIANTE, no un rol dentro del
@@ -1430,6 +1435,19 @@ def _separar_sufijo_seccion(titulo: str) -> Optional[Tuple[str, str]]:
     return prefijo.rstrip(" \t"), cola
 
 
+def _separar_sufijo_ubicacion(titulo: str) -> Optional[Tuple[str, str]]:
+    """Extrae `(prefijo, ruta:línea)` si el título termina en ` - <ruta>:<línea>`.
+
+    Es el título de un hallazgo de `vault_security_scan`: una nota por
+    ubicación. Sin regex, para que un título largo no cueste más que leerlo.
+    """
+    prefijo, sep, cola = titulo.strip().lower().rpartition(" - ")
+    ruta, dos_puntos, linea = cola.rpartition(":")
+    if not (sep and prefijo and dos_puntos and ruta and linea.isdigit()) or any(c.isspace() for c in ruta):
+        return None
+    return prefijo.strip(), cola
+
+
 def _distintos_por_convencion(titulo_a: str, titulo_b: str) -> Optional[str]:
     """¿Los dos títulos son artefactos distintos por convención de nombres?
 
@@ -1453,6 +1471,14 @@ def _distintos_por_convencion(titulo_a: str, titulo_b: str) -> Optional[str]:
     pb = _separar_sufijo_seccion(titulo_b)
     if pa and pb and pa[0] == pb[0] and pa[1] != pb[1]:
         return f"seccion:{pa[1]}/{pb[1]}"
+
+    # Hallazgos de la misma regla en ubicaciones distintas (2026-11-30): en la
+    # copia de SMART POS CR, 35 notas A003 daban 390 pares AP-17 que no eran
+    # copias entre sí, sino un hallazgo por línea de código.
+    ua = _separar_sufijo_ubicacion(titulo_a)
+    ub = _separar_sufijo_ubicacion(titulo_b)
+    if ua and ub and ua[0] == ub[0] and ua[1] != ub[1]:
+        return f"ubicacion:{ua[1]}/{ub[1]}"
 
     a = re.sub(r"[^a-z0-9]", "", titulo_a.lower())
     b = re.sub(r"[^a-z0-9]", "", titulo_b.lower())
@@ -1506,12 +1532,14 @@ def _identidad_declarada(n: Path, fm: Dict[str, Any]) -> Tuple[Set[str], frozens
     """Los nombres a los que responde la nota y el código que declara documentar.
 
     Los nombres son los de Obsidian (AP-44): el nombre de fichero y `aliases:`,
-    nunca `title:`. `files:` se compara como conjunto, sin `./` ni mayúsculas.
+    nunca `title:`. `files:` se compara como conjunto, sin `./` ni mayúsculas;
+    `source_file:` (el que escribe `vault_onboard` en sus notas de módulo)
+    cuenta como uno más.
     """
     nombres = {n.stem.lower()} | {a.lower() for a in _lista_de_texto(fm.get("aliases"))}
     ficheros = frozenset(
         re.sub(r"^\./", "", f.replace("\\", "/")).lower()
-        for f in _lista_de_texto(fm.get("files"))
+        for f in _lista_de_texto(fm.get("files")) + _lista_de_texto(fm.get("source_file"))
     )
     return nombres, ficheros
 
@@ -1628,7 +1656,13 @@ def _detect_canonical_shadow(
             ratio = SequenceMatcher(None, title_a, title_b).ratio()
 
             motivo = None
-            if ratio >= 0.85 and not _distintos_por_convencion(title_a, title_b):
+            # Dos notas que declaran documentar código distinto no compiten por
+            # el título: `user -- module` y `users -- module` del onboarding de
+            # SMART POS CR (2026-11-29) son dos ficheros, no una sombra.
+            fa, fb = identidad[rel_a][1], identidad[rel_b][1]
+            codigo_distinto = bool(fa and fb and fa != fb)
+            if (ratio >= 0.85 and not codigo_distinto
+                    and not _distintos_por_convencion(title_a, title_b)):
                 motivo = "titulo"
             else:
                 motivo = _sombra_por_identidad(identidad[rel_a], identidad[rel_b])
@@ -1982,6 +2016,56 @@ def _detect_cross_folder_duplicates(notes: List[Path]) -> List[Dict[str, Any]]:
     return duplicates
 
 
+def _detect_content_copies(notes: List[Path]) -> List[Dict[str, Any]]:
+    """AP-18 por cuerpo: la misma nota con metadatos distintos (2026-11-29).
+
+    `_detect_cross_folder_duplicates` compara el fichero entero, así que un
+    `bug_id` o un `updatedAt` distinto en el frontmatter bastaba para que dos
+    copias pasaran por notas distintas; y solo miraba entre carpetas de primer
+    nivel distintas. La copia de G-01 en `18_Bugs/open/` frente a la de
+    `fixed/` no la vio nadie. Aquí manda el cuerpo (`vault.kernel.huella`):
+    sin frontmatter ni instantes, UUID o correlativos, igual o casi igual
+    palabra a palabra, en cualquier carpeta.
+
+    Se informa y no pesa, como AP-02 y AP-17 por identidad: un peso no se fija
+    sin medirlo en vaults de consumidores. Quedan fuera la cuarentena (una
+    copia en la papelera es lo esperado), los andamios de `vault_init`, los
+    esbozos (`status: stub`) y los pares en que una nota ya declara
+    `superseded_by:` a la otra.
+
+    Los esbozos salieron al onboardear una copia de SMART POS CR (2026-11-29):
+    306 «casi copias» entre los stubs de módulo y de concepto de
+    `vault_onboard`, que comparten plantilla y solo cambian nombre, ruta y
+    líneas. Un esbozo aún no tiene contenido propio que copiar.
+    """
+    from vault.kernel.huella import pares_de_copias
+
+    textos: Dict[str, str] = {}
+    sustituciones: Dict[str, Dict[str, Any]] = {}
+    for n in notes:
+        rel = str(n.relative_to(_raiz())).replace("\\", "/")
+        if rel.startswith("20_Quarantine/") or rel.startswith("04_Sessions/"):
+            continue
+        texto = _leer_nota(n, errors="replace")
+        if texto is None or es_andamio(texto):
+            continue
+        fm = read_frontmatter(n)
+        if str(fm.get("status", "")).strip().lower() == "stub":
+            continue
+        textos[rel] = texto
+        sustituciones[rel] = fm
+    if len(textos) < 2:
+        return []
+    relativas, alias_por_ruta = inventario_de_nombres(_raiz(), is_snapshot_path)
+    indice = indice_de_nombres(relativas, alias_por_ruta)
+    destino_de = {rel: _sustituida_por(rel, fm, indice) for rel, fm in sustituciones.items()}
+    return [
+        par for par in pares_de_copias(textos)
+        if destino_de.get(par["noteA"]) != par["noteB"]
+        and destino_de.get(par["noteB"]) != par["noteA"]
+    ]
+
+
 #: Secciones que solo existen cuando ocurre algo. Estar vacías es su estado
 #: correcto mientras no haya pasado nada — no es cobertura pendiente.
 _SECCIONES_POR_EVENTO = frozenset({"18_Bugs", "19_Audits", "20_Quarantine", "21_QA"})
@@ -2130,6 +2214,9 @@ def _detect_graph_knowledge_antipatterns() -> Dict[str, Any]:
         "ap31_penalty": 0,
         "ap34_orphan_relations": [],
         "ap35_silo_flags": {},
+        # G-09a: predicados de `graph-enriched.json["unknownPredicates"]`.
+        "ap32_unknown_predicates": [],
+        "ap33_synonym_predicates": [],
         # Flow QA 2026-11-17 (QA-FL-08): whether `vault_graph --typed` already
         # merged every relation source as it is now. When it did, running it
         # again cannot add a typed edge; only declaring relations can.
@@ -2185,6 +2272,20 @@ def _detect_graph_knowledge_antipatterns() -> Dict[str, Any]:
                 if result["ap31_typed_ratio"] < 0.1 and (has_entity or has_code):
                     result["ap31_penalty"] = 5
 
+            for u in enriched.get("unknownPredicates") or []:
+                if not isinstance(u, dict):
+                    continue
+                fila = {"predicate": u.get("raw_predicate") or u.get("predicate"),
+                        "source": u.get("source"),
+                        "occurrences": u.get("occurrences", 1)}
+                # Con sugerencia es un sinónimo que nadie normalizó (AP-33);
+                # sin ella, un predicado que la ontología no conoce (AP-32).
+                if u.get("suggestion"):
+                    result["ap33_synonym_predicates"].append(
+                        {**fila, "suggestion": u.get("suggestion"), "norm_code": "AP-33"})
+                else:
+                    result["ap32_unknown_predicates"].append({**fila, "norm_code": "AP-32"})
+
             diagnostics = enriched.get("diagnostics", {})
             entity_diag = diagnostics.get("entity_relations", {})
             code_diag = diagnostics.get("code_relations", {})
@@ -2210,6 +2311,29 @@ def _detect_graph_knowledge_antipatterns() -> Dict[str, Any]:
         pass
 
     return result
+
+
+def _detect_poison(notas: List[Path]) -> List[Dict[str, Any]]:
+    """G-05: notas del vault con hallazgos anti-poison critical/high en reposo.
+
+    Solo ruta, cuántos y qué códigos: el texto envenenado no se repite en el
+    envelope, que un agente leerá.
+    """
+    from vault.kernel.safety import scan_poison
+    hallazgos: List[Dict[str, Any]] = []
+    for p in notas:
+        texto = _leer_nota(p)
+        if texto is None:
+            continue
+        graves = [f for f in scan_poison(texto)
+                  if f.severity in ("critical", "high")]
+        if graves:
+            hallazgos.append({
+                "path": str(p.relative_to(_raiz())).replace("\\", "/"),
+                "count": len(graves),
+                "codes": sorted({f.code for f in graves}),
+            })
+    return hallazgos
 
 
 def _frontmatter_de(bloque: str) -> Dict[str, Any]:
@@ -2966,6 +3090,18 @@ _GUIA_PENALIZACION: Dict[str, Dict[str, str]] = {
         "reason": "Grafo enriquecido ausente o desactualizado respecto a indices de relaciones (AP-35)",
         "remediation": "Ejecutar `vault_graph --typed` para integrar relaciones semanticas y cerrar silos.",
     },
+    "ap32": {
+        "reason": "Relaciones tipadas con predicados fuera de la ontologia (AP-32)",
+        "remediation": "Corregir el predicado en la relacion o declararlo en la ontologia; ver `issues.graphKnowledge.ap32_unknownPredicates`.",
+    },
+    "ap33": {
+        "reason": "Predicados sinonimos sin normalizar al canonico (AP-33)",
+        "remediation": "Reescribir la relacion con el predicado sugerido en `issues.graphKnowledge.ap33_synonymPredicates` y ejecutar `vault_graph --typed`.",
+    },
+    "poison": {
+        "reason": "Notas con contenido envenenado (prompt injection, invisibles o control) en reposo",
+        "remediation": "Revisar cada nota de `issues.poison` con `vault_read` y aislarla con `vault_quarantine` si no es evidencia legitima.",
+    },
 }
 
 
@@ -3271,6 +3407,8 @@ def vault_audit(
 
     cross_folder_dupes = _detect_cross_folder_duplicates(notas_del_vault)
 
+    content_copies = _detect_content_copies(notas_del_vault)
+
     same_folder_versions = _detect_same_folder_versions(notas_del_vault)
 
     malformed_wikilinks = _detect_malformed_wikilinks(notas_del_vault)
@@ -3280,6 +3418,7 @@ def vault_audit(
     stubs_sin_plazo = _detect_stubs_sin_plazo(all_notes)
 
     mermaid_errors = _detect_mermaid_errors()
+    poison = _detect_poison(notas_del_vault)
 
     meta_issues = _detect_missing_metadata(notas_del_vault)
     missing_tags = meta_issues["missing_tags"]
@@ -3305,6 +3444,8 @@ def vault_audit(
     ap31_penalty = graph_knowledge["ap31_penalty"]
     ap34_orphan_relations = graph_knowledge["ap34_orphan_relations"]
     ap35_silo_flags = graph_knowledge["ap35_silo_flags"]
+    ap32_unknown = graph_knowledge["ap32_unknown_predicates"]
+    ap33_synonyms = graph_knowledge["ap33_synonym_predicates"]
     ap31_typed_pass_current = graph_knowledge["ap31_typed_pass_current"]
 
     # AP-22 (wikilink vacío) penaliza menos que AP-24 (brackets rotos): el
@@ -3330,6 +3471,7 @@ def vault_audit(
         "empty_indexes": len(empty_indexes),
         "stubs_sin_plazo": len(stubs_sin_plazo),
         "mermaid_errors": len(mermaid_errors),
+        "poison": len(poison),
         "missing_agent": len(missing_agent),
         "missing_tags": len(missing_tags),
         "missing_type": len(missing_type),
@@ -3345,6 +3487,8 @@ def vault_audit(
         "ap31": ap31_penalty,
         "ap34": ap34_count,
         "ap35": 1 if ap35_silo_flags.get("graph_enriched_stale", False) else 0,
+        "ap32": len(ap32_unknown),
+        "ap33": len(ap33_synonyms),
     })
 
     score = salud["healthScore"]
@@ -3411,6 +3555,15 @@ def vault_audit(
     if mermaid_errors:
         summary_parts.append(f"{len(mermaid_errors)} errores Mermaid AP-25")
 
+    if poison:
+        summary_parts.append(f"{len(poison)} notas con contenido envenenado")
+
+    if ap32_unknown:
+        summary_parts.append(f"{len(ap32_unknown)} predicados fuera de la ontologia AP-32")
+
+    if ap33_synonyms:
+        summary_parts.append(f"{len(ap33_synonyms)} predicados sin normalizar AP-33")
+
     if missing_tags:
         summary_parts.append(f"{len(missing_tags)} sin tags AP-26")
 
@@ -3470,6 +3623,7 @@ def vault_audit(
                 "ap24": [m.get("path", "") for m in malformed_wikilinks if m.get("norm_code") == "AP-24"],
                 "empty_indexes": [e.get("folder", "") for e in empty_indexes if e.get("folder")],
                 "mermaid_errors": [m.get("path", "") for m in mermaid_errors if m.get("path")],
+                "poison": [m.get("path", "") for m in poison if m.get("path")],
                 "missing_agent": [m.get("path", "") for m in missing_agent if m.get("path")],
                 "missing_tags": [m.get("path", "") for m in missing_tags if m.get("path")],
                 "missing_type": [m.get("path", "") for m in missing_type if m.get("path")],
@@ -3484,6 +3638,8 @@ def vault_audit(
                 "ap31": [f"typedRatio={ap31_typed_ratio:.2f}"],
                 "ap34": [f"{r.get('source', 'graph')} ({r.get('count', 0)})" for r in ap34_orphan_relations],
                 "ap35": ["99_Index/graph-enriched.json"],
+                "ap32": [str(u.get("predicate")) for u in ap32_unknown],
+                "ap33": [f"{u.get('predicate')} -> {u.get('suggestion')}" for u in ap33_synonyms],
             },
         ),
         # El núcleo del vault por fan-in de enlaces (deuda #11). Informativo:
@@ -3546,6 +3702,10 @@ def vault_audit(
             "crossFolderDuplicates": [
                 {"norm_code": "AP-18", **e} for e in cross_folder_dupes
             ],
+            # AP-18 por cuerpo (metadatos distintos) se informa y no pesa.
+            "contentCopies": [
+                {"norm_code": "AP-18", **e} for e in content_copies
+            ],
             # AP-02 se informa y no pesa: sin penalización en
             # vault_audit_catalog.PENALIZACIONES hasta medirla en más vaults
             # que los trece consumidores, donde dio cero tras excluir sesiones.
@@ -3562,6 +3722,7 @@ def vault_audit(
         "carpetasFueraDeSeccion": carpetas_fuera,
             "stubsSinPlazo": stubs_sin_plazo,
             "mermaidErrors": mermaid_errors,
+            "poison": poison,
             "missingTags": missing_tags,
             "missingAgent": missing_agent,
             "missingType": missing_type,
@@ -3576,6 +3737,8 @@ def vault_audit(
                 "ap31_typedRatio": ap31_typed_ratio,
                 "ap34_orphanTypedRelations": ap34_orphan_relations,
                 "ap35_siloFlags": ap35_silo_flags,
+                "ap32_unknownPredicates": ap32_unknown,
+                "ap33_synonymPredicates": ap33_synonyms,
             },
         },
         "norm_refs": {

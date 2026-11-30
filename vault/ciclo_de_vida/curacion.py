@@ -18,10 +18,14 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from vault_io import assert_within_vault, atomic_write_text, tomar_lock
 
-from ..kernel.banderas import actualizar_estado_bandera, listar_banderas
+from ..kernel.banderas import FICHERO_FLAGS, actualizar_estado_bandera, listar_banderas
+from ..kernel.ciclo_ejecucion import SagaPreSha
 from ..kernel.contenido import CARPETA_FUENTES
 from ..kernel.frontmatter_escritura import Frontmatter
-from ..kernel.frontmatter_parsing import parse_frontmatter_with_body, separar_frontmatter
+from ..kernel.frontmatter_parsing import (
+    parse_frontmatter_with_body,
+    separar_frontmatter,
+)
 from ..kernel.safety import scan_poison
 from ..runtime import bitacora_de_cambios
 
@@ -176,35 +180,78 @@ def _estampar_traza_curacion(
         return True
 
 
-def aplicar_curacion(
+def _restaurar_bytes(ruta: Path, datos: bytes) -> None:
+    """Devuelve `ruta` a `datos` exactos, sin dejar una escritura a medias."""
+    tmp = ruta.with_name(f".{ruta.name}.curacion.tmp")
+    tmp.write_bytes(datos)
+    tmp.replace(ruta)
+
+
+def _compensar_lote(
     raiz: Path,
-    flag_ids: Optional[Sequence[str]] = None,
-    agent: str = "curator",
+    saga: Optional[SagaPreSha],
+    previos: Dict[str, bytes],
+    cola_previa: Optional[bytes],
 ) -> Dict[str, Any]:
-    """Aplica en lote banderas aprobadas por el puerto `BitacoraCambios` (SP-05)."""
-    res_flags = listar_banderas(raiz)
-    if not res_flags.get("ok"):
-        return res_flags
+    """Deshace un lote cortado a mitad: notas tocadas y cola de banderas (AP-83).
 
-    bitacora = bitacora_de_cambios()
-    if bitacora is None:
-        return {
-            "ok": False,
-            "error_code": "PRODUCTORES_NO_DISPONIBLES",
-            "message": "SP-05: nadie atiende el puerto `bitacora_cambios`; no se aplicó curación.",
-        }
+    Con git, `SagaPreSha` restaura todo lo que el lote cambio frente al `HEAD`
+    previo (notas y los indices que `vault_append` arrastra) y aparta a
+    `.history/saga-rolled-back/` lo que el lote creo, sin pisar cambios que el
+    usuario ya tenia sin commit. Sin git, se restauran los bytes de cada nota
+    tal como estaban antes de su primer anexo. La cola `.flags.jsonl` se
+    restaura siempre aparte: suele no estar versionada, y una bandera marcada
+    `applied` sobre una nota restaurada mentiria.
+    """
+    con_git = saga is not None and bool(saga.pre_sha)
+    informe: Dict[str, Any] = {"mechanism": "saga_pre_sha" if con_git else "snapshots_en_memoria"}
+    errores: List[str] = []
+    if con_git:
+        informe["saga"] = saga.compensate()
+        ok = bool(informe["saga"].get("ok"))
+    else:
+        restauradas: List[str] = []
+        for rel, datos in previos.items():
+            try:
+                _restaurar_bytes(raiz / rel, datos)
+                restauradas.append(rel)
+            except OSError as exc:
+                errores.append(f"{rel}: {exc}")
+        informe["restored"] = restauradas
+        ok = not errores
+    ruta_cola = raiz / "00_System" / FICHERO_FLAGS
+    try:
+        if cola_previa is None:
+            if ruta_cola.is_file():
+                ruta_cola.unlink()
+        else:
+            _restaurar_bytes(ruta_cola, cola_previa)
+        informe["flags_queue_restored"] = True
+    except OSError as exc:
+        informe["flags_queue_restored"] = False
+        errores.append(f"{FICHERO_FLAGS}: {exc}")
+        ok = False
+    informe["errors"] = errores
+    informe["ok"] = ok
+    return informe
 
-    filtro_ids = {str(x).strip().upper() for x in (flag_ids or []) if str(x).strip()}
-    candidatas = [
-        f for f in res_flags["flags"]
-        if f.get("status") in ("open", "triaged")
-        and (not filtro_ids or f["flag_id"] in filtro_ids)
-    ]
 
-    aplicadas: List[Dict[str, Any]] = []
-    omitidas: List[Dict[str, Any]] = []
-    por_nota_trazas: Dict[str, Dict[str, List[str]]] = {}
+def _curar_candidatas(
+    raiz: Path,
+    candidatas: List[Dict[str, Any]],
+    bitacora: Any,
+    agent: str,
+    aplicadas: List[Dict[str, Any]],
+    omitidas: List[Dict[str, Any]],
+    degradado: List[Dict[str, Any]],
+    por_nota_trazas: Dict[str, Dict[str, List[str]]],
+    previos: Dict[str, bytes],
+) -> None:
+    """Aplica cada bandera candidata y acumula en las listas que recibe.
 
+    `previos` guarda los bytes de cada nota antes de su primer anexo, para
+    deshacer una bandera suelta o, sin git, el lote entero.
+    """
     for flag in candidatas:
         fid = flag["flag_id"]
         target = str(flag.get("target_note") or "").strip()
@@ -239,6 +286,8 @@ def aplicar_curacion(
             + (f" _(observado: {flag['observed']})_" if flag.get("observed") else "")
             + (f" · traza: `{flag['trace_ref']}`" if flag.get("trace_ref") else "")
         )
+        previo = full_target.read_bytes()
+        previos.setdefault(target, previo)
         res_app = bitacora.anexar(
             target, bloque, "## Actualizaciones curadas (SP-05)", True,
         )
@@ -250,12 +299,7 @@ def aplicar_curacion(
             })
             continue
 
-        traza_nota = por_nota_trazas.setdefault(target, {"flags": [], "traces": []})
-        traza_nota["flags"].append(fid)
-        if flag.get("trace_ref"):
-            traza_nota["traces"].append(str(flag["trace_ref"]))
-
-        actualizar_estado_bandera(
+        res_estado = actualizar_estado_bandera(
             raiz,
             fid,
             "applied",
@@ -263,12 +307,122 @@ def aplicar_curacion(
             applied_path=target,
             agent=agent,
         )
+        if not res_estado.get("ok"):
+            # La nota ya llevaba el bloque y la bandera seguia abierta: el
+            # siguiente --curate-apply la habria anexado otra vez. Se deshace el
+            # anexo de ESTA bandera y se informa (AP-51).
+            _restaurar_bytes(full_target, previo)
+            motivo = f"{res_estado.get('error_code')}: {res_estado.get('message')}"
+            omitidas.append({"flag_id": fid, "target_note": target,
+                             "reason": f"estado no transicionado ({motivo}); anexo deshecho"})
+            degradado.append({"step": "flag_status", "flag_id": fid,
+                              "error_code": res_estado.get("error_code"),
+                              "message": res_estado.get("message"),
+                              "note_restored": target,
+                              "hint": "el indice de busqueda puede ver aun el anexo: vault_reindex"})
+            continue
+
+        traza_nota = por_nota_trazas.setdefault(target, {"flags": [], "traces": []})
+        traza_nota["flags"].append(fid)
+        if flag.get("trace_ref"):
+            traza_nota["traces"].append(str(flag["trace_ref"]))
         aplicadas.append({
             "flag_id": fid,
             "target_note": target,
             "kind": flag["kind"],
             "trace_ref": flag.get("trace_ref", ""),
         })
+
+
+def aplicar_curacion(
+    raiz: Path,
+    flag_ids: Optional[Sequence[str]] = None,
+    agent: str = "curator",
+) -> Dict[str, Any]:
+    """Aplica en lote banderas aprobadas por el puerto `BitacoraCambios` (SP-05)."""
+    res_flags = listar_banderas(raiz)
+    if not res_flags.get("ok"):
+        return res_flags
+
+    bitacora = bitacora_de_cambios()
+    if bitacora is None:
+        return {
+            "ok": False,
+            "error_code": "PRODUCTORES_NO_DISPONIBLES",
+            "message": "SP-05: nadie atiende el puerto `bitacora_cambios`; no se aplicó curación.",
+        }
+
+    filtro_ids = {str(x).strip().upper() for x in (flag_ids or []) if str(x).strip()}
+    candidatas = [
+        f for f in res_flags["flags"]
+        if f.get("status") in ("open", "triaged")
+        and (not filtro_ids or f["flag_id"] in filtro_ids)
+    ]
+
+    aplicadas: List[Dict[str, Any]] = []
+    omitidas: List[Dict[str, Any]] = []
+    degradado: List[Dict[str, Any]] = []
+    por_nota_trazas: Dict[str, Dict[str, List[str]]] = {}
+
+    # AP-83 (P1): el lote es multi-nota; si se corta a mitad, se compensa entero.
+    # La Saga solo se arma si hay algo que aplicar: su `begin` recorre el vault.
+    saga: Optional[SagaPreSha] = None
+    previos: Dict[str, bytes] = {}
+    ruta_cola = raiz / "00_System" / FICHERO_FLAGS
+    cola_previa = ruta_cola.read_bytes() if ruta_cola.is_file() else None
+    if candidatas:
+        saga = SagaPreSha(raiz, run_id=f"curation-{uuid.uuid4().hex[:8]}")
+        try:
+            if saga.begin() is None:
+                degradado.append({
+                    "step": "saga_pre_sha",
+                    "message": "el vault no tiene git (o HEAD no se pudo leer): un lote "
+                               "cortado a mitad se compensa con los bytes previos de cada nota",
+                })
+        except (OSError, TimeoutError, ValueError) as exc:
+            saga = None
+            degradado.append({"step": "saga_pre_sha", "message": f"{type(exc).__name__}: {exc}"})
+
+    try:
+        _curar_candidatas(raiz, candidatas, bitacora, agent, aplicadas, omitidas,
+                          degradado, por_nota_trazas, previos)
+    except Exception as exc:  # noqa: BLE001 - se compensa y se informa, no se traga (AP-51)
+        compensacion = _compensar_lote(raiz, saga, previos, cola_previa)
+        # Orquestacion P1: el evento de compensacion queda en el change-log. Se
+        # anota DESPUES de compensar para que la propia Saga no lo deshaga.
+        res_ev: Any = None
+        fallo_log: Optional[str] = None
+        try:
+            res_ev = bitacora.anotar(
+                "curated",
+                f"00_System/{FICHERO_FLAGS}",
+                f"SP-05 compensacion ({compensacion['mechanism']}, "
+                f"ok={compensacion['ok']}) tras corte: {type(exc).__name__}",
+                agent,
+            )
+        except Exception as exc_log:  # noqa: BLE001 - el sobre ya informa el corte
+            fallo_log = f"{type(exc_log).__name__}: {exc_log}"
+        if isinstance(res_ev, dict) and res_ev.get("ok"):
+            compensacion["change_log"] = {"id": res_ev.get("id"), "action": res_ev.get("action")}
+        else:
+            compensacion["change_log"] = None
+            compensacion["change_log_error"] = (
+                fallo_log
+                or (res_ev.get("message") if isinstance(res_ev, dict) else None)
+                or "el change-log no registro la compensacion"
+            )
+        return {
+            "ok": False,
+            "error_code": "FILE_WRITE_ERROR",
+            "message": (
+                f"SP-05: el lote de curacion se corto a mitad ({type(exc).__name__}: {exc}). "
+                + ("Se compenso: las notas y la cola de banderas vuelven a como estaban."
+                   if compensacion["ok"] else
+                   "La compensacion NO fue completa; revisa `compensation.errors` antes de reintentar.")
+            ),
+            "compensation": compensacion,
+            "applied_before_failure": [a["flag_id"] for a in aplicadas],
+        }
 
     for target, datos_traza in por_nota_trazas.items():
         _estampar_traza_curacion(
@@ -324,7 +478,14 @@ def aplicar_curacion(
             agent,
         )
         if isinstance(res_log, dict) and res_log.get("ok"):
-            change_log_entry = res_log.get("entry")
+            change_log_entry = {"id": res_log.get("id"), "action": res_log.get("action")}
+        else:
+            degradado.append({
+                "step": "change_log",
+                "error_code": res_log.get("error_code") if isinstance(res_log, dict) else None,
+                "message": (res_log.get("message") if isinstance(res_log, dict) else None)
+                or "el change-log no registro la accion `curated`",
+            })
 
     return {
         "ok": True,
@@ -336,6 +497,7 @@ def aplicar_curacion(
         "skipped": omitidas,
         "report_path": report_rel,
         "change_log": change_log_entry,
+        **({"degraded": degradado} if degradado else {}),
     }
 
 

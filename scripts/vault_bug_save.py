@@ -35,22 +35,27 @@ Usage:
 
 import argparse
 import json
+import os
 import re
 import sys
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import wrap_main, proyecto_registrado
+from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_norms_catalog import status_frontmatter_lines
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
     safe_wikilink,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio, leer_previa
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
+from vault.kernel.errores import envelope_de_fallo
+from vault.kernel.fallos import FalloDeDominio
+from vault.kernel.proyectos import leer_registro
 from vault_lib import yaml_scalar, slugify_strict, utcnow
 
 
@@ -71,6 +76,11 @@ BUG_STATES = _opciones("bug_state")
 
 SEVERITIES = _opciones("severidad")
 
+#: Familias F1..F13 de la skill vault-mejora-continua (P-11). A partir de dos
+#: defectos de la misma familia la recurrencia exige guard+test.
+FAMILIES = _opciones("familia_de_error")
+UMBRAL_DE_ESCALADO = 2
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -81,7 +91,7 @@ from vault_entorno import leer as _env
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
-from vault.kernel.proyectos import enlace_a_ficha  # noqa: E402
+from vault.kernel.proyectos import enlace_a_ficha, pertenencia_en  # noqa: E402
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 
 
@@ -133,10 +143,10 @@ def load_index() -> Dict[str, Any]:
 def vault_bug_save(
     project: str,
     title: str,
-    symptom: str,
-    phase: str = "open",
-    status: str = "open",
-    severity: str = "medium",
+    symptom: Optional[str] = None,
+    phase: Optional[str] = None,
+    status: Optional[str] = None,
+    severity: Optional[str] = None,
     repro: Optional[str] = None,
     root_cause: Optional[str] = None,
     fix: Optional[str] = None,
@@ -146,26 +156,34 @@ def vault_bug_save(
     related_code: Optional[List[str]] = None,
     tags: Optional[List[str]] = None,
     agent: Optional[str] = None,
+    reopen_reason: Optional[str] = None,
+    family: Optional[str] = None,
 ) -> Dict[str, Any]:
-    if phase not in PHASES:
+    if phase is not None and phase not in PHASES:
         return {
             "ok": False,
             "error_code": "INVALID_PHASE",
             "error": f"phase '{phase}' no válida. Usa: {PHASES}",
         }
-    if status not in BUG_STATES:
+    if status is not None and status not in BUG_STATES:
         return {
             "ok": False,
             "error_code": "INVALID_STATUS",
             "error": f"status '{status}' no válido. Usa: {BUG_STATES}",
         }
-    if severity not in SEVERITIES:
+    if severity is not None and severity not in SEVERITIES:
         return {
             "ok": False,
             "error_code": "INVALID_SEVERITY",
             "error": f"severity '{severity}' no válida. Usa: {SEVERITIES}",
         }
-    if not (symptom or "").strip():
+    if family is not None and family not in FAMILIES:
+        return {
+            "ok": False,
+            "error_code": "INVALID_VALUE",
+            "error": f"family '{family}' no válida. Usa: {FAMILIES}",
+        }
+    if symptom is not None and not symptom.strip():
         return {
             "ok": False,
             "error_code": "EMPTY_SYMPTOM",
@@ -191,23 +209,126 @@ def vault_bug_save(
             ),
         }
 
+    # AP-63 en la función, no solo en el `type=` de argparse (E-26/BUG-045):
+    # los BUG-001..037 del sandbox se guardaron importando esta función con
+    # un proyecto sin `01_Projects/<slug>/`, y nacieron fantasma. Quien llama
+    # por Python pasa por el mismo registro que la CLI y el MCP.
+    try:
+        project = leer_registro(_raiz()).resolver(project)
+    except FalloDeDominio as fallo:
+        return envelope_de_fallo("vault_bug_save", fallo)
+
     safe_project = slugify(project)
     now = utcnow()
+    motivo_nuevo = reopen_reason
     # El lock abarca desde la lectura hasta la escritura, no solo la
     # escritura: este indice es tambien el contador del correlativo, y
     # reservar el numero fuera del tramo exclusivo hace que dos guardados
     # concurrentes obtengan el mismo id y el mismo nombre de fichero.
     with indice_compartido(_index_file(), {"bugs": []}) as index:
+        # Re-guardar es revisar (ADR de campos conservados): la nota previa es
+        # la última que el índice registra con este proyecto y título, sea
+        # cual sea su fase; lo no pasado (None) conserva su valor.
+        es_del = pertenencia_en(_raiz(), project)  # AP-63: un solo criterio
+        previas = sorted((b for b in index["bugs"]
+                          if es_del(b.get("project")) and b.get("title") == title),
+                         key=lambda b: str(b.get("updatedAt") or ""))
+        entrada_previa = previas[-1] if previas else None
+        previa = (leer_previa(_raiz() / entrada_previa["relPath"])
+                  if entrada_previa and entrada_previa.get("relPath") else None)
+        estado_previo = None
+        if previa is not None:
+            estado_previo = previa.estado_de_dominio("vault_bug_save")
+            phase = phase or previa.campo("phase")
+            severity = severity or previa.campo("severity")
+            if symptom is None:
+                symptom = previa.seccion("Síntoma")
+            if repro is None:
+                repro = previa.seccion("Reproducción")
+            if root_cause is None:
+                root_cause = previa.seccion("Causa raíz")
+            if fix is None:
+                fix = previa.seccion("Corrección")
+            for clave, valor in (("causes", causes), ("caused_by", caused_by)):
+                if valor is None and isinstance(previa.fm.get(clave), list):
+                    if clave == "causes":
+                        causes = [str(v) for v in previa.fm[clave]]
+                    else:
+                        caused_by = [str(v) for v in previa.fm[clave]]
+            if verified_by is None:
+                verified_by = previa.campo("verified_by")
+            if related_code is None:
+                related_code = re.findall(r"(?m)^\| código \| `([^`]+)` \|",
+                                          previa.seccion("Trazabilidad") or "") or None
+            if reopen_reason is None:
+                reopen_reason = previa.campo("reopen_reason")
+            if family is None:
+                family = previa.campo("family")
+        elif entrada_previa is not None:
+            estado_previo = entrada_previa.get("status")
+        phase = phase if phase in PHASES else "open"
+        severity = severity if severity in SEVERITIES else "medium"
+        status = status or estado_previo or "open"
+        if symptom is None:
+            # Bug nuevo (o sin nota previa legible): el síntoma es el
+            # argumento obligatorio que la spec declara; re-guardar lo hereda.
+            return emit_error("vault_bug_save", "MISSING_REQUIRED_ARG",
+                              "symptom es obligatorio al registrar un bug nuevo: "
+                              "un bug sin síntoma observable no es reproducible")
+        if not symptom.strip():
+            return {
+                "ok": False,
+                "error_code": "EMPTY_SYMPTOM",
+                "error": (
+                    "El síntoma no puede estar vacío: un bug sin síntoma observable "
+                    "no es reproducible y no se puede cerrar"
+                ),
+            }
+        rechazo = rechazo_de_transicion("vault_bug_save", estado_previo, status,
+                                        motivo_nuevo)
+        if rechazo:
+            return {**emit_error("vault_bug_save", "illegal_status_transition",
+                                 rechazo["message"]), **rechazo["datos"]}
 
-        bug_number = len(index["bugs"]) + 1
-        bug_id = f"BUG-{bug_number:03d}"
-        note_id = str(uuid.uuid4())
+        # Identidad estable: re-guardar el mismo defecto (mismo proyecto y
+        # título, aunque cambie de fase) conserva `bug_id`, `id` y `createdAt`.
+        # Antes se calculaban como `len(index)+1` y uuid nuevos ANTES de buscar
+        # la entrada: la nota re-guardada pasaba a BUG-003 mientras el índice
+        # seguía en BUG-001, y el siguiente defecto nuevo repetía BUG-003
+        # (medido con la CLI instalada, 2026-11-29).
+        if entrada_previa is not None and entrada_previa.get("bug_id"):
+            bug_id = str(entrada_previa["bug_id"])
+            note_id = str(entrada_previa.get("docId")
+                          or (previa.campo("id") if previa is not None else None)
+                          or uuid.uuid4())
+        else:
+            numeros = [int(m.group(1)) for b in index["bugs"]
+                       if (m := re.fullmatch(r"BUG-(\d+)", str(b.get("bug_id") or "")))]
+            bug_id = f"BUG-{max(numeros, default=0) + 1:03d}"
+            note_id = str(uuid.uuid4())
+        creado = (previa.campo("createdAt") if previa is not None else None) or now
 
         note_path = _bugs_dir() / _PHASE_FOLDER[phase] / f"{safe_project}-{slugify(title)}.md"
         try:
             assert_within_vault(note_path, _raiz())
         except ValueError as exc:
             return {"ok": False, "error_code": "INVALID_PATH", "error": str(exc)}
+
+        # E-25 (F3): cambiar de fase es MOVER la nota, no copiarla. Antes la
+        # nota nueva se escribía en la carpeta de la fase destino, la previa
+        # seguía en la de origen y el índice ganaba una segunda entrada con el
+        # mismo bug_id (medido en vault-sandbox, 2026-11-29: G-01 open+fixed).
+        # Se mueve antes de componer para que conservar_nota_generada vea el
+        # texto previo y la identidad (id, createdAt) siga intacta.
+        movida_desde = None
+        if entrada_previa is not None and entrada_previa.get("relPath"):
+            ruta_previa = _raiz() / entrada_previa["relPath"]
+            if (ruta_previa != note_path and ruta_previa.exists()
+                    and not note_path.exists()):
+                assert_within_vault(ruta_previa, _raiz())
+                note_path.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(ruta_previa, note_path)
+                movida_desde = str(entrada_previa["relPath"])
 
         tags_list = list(dict.fromkeys([*(tags or []), safe_project, "bug", severity]))
 
@@ -220,6 +341,10 @@ def vault_bug_save(
         frontmatter.set("phase", phase)
         frontmatter.lineas(status_frontmatter_lines("vault_bug_save", status))
         frontmatter.set("severity", severity)
+        if family:
+            frontmatter.set("family", family)
+        if reopen_reason:
+            frontmatter.set("reopen_reason", reopen_reason, texto=True)
         # Aristas tipadas: la causalidad es un predicado, no un `related` genérico.
         # Es la diferencia entre "estas dos notas se mencionan" y "esta explica
         # aquella", y solo la segunda sirve para navegar hacia atrás desde el
@@ -230,7 +355,7 @@ def vault_bug_save(
             frontmatter.set("caused_by", caused_by)
         if verified_by:
             frontmatter.set("verified_by", verified_by)
-        frontmatter.set("createdAt", now)
+        frontmatter.set("createdAt", creado)
         frontmatter.set("updatedAt", now)
         frontmatter.set("tags", tags_list)
         # Un defecto abierto compromete la integridad de lo que documenta el vault:
@@ -286,7 +411,7 @@ def vault_bug_save(
             except OSError:
                 previo = ""
         sin_cambio = bool(previo) and contenido == previo
-        atomic_write_text(note_path, contenido)
+        escribir_nota_de_dominio(note_path, contenido)
 
         rel = str(note_path.relative_to(_raiz())).replace("\\", "/")
         # O4: identidad por ruta (proyecto+título). Antes el registro ANEXABA
@@ -296,6 +421,10 @@ def vault_bug_save(
         # cambió, la entrada tampoco se toca.
         existente = next((b for b in index["bugs"]
                           if b.get("relPath") == rel), None)
+        if existente is None and movida_desde is not None:
+            # La entrada del defecto movido se reescribe, no se duplica (E-25).
+            existente = entrada_previa
+            sin_cambio = False
         if existente is not None:
             bug_id = str(existente.get("bug_id") or bug_id)
             note_id = str(existente.get("docId") or note_id)
@@ -308,6 +437,7 @@ def vault_bug_save(
                     "phase": phase,
                     "status": status,
                     "severity": severity,
+                    **({"family": family} if family else {}),
                     "relPath": rel,
                     "updatedAt": now,
                 }
@@ -320,10 +450,13 @@ def vault_bug_save(
                 "phase": phase,
                 "status": status,
                 "severity": severity,
+                **({"family": family} if family else {}),
                 "relPath": rel,
                 "updatedAt": now,
             })
         _bugs_dir().mkdir(parents=True, exist_ok=True)
+        recurrencia = (_recurrencia(index["bugs"], family, bug_id)
+                       if family else None)
 
     return {
         "ok": True,
@@ -331,8 +464,33 @@ def vault_bug_save(
         "path": rel,
         "bug_id": bug_id,
         "phase": phase,
+        "status": status,
+        "previous_status": estado_previo,
+        **({"moved_from": movida_desde} if movida_desde else {}),
         "action": "unchanged" if existente is not None and sin_cambio else (
             "updated" if existente is not None else "created"),
+        **({"family_recurrence": recurrencia} if recurrencia else {}),
+    }
+
+
+def _recurrencia(bugs: List[Dict[str, Any]], family: str, bug_id: str) -> Dict[str, Any]:
+    """Cuántos defectos distintos del índice comparten familia (P-11).
+
+    Se cuenta por `bug_id`, no por entrada ni por ruta: re-guardar el mismo
+    defecto, o moverlo de fase (otra carpeta), no es recurrencia. El defecto
+    recién guardado cuenta aunque su entrada no se haya reescrito (guardado
+    sin cambios), porque su familia vive en la nota.
+    """
+    rutas = {b.get("bug_id") for b in bugs if b.get("family") == family}
+    rutas.add(bug_id)
+    n = len(rutas)
+    return {
+        "family": family,
+        "count": n,
+        "escalate": n >= UMBRAL_DE_ESCALADO,
+        "required_action": ("guard+test (skill vault-mejora-continua, etapa 3)"
+                            if n >= UMBRAL_DE_ESCALADO else None),
+        "bugs": sorted(r for r in rutas if r),
     }
 
 
@@ -358,10 +516,18 @@ Notas:
     )
     parser.add_argument("--project", type=proyecto_registrado("vault_bug_save"), required=True, help="Slug del proyecto")
     parser.add_argument("--title", required=True, help="Título breve del defecto")
-    parser.add_argument("--symptom", required=True, help="Qué se observa que falla")
-    parser.add_argument("--phase", default="open", choices=PHASES)
-    parser.add_argument("--status", default="open", choices=BUG_STATES)
-    parser.add_argument("--severity", default="medium", choices=SEVERITIES)
+    parser.add_argument("--symptom", default=None,
+                        help="Qué se observa que falla; obligatorio en un defecto nuevo, sin "
+                             "pasar conserva el previo")
+    parser.add_argument("--phase", default=None, choices=PHASES,
+                        help="Fase (default: la previa, o open)")
+    parser.add_argument("--status", default=None, choices=BUG_STATES,
+                        help="Estado (default: el previo, o open). La transición se valida "
+                             "contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir un defecto cerrado (AP-41)")
+    parser.add_argument("--severity", default=None, choices=SEVERITIES,
+                        help="Severidad (default: la previa, o medium)")
     parser.add_argument("--repro", help="Pasos de reproducción")
     parser.add_argument("--root-cause", dest="root_cause", help="Causa raíz")
     parser.add_argument("--fix", help="Corrección aplicada")
@@ -371,6 +537,9 @@ Notas:
     parser.add_argument("--related-code", dest="related_code", help="Archivos separados por coma")
     parser.add_argument("--tags", nargs="*", help="Tags adicionales")
     parser.add_argument("--agent", help="Agente que registra (AP-16)")
+    parser.add_argument("--family", default=None, choices=FAMILIES,
+                        help="Familia F1..F13 de la skill vault-mejora-continua (default: "
+                             "la previa). Devuelve la recurrencia; >=2 exige guard+test")
 
     args = parser.parse_args()
 
@@ -394,6 +563,8 @@ Notas:
         related_code=codigo,
         tags=args.tags,
         agent=args.agent,
+        reopen_reason=args.reopen_reason,
+        family=args.family,
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

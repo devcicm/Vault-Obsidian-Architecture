@@ -632,6 +632,10 @@
               "duplicate"
             ]
           },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un defecto cerrado (AP-41)"
+          },
           "severity": {
             "type": "string",
             "description": "critical | high | medium | low",
@@ -686,12 +690,30 @@
           "agent": {
             "type": "string",
             "description": "Agente que registra (AP-16)"
+          },
+          "family": {
+            "type": "string",
+            "description": "Familia F1..F13 de la skill vault-mejora-continua (default: la previa). Devuelve la recurrencia; >=2 exige guard+test",
+            "enum": [
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5",
+              "F6",
+              "F7",
+              "F8",
+              "F9",
+              "F10",
+              "F11",
+              "F12",
+              "F13"
+            ]
           }
         },
         "required": [
           "project",
-          "title",
-          "symptom"
+          "title"
         ],
         "additionalProperties": false
       },
@@ -1010,14 +1032,7 @@
           },
           "language": {
             "type": "string",
-            "description": "Lenguaje: python, javascript, typescript, go, rust",
-            "enum": [
-              "python",
-              "javascript",
-              "typescript",
-              "go",
-              "rust"
-            ]
+            "description": "Lenguaje (p. ej. python, javascript, typescript, go, rust, java); sin distinguir mayúsculas"
           },
           "iso_type": {
             "type": "string",
@@ -1644,6 +1659,10 @@
           "force": {
             "type": "boolean",
             "description": "Omitir creacion de change-log"
+          },
+          "refuse-if-linked": {
+            "type": "boolean",
+            "description": "No borrar si otras notas la enlazan (evita enlaces rotos)"
           }
         },
         "required": [
@@ -2206,12 +2225,7 @@
           },
           "environment": {
             "type": "string",
-            "description": "Entorno: dev, staging, prod",
-            "enum": [
-              "dev",
-              "staging",
-              "prod"
-            ]
+            "description": "Entorno (p. ej. dev, staging, production, test, ci)"
           },
           "vars": {
             "type": "string",
@@ -3276,7 +3290,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Fase del ciclo de vida del incidente (default: detected)",
+            "description": "Fase del ciclo de vida del incidente (default: la de la nota previa, o detected). La transición se valida contra la tabla AP-41",
             "enum": [
               "detected",
               "investigating",
@@ -3286,6 +3300,10 @@
               "closed",
               "post-mortem"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un incidente resuelto o cerrado (AP-41)"
           },
           "detected_at": {
             "type": "string",
@@ -3297,11 +3315,11 @@
           },
           "impact": {
             "type": "string",
-            "description": "Impacto en usuarios y negocio (markdown); vacío queda pendiente"
+            "description": "Impacto en usuarios y negocio (markdown); sin pasar conserva el previo, vacío queda pendiente"
           },
           "root_cause": {
             "type": "string",
-            "description": "Causa raíz (markdown); vacío queda pendiente de análisis"
+            "description": "Causa raíz (markdown); sin pasar conserva la previa, vacío queda pendiente de análisis"
           },
           "timeline": {
             "type": "string",
@@ -3655,6 +3673,37 @@
             "type": "boolean",
             "description": "Lista los vaults de la casa con su version y su git"
           },
+          "access-policy": {
+            "type": "string",
+            "description": "Politica de acceso entre baules de este vault (00_System/access-policy.json): show, init, validate, grant o revoke",
+            "enum": [
+              "show",
+              "init",
+              "validate",
+              "grant",
+              "revoke"
+            ]
+          },
+          "grant": {
+            "type": "string",
+            "description": "Con --access-policy grant: el grant en JSON (principal.vault, roles, max_sensitivity, secciones)"
+          },
+          "revoke-vault": {
+            "type": "string",
+            "description": "Con --access-policy revoke: el vault cuyo grant se retira"
+          },
+          "migrate-to": {
+            "type": "string",
+            "description": "Migra el vault a otra ruta con verificacion SHA-256; sin --execute solo planifica"
+          },
+          "execute": {
+            "type": "boolean",
+            "description": "Con --migrate-to: copia, verifica y actualiza el registro maestro (nunca borra el origen)"
+          },
+          "register": {
+            "type": "boolean",
+            "description": "Registra el vault en el registro maestro de la casa (registry.json); con --name es automatico"
+          },
           "sections-preset": {
             "type": "string",
             "description": "Preset opt-in de secciones estándar: completo, minimo o infraestructura"
@@ -3673,7 +3722,10 @@
       "guards": [],
       "side_effects": [
         "Crea carpetas, versiona, indexa, audit",
-        "Con --name: crea el vault en la casa y le hace su repositorio git"
+        "Con --name: crea el vault en la casa y le hace su repositorio git",
+        "Con --name o --register: escribe el vault en <VAULT_MASTER>/registry.json",
+        "Con --access-policy init|grant|revoke: escribe 00_System/access-policy.json (validada)",
+        "Con --migrate-to --execute: copia el vault a otra ruta y actualiza registry.json; no borra el origen"
       ],
       "perfil_minimo": "operador",
       "access_mode": "global",
@@ -4444,7 +4496,7 @@
           },
           "ncr_type": {
             "type": "string",
-            "description": "Clase de no conformidad (default: process)",
+            "description": "Clase de no conformidad (default: la previa, o process)",
             "enum": [
               "product",
               "process",
@@ -4485,11 +4537,11 @@
           },
           "immediate_action": {
             "type": "string",
-            "description": "Acción inmediata de contención (markdown); vacío queda pendiente"
+            "description": "Acción inmediata de contención (markdown); sin pasar conserva la previa, vacío queda pendiente"
           },
           "corrective_actions": {
             "type": "string",
-            "description": "Array JSON de acciones correctivas sobre la causa raíz; cada una sale como casilla por marcar"
+            "description": "Array JSON de acciones correctivas sobre la causa raíz; cada una sale como casilla por marcar. Sin pasar conserva las previas"
           },
           "target_date": {
             "type": "string",
@@ -4497,7 +4549,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado de la NCR (default: open)",
+            "description": "Estado de la NCR (default: el previo, o open). La transición se valida contra la tabla AP-41",
             "enum": [
               "open",
               "in_progress",
@@ -4505,6 +4557,10 @@
               "closed",
               "cancelled"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir una NCR cerrada o cancelada (AP-41)"
           },
           "owner": {
             "type": "string",
@@ -5188,11 +5244,11 @@
           },
           "purpose": {
             "type": "string",
-            "description": "Finalidad del tratamiento (GDPR Art. 30)"
+            "description": "Finalidad del tratamiento (GDPR Art. 30); obligatoria en un tratamiento nuevo, sin pasar conserva la previa"
           },
           "legal_basis": {
             "type": "string",
-            "description": "Base legal del tratamiento (GDPR Art. 6)",
+            "description": "Base legal del tratamiento (GDPR Art. 6); obligatoria en un tratamiento nuevo",
             "enum": [
               "consent",
               "contract",
@@ -5236,13 +5292,17 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado de la actividad (default: active)",
+            "description": "Estado de la actividad (default: el previo, o active). La transición se valida contra la tabla AP-41",
             "enum": [
               "active",
               "under_review",
               "deprecated",
               "closed"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un tratamiento cerrado (AP-41)"
           },
           "agent": {
             "type": "string",
@@ -5251,9 +5311,7 @@
         },
         "required": [
           "project",
-          "title",
-          "purpose",
-          "legal_basis"
+          "title"
         ],
         "additionalProperties": false
       },
@@ -6127,6 +6185,10 @@
           "check-indices": {
             "type": "boolean",
             "description": "Exit 0 si cada entrada de los índices de dominio (.bugs-index.json, .code-index.json…) resuelve y el índice de requisitos está completo; solo lectura"
+          },
+          "repair-indices": {
+            "type": "boolean",
+            "description": "Retira de los índices de dominio las entradas fuera de su sección y las rotas con gemela viva (mismo docId); con --dry-run solo informa"
           }
         },
         "additionalProperties": false
@@ -6240,7 +6302,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Tipo de release (default: minor)",
+            "description": "Tipo de release (default: el previo, o minor)",
             "enum": [
               "major",
               "minor",
@@ -6251,7 +6313,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado del release (default: planned)",
+            "description": "Estado del release (default: el previo, o planned). La transición se valida contra la tabla AP-41",
             "enum": [
               "planned",
               "in_progress",
@@ -6260,17 +6322,21 @@
               "cancelled"
             ]
           },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un release cerrado (AP-41)"
+          },
           "changes": {
             "type": "string",
             "description": "Cambios en JSON"
           },
           "deploy_steps": {
             "type": "string",
-            "description": "Array JSON de pasos de despliegue, en orden"
+            "description": "Array JSON de pasos de despliegue, en orden; sin pasar conserva los previos"
           },
           "rollback_steps": {
             "type": "string",
-            "description": "Array JSON de pasos para revertir; vacío queda pendiente"
+            "description": "Array JSON de pasos para revertir; vacío queda pendiente, sin pasar conserva los previos"
           },
           "smoke_tests": {
             "type": "string",
@@ -6536,7 +6602,7 @@
           },
           "risk_type": {
             "type": "string",
-            "description": "Clase de riesgo (default: operational)",
+            "description": "Clase de riesgo (default: la previa, o operational)",
             "enum": [
               "security",
               "operational",
@@ -6549,7 +6615,7 @@
           },
           "likelihood": {
             "type": "integer",
-            "description": "Probabilidad 1–5 (default: 3); score = probabilidad × impacto",
+            "description": "Probabilidad 1–5 (default: la previa, o 3); score = probabilidad × impacto",
             "enum": [
               1,
               2,
@@ -6571,19 +6637,19 @@
           },
           "threat": {
             "type": "string",
-            "description": "Amenaza: evento o agente que puede explotar la vulnerabilidad"
+            "description": "Amenaza: evento o agente que puede explotar la vulnerabilidad; sin pasar conserva la previa"
           },
           "vulnerability": {
             "type": "string",
-            "description": "Debilidad que permite que la amenaza se materialice"
+            "description": "Debilidad que permite que la amenaza se materialice; sin pasar conserva la previa"
           },
           "affected_assets": {
             "type": "string",
-            "description": "Array JSON de activos afectados"
+            "description": "Array JSON de activos afectados; sin pasar conserva los previos"
           },
           "treatment": {
             "type": "string",
-            "description": "Tratamiento del riesgo (default: mitigate)",
+            "description": "Tratamiento del riesgo (default: el previo, o mitigate)",
             "enum": [
               "accept",
               "mitigate",
@@ -6593,17 +6659,21 @@
           },
           "controls": {
             "type": "string",
-            "description": "Array JSON de controles; cada uno sale como casilla por marcar"
+            "description": "Array JSON de controles; cada uno sale como casilla por marcar. Sin pasar conserva los previos"
           },
           "status": {
             "type": "string",
-            "description": "Estado del riesgo (default: open)",
+            "description": "Estado del riesgo (default: el previo, o open). La transición se valida contra la tabla AP-41",
             "enum": [
               "open",
               "in_treatment",
               "accepted",
               "closed"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un riesgo cerrado (AP-41)"
           },
           "owner": {
             "type": "string",
@@ -6682,7 +6752,11 @@
             "type": "string",
             "description": "Tipo de bandera (con --flag / --flags)",
             "enum": [
-              ""
+              "",
+              "gap",
+              "stale",
+              "schema_drift",
+              "format_feedback"
             ]
           },
           "observed": {
@@ -6705,7 +6779,11 @@
             "type": "string",
             "description": "Filtrar banderas por estado (con --flags)",
             "enum": [
-              ""
+              "",
+              "open",
+              "triaged",
+              "applied",
+              "dismissed"
             ]
           }
         },
@@ -6798,12 +6876,7 @@
           },
           "trigger": {
             "type": "string",
-            "description": "Trigger: manual, alert, schedule",
-            "enum": [
-              "manual",
-              "alert",
-              "schedule"
-            ]
+            "description": "Cuándo se dispara el runbook (texto libre)"
           },
           "category": {
             "type": "string",
@@ -6876,6 +6949,10 @@
           "strict": {
             "type": "boolean",
             "description": "Exit 1 si alguna fase aplica o no se pudo medir"
+          },
+          "baseline": {
+            "type": "string",
+            "description": "Sobre JSON de una ejecución anterior: cierra la fase 12 con los deltas fase a fase"
           }
         },
         "additionalProperties": false
@@ -8262,11 +8339,11 @@
           },
           "title": {
             "type": "string",
-            "description": "Título de la nota (obligatorio uno de: title + content | scan-path)"
+            "description": "Título de la nota (obligatorio uno de: title | scan-path)"
           },
           "content": {
             "type": "string",
-            "description": "Contenido Markdown (solo por CLI: @file:ruta lee de un archivo) (obligatorio uno de: title + content | scan-path)"
+            "description": "Contenido Markdown (solo por CLI: @file:ruta lee de un archivo)"
           },
           "tags": {
             "type": "array",
@@ -8285,7 +8362,7 @@
           },
           "scan-path": {
             "type": "string",
-            "description": "Directory to scan for .md files and write each one to --folder (obligatorio uno de: title + content | scan-path)"
+            "description": "Directory to scan for .md files and write each one to --folder (obligatorio uno de: title | scan-path)"
           },
           "agent": {
             "type": "string",
@@ -8341,8 +8418,7 @@
       "requires_one_of": [
         [
           [
-            "title",
-            "content"
+            "title"
           ],
           [
             "scan-path"
@@ -10554,6 +10630,7 @@
       "vault_project",
       "vault_read",
       "vault_reindex",
+      "vault_ronda",
       "vault_search",
       "vault_section",
       "vault_standard_upgrade",

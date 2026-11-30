@@ -44,6 +44,9 @@ cada cambio.
 | [Carriles de verificación](CARRILES.md) | Qué exige cada carril (`dev`, `merge`, `release`) y qué bloquea — derivado de `carriles.py` con `vault_gate --fix-doc` |
 | [Plano de construcción](BLUEPRINT.md) | Derivado de los registros: se regenera con `vault_blueprint --blueprint`, no se edita |
 | [Mapa de conteos y registros](MAPA-CONTEOS-Y-REGISTROS.md) | Inventario vivo de archivos que fijan cifras, registros, baselines, aserciones y sus regeneradores |
+| [Inventario de características](INVENTARIO-DE-CARACTERISTICAS.md) | Cada característica del baúl (onboarding, generación de baúles, secciones…) con sus tools, módulos, cableado y la tabla de seguimiento de lo implementado sin cablear |
+| [Auditoría de gobierno](AUDITORIA-DE-GOBIERNO.md) | Normas, lógica de negocio, memoria del baúl y procedimientos contrastados con lo que el toolkit hace cumplir: 12 hallazgos con evidencia y plan de arreglo |
+| [Inventario de procesos](INVENTARIO-DE-PROCESOS.md) | Cada proceso con etapas (write path, curación, sanación, orquestación…) con su cableado y su veredicto: completo, parcial, corto, incompleto o roto |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
 | [ADR](adr/) | Decisiones de arquitectura registradas |
 | [Normas](sdd/04-antipatterns.md) | Catálogo AP/PAT/SP/CN derivado de `vault_norms_catalog`; cada norma es un paquete en [`normas/`](../normas/) con su `porque.md` |
@@ -65,6 +68,7 @@ Informes fechados. No se reescriben: un hallazgo posterior va en un informe nuev
 
 | Fecha | Documento |
 |---|---|
+| 2026-11-29 | [Registro de errores y patrones de la rama](auditorias/2026-11-29-registro-de-errores-y-patrones.md) |
 | 2026-10-01 | [Comparativa de comportamiento v34.1 / v40.34](auditorias/2026-10-01-comparativa-v34-v40.md) |
 | 2026-09-25 | [Análisis y hallazgos del repositorio](auditorias/2026-09-25-analisis-del-repositorio.md) |
 

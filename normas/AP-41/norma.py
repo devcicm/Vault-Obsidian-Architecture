@@ -43,10 +43,16 @@ NORMA = {
         "destinos válidos. Una actualización que no menciona `status` conserva el "
         "estado previo en vez de caer al default 'draft'. Las transiciones ya "
         "ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, "
-        "no se reescriben, porque el estado actual es un hecho."
+        "no se reescriben, porque el estado actual es un hecho. Los `*_save` con "
+        "estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) "
+        "juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en "
+        "disco: el salto ilegal sale como `illegal_status_transition` sin escribir "
+        "y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02)."
     ),
-    "tools_enforcing": ["vault_write"],
+    "tools_enforcing": ["vault_write", "vault_incident_save", "vault_ncr_save",
+                        "vault_bug_save", "vault_risk_save", "vault_release_save",
+                        "vault_privacy_save"],
     "tools_detecting": ["vault_norms"],
     "introduced_version": "v39",
-    "revisado_en": "2026-10-09",
+    "revisado_en": "2026-11-29",
 }

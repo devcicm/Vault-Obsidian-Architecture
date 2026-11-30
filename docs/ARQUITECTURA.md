@@ -2,7 +2,7 @@
 
 > Documento derivado. Se genera con `python scripts/vault_arch.py --blueprint`; la fuente es `CONTEXTS` en `scripts/vault_arch.py`. No se edita a mano.
 
-**10 contextos**, **181 módulos** clasificados, **34 fronteras cruzadas** pendientes de publicar puerto.
+**10 contextos**, **181 módulos** clasificados, **37 fronteras cruzadas** pendientes de publicar puerto.
 
 ## Los límites
 
@@ -47,6 +47,7 @@ graph TD
     durabilidad -.->|cruce| autoria
     meta_toolkit -.->|cruce| ciclo_de_vida
     ciclo_de_vida -.->|cruce| meta_toolkit
+    indices -.->|cruce| autoria
     autoria -.->|cruce| meta_toolkit
     autoria -.->|cruce| indices
     cli -.->|cruce| meta_toolkit
@@ -69,7 +70,7 @@ graph TD
 ## Autoría
 
 - **Lenguaje ubicuo:** nota, frontmatter, slug, sección, alias
-- **Puertos publicados:** `anexar` → `vault_append:vault_append`, `buscar` → `vault_search:vault_search`, `escribir_nota` → `vault_write:vault_write`, `fusionar` → `vault_merge:vault_merge`, `hablar` → `vault/autoria/voz:speak`, `mover` → `vault_move:move_note`, `reubicar_indices` → `vault_move:reubicar_indices`, `tipo_por_carpeta` → `vault_write:tipo_por_carpeta`
+- **Puertos publicados:** `anexar` → `vault_append:vault_append`, `buscar` → `vault_search:vault_search`, `escribir_nota` → `vault_write:vault_write`, `fusionar` → `vault_merge:vault_merge`, `hablar` → `vault/autoria/voz:speak`, `instantanea_sp03` → `vault_delta:instantanea_previa`, `mover` → `vault_move:move_note`, `reubicar_indices` → `vault_move:reubicar_indices`, `tipo_por_carpeta` → `vault_write:tipo_por_carpeta`
 - **Módulos (47):** `vault_ai_decision`, `vault_append`, `vault_bibliography_save`, `vault_bug_save`, `vault_change_log`, `vault_dataset`, `vault_delete`, `vault_delta`, `vault_diagram_export`, `vault_diagram_save`, `vault_diff`, `vault_env_save`, `vault_fix_brackets`, `vault_flow_save`, `vault_frontmatter_completar`, `vault_frontmatter_heal`, `vault_incident_save`, `vault_infra_save`, `vault_knowledge_get`, `vault_knowledge_save`, `vault_list`, `vault_log_error`, `vault_merge`, `vault_move`, `vault_ncr_save`, `vault_pattern_list`, `vault_pattern_save`, `vault_privacy_save`, `vault_project`, `vault_project_overview`, `vault_project_status`, `vault_qa_save`, `vault_read`, `vault_release_save`, `vault_requirement_save`, `vault_risk_save`, `vault_ronda`, `vault_runbook_log`, `vault_runbook_save`, `vault_search`, `vault_slo_save`, `vault_supersede`, `vault_test_save`, `vault_timeline`, `vault_undo`, `vault_voice`, `vault_write`
 
 Fronteras que hoy cruza (6), deuda declarada:
@@ -115,10 +116,11 @@ Fronteras que hoy cruza (2), deuda declarada:
 - **Puertos publicados:** `coherencia_de_indices` → `vault_reindex:index_coherence`, `enumeracion_indexable` → `vault_reindex:notas_indexables`, `indice_de_seccion` → `vault_section_index:vault_section_index`, `indice_maestro` → `vault_master_index:vault_master_index`, `ledger_de_backfill_de_tags` → `vault_tags:vault_tags_backfill_ledger`, `refresco_de_busqueda` → `vault_section_index:refrescar_busqueda`, `registrar_tags` → `vault_tags:registrar_tags_de_nota`, `registro_de_nuevos_terminos` → `vault_tags:record_new_tags`, `reindexar` → `vault_reindex:vault_reindex`, `resolucion_de_vocabulario` → `vault_tags:apply_vocabulary`, `tags_de_frontmatter` → `vault_tags:tags_de_frontmatter`, `vocabulario_de_tags` → `vault_tags:canonical_tags`
 - **Módulos (7):** `vault_folder_registry`, `vault_index`, `vault_master_index`, `vault_reindex`, `vault_section`, `vault_section_index`, `vault_tags`
 
-Fronteras que hoy cruza (1), deuda declarada:
+Fronteras que hoy cruza (2), deuda declarada:
 
 | Módulo | Importa | Contexto destino |
 |---|---|---|
+| `vault_tags` | `vault_delta` | Autoría |
 | `vault/indices/repositorio.py` | `vault/grafo` | Grafo |
 
 ## Consulta
@@ -142,7 +144,7 @@ Fronteras que hoy cruza (3), deuda declarada:
 - **Puertos publicados:** `CURRENT_VERSION` → `vault_standard_upgrade:CURRENT_VERSION`, `inicializar` → `vault_init:vault_init`, `migrar` → `vault_standard_upgrade:vault_standard_upgrade`
 - **Módulos (10):** `vault_arquitectura_en`, `vault_history_compact`, `vault_init`, `vault_migrate_docs`, `vault_migrate_rollback`, `vault_onboard`, `vault_propagate`, `vault_sanacion`, `vault_sdd_init`, `vault_standard_upgrade`
 
-Fronteras que hoy cruza (12), deuda declarada:
+Fronteras que hoy cruza (14), deuda declarada:
 
 | Módulo | Importa | Contexto destino |
 |---|---|---|
@@ -150,8 +152,10 @@ Fronteras que hoy cruza (12), deuda declarada:
 | `vault_onboard` | `vault_section_index` | Índices |
 | `vault_onboard` | `vault_tags` | Índices |
 | `vault_onboard` | `vault_write` | Autoría |
+| `vault_propagate` | `vault_delta` | Autoría |
 | `vault_propagate` | `vault_impact` | Grafo |
 | `vault_propagate` | `vault/gobernanza` | Gobernanza |
+| `vault_standard_upgrade` | `vault_delta` | Autoría |
 | `vault_standard_upgrade` | `vault_mcp_catalog` | Meta-toolkit |
 | `vault_standard_upgrade` | `vault_section_index` | Índices |
 | `vault/ciclo_de_vida/repositorio.py` | `vault/indices` (2 imports) | Índices |
@@ -256,7 +260,7 @@ Quién escribe qué. Derivado del catálogo (`side_effects`): es el inventario q
 - `vault_infra_map` (Infraestructura): Genera diagrama en 09_Infrastructure/{project}/
 - `vault_infra_save` (Infraestructura): Crea nota en 09_Infrastructure/{project}/
 - `vault_ingest` (Memoria de Contexto): Con --commit: crea notas en la sección destino con status draft; Actualiza el índice de la sección; Con --commit --archivar-fuente: crea la fuente literal en 10_Migrated/fuentes/ (nunca la sobrescribe)
-- `vault_init` (Bootstrap): Crea carpetas, versiona, indexa, audit; Con --name: crea el vault en la casa y le hace su repositorio git
+- `vault_init` (Bootstrap): Crea carpetas, versiona, indexa, audit; Con --name: crea el vault en la casa y le hace su repositorio git; Con --name o --register: escribe el vault en <VAULT_MASTER>/registry.json; Con --access-policy init|grant|revoke: escribe 00_System/access-policy.json (validada); Con --migrate-to --execute: copia el vault a otra ruta y actualiza registry.json; no borra el origen
 - `vault_kernel` (Normas): scripts/kernel-baseline.json
 - `vault_knowledge_save` (Conocimiento): Crea nota en 07_Knowledge/{topic}/
 - `vault_log_error` (Observabilidad): Crea/actualiza nota en 02_Observability/

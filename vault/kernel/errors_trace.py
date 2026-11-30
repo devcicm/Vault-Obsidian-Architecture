@@ -112,6 +112,36 @@ def sin_rutas_locales(texto: Optional[str]) -> Optional[str]:
     return texto
 
 
+#: Un texto de la traza más largo que esto es texto libre (un cuerpo, un
+#: impacto, una causa raíz), no un diagnóstico: se guarda su huella.
+TRACE_TEXTO_MAX = 500
+
+
+def _resumir_texto_libre(texto: Optional[str]) -> Optional[str]:
+    """G-12: la traza no guarda texto libre ni veneno; guarda hash + longitud.
+
+    La auditoría de gobierno reprodujo que, tras sobrescribir un incidente
+    envenenado, el único fichero del vault con el texto era
+    `00_System/.tool-trace.json`: la traza copiaba el envelope entero. Un texto
+    con hallazgos anti-poison critical/high, o más largo que `TRACE_TEXTO_MAX`,
+    se sustituye por `<texto len=N sha256=…>`. La huella basta para correlacionar
+    dos entradas y no publica el contenido, tampoco el sensible.
+    """
+    if not texto or len(texto) < 16:
+        return texto
+    largo = len(texto) > TRACE_TEXTO_MAX
+    if not largo:
+        try:
+            from vault.kernel.safety import scan_poison
+            if not any(f.severity in ("critical", "high") for f in scan_poison(texto)):
+                return texto
+        except Exception:  # noqa: BLE001 — AP-37: la traza nunca se cae por el escáner
+            return texto
+    import hashlib
+    huella = hashlib.sha256(texto.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+    return f"<texto len={len(texto)} sha256={huella}>"
+
+
 def _reducir_rutas(valor: Any) -> Any:
     """`sin_rutas_locales` over every string of a trace entry.
 
@@ -120,9 +150,12 @@ def _reducir_rutas(valor: Any) -> Any:
     `"vault_root": "C:/Users/<user>/..."` (QA-PORT-02 class).
     """
     if isinstance(valor, str):
-        return sin_rutas_locales(valor)
+        return _resumir_texto_libre(sin_rutas_locales(valor))
     if isinstance(valor, dict):
-        return {k: _reducir_rutas(v) for k, v in valor.items()}
+        # `traceback` solo viaja con VAULT_DEBUG=1 y es para depurar: se le
+        # quitan las rutas, no se resume.
+        return {k: (sin_rutas_locales(v) if k == "traceback" and isinstance(v, str)
+                    else _reducir_rutas(v)) for k, v in valor.items()}
     if isinstance(valor, (list, tuple)):
         return [_reducir_rutas(v) for v in valor]
     return valor

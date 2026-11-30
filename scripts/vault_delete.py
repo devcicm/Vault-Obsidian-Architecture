@@ -138,6 +138,7 @@ def vault_delete(
     trash_only: bool = False,
     dry_run: bool = False,
     force: bool = False,
+    refuse_if_linked: bool = False,
 ) -> Dict[str, Any]:
     """
     AP-70: la politica invalida impide la mutacion gobernada.
@@ -234,6 +235,20 @@ def vault_delete(
     # reescriben —no hay destino—, pero el sobre los nombra: hasta 2026-10-10
     # el consumidor se enteraba al auditar el grafo, no al borrar.
     entrantes = notas_que_enlazan(rel_path)
+    # CRUD-7 (2026-11-29): quien no quiere dejar enlaces rotos lo pide y la
+    # tool se niega antes de escribir nada; sin el flag se conserva el
+    # comportamiento de siempre (borrar y nombrar los enlaces).
+    if refuse_if_linked and entrantes:
+        return {
+            **emit_error(
+                "vault_delete", "DELETE_FORBIDDEN",
+                f"'{path}' tiene {len(entrantes)} nota(s) que la enlazan; "
+                "--refuse-if-linked impide dejarlos rotos.",
+                args={"path": path},
+                pista="Reescribir o retirar esos enlaces, o borrar sin --refuse-if-linked.",
+            ),
+            "inbound_links": entrantes,
+        }
 
     if dry_run:
         if already_logged:
@@ -256,7 +271,11 @@ def vault_delete(
             "inbound_links": entrantes,
         }
 
-    change_logged = not already_logged and not force
+    # CRUD-5 (2026-11-29): la papelera no borra, mueve a cuarentena. Se
+    # registraba `action: deleted` y la bitácora decía que la nota ya no
+    # existía cuando seguía recuperable. Se anota `moved` con su destino, una
+    # vez retenida.
+    change_logged = not already_logged and not force and not trash_only
     if change_logged:
         entry_id = _write_deleted_entry(path, reason, agent)
         sp01_note = (
@@ -280,6 +299,16 @@ def vault_delete(
         if not retenida.get("ok"):
             return emit_error("vault_delete", retenida.get("error_code") or "WRITE_ERROR",
                               retenida.get("error") or retenida.get("message") or "")
+        if not force:
+            from vault_change_log import vault_change_log_add
+
+            anotada = vault_change_log_add(
+                action="moved", path=rel_path, new_path=retenida["path"],
+                reason=f"papelera (vault_delete --trash-only): {reason}", agent=agent,
+            )
+            change_logged = bool(anotada.get("ok"))
+            sp01_note = ("papelera: movida a cuarentena y anotada en change-log como `moved`"
+                         if change_logged else "papelera: movida a cuarentena; el change-log no se pudo escribir")
         indices = retenida.get("indexes", {})
         secciones = indices.get("section_index") or [{}]
         return {
@@ -369,6 +398,8 @@ Notas:
                         help="Simular sin escribir nada")
     parser.add_argument("--force", action="store_true",
                         help="Omitir creacion de change-log (uso interno)")
+    parser.add_argument("--refuse-if-linked", action="store_true",
+                        help="No borrar si otras notas la enlazan (evita enlaces rotos)")
 
     args = parser.parse_args()
     result = vault_delete(
@@ -378,6 +409,7 @@ Notas:
         trash_only=args.trash_only,
         dry_run=args.dry_run,
         force=args.force,
+        refuse_if_linked=args.refuse_if_linked,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

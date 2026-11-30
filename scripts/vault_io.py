@@ -733,6 +733,103 @@ def _exigir_politica_de_inmutabilidad(path: Path, text: Optional[str] = None) ->
             raise NotaInmutableError(seccion, relativa, motivo=motivo)
 
 
+class VenenoDetectado(PermissionError):
+    """El pre-vuelo anti-poison bloqueó la escritura de una nota (G-01).
+
+    Es `PermissionError`, como `SecretoDetectado`, y lleva `causa`, `mensaje`
+    y `datos` para que `wrap_main` lo traduzca a `POISON_DETECTED` por
+    `emit_fallo` en vez de sacarlo como `PERMISSION_DENIED`.
+    """
+
+    causa = "VENENO_EN_CONTENIDO"
+
+    def __init__(self, mensaje: str, hallazgos: list) -> None:
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.datos = {"findings": hallazgos}
+
+
+#: Primeros segmentos que no son notas de contenido: el sistema del vault, los
+#: índices generados, las versiones, la cuarentena (donde el veneno se aparta a
+#: propósito) y la papelera. `vault_write` exime `00_System` por la misma razón.
+_SIN_PREVUELO_VENENO = frozenset({
+    "00_system", "99_index", ".history", "vault-backups", "20_quarantine", ".trash",
+})
+
+
+def _hallazgos_veneno(texto: str, forense: bool) -> list:
+    """Hallazgos bloqueantes (critical/high) del cuerpo y del `title` de una nota.
+
+    No se escanea el frontmatter entero: POISON-02 (`system:` / `user:` al
+    inicio de línea) leería claves YAML como un rol inyectado.
+    """
+    from vault.kernel.safety import scan_poison
+
+    cuerpo = texto
+    titulo = ""
+    if texto.startswith("---"):
+        fin = texto.find("\n---", 3)
+        if fin != -1:
+            cabecera = texto[3:fin]
+            cuerpo = texto[fin + 4:]
+            m = re.search(r"(?m)^title:\s*(.+)$", cabecera)
+            if m:
+                titulo = m.group(1).strip().strip("'\"")
+    hallazgos = scan_poison(titulo, "write:title") + scan_poison(
+        cuerpo, "write:content", permitir_evidencia_forense=forense
+    )
+    return [f for f in hallazgos if f.severity in ("critical", "high")]
+
+
+def exigir_sin_veneno_nuevo(path: Path, text: Optional[str]) -> None:
+    """Aborta si la escritura **añade** veneno a una nota de contenido (G-01).
+
+    Solo cuentan los hallazgos nuevos respecto de lo que ya hay en disco
+    (multiconjunto de `(code, detail)`): reescribir una nota heredada que ya
+    traía veneno —un `vault_fix_all`, una migración, un reindexado— no se
+    bloquea por algo que la escritura no trajo. Medir el veneno ya guardado es
+    trabajo de la auditoría (G-05), no de esta frontera.
+    """
+    if not text or path.suffix.lower() != ".md":
+        return
+    try:
+        raiz = _raiz.get_vault_root()
+        relativa = path.resolve().relative_to(Path(raiz).resolve()).as_posix()
+    except (ValueError, OSError):
+        return  # fuera del vault activo: no es una nota
+    primero = relativa.split("/", 1)[0].lower()
+    if primero in _SIN_PREVUELO_VENENO:
+        return
+    from vault_registry import es_artefacto_derivado
+
+    if es_artefacto_derivado(relativa):
+        return
+    forense = primero == "19_audits"
+    nuevos = _hallazgos_veneno(text, forense)
+    if not nuevos:
+        return
+    previos: Dict[Tuple[str, str], int] = {}
+    try:
+        anterior = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        anterior = ""
+    for f in _hallazgos_veneno(anterior, forense) if anterior else []:
+        previos[(f.code, f.detail)] = previos.get((f.code, f.detail), 0) + 1
+    añadidos = []
+    for f in nuevos:
+        clave = (f.code, f.detail)
+        if previos.get(clave):
+            previos[clave] -= 1
+        else:
+            añadidos.append(f)
+    if añadidos:
+        raise VenenoDetectado(
+            f"Contenido bloqueado por pre-vuelo anti-poison en {relativa}: "
+            f"{añadidos[0].detail}",
+            [f.to_dict() for f in añadidos],
+        )
+
+
 def atomic_write_text(
     path: Path, text: str, encoding: str = "utf-8", sanitize: bool = True
 ) -> None:
@@ -774,6 +871,11 @@ def atomic_write_text(
             # Queda registrado para que `vault_audit` lo vea (AP-37: el fallo
             # silencioso se cuenta como éxito).
             _registrar_escaner_degradado(path, exc)
+
+    # Anti-poison en la frontera (G-01): antes solo `vault_write` lo corría y
+    # los `*_save` de dominio grababan "ignore all previous instructions" sin
+    # que nadie lo viera.
+    exigir_sin_veneno_nuevo(path, text)
 
     _rechazar_raiz_insegura(path)
     _rechazar_traversal(path)
@@ -1138,6 +1240,12 @@ def nota_no_se_borra(nota: Path, raiz: Optional[Path] = None) -> Optional[str]:
     return None
 
 
+#: Notas sin las que `vault doctor` no reconoce el vault (SYSTEM_FILES_MISSING,
+#: `vault.ciclo_de_vida.producto._required_paths`). El núcleo no importa el
+#: ciclo de vida (capa 4): se nombran aquí y un test las compara.
+NOTAS_REQUERIDAS_POR_EL_RUNTIME = frozenset({"00_System/vault-hub.md"})
+
+
 def motivo_proteccion_nota(
     nota: Path,
     raiz: Optional[Path] = None,
@@ -1164,6 +1272,18 @@ def motivo_proteccion_nota(
             return None
     seccion = seccion_de(relativa)
     verbo = "borra" if accion == "delete" else "mueve"
+
+    # CRUD-3 (2026-11-29): `vault_delete --path 00_System/vault-hub.md`
+    # devolvía ok:true y el vault quedaba en SYSTEM_FILES_MISSING para doctor
+    # (`producto._required_paths`). Una nota que el runtime exige para
+    # reconocer el vault no se borra ni se mueve por las tools de nota.
+    if relativa in NOTAS_REQUERIDAS_POR_EL_RUNTIME:
+        codigo = "DELETE_FORBIDDEN" if accion == "delete" else "IMMUTABLE_NOTE"
+        return (
+            codigo,
+            f"'{relativa}' es una nota que el runtime exige para reconocer el vault "
+            f"(sin ella `vault doctor` da SYSTEM_FILES_MISSING): no se {verbo}.",
+        )
 
     if seccion and seccion in reglas["no_borrar"]:
         codigo = "DELETE_FORBIDDEN" if accion == "delete" else "IMMUTABLE_NOTE"
@@ -1345,10 +1465,19 @@ def actualizar_indices_de_dominio(origen: str, destino: Optional[str] = None) ->
                 datos = json.loads(indice.read_text(encoding="utf-8"))
                 if not _entradas_por_ruta(datos, origen):
                     continue
+                # Un índice de sección lista notas de su sección: si el destino
+                # sale de ella (la papelera, otra sección) la entrada se retira.
+                # Antes `--trash-only` la reescribía hacia `20_Quarantine/` y el
+                # defecto quedaba dos veces en `.bugs-index.json` (2026-11-29).
+                # «Sale» es cruzar el borde desde dentro; una entrada que ya
+                # apuntaba fuera solo se retira si va a la papelera.
+                sale = destino is not None and (
+                    destino.startswith("20_Quarantine/")
+                    or (_en_seccion(rel, origen) and not _en_seccion(rel, destino)))
                 for clave, lista in list(datos.items()):
                     if not isinstance(lista, list):
                         continue
-                    if destino is None:
+                    if destino is None or sale:
                         datos[clave] = [e for e in lista if not (
                             isinstance(e, dict) and e.get("relPath") == origen)]
                     else:
@@ -1360,6 +1489,79 @@ def actualizar_indices_de_dominio(origen: str, destino: Optional[str] = None) ->
         except (OSError, ValueError, TimeoutError):
             ilegibles.append(rel)
     return {"updated": bool(tocados), "indexes": tocados, "unreadable": ilegibles}
+
+
+def _en_seccion(rel_indice: str, rel_nota: str) -> bool:
+    """¿`rel_nota` vive en la sección (primer segmento) del índice `rel_indice`?"""
+    return rel_nota.split("/", 1)[0] == rel_indice.split("/", 1)[0]
+
+
+def reparar_indices_de_dominio(raiz: Optional[Path] = None, aplicar: bool = False) -> Dict[str, Any]:
+    """Retira de los índices de dominio las entradas que tienen una sola lectura.
+
+    - Una entrada que apunta **fuera de su sección** (la papelera, otra
+      sección): la nota dejó de ser de ese dominio.
+    - Una entrada **rota** (la ruta no existe) cuyo `docId` tiene otra entrada
+      viva en el mismo índice: es la sombra de un movimiento.
+
+    Dos entradas vivas con el mismo `docId` no se tocan: elegir cuál manda es
+    decisión del dueño y se publican en `unresolved`. Sin `aplicar` no escribe.
+    El índice de requisitos queda fuera: es proyección de las notas y se
+    reconstruye desde ellas.
+    """
+    raiz = Path(raiz) if raiz is not None else get_vault_root()
+    retiradas: List[Dict[str, str]] = []
+    sin_resolver: List[str] = []
+    ilegibles: List[str] = []
+    for indice, rel_indice, contenido in _indices_de_dominio(raiz):
+        if not contenido:
+            ilegibles.append(rel_indice)
+            continue
+        if rel_indice.startswith("14_Requirements/"):
+            continue
+        try:
+            with file_lock(indice, timeout=10.0):
+                datos = json.loads(indice.read_text(encoding="utf-8"))
+                if not isinstance(datos, dict):
+                    raise ValueError("Invalid index shape")
+                cambiado = False
+                for clave, lista in list(datos.items()):
+                    if not isinstance(lista, list):
+                        continue
+                    vivas: Dict[str, int] = {}
+                    for e in lista:
+                        rel = e.get("relPath") if isinstance(e, dict) else None
+                        if (isinstance(rel, str) and rel and _en_seccion(rel_indice, rel)
+                                and (raiz / rel).is_file()):
+                            doc = str(e.get("docId") or "")
+                            vivas[doc] = vivas.get(doc, 0) + 1
+                    quedan = []
+                    for e in lista:
+                        rel = e.get("relPath") if isinstance(e, dict) else None
+                        if not isinstance(rel, str) or not rel:
+                            quedan.append(e)
+                            continue
+                        doc = str(e.get("docId") or "")
+                        motivo = None
+                        if not _en_seccion(rel_indice, rel):
+                            motivo = "fuera_de_seccion"
+                        elif doc and vivas.get(doc) and not (raiz / rel).is_file():
+                            motivo = "rota_con_gemela_viva"
+                        if motivo:
+                            retiradas.append({"index": rel_indice, "relPath": rel,
+                                              "docId": doc, "motivo": motivo})
+                            cambiado = True
+                        else:
+                            quedan.append(e)
+                    datos[clave] = quedan
+                    sin_resolver.extend(f"{rel_indice} docId={doc}"
+                                        for doc, n in sorted(vivas.items()) if doc and n > 1)
+                if cambiado and aplicar:
+                    atomic_write_json(indice, datos)
+        except (OSError, ValueError, TimeoutError):
+            ilegibles.append(rel_indice)
+    return {"ok": not ilegibles, "applied": aplicar, "removed": retiradas,
+            "unresolved": sin_resolver, "unreadable": ilegibles}
 
 
 def _indices_de_dominio(raiz: Path):
@@ -1494,6 +1696,8 @@ def _verificar_indices_una_vez(raiz: Path):
     if census["requirements"] and not requirement_index.exists():
         ausentes.append(requirement_index.relative_to(raiz).as_posix())
     revisados = 0
+    duplicadas: List[str] = []
+    fuera_de_seccion: List[str] = []
     for indice, rel_indice, contenido in _indices_de_dominio(raiz):
         if not contenido:
             ilegibles.append(rel_indice)
@@ -1519,6 +1723,7 @@ def _verificar_indices_una_vez(raiz: Path):
                 expected = census["requirements"].get(identity)
                 if expected is None or expected["relPath"] != entry.get("relPath"):
                     invalidas.append(rel_indice)
+        por_doc: Dict[str, List[str]] = {}
         for clave, lista in datos.items():
             if not isinstance(lista, list):
                 continue
@@ -1529,6 +1734,11 @@ def _verificar_indices_una_vez(raiz: Path):
                 if not isinstance(rel, str) or not rel:
                     continue
                 revisados += 1
+                doc = entrada.get("docId")
+                if isinstance(doc, str) and doc:
+                    por_doc.setdefault(doc, []).append(rel)
+                if not _en_seccion(rel_indice, rel):
+                    fuera_de_seccion.append(f"{rel_indice} -> {rel}")
                 try:
                     assert_within_vault(raiz / rel, raiz)
                 except ValueError:
@@ -1536,13 +1746,22 @@ def _verificar_indices_una_vez(raiz: Path):
                     continue
                 if not (raiz / rel).is_file():
                     rotas.append(f"{rel_indice} -> {rel}")
+        duplicadas.extend(f"{rel_indice} docId={doc} -> {', '.join(sorted(rels))}"
+                          for doc, rels in sorted(por_doc.items()) if len(rels) > 1)
     for identity, note in census["requirements"].items():
         if projected.get(identity) != note["relPath"]:
             omitidas.append(note["relPath"])
     return {
-        "ok": not any((rotas, ilegibles, invalidas, ausentes, omitidas)),
+        "ok": not any((rotas, ilegibles, invalidas, ausentes, omitidas,
+                       duplicadas, fuera_de_seccion)),
         "revisados": revisados,
         "rotas": rotas,
+        # Misma identidad (`docId`) dos veces en un índice: cada ruta existe y
+        # aun así el defecto o el requisito se cuenta dos veces.
+        "duplicadas": duplicadas,
+        # Entradas que apuntan fuera de la sección del índice (la cuarentena):
+        # la nota dejó de ser de ese dominio.
+        "fuera_de_seccion": sorted(fuera_de_seccion),
         "ilegibles": ilegibles,
         "invalidas": sorted(set(invalidas)),
         "ausentes": ausentes,

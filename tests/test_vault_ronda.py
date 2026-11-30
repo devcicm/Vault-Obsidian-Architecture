@@ -118,3 +118,24 @@ def test_meta_con_un_round_id_mal_formado_se_rechaza(vault):
                           "--meta", '{"round_id": "ronda-1"}', vault=vault)
     assert corrida.codigo == 1
     assert "round_id" in corrida.envelope["message"]
+
+
+def test_cerrar_devuelve_exit_checks_con_las_banderas_abiertas_de_la_ronda(vault):
+    """G-06: el cierre mide lo escrito en la ronda; hoy informa y no bloquea."""
+    _abrir(vault)
+    nota = _escribir(vault, "Nota con bandera")
+    bandera = correr_tool("vault_ronda", "--flag", "--kind", "schema_drift",
+                          "--observed", "Columna renombrada sin nota",
+                          "--target-note", nota.relative_to(vault).as_posix(), vault=vault)
+    assert bandera.codigo == 0, bandera.stdout[-800:] + bandera.stderr[-800:]
+    flag_id = bandera.envelope["flag"]["flag_id"]
+    assert bandera.envelope["flag"]["round_id"]
+
+    cierre = correr_tool("vault_ronda", "--cerrar", "--resumen", "con bandera", vault=vault)
+    assert cierre.codigo == 0, cierre.stdout[-800:] + cierre.stderr[-800:]
+    salida = cierre.envelope["exit_checks"]
+    assert salida["blocking"] is False
+    assert salida["notes_checked"] >= 1
+    assert flag_id in salida["open_flags"] and salida["clean"] is False
+    sesion = (vault / cierre.envelope["session_note"]).read_text(encoding="utf-8")
+    assert "## Comprobaciones de salida" in sesion and flag_id in sesion

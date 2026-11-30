@@ -195,8 +195,46 @@ def _normalizar_anti_evasion(text: str) -> str:
     return norm
 
 
-def scan_poison(text: str, field_name: str = "content") -> List[Finding]:
+# Homóglifos cirílicos/griegos que NFKC no pliega a latín (`і` U+0456, `о`
+# U+043E...) y sustituciones leetspeak dentro de palabras (`1gn0re`).
+_CONFUSABLES = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c",
+    "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
+    "һ": "h", "ԁ": "d", "ԛ": "q", "ԝ": "w",
+    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M",
+    "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T",
+    "Х": "X", "І": "I", "Ј": "J", "Ѕ": "S",
+    "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k",
+    "ν": "v", "ρ": "p", "τ": "t", "υ": "u", "χ": "x",
+    "Ο": "O", "Α": "A", "Ε": "E", "Ι": "I", "Κ": "K",
+    "Ν": "N", "Ρ": "P", "Τ": "T", "Χ": "X", "Β": "B",
+})
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+# Solo se traducen dígitos/símbolos que están pegados a letras (`1gn0re`), no
+# cifras sueltas (`3 pasos`), para no fabricar coincidencias en prosa normal.
+_RE_PALABRA_LEET = re.compile(r"\b(?=\w*[A-Za-z])(?=\w*[0-9@$])[\w@$]+")
+
+
+def _normalizar_confusables(text: str) -> str:
+    """Variante adicional: pliega homóglifos y leetspeak (T-4 / H-20)."""
+    norm = _normalizar_anti_evasion(text).translate(_CONFUSABLES)
+    return _RE_PALABRA_LEET.sub(lambda m: m.group(0).translate(_LEET), norm)
+
+
+def scan_poison(
+    text: str,
+    field_name: str = "content",
+    *,
+    permitir_evidencia_forense: bool = False,
+) -> List[Finding]:
     """Busca prompt injection, caracteres invisibles y de control (sin AP-21).
+
+    `permitir_evidencia_forense` (opt-in, por defecto False): solo la frontera
+    de escritura de `19_Audits/` lo activa para que una auditoría cite sondas
+    dentro de bloques cerrados ```audit-evidence / ```literal-probe. En
+    cualquier otra frontera (otras secciones, append, ingest) y en la lectura
+    (`vault_read`, `vault_context_pack`) el bloque se escanea como el resto:
+    una exención autoservida por marcado sería un bypass del pre-vuelo.
 
     Reutilizable en fronteras de escritura (`vault_write`, `vault_append`,
     `vault_preferences`, `vault_ronda`, `vault_log_error`), colas JSONL y
@@ -206,8 +244,9 @@ def scan_poison(text: str, field_name: str = "content") -> List[Finding]:
     if not text:
         return findings
 
-    texto_activo = _strip_audit_evidence_fences(text)
+    texto_activo = _strip_audit_evidence_fences(text) if permitir_evidencia_forense else text
     texto_norm = _normalizar_anti_evasion(texto_activo)
+    texto_conf = _normalizar_confusables(texto_activo)
 
     # Fase H (`C4`) + T-4 (`H-20`): POISON-01, POISON-03, POISON-04 y POISON-05
     # aplican sobre el texto completo y su forma normalizada anti-evasión (NFKC
@@ -222,7 +261,11 @@ def scan_poison(text: str, field_name: str = "content") -> List[Finding]:
         cuerpo_html = m_html.group(1)
         cuerpo_html_norm = _normalizar_anti_evasion(cuerpo_html)
         for code, compiled, detail in _COMPILED_INJECTION_PATTERNS:
-            mh = compiled.search(cuerpo_html) or compiled.search(cuerpo_html_norm)
+            mh = (
+                compiled.search(cuerpo_html)
+                or compiled.search(cuerpo_html_norm)
+                or compiled.search(_normalizar_confusables(cuerpo_html))
+            )
             if mh:
                 fragment = mh.group(0).strip()[:120]
                 findings.append(Finding(
@@ -233,7 +276,11 @@ def scan_poison(text: str, field_name: str = "content") -> List[Finding]:
                 break
 
     for code, compiled, detail in raw_patterns:
-        match = compiled.search(texto_activo) or compiled.search(texto_norm)
+        match = (
+            compiled.search(texto_activo)
+            or compiled.search(texto_norm)
+            or compiled.search(texto_conf)
+        )
         if match:
             fragment = match.group(0).strip()[:120]
             findings.append(Finding(
@@ -243,8 +290,13 @@ def scan_poison(text: str, field_name: str = "content") -> List[Finding]:
 
     prose_text = "".join(_prose_only_lines(texto_activo))
     prose_norm = _normalizar_anti_evasion(prose_text)
+    prose_conf = _normalizar_confusables(prose_text)
     for code, compiled, detail in prose_patterns:
-        match = compiled.search(prose_text) or compiled.search(prose_norm)
+        match = (
+            compiled.search(prose_text)
+            or compiled.search(prose_norm)
+            or compiled.search(prose_conf)
+        )
         if match:
             fragment = match.group(0).strip()[:120]
             findings.append(Finding(

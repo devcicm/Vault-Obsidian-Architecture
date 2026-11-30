@@ -26,7 +26,7 @@ import { spawn, execSync } from "node:child_process";
 import { readFile, readdir, stat, writeFile, mkdir, rename, rmdir } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { resolve, basename, dirname, join, sep, delimiter, isAbsolute, relative } from "node:path";
+import { resolve, basename, dirname, join, sep, delimiter, isAbsolute, relative, posix as posixPath } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -1579,21 +1579,19 @@ function comprobarLlamada(name, args, session) {
   if (!tool || tool.exposed_via_mcp === false) {
     return { code: "tool_not_found", message: `Tool '${name}' not found.` };
   }
-  if (session?.crossVaultReadOnly && tool.side_effects) {
+  // `side_effects: []` es truthy en JS: el chequeo anterior bloqueaba también
+  // las tools de lectura y enmascaraba que el filtro de recurso no normalizaba
+  // rutas. Mismo criterio que `modoDeTool` (lista no vacía = escritura).
+  const escribe = Array.isArray(tool.side_effects) ? tool.side_effects.length > 0 : Boolean(tool.side_effects);
+  if (session?.crossVaultReadOnly && escribe) {
     return {
       code: "PERMISSION_DENIED",
       message: `Tool '${name}' bloqueada: la sesión cruzada sobre '${session.vaultName}' es estrictamente read_only (AP-36 / access-policy.json).`,
     };
   }
-  if (session?.crossVaultGrant && (args?.path || args?.folder)) {
-    const rutaSolicitada = String(args.path || args.folder);
-    const rec = _grantPermiteRecurso(session.crossVaultGrant, { rutaNota: rutaSolicitada });
-    if (!rec.ok) {
-      return {
-        code: "PERMISSION_DENIED",
-        message: `Acceso cruzado denegado a '${rutaSolicitada}' por access-policy.json (${rec.reason}).`,
-      };
-    }
+  if (session?.crossVaultReadOnly || session?.crossVaultGrant) {
+    const denegada = _comprobarLlamadaCruzada(name, args, session);
+    if (denegada) return denegada;
   }
   // Lo que `tools/list` no ofreció a este cliente tampoco se ejecuta (AP-40).
   if (TOOLS_DEL_PERFIL && !TOOLS_DEL_PERFIL.has(name)) {
@@ -2272,7 +2270,116 @@ const _ORDEN_SENSIBILIDAD_CRUZADA = {
   confidential: 2,
   restricted: 3,
 };
-const _SECCIONES_SENSIBLES_POR_DEFECTO = new Set(["17_Preferences", "20_Quarantine"]);
+// Paridad con `acceso_baules.SECCIONES_SENSIBLES_POR_DEFECTO` (incluye 00_System:
+// `access-policy.json`, tokens y configuración no se exponen sin grant explícito).
+const _SECCIONES_SENSIBLES_POR_DEFECTO = new Set(["00_System", "17_Preferences", "20_Quarantine"]);
+const _SECCIONES_SENSIBLES_POR_DEFECTO_MIN = new Set([..._SECCIONES_SENSIBLES_POR_DEFECTO].map(s => s.toLowerCase()));
+
+// Sesiones cruzadas (`GET /sse?vault=<otro>`): solo tools **por nota**, cuya
+// nota destino se resuelve aquí a un fichero real dentro del baúl y se evalúa
+// contra el grant completo (sección, `cia_sensitivity`, `allowed_tags`). Las
+// tools agregadas (búsqueda, context pack, listados, grafo, timeline...) no
+// pueden filtrarse nota a nota desde el transporte y se niegan (fail-closed).
+const _TOOLS_CRUZADAS_POR_NOTA = new Set(["vault_read", "vault_diff", "vault_validate"]);
+const _ARGS_ALCANCE_AGREGADO = ["folder", "with", "section", "scan-path", "scan_path", "file", "sources", "query"];
+
+function _tagsDeFrontmatter(contenido, fm) {
+  const tags = fm.tags;
+  if (Array.isArray(tags)) return tags.map(t => String(t).trim()).filter(Boolean);
+  if (typeof tags === "string" && tags.trim()) {
+    return tags.split(/[,\s]+/).map(t => t.replace(/['"]/g, "").trim()).filter(Boolean);
+  }
+  // Lista YAML en bloque (`tags:\n  - a\n  - b`).
+  const m = contenido.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return [];
+  const bloque = m[1].match(/^tags:\s*\r?\n((?:[ \t]*-[^\n]*\r?\n?)+)/m);
+  if (!bloque) return [];
+  return bloque[1].split(/\r?\n/)
+    .map(l => l.replace(/^[ \t]*-\s*/, "").replace(/['"]/g, "").trim())
+    .filter(Boolean);
+}
+
+function _resolverNotaCruzada(vaultRoot, rutaRel) {
+  let raizReal;
+  try { raizReal = realpathSync(vaultRoot); } catch { return { ok: false, reason: "vault_root_unreadable" }; }
+  const abs = resolve(raizReal, rutaRel);
+  // Sin resolución por nombre/alias en cruce: la ruta tiene que existir tal cual.
+  if (!existsSync(abs)) return { ok: false, reason: "cross_vault_requires_existing_note_path" };
+  let real;
+  try { real = realpathSync(abs); } catch { return { ok: false, reason: "path_unresolvable" }; }
+  const rel = relative(raizReal, real);
+  if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  let contenido;
+  try { contenido = readFileSync(real, "utf8"); } catch { return { ok: false, reason: "note_unreadable" }; }
+  // `parseFrontmatter` no tolera CRLF (`.` no casa `\r`): sin esto una nota de
+  // Windows se leería sin `cia_sensitivity` (y se negaría como `restricted`).
+  contenido = contenido.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  const fm = parseFrontmatter(contenido) || {};
+  const sens = typeof fm.cia_sensitivity === "string" ? fm.cia_sensitivity.replace(/['"]/g, "").trim() : "";
+  return {
+    ok: true,
+    rutaReal: rel.split(sep).join("/"),
+    // Sin `cia_sensitivity` declarada -> `restricted` (paridad con acceso_baules).
+    sensibilidad: sens || "restricted",
+    tags: _tagsDeFrontmatter(contenido, fm),
+  };
+}
+
+function _comprobarLlamadaCruzada(name, args, session) {
+  const negar = (reason, ruta) => ({
+    code: "PERMISSION_DENIED",
+    message: ruta
+      ? `Acceso cruzado denegado a '${ruta}' por access-policy.json (${reason}).`
+      : `Tool '${name}' denegada en sesión cruzada sobre '${session?.vaultName}' (${reason}).`,
+  });
+  const grant = session?.crossVaultGrant;
+  if (!grant) return negar("no_grant_fail_closed");
+  if (!_TOOLS_CRUZADAS_POR_NOTA.has(name)) return negar("aggregate_tool_not_supported_cross_vault");
+  for (const k of _ARGS_ALCANCE_AGREGADO) {
+    if (args[k] !== undefined && args[k] !== null && args[k] !== "") {
+      return negar(`aggregate_scope_not_supported_cross_vault:${k}`);
+    }
+  }
+  if (!args.path) return negar("explicit_note_path_required");
+  const solicitada = String(args.path);
+  const norm = _normalizarRutaCruzada(solicitada);
+  if (!norm.ok) return negar(norm.reason, solicitada);
+  const previa = _grantPermiteRecurso(grant, { rutaNota: norm.ruta });
+  if (!previa.ok) return negar(previa.reason, solicitada);
+  const nota = _resolverNotaCruzada(session.vaultRoot, norm.ruta);
+  if (!nota.ok) return negar(nota.reason, solicitada);
+  const rec = _grantPermiteRecurso(grant, {
+    rutaNota: nota.rutaReal,
+    sensibilidadNota: nota.sensibilidad,
+    tagsNota: nota.tags,
+  });
+  if (!rec.ok) return negar(rec.reason, solicitada);
+  // La tool lee exactamente el fichero evaluado (sin symlink ni alias).
+  args.path = nota.rutaReal;
+  return null;
+}
+
+// Normaliza una ruta pedida en sesión cruzada: `./`, `a/../b`, `\` y mayúsculas
+// no pueden cambiar la sección evaluada; rutas absolutas o que escapan de la
+// raíz se niegan (fail-closed). Paridad: `acceso_baules._normalizar_ruta_cruzada`.
+function _normalizarRutaCruzada(raw) {
+  const texto = String(raw ?? "").replace(/\\/g, "/").trim();
+  if (!texto || texto.includes("\0")) return { ok: false, reason: "path_escape_denied" };
+  if (texto.startsWith("/") || /^[A-Za-z]:/.test(texto) || /^[a-z][a-z0-9+.-]*:\/\//i.test(texto)) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  const norm = posixPath.normalize(texto).replace(/\/+$/, "");
+  if (!norm || norm === "." || norm === ".." || norm.startsWith("../")) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  return { ok: true, ruta: norm.replace(/^(\.\/)+/, "") };
+}
+
+function _seccionDeRuta(ruta) {
+  return String(ruta).split("/")[0].toLowerCase();
+}
 
 function _grantPermiteRecurso(grant, options = {}) {
   const maxSens = String(grant.max_sensitivity || "internal").trim().toLowerCase();
@@ -2290,11 +2397,19 @@ function _grantPermiteRecurso(grant, options = {}) {
     }
   }
 
-  const rutaNota = options.rutaNota ? String(options.rutaNota).replace(/\\/g, "/").replace(/^\/+/, "") : "";
+  let rutaNota = "";
+  if (options.rutaNota) {
+    const norm = _normalizarRutaCruzada(options.rutaNota);
+    if (!norm.ok) return { ok: false, reason: norm.reason };
+    rutaNota = norm.ruta;
+  }
   if (rutaNota) {
-    const seccion = rutaNota.includes("/") ? rutaNota.split("/")[0] : rutaNota;
-    const allowedSec = Array.isArray(grant.allowed_sections) ? grant.allowed_sections : [];
-    const deniedSec = new Set(Array.isArray(grant.denied_sections) ? grant.denied_sections : []);
+    // Comparación sin distinguir mayúsculas: en NTFS/APFS `03_decisions` es la
+    // misma carpeta que `03_Decisions` y no puede esquivar `denied_sections`.
+    const seccion = _seccionDeRuta(rutaNota);
+    const bajar = l => (Array.isArray(l) ? l : []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    const allowedSec = bajar(grant.allowed_sections);
+    const deniedSec = new Set(bajar(grant.denied_sections));
     if (deniedSec.has(seccion)) {
       return { ok: false, reason: `section_denied:${seccion}` };
     }
@@ -2302,7 +2417,7 @@ function _grantPermiteRecurso(grant, options = {}) {
       if (!allowedSec.includes(seccion)) {
         return { ok: false, reason: `section_not_allowed:${seccion}` };
       }
-    } else if (_SECCIONES_SENSIBLES_POR_DEFECTO.has(seccion)) {
+    } else if (_SECCIONES_SENSIBLES_POR_DEFECTO_MIN.has(seccion)) {
       return { ok: false, reason: `sensitive_section_blocked_by_default:${seccion}` };
     }
   }
@@ -2906,6 +3021,12 @@ function guardTagCompleteness(args, folder) {
   const isIndex = (folder || "").endsWith("/index") || (args.title || "").toLowerCase().trim() === "index";
   const isSystem = (folder || "").startsWith("00_System");
   if (isIndex || isSystem) return { ok: true, reason: "exempt (index or system note)" };
+  // E-17: sin `content` es una actualización solo de frontmatter; `vault_write`
+  // hereda cuerpo y tags de la nota existente y rechaza la nota nueva con
+  // MISSING_REQUIRED_ARG. Exigir tags aquí negaba por MCP lo que la CLI admite.
+  if (args.content === undefined || args.content === null) {
+    return { ok: true, reason: "frontmatter-only update (tags heredados por vault_write)" };
+  }
 
   const tags = args.tags;
   if (!tags || (typeof tags === "string" && !tags.trim()) || (Array.isArray(tags) && tags.length === 0)) {

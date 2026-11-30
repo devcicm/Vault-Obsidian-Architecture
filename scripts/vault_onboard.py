@@ -1159,17 +1159,80 @@ def _detect_project_meta(
 # ── Module scanner ────────────────────────────────────────────────────────────
 
 
+#: Profundidad de partida y tope del escaneo automático de módulos (E-04).
+_PROFUNDIDAD_INICIAL = 3
+_PROFUNDIDAD_MAXIMA = 8
+
+#: Contenedores de layout que no añaden un nivel de diseño: `pkg/src/pkg/x.py`
+#: es un módulo a profundidad 2 para quien lee el proyecto, no a 3.
+_DIRS_DE_LAYOUT = {"src", "lib", "packages", "apps"}
+
+#: Una copia vendorizada del toolkit no es código del proyecto (E-04,
+#: 2026-11-29): en `ans` sus 20 ficheros más largos ocupaban los 20 cupos.
+_FIRMA_TOOLKIT = ("vault_io.py", "vault_write.py")
+
+
+def _es_copia_del_toolkit(dir_path: Path) -> bool:
+    return all((dir_path / nombre).is_file() for nombre in _FIRMA_TOOLKIT)
+
+
+def _paquete_de(file_path: str) -> Tuple[str, ...]:
+    """Los dos primeros directorios que no son de layout (`src`, `lib`...)."""
+    partes = [p for p in file_path.split("/")[:-1] if p not in _DIRS_DE_LAYOUT]
+    return tuple(partes[:2])
+
+
+def _repartir_por_paquete(modulos: List[Dict], cupo: int) -> List[Dict]:
+    """Los `cupo` primeros, por turnos entre paquetes cuando no caben todos.
+
+    En `ans` (2026-11-29) el orden global por prioridad y tamaño dio 18 de los
+    20 cupos a `ans-core`: `ans-cli` y `ans-mcp` quedaron con uno cada uno y
+    el grafo no los veía. Dentro de cada paquete se conserva el orden de
+    prioridad; los paquetes se recorren en el orden de su mejor módulo.
+    """
+    if len(modulos) <= cupo:
+        return list(modulos)
+    grupos: Dict[Tuple[str, ...], List[Dict]] = {}
+    for m in modulos:
+        grupos.setdefault(_paquete_de(m["file_path"]), []).append(m)
+    colas = list(grupos.values())
+    elegidos: List[Dict] = []
+    turno = 0
+    while len(elegidos) < cupo:
+        tomado = False
+        for cola in colas:
+            if turno < len(cola):
+                elegidos.append(cola[turno])
+                tomado = True
+                if len(elegidos) == cupo:
+                    break
+        if not tomado:
+            break
+        turno += 1
+    return elegidos
+
+
 def _scan_modules(
-    project_path: Path, depth: int, language: str, max_modules: int
+    project_path: Path, depth: int, language: str, max_modules: int,
+    informe: Optional[Dict[str, Any]] = None,
 ) -> List[Dict]:
+    """Módulos del proyecto, con lo que se dejó fuera dicho en `informe`.
+
+    E-04 (2026-11-29): el escaneo paraba en `depth` y truncaba a
+    `max_modules` sin decirlo; en `ans` quedaron fuera los 255 `.py` del
+    código propio. Ahora lo omitido se cuenta (F12: nada se omite en silencio).
+    """
     relevant_exts = {
         ext for ext, lang in LANG_BY_EXT.items() if lang == language
     } or set(LANG_BY_EXT.keys())
     found = []
+    mas_profundos: List[str] = []
+    toolkit: List[str] = []
+
+    def _rel(entry: Path) -> str:
+        return str(entry.relative_to(project_path)).replace("\\", "/")
 
     def _scan(dir_path: Path, d: int) -> None:
-        if d > depth:
-            return
         try:
             entries = sorted(dir_path.iterdir())
         except PermissionError:
@@ -1178,10 +1241,18 @@ def _scan_modules(
             if entry.name.startswith("."):
                 continue
             if entry.is_dir():
-                if entry.name.lower() in SKIP_DIRS | SKIP_DIRS_TEST:
+                nombre = entry.name.lower()
+                if (nombre in SKIP_DIRS | SKIP_DIRS_TEST
+                        or nombre.endswith(".egg-info")):
                     continue
-                _scan(entry, d + 1)
+                if _es_copia_del_toolkit(entry):
+                    toolkit.append(_rel(entry))
+                    continue
+                _scan(entry, d if nombre in _DIRS_DE_LAYOUT else d + 1)
             elif entry.is_file() and entry.suffix.lower() in relevant_exts:
+                if d > depth:
+                    mas_profundos.append(_rel(entry))
+                    continue
                 rel = str(entry.relative_to(project_path)).replace("\\", "/")
                 found.append(
                     {
@@ -1221,7 +1292,21 @@ def _scan_modules(
         vistos.add(clave)
         unicos.append(m)
 
-    return unicos[:max_modules]
+    seleccion = _repartir_por_paquete(unicos, max_modules)
+
+    if informe is not None:
+        informe.update({
+            "candidates": len(unicos),
+            "mapped": min(len(unicos), max_modules),
+            "truncated_by_max_modules": max(0, len(unicos) - max_modules),
+            "beyond_depth": len(mas_profundos),
+            "beyond_depth_sample": mas_profundos[:5],
+            "toolkit_copies_skipped": toolkit,
+            "depth": depth,
+            "max_modules": max_modules,
+            "packages": len({_paquete_de(m["file_path"]) for m in unicos}),
+        })
+    return seleccion
 
 
 # ── Infrastructure scanner ────────────────────────────────────────────────────
@@ -1667,6 +1752,10 @@ def _make_frontmatter(
         sha = contexto.get("sha") or "sin commit"
         procedencia = f"onboarding del proyecto «{contexto['proyecto']}» ({sha})"
     confianza = "alta" if _tiene_evidencia(content) else "baja"
+    # E-08 (2026-11-29): quien reconstruye desde una fuente débil (mtime en
+    # vez de git) declara menos confianza; nunca más que la evidencia.
+    if confianza == "alta" and extra.get("confidence") in ("media", "baja"):
+        confianza = extra["confidence"]
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     fm = (
         Frontmatter()
@@ -1685,7 +1774,8 @@ def _make_frontmatter(
         .set("cia_sensitivity", extra.get("cia_sensitivity", "internal"))
         .set("agent", extra.get("agent", "claude"))
     )
-    skip = {"cia_integrity", "cia_availability", "cia_sensitivity", "agent", "type"}
+    skip = {"cia_integrity", "cia_availability", "cia_sensitivity", "agent", "type",
+            "confidence"}
     # AP-56: un `str` de `extra` salía crudo —`k: v`—, así que `#x` se leía
     # como comentario y `a: b` rompía el bloque entero. Ahora es texto.
     for k, v in extra.items():
@@ -2602,7 +2692,8 @@ python scripts/vault_write.py --folder 04_Sessions --title "{month} sesion de tr
                 f"{month}-{slug_label}.md",
                 f"{month} — {label}",
                 ["session", "historial", project, month[:4]],
-                {"agent": agent, "project": project, "period": month},
+                {"agent": agent, "project": project, "period": month,
+                 "confidence": "alta" if is_git else "media"},
                 body,
                 dry_run,
                 lead=lead,
@@ -3836,6 +3927,187 @@ def _checklist_greenfield(project: str, language: str = "") -> List[Dict[str, st
     ]
 
 
+#: Umbral de la detección `auto`: un proyecto con más commits que esto, o con
+#: algún módulo mapeado, ya tiene historia que documentar y es brownfield.
+_GREENFIELD_MAX_COMMITS = 2
+
+
+def _resolver_modo(mode: str, project: str, module_count: int,
+                   history: Dict[str, Any]) -> Dict[str, Any]:
+    """Resuelve greenfield/brownfield y deja dicho **por qué**.
+
+    Antes el modo salía sin motivo: un `auto` que devolvía `brownfield` sobre un
+    repo casi vacío no dejaba ver qué evidencia lo decidió, y un modo forzado
+    que contradecía al proyecto (greenfield sobre 600 commits) se aceptaba en
+    silencio. Las dos cosas son información que el agente necesita para elegir
+    la guía correcta.
+    """
+    commits = int(history.get("total_commits", 0) or 0)
+    overview_previo = (_raiz() / "01_Projects" / _slug(project) / "overview.md").is_file()
+    evidencia = {
+        "modules_mapped": module_count,
+        "commits": commits,
+        "is_git": bool(history.get("is_git", False)),
+        "prior_overview": overview_previo,
+    }
+    sugiere_greenfield = (not overview_previo and module_count == 0
+                          and commits <= _GREENFIELD_MAX_COMMITS)
+    sugerido = "greenfield" if sugiere_greenfield else "brownfield"
+    if sugiere_greenfield:
+        motivo = (f"sin módulos mapeados, {commits} commit(s) (<= {_GREENFIELD_MAX_COMMITS}) "
+                  "y sin overview previo en el vault")
+    else:
+        razones = []
+        if module_count:
+            razones.append(f"{module_count} módulo(s) mapeado(s)")
+        if commits > _GREENFIELD_MAX_COMMITS:
+            razones.append(f"{commits} commits")
+        if overview_previo:
+            razones.append("overview previo en el vault")
+        motivo = ", ".join(razones)
+    resuelto = sugerido if mode == "auto" else mode
+    return {
+        "requested": mode,
+        "resolved": resuelto,
+        "suggested_by_evidence": sugerido,
+        "reason": motivo,
+        "forced": mode != "auto",
+        "evidence": evidencia,
+        "contradicts_evidence": resuelto != sugerido,
+    }
+
+
+def _plan_de_sanacion_compacto(prior_overview: bool, resolved_mode: str) -> Dict[str, Any]:
+    """El plan de sanación medido, integrado en el envelope en vez de citado en texto.
+
+    Solo tiene sentido en brownfield sobre un vault que ya tenía notas del
+    proyecto: es el contenido previo —escrito por otra corrida, otra persona u
+    otro estándar— el que puede traer deuda que el onboard no ve. En cualquier
+    otro caso no se mide (el plan corre audit y normas sobre todo el vault, que
+    no es gratis) y se dice por qué, en vez de omitir la clave.
+
+    `plan_de_sanacion` es read-only de principio a fin y restaura la raíz del
+    proceso. Si falla, el fallo va a `degraded[]` y `ran` queda en False con el
+    error: un plan que no se pudo medir no es un vault limpio (AP-51).
+    """
+    if resolved_mode != "brownfield":
+        return {"ran": False, "reason": "solo se mide en brownfield"}
+    if not prior_overview:
+        return {"ran": False,
+                "reason": "el vault no tenía notas previas del proyecto: no hay contenido ajeno que sanar"}
+    try:
+        from vault.ciclo_de_vida.sanacion import plan_de_sanacion
+
+        plan = plan_de_sanacion(_raiz())
+    except Exception as exc:  # noqa: BLE001 — se registra en degraded[], no se traga
+        _registrar_degradacion("sanacion_plan", exc)
+        return {"ran": False, "reason": "el plan de sanación falló; ver degraded[]",
+                "error": f"{type(exc).__name__}: {exc}"}
+    fases = plan.get("phases") or []
+    return {
+        "ran": True,
+        "writes": False,
+        "phases_apply": list(plan.get("phases_apply") or []),
+        "phases_unknown": list(plan.get("phases_unknown") or []),
+        "next": plan.get("next", ""),
+        "phases": [
+            {k: f.get(k) for k in ("phase", "title", "tool", "verdict")}
+            for f in fases if f.get("verdict") in ("applies", "unknown")
+        ],
+        "full_plan": "vault_sanacion  # las 12 fases con evidencia y medidas",
+    }
+
+
+def _checklist_brownfield(project: str, *, deep_ast: bool, post_check: bool,
+                          phases: int, prior_overview: bool,
+                          sin_evidencia: int, degradados: int,
+                          sanacion: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    """Contraparte de `_checklist_greenfield`: qué falta tras poblar desde código e historia.
+
+    En brownfield el onboard afirma cosas sobre un proyecto que ya existe; la
+    guía empieza por revisar esas afirmaciones (AP-45) y termina fijando la
+    línea base contra la que medir deriva. Cada paso depende de lo que esta
+    corrida hizo o no hizo, para no recomendar lo que ya está hecho.
+    """
+    slug = _slug(project)
+    revisar = []
+    if degradados:
+        revisar.append(f"{degradados} paso(s) en `degraded[]` (no se pudo leer, no es ausencia)")
+    if sin_evidencia:
+        revisar.append(f"{sin_evidencia} nota(s) en `skipped_no_evidence[]` para escribir a mano")
+    gobierno_previo = (
+        "El vault ya tenía notas de este proyecto: correr el plan de sanación "
+        "(`vault_sanacion`, nada se borra) y consolidar banderas y contradicciones "
+        "(`vault_propagate --curate-plan`) antes de seguir escribiendo."
+    )
+    if sanacion and sanacion.get("ran"):
+        aplican = sanacion.get("phases_apply") or []
+        desconocidas = sanacion.get("phases_unknown") or []
+        gobierno_previo = (
+            "El vault ya tenía notas de este proyecto. Plan de sanación medido en "
+            "`sanacion_plan`: "
+            + (f"aplican las fases {', '.join(map(str, aplican))} ({sanacion.get('next', '')})"
+               if aplican else "ninguna fase con deuda medible")
+            + (f"; sin medir: {', '.join(map(str, desconocidas))}" if desconocidas else "")
+            + ". `vault_sanacion` da la evidencia de cada fase; nada se borra. Consolidar banderas y contradicciones "
+            "(`vault_propagate --curate-plan`) antes de seguir escribiendo."
+        )
+    return [
+        {
+            "layer": "0. Verificar lo que el onboard afirma",
+            "sections": "01_Projects, 11_Code",
+            "action": (
+                (("Revisar " + "; ".join(revisar) + ". ") if revisar else "")
+                + f"Enriquecer `01_Projects/{slug}/overview.md` con `vault_project_overview --project {slug}` "
+                f"y los módulos clave con `vault_code_module --project {slug} --file_path <ruta>`."
+            ),
+        },
+        {
+            "layer": "1. Lógica de negocio desde el código (PAT-10)",
+            "sections": "05_Patterns, 13_Flows, 14_Requirements",
+            "action": (
+                "Revisar patrones y flujos detectados y convertir reglas implícitas en requisitos "
+                f"(`vault_requirement_save --project {slug}`)."
+                if deep_ast else
+                "Repetir con `--deep-ast` para detectar patrones y flujos de valor; sin él "
+                "05_Patterns y 13_Flows quedan sin la evidencia del AST."
+            ),
+        },
+        {
+            "layer": "2. Decisiones desde la historia",
+            "sections": "03_Decisions",
+            "action": (
+                f"Se reconstruyeron {phases} fase(s) de desarrollo: registrar como ADR retroactivo "
+                "(`vault_write --folder 03_Decisions`) cada decisión de stack o arquitectura que "
+                "explique un cambio de fase, con responsable humano (AP-64)."
+                if phases else
+                "Sin fases reconstruidas (sin git o `--no-git`): registrar a mano los ADR de stack "
+                "y arquitectura vigentes (`vault_write --folder 03_Decisions`, AP-64)."
+            ),
+        },
+        {
+            "layer": "3. Gobierno del contenido previo",
+            "sections": "00_System, 16_AI_Governance, 17_Preferences",
+            "action": (
+                gobierno_previo
+                if prior_overview else
+                "Fijar stack y reglas `must`/`should` observadas en el código con "
+                "`vault_preferences --set`."
+            ),
+        },
+        {
+            "layer": "4. Línea base y deriva",
+            "sections": "15_Tests, 21_QA, 99_Index",
+            "action": (
+                "El post-check ya corrió audit y snapshot: atacar `toReach100` del audit."
+                if post_check else
+                f"Correr `vault_audit` y tomar la línea base con "
+                f"`vault_drift_detect --project {slug} --mode snapshot` (o repetir con `--post-check`)."
+            ),
+        },
+    ]
+
+
 def _ejecutar_post_check(project: str, linked: bool) -> Dict[str, Any]:
     """Ejecuta audit + snapshot de drift en subproceso aislado (0 cruces nuevos)."""
     env = {**os.environ, "VAULT_ROOT": str(_raiz())}
@@ -3907,7 +4179,7 @@ def _ejecutar_post_check(project: str, linked: bool) -> Dict[str, Any]:
 def vault_onboard(
     project: str,
     path: str,
-    depth: int = 3,
+    depth: Optional[int] = None,
     max_modules: int = 20,
     lang_hint: Optional[str] = None,
     dry_run: bool = False,
@@ -4015,19 +4287,45 @@ def vault_onboard(
     phases = _detect_phases(history, max_phases=git_phases)
 
     # 3. Scan modules
-    modules = _scan_modules(project_path, depth, language, max_modules)
+    module_scan: Dict[str, Any] = {}
+    # E-04: sin `--depth` explícito se empieza en 3 y se baja mientras queden
+    # cupos libres y código más hondo; con `--depth` se respeta y se avisa.
+    depth_auto = depth is None
+    depth = _PROFUNDIDAD_INICIAL if depth_auto else depth
+    modules = _scan_modules(project_path, depth, language, max_modules, module_scan)
+    while (depth_auto and module_scan.get("beyond_depth")
+           and len(modules) < max_modules and depth < _PROFUNDIDAD_MAXIMA):
+        depth += 1
+        module_scan = {}
+        modules = _scan_modules(project_path, depth, language, max_modules, module_scan)
+    module_scan["depth_mode"] = "auto" if depth_auto else "explicit"
+    if module_scan.get("beyond_depth"):
+        warnings.append(
+            f"{module_scan['beyond_depth']} ficheros de código quedan bajo --depth {depth} "
+            f"y no se mapearon (p. ej. {', '.join(module_scan['beyond_depth_sample'][:2])}); "
+            "subir --depth para incluirlos"
+        )
+    if module_scan.get("truncated_by_max_modules"):
+        warnings.append(
+            f"{module_scan['truncated_by_max_modules']} módulos candidatos quedaron fuera por "
+            f"--max-modules {max_modules}"
+        )
+    if module_scan.get("toolkit_copies_skipped"):
+        warnings.append(
+            "Copias del toolkit del vault excluidas del mapa de código: "
+            + ", ".join(module_scan["toolkit_copies_skipped"])
+        )
     infra = _detect_infra(project_path)
 
-    # Resolver modo real (greenfield vs brownfield)
-    if mode == "auto":
-        tiene_notas_previas = (_raiz() / "01_Projects" / _slug(project) / "overview.md").is_file()
-        resolved_mode = (
-            "greenfield"
-            if (not tiene_notas_previas and len(modules) == 0 and int(history.get("total_commits", 0)) <= 2)
-            else "brownfield"
+    # Resolver modo real (greenfield vs brownfield), con su motivo. El overview
+    # previo se mide ANTES de poblar: después siempre existiría.
+    mode_resolution = _resolver_modo(mode, project, len(modules), history)
+    resolved_mode = mode_resolution["resolved"]
+    if mode_resolution["contradicts_evidence"]:
+        warnings.append(
+            f"--mode {mode} contradice la evidencia del proyecto, que indica "
+            f"{mode_resolution['suggested_by_evidence']} ({mode_resolution['reason']})"
         )
-    else:
-        resolved_mode = mode
 
     ast_summary: Optional[Dict[str, Any]] = None
     scan_ast: Optional[Dict[str, Any]] = None
@@ -4243,6 +4541,11 @@ def vault_onboard(
     if post_check and not dry_run:
         post_check_report = _ejecutar_post_check(project, bool(project_link.get("linked")))
 
+    # Después de poblar: el plan mide el vault tal como lo deja esta corrida,
+    # que es sobre el que el agente va a actuar.
+    sanacion_plan = _plan_de_sanacion_compacto(
+        mode_resolution["evidence"]["prior_overview"], resolved_mode)
+
     return {
         "ok": True,
         "project": project,
@@ -4252,8 +4555,24 @@ def vault_onboard(
         "path_scanned": str(project_path),
         "dry_run": dry_run,
         "ast_summary": ast_summary,
+        "mode_resolution": mode_resolution,
         "greenfield_checklist": _checklist_greenfield(project, language) if resolved_mode == "greenfield" else [],
+        "brownfield_checklist": (
+            _checklist_brownfield(
+                project,
+                deep_ast=deep_ast,
+                post_check=bool(post_check and not dry_run),
+                phases=len(phases),
+                prior_overview=mode_resolution["evidence"]["prior_overview"],
+                sin_evidencia=len(_SIN_EVIDENCIA),
+                degradados=len(_DETECCION_DEGRADADA),
+                sanacion=sanacion_plan,
+            )
+            if resolved_mode == "brownfield" else []
+        ),
+        "sanacion_plan": sanacion_plan,
         "post_check": post_check_report,
+        "module_scan": module_scan,
         "git_history": {
             "is_git": history.get("is_git", False),
             "current_branch": history.get("current_branch", ""),
@@ -4305,7 +4624,7 @@ def vault_onboard(
         "warnings": warnings,
         "next_steps": [
             f"vault_project_overview --project {project}  # enriquecer overview",
-            "vault_code_module --project ... --file_path ...  # enriquecer módulos",
+            f"vault_code_module --project {project} --file_path <ruta>  # enriquecer módulos",
             "vault_audit  # verificar health score",
         ]
         + (
@@ -4344,7 +4663,8 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
                         help="Requerido salvo en modo --heal-legacy.")
     parser.add_argument("--path", required=False,
                         help="Requerido salvo en modo --heal-legacy.")
-    parser.add_argument("--depth", type=int, default=3)
+    parser.add_argument("--depth", type=int, default=None,
+                        help="profundidad del escaneo de módulos; sin él se ajusta sola (3..8)")
     parser.add_argument("--max-modules", dest="max_modules", type=int, default=20)
     parser.add_argument("--lang", dest="lang_hint")
     parser.add_argument("--dry-run", action="store_true")

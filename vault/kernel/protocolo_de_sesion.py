@@ -111,6 +111,14 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "para": "toda escritura de nota: valida contrato, sección y enlaces",
                 "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 4",
             },
+            {
+                "tool": "vault_ronda",
+                "uso": "--abrir --agente <agente> --objetivo <objetivo>",
+                "para": "agrupar las notas de una tanda bajo un round_id que el cierre enumera",
+                "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 4; P-02 del "
+                          "inventario de procesos",
+                "cuando": "la sesión hace una tanda de escrituras que conviene revisar junta",
+            },
         ],
     },
     "borrar": {
@@ -180,6 +188,14 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "uso": "",
                 "para": "que la salud no quede por debajo de la de partida",
                 "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 5",
+            },
+            {
+                "tool": "vault_ronda",
+                "uso": "--cerrar --resumen <resumen>",
+                "para": "dejar la nota de sesión con lo escrito y sus exit_checks (G-06)",
+                "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 5; "
+                          "AUDITORIA-DE-GOBIERNO G-06",
+                "cuando": "se abrió una ronda con vault_ronda --abrir",
             },
         ],
     },

@@ -76,7 +76,7 @@ def test_las_tools_de_vault_entero_usan_el_presupuesto(monkeypatch):
     """
     for script in ("vault_audit.py", "vault_quality_check.py", "vault_graph.py",
                    "vault_master_index.py", "vault_merge.py",
-                   "vault_frontmatter_heal.py"):
+                   "vault_frontmatter_heal.py", "vault_security_scan.py"):
         assert _presupuesto_de(monkeypatch, 60, script) == 3600, script
 
 

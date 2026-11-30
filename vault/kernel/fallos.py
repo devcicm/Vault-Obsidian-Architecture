@@ -80,6 +80,10 @@ CAUSAS: Dict[str, str] = {
         "el contenido lleva una credencial con forma reconocible (clave de "
         "nube, token, clave privada). No se escribió nada: un secreto en "
         "una nota viaja con cada copia, backup e índice del vault.",
+    "VENENO_EN_CONTENIDO":
+        "la escritura añade a una nota instrucciones para un agente (prompt "
+        "injection), caracteres invisibles o de control. No se escribió nada: "
+        "una nota es memoria que otro agente leerá como contexto (PAT-7).",
     "FRONTMATTER_ILEGIBLE":
         "el frontmatter que quedaría escrito no se lee como YAML, o abre "
         "`---` y no lo cierra. No se escribió nada: la nota se corrige a "

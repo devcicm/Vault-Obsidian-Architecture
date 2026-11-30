@@ -30,8 +30,8 @@ import re
 
 import sys
 
-from vault_errors import emit_error, wrap_main, proyecto_registrado
-from vault_lib import slugify_strict
+from vault_errors import emit_error, presupuesto_de_vault, wrap_main, proyecto_registrado
+from vault_lib import slugify_strict, utcnow
 import uuid
 
 from datetime import datetime, timezone
@@ -44,7 +44,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.gobernanza.repositorio import RepositorioGobernanza  # noqa: E402
 from vault.kernel import construir  # noqa: E402
-from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
+from vault.kernel.frontmatter_escritura import Frontmatter, conservar_nota_generada  # noqa: E402
+from vault.kernel.frontmatter_parsing import parse_frontmatter  # noqa: E402
 
 
 def _raiz() -> Path:
@@ -63,6 +64,17 @@ def _observability_dir() -> Path:
 
 def _vulnerabilities_dir() -> Path:
     return _repo().dir_vulnerabilidades
+
+
+_SECCION = "02_Observability"
+
+
+def _previo(path: Path) -> dict:
+    """El frontmatter de la nota que se reescribe (re-escanear el mismo día), o {}."""
+    try:
+        return parse_frontmatter(path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return {}
 
 
 def _utcdate() -> str:
@@ -255,17 +267,26 @@ def save_findings_to_vault(findings: List[Dict], project: str) -> List[str]:
     for f in findings:
         by_severity[f["severity"]].append(f)
 
+    # Sin `--project` el nombre salía `security-scan--fecha.md` y el título
+    # `Security Scan Report - ` (copia de SMART POS CR, 2026-11-30).
+    ambito = slugify_strict(project) if project else ""
+    report_path = _vulnerabilities_dir() / ("-".join(
+        t for t in ("security-scan", ambito, timestamp) if t) + ".md")
+    titulo = f"Security Scan Report - {project}" if project else "Security Scan Report"
+
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     report_lines = [
         Frontmatter()
-        .set("title", f"Security Scan Report - {project}", texto=True)
+        .set("title", titulo, texto=True)
         .set("project", project, texto=True)
         .set("date", timestamp)
         .set("type", "security-scan")
+        .base(_SECCION, utcnow(), tags=("security-scan", slugify_strict(project) if project else ""),
+              previo=_previo(report_path))
         .render()
     ]
 
-    report_lines.append(f"\n# Security Scan Report: {project}\n")
+    report_lines.append(f"\n# {titulo}\n")
 
     report_lines.append(f"**Fecha:** {timestamp}")
 
@@ -288,13 +309,11 @@ def save_findings_to_vault(findings: List[Dict], project: str) -> List[str]:
 
                 report_lines.append(f"- **Mitigación:** {f['mitigation']}\n")
 
-    report_path = (
-        _vulnerabilities_dir() / f"security-scan-{slugify_strict(project)}-{timestamp}.md"
-    )
-
     # atomic_write_* y no `open(..., "w")`: el escaneo de secretos, el saneado de
     # encoding y el temp+replace viven ahí (AP-36).
-    atomic_write_text(report_path, "\n".join(report_lines))
+    # Re-escanear lo mismo no reescribe: `updatedAt` cambia en cada llamada y
+    # sin esto las 39 notas de SMART POS CR se reescribían en cada pasada (C3).
+    atomic_write_text(report_path, conservar_nota_generada(report_path, "\n".join(report_lines)))
 
     saved_files.append(report_path.relative_to(_raiz()).as_posix())
 
@@ -310,7 +329,11 @@ def save_findings_to_vault(findings: List[Dict], project: str) -> List[str]:
 
             note_lines = [
                 Frontmatter()
-                .set("title", str(f["ruleId"]) + " - " + str(f["category"]), texto=True)
+                # El título nombra la ubicación: con solo regla y categoría,
+                # los 35 hallazgos A003 de SMART POS CR se llamaban igual y
+                # `vault_audit` los contó como 390 pares AP-17 (2026-11-30).
+                .set("title", f"{f['ruleId']} - {f['category']} - {f.get('file', '')}:{f.get('line', 0)}",
+                     texto=True)
                 .set("ruleId", str(f["ruleId"]), texto=True)
                 .set("severity", f["severity"])
                 .set("category", f["category"], texto=True)
@@ -318,6 +341,10 @@ def save_findings_to_vault(findings: List[Dict], project: str) -> List[str]:
                 .set("date", timestamp)
                 .set("owasp", f["owasp"])
                 .set("cwe", f["cwe"])
+                .base(_SECCION, utcnow(),
+                      tags=("security", slugify_strict(str(f["ruleId"])), slugify_strict(str(f["category"])),
+                            str(f["severity"]), slugify_strict(project) if project else ""),
+                      previo=_previo(note_path))
                 .render()
             ]
 
@@ -332,7 +359,7 @@ def save_findings_to_vault(findings: List[Dict], project: str) -> List[str]:
 
             note_lines.append(f"## Mitigación\n\n{f['mitigation']}\n")
 
-            atomic_write_text(note_path, "\n".join(note_lines))
+            atomic_write_text(note_path, conservar_nota_generada(note_path, "\n".join(note_lines)))
 
             saved_files.append(note_path.relative_to(_raiz()).as_posix())
 
@@ -505,4 +532,7 @@ Notas:
 
 
 if __name__ == "__main__":
-    sys.exit(wrap_main(main, "vault_security_scan"))
+    # Recorre un repositorio entero: el primer escaneo de SMART POS CR tardó
+    # 50-61 s contra el límite de 60 s (2026-11-30). Mismo presupuesto que las
+    # tools que recorren el vault completo; el de 60 s es para detectar cuelgues.
+    sys.exit(wrap_main(main, "vault_security_scan", timeout=presupuesto_de_vault()))

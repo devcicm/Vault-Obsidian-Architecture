@@ -838,6 +838,76 @@ DOMAIN_STATUS_VOCABS = {
 }
 
 
+#: Transiciones de los estados de DOMINIO (AP-41, G-02 de la auditoría de
+#: gobierno). `DOMAIN_STATUS_VOCABS` decía qué valores existen; nadie decía qué
+#: pasos son legales, así que `closed → detected` se aceptaba y el incidente
+#: perdía su `resolved_at`. Clave: tool → {estado: destinos}. Quedarse en el
+#: mismo estado siempre es legal (re-guardar). Un estado previo que la tabla no
+#: conoce (deuda anterior) no se juzga: lo mide la auditoría.
+#:
+#: Fuera, a propósito: el resultado de un test (`pass ↔ fail` es la vida normal
+#: de un test), el consumo de un SLO (lo decide la métrica, no un paso) y el
+#: tratamiento de un riesgo (es una elección, no una fase).
+DOMAIN_STATUS_TRANSITIONS = {
+    "vault_incident_save": {
+        "detected": {"investigating", "identified", "mitigating", "resolved"},
+        "investigating": {"identified", "mitigating", "resolved"},
+        "identified": {"investigating", "mitigating", "resolved"},
+        "mitigating": {"investigating", "resolved"},
+        "resolved": {"closed", "post-mortem", "investigating"},
+        "post-mortem": {"closed"},
+        "closed": {"investigating"},
+    },
+    "vault_ncr_save": {
+        "open": {"in_progress", "cancelled"},
+        "in_progress": {"pending_verification", "cancelled"},
+        "pending_verification": {"closed", "in_progress"},
+        "closed": {"in_progress"},
+        "cancelled": {"open"},
+    },
+    "vault_bug_save": {
+        "open": {"confirmed", "in_fix", "fixed", "wont_fix", "duplicate"},
+        "confirmed": {"in_fix", "fixed", "wont_fix", "duplicate"},
+        "in_fix": {"fixed", "confirmed", "wont_fix"},
+        "fixed": {"open"},
+        "wont_fix": {"open"},
+        "duplicate": {"open"},
+    },
+    "vault_risk_save": {
+        "open": {"in_treatment", "accepted", "closed"},
+        "in_treatment": {"open", "accepted", "closed"},
+        "accepted": {"in_treatment", "closed"},
+        "closed": {"open"},
+    },
+    "vault_release_save": {
+        "planned": {"in_progress", "deployed", "cancelled"},
+        "in_progress": {"deployed", "rolled_back", "cancelled"},
+        "deployed": {"rolled_back"},
+        "rolled_back": {"in_progress", "deployed"},
+        "cancelled": {"planned"},
+    },
+    "vault_privacy_save": {
+        "active": {"under_review", "deprecated", "closed"},
+        "under_review": {"active", "deprecated", "closed"},
+        "deprecated": {"active", "closed"},
+        "closed": {"active"},
+    },
+}
+
+#: Las aristas de la tabla que REABREN algo cerrado. Son legales, pero no
+#: gratis: exigen motivo (`--reopen_reason`), que queda en la nota. Una
+#: reapertura sin explicación es exactamente la señal de AP-41 («estado que
+#: retrocede sin explicación»).
+DOMAIN_STATUS_REOPENINGS = {
+    "vault_incident_save": {("resolved", "investigating"), ("closed", "investigating")},
+    "vault_ncr_save": {("closed", "in_progress"), ("cancelled", "open")},
+    "vault_bug_save": {("fixed", "open"), ("wont_fix", "open"), ("duplicate", "open")},
+    "vault_risk_save": {("closed", "open")},
+    "vault_release_save": {("cancelled", "planned")},
+    "vault_privacy_save": {("closed", "active"), ("deprecated", "active")},
+}
+
+
 def split_domain_status(tool, raw):
     """Separa el eje de dominio del ciclo de vida de la nota.
 

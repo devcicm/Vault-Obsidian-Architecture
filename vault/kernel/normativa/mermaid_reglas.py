@@ -368,6 +368,9 @@ def validate_pie(diagram: str) -> List[Dict[str, Any]]:
     return errors
 
 
+_CARDINALIDAD_ER = re.compile(r"[|}][o|](?:--|\.\.)[o|][|{]")
+
+
 def validate_mermaid(diagram: str) -> List[Dict[str, Any]]:
     """Valida diagrama Mermaid completo."""
     errors = []
@@ -384,7 +387,11 @@ def validate_mermaid(diagram: str) -> List[Dict[str, Any]]:
         )
         return errors
 
-    brace_count = diagram.count("{") - diagram.count("}")
+    # En erDiagram `}o--||` o `||--o{` son cardinalidad, no bloques: contarlas
+    # daba `mismatched_braces` en todo ERD de `vault_relation_add` (SMART POS
+    # CR, 2026-11-30). Se cuentan las llaves que quedan sin ellas.
+    contable = _CARDINALIDAD_ER.sub(" ", diagram) if mtype == "erDiagram" else diagram
+    brace_count = contable.count("{") - contable.count("}")
     if brace_count != 0:
         errors.append(
             {

@@ -39,10 +39,10 @@ from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -185,7 +185,12 @@ def vault_test_save(
             test_id = str(existente.get("test_id") or "")
             note_id = str(existente.get("docId") or "") or str(uuid.uuid4())
         else:
-            test_number = len(project_tests) + 1
+            # F3 (E-01): máx + 1, no longitud + 1. Tras quitar un caso del
+            # registro la longitud baja y el correlativo repetía un id vivo.
+            numeros = [int(m.group(1)) for t in project_tests
+                       if (m := re.fullmatch(r"TEST-(\d+)",
+                                             str(t.get("test_id") or "")))]
+            test_number = max(numeros, default=0) + 1
 
             test_id = f"TEST-{test_number:03d}"
 
@@ -318,7 +323,7 @@ def vault_test_save(
                 previo = ""
         sin_cambio = bool(previo) and contenido == previo
 
-        atomic_write_text(note_path, contenido)
+        escribir_nota_de_dominio(note_path, contenido)
 
         entry = {
             "docId": note_id,

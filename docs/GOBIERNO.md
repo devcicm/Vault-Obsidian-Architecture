@@ -31,7 +31,7 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 
 ## La superficie que ve el agente por MCP
 
-El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 15 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
+El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 16 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
 
 ## El mapa: capacidad → grupo → tool
 
@@ -102,7 +102,7 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 ## Quién responde
 
 - **Por el estándar**: el mantenedor que declara el banner del manifiesto — **CARLOS IVAN CM**. No hay segunda instancia: cada release pasa por una invocación explícita de `vault_release --nueva-version`, y quien la invoca queda como autoría en git. La aprobación de cada versión es otro dato — autoría y aprobación son conceptos distintos: la acredita el registro canónico de aprobaciones cuando existe evidencia para ella, y nunca se infiere de quién hizo el commit.
-- **Por cada decisión de arquitectura**: el `Responsable:` declarado en cada ADR de `docs/adr/` — CARLOS IVAN CM. AP-64 aplicado al propio repo (v41.21): un ADR sin responsable no es una decisión, es una intención.
+- **Por cada decisión de arquitectura**: el `Responsable:` declarado en cada ADR de `docs/adr/` — CARLOS IVAN CM · CARLOS IVAN CM, mantenedor del estándar. AP-64 aplicado al propio repo (v41.21): un ADR sin responsable no es una decisión, es una intención.
 - **Por cada duda de norma**: el catálogo (`vault_norms --show <código>`) y el `porque.md` del paquete, que declara qué quedó fuera y por qué.
 - **Por cada promesa al consumidor**: el ejercedor que declara `vault_produccion`; por cada propiedad afirmada, la puerta o el instrumento de `AFIRMADAS`.
 

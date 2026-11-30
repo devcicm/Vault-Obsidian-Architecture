@@ -161,6 +161,42 @@ class Frontmatter:
         self._lineas.extend(lineas)
         return self
 
+    def base(self, seccion: str, ahora: str, tags: Iterable[str] = (),
+             previo: "dict | None" = None) -> "Frontmatter":
+        """Pone el bloque base del contrato que el escritor no declaró.
+
+        Para los escritores que no pasan por Autoría (`escribir_nota_de_dominio`
+        completa allí): el ERD de Grafo y las notas de `vault_security_scan`
+        salían sin `id`, `type`, `status`, sellos, CIA ni `agent`, y con
+        `tags` vacío (medido en la copia de SMART POS CR el 2026-11-30: 390
+        pares AP-17 y 42 notas AP-26). Cada valor sale de su dueño en el núcleo
+        (AP-57); lo que el bloque ya declara no se toca. `previo` es el
+        frontmatter de la nota que se reescribe: su `id` y su `createdAt` se
+        conservan, porque reescribirla la edita, no crea otra.
+        """
+        import uuid
+
+        from .entorno import leer as leer_entorno
+        from .normativa.contrato_nota import POR_DEFECTO
+        from .normativa.fundamentals_catalog import cia_por_defecto
+        from .registry import section_default_type
+
+        previo = previo or {}
+        valores = {
+            "id": str(previo.get("id") or uuid.uuid4()),
+            "type": section_default_type(seccion),
+            "status": POR_DEFECTO["status"],
+            "tags": sorted({t for t in tags if t}),
+            "createdAt": previo.get("createdAt") or ahora,
+            "updatedAt": ahora,
+            **cia_por_defecto(),
+            "agent": leer_entorno("VAULT_AGENT") or POR_DEFECTO["agent"],
+        }
+        for campo, valor in valores.items():
+            if not self.tiene(campo):
+                self.set(campo, valor)
+        return self
+
     # ── Salida ───────────────────────────────────────────────────────────────
 
     def campos(self) -> Tuple[str, ...]:
@@ -219,7 +255,17 @@ def conservar_nota_generada(ruta, texto_nuevo: str, campos: Iterable[str] = (),
         previo = ruta.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return texto_nuevo
-    if (texto_estable(previo, campos, patrones_cuerpo)
-            == texto_estable(texto_nuevo, campos, patrones_cuerpo)):
+    # `round_id` es la ronda en la que se escribió, no el contenido (PR-G1):
+    # se quita la línea entera, porque la nota previa puede llevarla y la
+    # recién compuesta todavía no (la sella `escribir_nota_de_dominio`).
+    if (texto_estable(_sin_round_id(previo), campos, patrones_cuerpo)
+            == texto_estable(_sin_round_id(texto_nuevo), campos, patrones_cuerpo)):
         return previo
     return texto_nuevo
+
+
+_RE_LINEA_ROUND_ID = re.compile(r"(?m)^round_id:[^\n]*\n?")
+
+
+def _sin_round_id(texto: str) -> str:
+    return _RE_LINEA_ROUND_ID.sub("", texto)

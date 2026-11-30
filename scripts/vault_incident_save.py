@@ -28,10 +28,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import wrap_main, proyecto_registrado
+from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
-from vault_io import assert_within_vault, atomic_write_text, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, write_report
+from vault.autoria.nota_de_dominio import (
+    conservar_secciones, escribir_nota_de_dominio, leer_previa,
+)
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault_norms_catalog import compute_norm_refs, status_frontmatter_lines
 # El vocabulario se declara una vez y se consume, no se copia. Ver
 # `vault_vocabulario.py` para el registro y su contexto dueño.
@@ -89,7 +93,6 @@ VALID_STATUS = [
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 from vault_encoding import sanitize_content  # noqa: E402
 
@@ -115,23 +118,51 @@ def _calc_ttd(detected_at: str, resolved_at: str) -> str:
         return "—"
 
 
+def _ruta_de_la_nota(project: str, title: str, detected_at: Optional[str]) -> Path:
+    """La nota del incidente: por fecha de detección, o la previa del título.
+
+    Sin `detected_at`, una nota previa única del mismo proyecto y título es la
+    que se actualiza; si no la hay (o hay varias), la de hoy.
+    """
+    carpeta = get_vault_root() / FOLDER
+    slug = _slug(title)
+    if detected_at:
+        return carpeta / f"{project}-{detected_at[:10]}-{slug}.md"
+    fecha = "[0-9]" * 4 + "-" + "[0-9]" * 2 + "-" + "[0-9]" * 2
+    previas = sorted(carpeta.glob(f"{project}-{fecha}-{slug}.md"))
+    if len(previas) == 1:
+        return previas[0]
+    return carpeta / f"{project}-{utcnow()[:10]}-{slug}.md"
+
+
 def vault_incident_save(
     project: str,
     title: str,
-    severity: str = "P3",
-    status: str = "detected",
+    severity: Optional[str] = None,
+    status: Optional[str] = None,
     detected_at: Optional[str] = None,
     resolved_at: Optional[str] = None,
-    impact: str = "",
-    root_cause: str = "",
+    impact: Optional[str] = None,
+    root_cause: Optional[str] = None,
     timeline: Optional[List[Dict]] = None,
     action_items: Optional[List[str]] = None,
     affected_services: Optional[List[str]] = None,
-    rto: str = "",
-    rpo: str = "",
+    rto: Optional[str] = None,
+    rpo: Optional[str] = None,
     agent: str = "claude",
+    reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
-    severity = severity.upper()
+    # Re-guardar es actualizar (ADR de campos conservados): lo que la llamada
+    # no pasa (None) conserva el valor de la nota previa; pasarlo vacío lo
+    # borra. Sin --detected_at se actualiza la nota previa del mismo título.
+    path = _ruta_de_la_nota(project, title, detected_at)
+    previa = leer_previa(path)
+    if previa is not None:
+        detected_at = detected_at or previa.campo("detected_at")
+        severity = severity or previa.campo("severity")
+    estado_previo = previa.estado_de_dominio("vault_incident_save") if previa else None
+    severity = (severity or "P3").upper()
+    status = status or estado_previo or "detected"
     if severity not in SEVERITY_LEVELS:
         return {
             "ok": False,
@@ -148,12 +179,31 @@ def vault_incident_save(
             "recovery": {"hint": f"Valores válidos: {', '.join(VALID_STATUS)}"},
         }
 
+    rechazo = rechazo_de_transicion("vault_incident_save", estado_previo, status,
+                                    reopen_reason)
+    if rechazo:
+        return {**emit_error("vault_incident_save", "illegal_status_transition",
+                             rechazo["message"]), **rechazo["datos"]}
+    reabre = bool(reopen_reason) and estado_previo not in (None, status)
+    if previa is not None:
+        # Reabrir deja sin resolver lo que se resolvió: el `resolved_at`
+        # previo no se hereda.
+        if resolved_at is None and not reabre:
+            resolved_at = previa.campo("resolved_at")
+        reopen_reason = reopen_reason or previa.campo("reopen_reason")
+
     now = utcnow()
     detected_at = detected_at or now
-    date_prefix = detected_at[:10]
     sev_info = SEVERITY_LEVELS[severity]
     mttr = _calc_ttd(detected_at, resolved_at) if resolved_at else "—"
 
+    servicios_sin_pasar = affected_services is None
+    secciones_previas = [t for t, v in (
+        ("Impacto", impact), ("Causa raíz (RCA)", root_cause),
+        ("Timeline del incidente", timeline),
+        ("Action items (post-mortem)", action_items)) if v is None]
+    # Lo que ninguna llamada escribe lo escribe una persona: se conserva siempre.
+    secciones_previas += ["Análisis de causa raíz — 5 Whys", "Lecciones aprendidas"]
     timeline = timeline or []
     action_items = action_items or []
     affected_services = affected_services or []
@@ -171,6 +221,15 @@ def vault_incident_save(
         "\n".join(f"- [ ] {a}" for a in action_items) or "— Pendiente de definir"
     )
     services_md = ", ".join(f"`{s}`" for s in affected_services) or "— No especificados"
+    rto_md = rto or sev_info["resolution_target"]
+    rpo_md = rpo or "—"
+    if previa is not None:
+        if servicios_sin_pasar:
+            services_md = previa.fila("Servicios afectados") or services_md
+        if rto is None:
+            rto_md = previa.fila("RTO objetivo") or rto_md
+        if rpo is None:
+            rpo_md = previa.fila("RPO objetivo") or rpo_md
 
     # nota-escalonada S4: an incident is an event record; it names its parent.
     lead = f"Incidente {severity} del proyecto {enlace_a_ficha(project)}, en estado `{status}`."
@@ -188,8 +247,8 @@ def vault_incident_save(
 | **Resuelto** | {resolved_at or "— En curso"} |
 | **MTTR** | {mttr} |
 | **Servicios afectados** | {services_md} |
-| **RTO objetivo** | {rto or sev_info["resolution_target"]} |
-| **RPO objetivo** | {rpo or "—"} |
+| **RTO objetivo** | {rto_md} |
+| **RPO objetivo** | {rpo_md} |
 | **Target respuesta (ISO 20000)** | {sev_info["response_target"]} |
 | **Target resolución (ISO 20000)** | {sev_info["resolution_target"]} |
 
@@ -254,22 +313,24 @@ _Qué salió bien, qué salió mal, qué hacer diferente._
     fm_lines.set("detected_at", detected_at)
     fm_lines.set("resolved_at", resolved_at or '')
     fm_lines.set("mttr", mttr)
+    if reopen_reason:
+        fm_lines.set("reopen_reason", reopen_reason, texto=True)
     fm_lines.set("iso_standard", "ISO 20000-1:2018 §8.6")
     fm_lines.set("iso_bcm", "ISO 22301:2019 §8.4")
     fm_lines.set("cia_integrity", "high")
     fm_lines.set("cia_availability", "high")
     fm_lines.set("cia_sensitivity", "internal")
     fm_lines.set("agent", agent)
-    full = fm_lines.render() + "\n\n" + body
+    full = conservar_secciones(fm_lines.render() + "\n\n" + body, previa,
+                               secciones_previas)
 
-    filename = f"{project}-{date_prefix}-{_slug(title)}.md"
-    path = get_vault_root() / FOLDER / filename
+    path = _ruta_de_la_nota(project, title, detected_at)
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0],
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0],
                                          campos=("detected_at",),
                                          patrones_cuerpo=(
-                                             r"^\| \*\*Detectado\*\* \| .*$",)))
+                                             r"^\| \*\*Detectado\*\* \| .*$",))
 
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La
@@ -285,6 +346,7 @@ _Qué salió bien, qué salió mal, qué hacer diferente._
         "severity": severity,
         "severity_label": sev_info["label"],
         "status": status,
+        "previous_status": estado_previo,
         "mttr": mttr,
         "action_items_count": len(action_items),
         "iso_standard": "ISO 20000-1:2018 §8.6 / ISO 22301:2019 §8.4",
@@ -314,33 +376,42 @@ Ejemplos:
     parser.add_argument("--project", type=proyecto_registrado("vault_incident_save"), required=True,
                         help="Proyecto registrado al que pertenece el incidente")
     parser.add_argument("--title", required=True)
-    parser.add_argument("--severity", default="P3", choices=_opciones("prioridad"))
-    parser.add_argument("--status", default="detected", choices=VALID_STATUS,
-                        help="Fase del ciclo de vida del incidente (default: detected)")
+    parser.add_argument("--severity", default=None, choices=_opciones("prioridad"),
+                        help="Severidad (default: la de la nota previa, o P3)")
+    parser.add_argument("--status", default=None, choices=VALID_STATUS,
+                        help="Fase del ciclo de vida del incidente (default: la de la nota previa, "
+                             "o detected). La transición se valida contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir un incidente resuelto o cerrado (AP-41)")
     parser.add_argument("--detected_at",
                         help="Momento de detección en ISO 8601, p. ej. 2026-06-01T14:30:00Z; por defecto, ahora. Su fecha encabeza el nombre de la nota")
     parser.add_argument("--resolved_at",
                         help="Momento de resolución en ISO 8601; con --detected_at calcula el MTTR. Vacío deja el incidente en curso")
-    parser.add_argument("--impact", default="",
-                        help="Impacto en usuarios y negocio (markdown); vacío queda pendiente")
-    parser.add_argument("--root_cause", default="",
-                        help="Causa raíz (markdown); vacío queda pendiente de análisis")
-    parser.add_argument("--timeline", default="[]")
-    parser.add_argument("--action_items", default="[]")
-    parser.add_argument("--affected_services", default="[]",
+    parser.add_argument("--impact", default=None,
+                        help="Impacto en usuarios y negocio (markdown); sin pasar conserva el previo, "
+                             "vacío queda pendiente")
+    parser.add_argument("--root_cause", default=None,
+                        help="Causa raíz (markdown); sin pasar conserva la previa, vacío queda "
+                             "pendiente de análisis")
+    parser.add_argument("--timeline", default=None,
+                        help="Array JSON de eventos; sin pasar conserva el timeline previo")
+    parser.add_argument("--action_items", default=None,
+                        help="Array JSON de acciones; sin pasar conserva las previas")
+    parser.add_argument("--affected_services", default=None,
                         help="Array JSON de servicios afectados, p. ej. '[\"checkout\",\"api\"]'")
-    parser.add_argument("--rto", default="",
+    parser.add_argument("--rto", default=None,
                         help="RTO objetivo; vacío usa el objetivo de resolución de la severidad")
-    parser.add_argument("--rpo", default="",
+    parser.add_argument("--rpo", default=None,
                         help="RPO objetivo, p. ej. '15 min'")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
 
     args = parser.parse_args()
     try:
-        timeline = json.loads(args.timeline)
-        action_items = json.loads(args.action_items)
-        affected_services = json.loads(args.affected_services)
+        timeline = None if args.timeline is None else json.loads(args.timeline)
+        action_items = None if args.action_items is None else json.loads(args.action_items)
+        affected_services = (None if args.affected_services is None
+                             else json.loads(args.affected_services))
     except json.JSONDecodeError as e:
         print(
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
@@ -362,6 +433,7 @@ Ejemplos:
         rto=args.rto,
         rpo=args.rpo,
         agent=args.agent,
+        reopen_reason=args.reopen_reason,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

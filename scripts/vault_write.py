@@ -939,6 +939,25 @@ def vault_write(
         return emit_error("vault_write", "INVALID_INPUT", f"CN-01: {motivo}.",
                           pista="Usar un título con al menos una letra o cifra, en una línea.")
 
+    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
+    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
+    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
+    # cuerpo que conservar y se rechaza.
+    if content is None:
+        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
+        if not previa.is_file():
+            return emit_error(
+                "vault_write", "MISSING_REQUIRED_ARG",
+                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
+                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
+            )
+        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
+            previa.read_text(encoding="utf-8"))
+        content = cuerpo_previo.lstrip("\n")
+        if not tags:
+            previas = (fm_cuerpo or {}).get("tags") or []
+            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
+
     # Antes de tocar nada: un `--meta` que pisa la identidad, imita un campo con
     # una errata o trae un valor fuera de vocabulario se rechaza entero, con
     # todos sus problemas a la vez (CN-01, CN-02, CN-03, AP-13).
@@ -980,9 +999,17 @@ def vault_write(
     # Fase H (C5): pre-vuelo anti-poison antes que forma (como guarda_secretos),
     # no desactivable en notas de contenido (00_System/ exento).
     if not folder.startswith("00_System"):
+        # La cita forense en bloques ```audit-evidence solo vale en 19_Audits/:
+        # fuera de ahí el bloque se escanea como cualquier otro texto, para que
+        # el marcado no sea una exención autoservida (T-4 / H-20).
+        _primer_segmento = folder.replace("\\", "/").strip("/").split("/", 1)[0].lower()
+        _es_auditoria = _primer_segmento == "19_audits" and ".." not in folder
         hallazgos_poison = (
             scan_poison(title or "", "write:title")
-            + scan_poison(content or "", "write:content")
+            + scan_poison(
+                content or "", "write:content",
+                permitir_evidencia_forense=_es_auditoria,
+            )
         )
         bloqueantes_poison = [f for f in hallazgos_poison if f.severity in ("critical", "high")]
         if bloqueantes_poison:
@@ -1235,6 +1262,18 @@ def vault_write(
         # into a decision nobody answers for (the write owner refuses that).
         if "responsable" not in meta and fm_previo.get("responsable"):
             meta["responsable"] = fm_previo["responsable"]
+        # CRUD-2 (2026-11-29): el mismo principio para todo campo propio
+        # (`owner`, CIA, `aliases`...). Reescribir sin mencionarlo lo borraba:
+        # una nota `cia_sensitivity: restricted` volvía al valor por defecto.
+        # Se excluye lo que decide el write path y lo que ya tiene su regla
+        # (`type`, `status`, `agent`).
+        for clave, valor in fm_previo.items():
+            if (clave in meta or clave in CAMPOS_DEL_WRITE_PATH
+                    or clave in ("type", "status", "agent") or valor is None):
+                continue
+            if not isinstance(valor, (str, int, float, bool, list, dict)):
+                valor = str(valor)
+            meta[clave] = valor
 
     # Check if note exists in a different folder (auto-move suggestion)
     else:
@@ -1830,12 +1869,10 @@ Notas:
     if not args.title:
         parser.error("--title is required when --scan-path is not used")
 
-    if not args.content:
-        parser.error("--content is required when --scan-path is not used")
-
-    # Read content from file if @file:path
-
-    if args.content.startswith("@file:"):
+    # Sin --content: actualización solo de frontmatter (vault_write lo valida).
+    if args.content is None:
+        content = None
+    elif args.content.startswith("@file:"):
         file_path = Path(args.content[6:])
 
         with open(file_path, "r", encoding="utf-8") as f:

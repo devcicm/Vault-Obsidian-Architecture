@@ -24,7 +24,8 @@ por quien hizo la nota y quien revise tiene que poder distinguirlos:
 | `updatedAt` | el `createdAt` declarado, o el mtime | `createdAt` / `mtime` |
 | `cia_*` | `cia_por_defecto()` (dueño: `CIA_TRIAD`) | `CIA_TRIAD.default` |
 | `agent` | `--agent`, `VAULT_AGENT` o `POR_DEFECTO` | `--agent` / `VAULT_AGENT` / `por_defecto` |
-| `tags`, `status` | `POR_DEFECTO` del contrato | `por_defecto` |
+| `tags` | el `type` y el `project` de la nota, en slug; sin ninguno, `POR_DEFECTO` | `tipo_y_proyecto` / `por_defecto` |
+| `status` | `POR_DEFECTO` del contrato | `por_defecto` |
 | `type` | el tipo por defecto de la sección (`SECTION_TYPES`) | `seccion` |
 
 Los valores por defecto son los de `vault_write`, leídos de sus dueños: poner
@@ -67,7 +68,7 @@ from vault_errors import emit_error, fuera_de_sesion, wrap_main
 from vault_fundamentals_catalog import cia_por_defecto
 from vault_io import (assert_within_vault, atomic_write_text, escrituras_en_lote, get_vault_root,
                       is_snapshot_path, tomar_lock)
-from vault_lib import canonical_utc
+from vault_lib import canonical_utc, slugify_strict
 from vault_registry import comando_de_tool, secciones_del_vault, section_default_type
 from vault.kernel.frontmatter_escritura import Frontmatter
 from vault.kernel.frontmatter_parsing import (
@@ -88,7 +89,14 @@ def _notas(raiz: Path, secciones: List[str]) -> List[Path]:
 
 
 def _mtime(nota: Path) -> str:
-    return canonical_utc(datetime.fromtimestamp(nota.stat().st_mtime, timezone.utc).isoformat())
+    # Una nota que aún no está en disco nace ahora: `completar_contrato` se
+    # llama antes de la primera escritura y, con `stat()` fallando, devolvía el
+    # texto sin bloque base (changelog de `vault_release_save`, 2026-11-30).
+    try:
+        instante = datetime.fromtimestamp(nota.stat().st_mtime, timezone.utc)
+    except FileNotFoundError:
+        instante = datetime.now(timezone.utc)
+    return canonical_utc(instante.isoformat())
 
 
 def _valor(campo: str, datos: Dict[str, Any], nota: Path, rel: str, cuerpo: str,
@@ -117,7 +125,16 @@ def _valor(campo: str, datos: Dict[str, Any], nota: Path, rel: str, cuerpo: str,
         return POR_DEFECTO["agent"], "por_defecto"
     if campo == "type":  # AP-27; con la raíz, una sección propia aporta sus `tipos`
         return section_default_type(rel.split("/", 1)[0], get_vault_root()), "seccion"
-    # AP-26 (tags), AP-29 (status)
+    if campo == "tags":  # AP-26
+        # `tags: []` cumplía el contrato y el auditor lo penalizaba igual: en la
+        # copia de SMART POS CR (2026-11-30) `envs.md` y `changelog.md` salían
+        # así de sus tools. El tipo y el proyecto que la nota ya declara son
+        # etiquetas que no se inventan; sin ninguno de los dos, el por defecto.
+        tipo = datos.get("type") or section_default_type(rel.split("/", 1)[0], get_vault_root())
+        tags = sorted({slugify_strict(str(t)) for t in (tipo, datos.get("project")) if t} - {""})
+        if tags:
+            return tags, "tipo_y_proyecto"
+    # AP-26 (tags sin tipo ni proyecto), AP-29 (status)
     return POR_DEFECTO[campo], "por_defecto"
 
 

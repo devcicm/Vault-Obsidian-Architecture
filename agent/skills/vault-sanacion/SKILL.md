@@ -2,7 +2,7 @@
 name: vault-sanacion
 description: Diagnoses a pre-existing vault and returns the 12-phase healing plan with a per-phase verdict and the evidence behind it. Read-only — it never writes. Use when taking over a vault written without the standard, when the user asks to "heal", "sanar", "clean up" or "audit" an existing vault, or before deciding which corrective tools to run and in what order.
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
-argument-hint: "[--phase N] [--strict]"
+argument-hint: "[--phase N] [--strict] [--baseline SOBRE_JSON]"
 version: "2.2"
 ---
 
@@ -39,6 +39,7 @@ of the standard, `python scripts/vault_sanacion.py …` takes the same arguments
 |---|---|
 | `--phase` | Detail for a single phase (1..12); out of range is `INVALID_VALUE` |
 | `--strict` | Exit 1 if any phase applies or is `unknown` |
+| `--baseline` | JSON envelope of a previous run: closes phase 12 with the per-phase deltas |
 
 ## Target vault
 

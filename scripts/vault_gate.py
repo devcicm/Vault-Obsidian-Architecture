@@ -50,6 +50,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).parent))
+# E-09 (2026-11-29): la raíz del checkout va antes que site-packages. Con la
+# wheel instalada (no editable), `import vault` resolvía al paquete instalado,
+# que no trae `meta_toolkit` (exclusión de la wheel), y la puerta no arrancaba.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.kernel import rutas
 from vault.meta_toolkit.estandar.carriles import CARRILES

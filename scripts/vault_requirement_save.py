@@ -44,7 +44,6 @@ from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
     identidad_requisito,
@@ -53,6 +52,7 @@ from vault_io import (
     PoliticaInvalidaError,
     IndiceIlegible,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -616,7 +616,7 @@ def vault_requirement_save(
                     "message": "Retry the pending requirement state before requesting another transition"}
         if not sin_cambio:
             note_path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(note_path, final_content)
+            escribir_nota_de_dominio(note_path, final_content)
 
         previous_state = str(existente.get("status") or "") if existente else ""
         eventos = list(existente.get("events") or []) if existente else []

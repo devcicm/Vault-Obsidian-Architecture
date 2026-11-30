@@ -36,11 +36,15 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import wrap_main, proyecto_registrado
+from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
 from vault_encoding import sanitize_content
-from vault_io import assert_within_vault, atomic_write_text, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, write_report
+from vault.autoria.nota_de_dominio import (
+    conservar_secciones, escribir_nota_de_dominio, leer_previa,
+)
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault_norms_catalog import compute_norm_refs, status_frontmatter_lines
 # Los `*_save` viven en `scripts/`; el paquete se importa desde la raiz.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -100,7 +104,6 @@ DPIA_TRIGGERS = [
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 def _slug(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
@@ -120,19 +123,68 @@ def _dpia_auto_required(pii_categories: List[str], data_subjects: List[str]) -> 
 def vault_privacy_save(
     project: str,
     title: str,
-    purpose: str,
-    legal_basis: str,
+    purpose: Optional[str] = None,
+    legal_basis: Optional[str] = None,
     pii_categories: Optional[List[str]] = None,
-    retention_period: str = "",
+    retention_period: Optional[str] = None,
     data_subjects: Optional[List[str]] = None,
     third_parties: Optional[List[str]] = None,
-    transfers_outside_eu: bool = False,
+    transfers_outside_eu: Optional[bool] = None,
     dpia_required: Optional[bool] = None,
-    controller: str = "",
-    processor: str = "",
-    status: str = "active",
+    controller: Optional[str] = None,
+    processor: Optional[str] = None,
+    status: Optional[str] = None,
     agent: str = "claude",
+    reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Re-guardar es revisar (ADR de campos conservados): lo no pasado (None)
+    # conserva el valor previo; pasarlo vacío lo borra.
+    path = get_vault_root() / FOLDER / f"{_slug(project)}-{_slug(title)}.md"
+    previa = leer_previa(path)
+    estado_previo = previa.estado_de_dominio("vault_privacy_save") if previa else None
+    motivo_nuevo = reopen_reason
+    if previa is not None:
+        def _fila(etiqueta: str) -> Optional[str]:
+            valor = previa.fila(etiqueta)
+            return None if valor is None or valor.startswith("—") else valor
+
+        def _lista(clave: str) -> List[str]:
+            valor = previa.fm.get(clave)
+            return [str(v) for v in valor] if isinstance(valor, list) else []
+
+        purpose = purpose if purpose is not None else _fila("Propósito")
+        legal_basis = legal_basis or previa.campo("legal_basis")
+        if pii_categories is None:
+            pii_categories = _lista("pii_categories")
+        if data_subjects is None:
+            data_subjects = _lista("data_subjects")
+        if retention_period is None:
+            retention_period = previa.campo("retention_period")
+        if transfers_outside_eu is None:
+            transfers_outside_eu = previa.campo("transfers_outside_eu") == "true"
+        if dpia_required is None and previa.campo("dpia_required") in ("true", "false"):
+            dpia_required = previa.campo("dpia_required") == "true"
+        if controller is None:
+            controller = _fila("Responsable")
+        if processor is None:
+            processor = _fila("Encargado")
+        if reopen_reason is None:
+            reopen_reason = previa.campo("reopen_reason")
+    secciones_previas = [t for t, v in (
+        ("Terceros receptores (GDPR Art. 30.1.d)", third_parties),) if v is None]
+    # Lo que ninguna llamada escribe lo escribe una persona: se conserva siempre.
+    secciones_previas += ["Derechos de los interesados (GDPR Cap. III)",
+                          "Medidas de seguridad técnicas",
+                          "DPIA — Data Protection Impact Assessment (Art. 35)"]
+    if not purpose or not legal_basis:
+        return emit_error(
+            "vault_privacy_save", "MISSING_REQUIRED_ARG",
+            "un tratamiento nuevo exige --purpose y --legal_basis")
+    status = status or estado_previo or "active"
+    retention_period = retention_period or ""
+    controller = controller or ""
+    processor = processor or ""
+    transfers_outside_eu = bool(transfers_outside_eu)
     if legal_basis not in LEGAL_BASES:
         return {
             "ok": False,
@@ -145,6 +197,10 @@ def vault_privacy_save(
             "error_code": "INVALID_STATUS",
             "message": f"status debe ser: {', '.join(VALID_STATUS)}",
         }
+    rechazo = rechazo_de_transicion("vault_privacy_save", estado_previo, status, motivo_nuevo)
+    if rechazo:
+        return {**emit_error("vault_privacy_save", "illegal_status_transition",
+                             rechazo["message"]), **rechazo["datos"]}
 
     now = utcnow()
     pii_categories = pii_categories or []
@@ -283,19 +339,20 @@ def vault_privacy_save(
     fm_lines.set("transfers_outside_eu", transfers_outside_eu)
     fm_lines.set("dpia_required", dpia_required)
     fm_lines.lineas(status_frontmatter_lines("vault_privacy_save", status))
+    if reopen_reason:
+        fm_lines.set("reopen_reason", reopen_reason, texto=True)
     fm_lines.set("iso_standard", "ISO/IEC 27701:2019")
     fm_lines.set("gdpr_article", "Art. 30")
     fm_lines.set("cia_integrity", "high")
     fm_lines.set("cia_availability", "medium")
     fm_lines.set("cia_sensitivity", "restricted")
     fm_lines.set("agent", agent)
-    full = fm_lines.render() + "\n\n" + body
+    full = conservar_secciones(fm_lines.render() + "\n\n" + body, previa,
+                               secciones_previas)
 
-    filename = f"{_slug(project)}-{_slug(title)}.md"
-    path = get_vault_root() / FOLDER / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0]))
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0])
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La
     # llamada explicita que habia aqui lo regeneraba una segunda vez con
@@ -308,6 +365,8 @@ def vault_privacy_save(
         "path": str(path.relative_to(get_vault_root())).replace("\\", "/"),
         "project": project,
         "legal_basis": legal_basis,
+        "status": status,
+        "previous_status": estado_previo,
         "pii_count": len(pii_categories),
         "dpia_required": dpia_required,
         "transfers_outside_eu": transfers_outside_eu,
@@ -336,41 +395,47 @@ Ejemplos:
     parser.add_argument("--project", type=proyecto_registrado("vault_privacy_save"), required=True)
     parser.add_argument("--title", required=True,
                         help="Nombre de la actividad de tratamiento; da nombre a la nota")
-    parser.add_argument("--purpose", required=True,
-                        help="Finalidad del tratamiento (GDPR Art. 30)")
+    parser.add_argument("--purpose", default=None,
+                        help="Finalidad del tratamiento (GDPR Art. 30); obligatoria en un "
+                             "tratamiento nuevo, sin pasar conserva la previa")
     parser.add_argument(
-        "--legal_basis", required=True, choices=list(LEGAL_BASES.keys())
-    ,
-                        help="Base legal del tratamiento (GDPR Art. 6)")
-    parser.add_argument("--pii_categories", default="[]",
+        "--legal_basis", default=None, choices=list(LEGAL_BASES.keys()),
+        help="Base legal del tratamiento (GDPR Art. 6); obligatoria en un tratamiento nuevo")
+    parser.add_argument("--pii_categories", default=None,
                         help=f"Array JSON de categorías de datos personales; con descripción estándar: {', '.join(PII_CATEGORIES)}")
-    parser.add_argument("--retention_period", default="",
+    parser.add_argument("--retention_period", default=None,
                         help="Plazo de conservación, p. ej. 'Mientras la cuenta esté activa + 2 años'")
-    parser.add_argument("--data_subjects", default="[]",
+    parser.add_argument("--data_subjects", default=None,
                         help=f"Array JSON de interesados; solo admite: {', '.join(DATA_SUBJECTS)}")
-    parser.add_argument("--third_parties", default="[]")
+    parser.add_argument("--third_parties", default=None,
+                        help="Array JSON de terceros receptores; sin pasar conserva los previos")
     parser.add_argument(
-        "--transfers_outside_eu", type=lambda x: x.lower() == "true", default=False
+        "--transfers_outside_eu", type=lambda x: x.lower() == "true", default=None
     ,
                         help="'true' si hay transferencias fuera de la UE/EEE (default: false)")
     parser.add_argument(
         "--dpia_required", type=lambda x: x.lower() == "true", default=None
     ,
                         help="'true' o 'false'; sin él se decide por las categorías y los interesados (GDPR Art. 35)")
-    parser.add_argument("--controller", default="",
+    parser.add_argument("--controller", default=None,
                         help="Responsable del tratamiento; vacío queda pendiente")
-    parser.add_argument("--processor", default="",
+    parser.add_argument("--processor", default=None,
                         help="Encargado del tratamiento; vacío es el mismo responsable")
-    parser.add_argument("--status", default="active", choices=VALID_STATUS,
-                        help="Estado de la actividad (default: active)")
+    parser.add_argument("--status", default=None, choices=VALID_STATUS,
+                        help="Estado de la actividad (default: el previo, o active). La "
+                             "transición se valida contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir un tratamiento cerrado (AP-41)")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
 
     args = parser.parse_args()
     try:
-        pii = json.loads(args.pii_categories)
-        subj = json.loads(args.data_subjects)
-        thirds = json.loads(args.third_parties)
+        def _lista(valor):
+            return None if valor is None else json.loads(valor)
+        pii = _lista(args.pii_categories)
+        subj = _lista(args.data_subjects)
+        thirds = _lista(args.third_parties)
     except json.JSONDecodeError as e:
         print(
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
@@ -392,6 +457,7 @@ Ejemplos:
         processor=args.processor,
         status=args.status,
         agent=args.agent,
+        reopen_reason=args.reopen_reason,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

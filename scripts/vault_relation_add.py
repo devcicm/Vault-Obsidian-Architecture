@@ -31,7 +31,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
-from vault_lib import slugify_strict, utcnow
+from vault_lib import clave_de_nombre, slugify_strict, utcnow
 import uuid
 
 from pathlib import Path
@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
+from vault.kernel.frontmatter_parsing import parse_frontmatter  # noqa: E402
 
 
 _LOCK_TIMEOUT = 10.0
@@ -268,13 +269,22 @@ def _anadir_bajo_lock(
     erd_path = _entity_dir() / f"{slugify_strict(project)}-erd.md"
 
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
-    erd_frontmatter = [
+    # Hasta 2026-11-30 el ERD solo llevaba title/project/updatedAt y
+    # `vault_validate` lo reprobaba por nueve campos (medido en la copia de
+    # SMART POS CR). Cada valor sale de su dueño en el núcleo, no de un literal
+    # (AP-57), y sin pasar por Autoría: este escritor es de Grafo. `id` y
+    # `createdAt` se conservan del ERD previo: añadir una relación lo edita,
+    # no crea otro documento.
+    previo = parse_frontmatter(erd_path.read_text(encoding="utf-8", errors="replace")) \
+        if erd_path.is_file() else {}
+    fm = (
         Frontmatter()
         .set("title", f"{project} ERD", texto=True)
         .set("project", project, texto=True)
-        .set("updatedAt", utcnow())
-        .render()
-    ]
+        .base("06_Diagrams", utcnow(), tags=(slugify_strict(project), "erd", "diagram"),
+              previo=previo)
+    )
+    erd_frontmatter = [fm.render()]
 
     erd_frontmatter.append(
         f"\n## Entity Relationship Diagram\n\n```mermaid\n{erd_content}\n```\n"
@@ -284,13 +294,48 @@ def _anadir_bajo_lock(
     # encoding y el temp+replace viven ahí (AP-36).
     atomic_write_text(erd_path, "\n".join(erd_frontmatter))
 
-    return {
+    sin_nota = _entidades_sin_nota((from_entity, to_entity))
+    envelope = {
         "ok": True,
         **write_report(),
         "path": str(erd_path.relative_to(_raiz())).replace("\\", "/"),
         "relationsTotal": len(relations),
         "deduplicated": False,
+        "entitiesWithoutNote": sin_nota,
     }
+    if sin_nota:
+        # AP-34: la relación se guarda —el ERD la necesita—, pero hasta
+        # 2026-11-30 nada avisaba de que sus extremos no eran notas y la
+        # auditoría las contaba después como relaciones huérfanas (SMART POS CR).
+        envelope["nextActions"] = [
+            f"Entidades sin nota en el vault (AP-34): {', '.join(sin_nota)}. "
+            "Créalas con vault_write o añade su nombre como alias de la nota que "
+            "las documenta; si no, vault_audit las contará como relaciones huérfanas."
+        ]
+    return envelope
+
+
+def _entidades_sin_nota(nombres) -> List[str]:
+    """Los extremos sin nota que los identifique, con el criterio de
+    `vault_graph_merge` (nombre de fichero o alias por `clave_de_nombre`)."""
+    raiz = _raiz()
+    claves = {}
+    for nombre in nombres:
+        claves.setdefault(clave_de_nombre(nombre), nombre)
+    notas = [p for p in raiz.rglob("*.md") if not any(t.startswith(".") for t in p.relative_to(raiz).parts)]
+    for p in notas:
+        claves.pop(clave_de_nombre(p.stem), None)
+    if claves:  # solo si queda alguno se leen los alias
+        for p in notas:
+            try:
+                aliases = parse_frontmatter(p.read_text(encoding="utf-8", errors="replace")).get("aliases")
+            except (OSError, ValueError):
+                continue
+            for alias in aliases if isinstance(aliases, list) else [aliases] if aliases else []:
+                claves.pop(clave_de_nombre(alias), None)
+            if not claves:
+                break
+    return sorted(claves.values())
 
 
 def main():

@@ -8,6 +8,10 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 """
 
 GUARD = [
+    'scripts/vault_tags.py::vault_tags_rename',
+    'scripts/vault_propagate.py::main',
+    'scripts/vault_standard_upgrade.py::vault_standard_upgrade',
     'scripts/vault_delta.py::_is_vault_note',
     'scripts/vault_delta.py::vault_delta',
+    'scripts/vault_delta.py::instantanea_previa',
 ]

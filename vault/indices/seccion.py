@@ -289,6 +289,20 @@ class RenderizadorDeIndice:
         # él, los índices se nombran en texto, como antes de v40.35.
         self._indice_disponible = indice_disponible
 
+    _NO_ENLAZABLE = frozenset('[]|#^"\\\n\r')
+
+    def _a_fichero(self, tramo: str) -> str:
+        """Tramo de enlace a un fichero que existe: su nombre real si ya es seguro.
+
+        `enlace_seguro` colapsa guiones repetidos, lo que está bien para un título
+        pero rompe el enlace a `security-scan--2026-11-30.md` (copia de SMART POS
+        CR, 2026-11-30: dos enlaces rotos y una huérfana). Un nombre de fichero sin
+        caracteres que rompan el `[[...]]` se enlaza tal cual (AP-22 intacto).
+        """
+        if tramo and tramo == tramo.strip() and not (set(tramo) & self._NO_ENLAZABLE):
+            return tramo
+        return self._enlace(tramo)
+
     def render(
         self,
         carpeta: str,
@@ -368,9 +382,9 @@ class RenderizadorDeIndice:
                 # la escribe Obsidian.
                 if self._destino is not None:
                     destino = self._destino(f"{clave}/{ruta}")
-                    stem = "/".join(self._enlace(t) for t in destino.split("/"))
+                    stem = "/".join(self._a_fichero(t) for t in destino.split("/"))
                 else:
-                    stem = self._enlace(Path(ruta).stem)
+                    stem = self._a_fichero(Path(ruta).stem)
                 titulo = (
                     str(n["title"]).replace("|", "\\|").replace("[", "").replace("]", "")
                 )

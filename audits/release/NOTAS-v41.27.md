@@ -57,6 +57,31 @@ licencias va en `sbom.spdx.json` (SPDX).
   - El job `Lint Python` en `vault-ci.yml` ejecuta `ruff check` bloqueante
     (`F821,F841,E722,B904,RUF034,SIM223`) sobre `vault/`, `scripts/` y `cli/` con 0 hallazgos.
 
+- **Gobierno del vault del usuario (G-01..G-12, PR-01..PR-07):**
+  - Frontera única `escribir_nota_de_dominio` para los 18 `*_save` de dominio: anti-poison,
+    versión previa en `.history/`, campos conservados y `round_id`.
+  - Transiciones de dominio en `LIFECYCLE_REGISTRY` (ADR-0003), familias `contenido` y `grafo`
+    en `vault_audit`, `exit_checks` en `vault_ronda --cerrar` y catálogo `ESTADO_DEL_VAULT`.
+  - SP-03 cableada en las operaciones en lote (`vault_delta.instantanea_previa`).
+  - `vault_sanacion --baseline` y `vault_bug_save --family` (recurrencia `F1..F13`).
+  - CRUD de nota individual (E-10..E-18): undo sin `--version`, campos propios conservados,
+    hub protegido, actualización solo de meta (también por MCP), papelera como `moved`, lectura por
+    título, `--refuse-if-linked` y reparto del cupo del onboard por paquetes.
+  - Contratos y saves (E-19..E-29):
+    - Idempotencia de privacy y release.
+    - `MISSING_REQUIRED_ARG` en `vault_bug_save`.
+    - El cambio de fase del bug mueve la nota en vez de copiarla (`moved_from`).
+    - El catálogo MCP publica las `choices` de constantes y retira tres enums escritos a mano.
+    - Las skills ya no mandan valores que argparse rechaza (`test_skills_comandos_validos`).
+    - `vault_bug_save()` exige proyecto registrado también al llamarla desde Python (E-26, AP-63).
+  - Identidad en índices y copias (E-30, E-31):
+    - Mandar una nota a la papelera retira su entrada del índice de dominio en vez de reescribirla a `20_Quarantine/`.
+    - `vault_reindex --check-indices` publica `duplicadas` y `fuera_de_seccion`; `--repair-indices [--dry-run]` limpia lo inequívoco.
+    - `vault_audit` publica `issues.contentCopies` (AP-18 por cuerpo, `vault/kernel/huella.py`): la misma nota con metadatos distintos.
+  - Registro de errores y patrones: `docs/auditorias/2026-11-29-registro-de-errores-y-patrones.md`;
+    lecciones por familia (F12 16, F4 10, F3 9, F10 4, F7 3, F1 3):
+    `docs/auditorias/2026-11-29-lecciones-por-familia.md`.
+
 ## Qué se mide antes de autorizar el tag
 
 - **Suite y pruebas RED → GREEN** de las olas A, B y C en `collaboration-agent`.

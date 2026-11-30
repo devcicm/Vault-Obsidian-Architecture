@@ -39,7 +39,7 @@ NORMA = {
         "automaticamente. No requiere accion manual."
     ),
     "tools_enforcing": [],
-    "tools_detecting": ["vault_graph_merge"],
+    "tools_detecting": ["vault_graph_merge", "vault_audit"],
     "introduced_version": "v37",
     "revisado_en": "2026-10-09",
 }

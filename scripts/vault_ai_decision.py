@@ -40,11 +40,11 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import slugify_strict, utcnow
 from vault_io import (
     write_report,
-    atomic_write_text,
     atomic_write_json,
     indice_compartido,
     assert_within_vault,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 from vault_registry import section_default_type
 import uuid
 
@@ -431,7 +431,7 @@ def vault_ai_decision(
             except OSError:
                 previo = ""
         sin_cambio = bool(previo) and contenido == previo
-        atomic_write_text(note_path, contenido)
+        escribir_nota_de_dominio(note_path, contenido)
 
         entry = {
             "docId": note_id,

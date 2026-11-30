@@ -534,9 +534,12 @@ Ejemplos:
             else emit_error("vault_propagate", str(res.get("error_code") or "INVALID_INPUT"), str(res.get("message") or ""))
         )
     elif args.curate_apply:
+        # SP-03: la curación aplica banderas en lote; snapshot antes de escribir.
+        from vault_delta import instantanea_previa
+        instantanea = instantanea_previa("vault_propagate")
         res = aplicar_curacion(_raiz(), flag_ids=args.flag_ids or None, agent=agente_curador)
         result = (
-            {**res, **write_report()} if res.get("ok")
+            {**res, **write_report(), "sp03_snapshot": instantanea} if res.get("ok")
             else emit_error("vault_propagate", str(res.get("error_code") or "INVALID_INPUT"), str(res.get("message") or ""))
         )
     elif args.resolve_flag:

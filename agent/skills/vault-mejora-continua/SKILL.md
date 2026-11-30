@@ -38,7 +38,7 @@ Esta skill **no crea tools nuevas**: orquesta las herramientas ya instaladas del
 En cuanto ocurre un fallo real (comando roto, excepción, falsos verdes, divergencia de contrato, fuga de datos, encoding/plataforma), regístralo con evidencia exacta antes de intentar arreglarlo:
 
 ```bash
-vault run vault_log_error --type runtime --title "<sintoma-corto>" --description "<que-paso-y-salida-real>" --severity high --context "<archivo:linea-o-comando>" --mitigation "<pendiente-o-accion-inmediata>"
+vault run vault_log_error --type error --title "<sintoma-corto>" --description "<que-paso-y-salida-real>" --severity high --context "<archivo:linea-o-comando>" --mitigation "<pendiente-o-accion-inmediata>"
 ```
 
 **Reglas de captura:**
@@ -95,8 +95,10 @@ Cuenta las ocurrencias previas de la misma familia en `02_Observability/` y `18_
    - Señala el desvío en la ronda activa para curación normativa (`SP-05`):
 
 ```bash
-vault run vault_ronda --flag --kind norm_violation --target-note "<ruta-de-nota-o-norma>" --observed "Recurrencia >=2 de familia <F#> en <modulo>" --proposed-fix "Promover a guard ejecutable + test de frontera"
+vault run vault_ronda --flag --kind gap --target-note "<ruta-de-nota-o-norma>" --observed "Recurrencia >=2 de familia <F#> en <modulo>" --proposed-fix "Promover a guard ejecutable + test de frontera"
 ```
+
+   - `--kind` acepta solo `gap`, `stale`, `schema_drift` y `format_feedback` (`TIPOS_BANDERA` en `vault/kernel/banderas.py`). Una recurrencia sin guard es un `gap`: hasta 2026-11-29 la skill decía `norm_violation`, que argparse rechaza (E-27).
 
    - Agrega un **guard ejecutable** que rechace la causa raíz en tiempo de ejecución o puerta (`DN-06`) y un test que demuestre el rechazo con código de error canónico.
    - Si aplica a consolidación en lote de banderas acumuladas, inspecciona la cola de curación:

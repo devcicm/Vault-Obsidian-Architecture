@@ -28,3 +28,9 @@ Rechazar la escritura por eso bloquearía la documentación del trabajo en curso
 comparación honesta es posterior, contra el repo real (`vault_drift_detect --mode
 vigencia`). Lo que no es una ruta —un endpoint, una firma— ni siquiera es decidible
 leyendo el texto.
+
+## Por qué solo se detecta
+
+Que una nota describa algo que no existe solo se sabe contrastándola con el código del proyecto, y ese código no está en el vault en el momento de escribir. Bloquear en `vault_write` exigiría tener el repo enlazado en cada escritura y rechazaría documentación legítima de lo que aún no se ha subido. Por eso `vault_drift_detect` lo mide después, sobre la parte que la nota declara (`files:`).
+
+Severidad alta o crítica sin `tools_enforcing` es una decisión, no un hueco: se anotó el 2026-11-29 (G-11, `docs/AUDITORIA-DE-GOBIERNO.md`).

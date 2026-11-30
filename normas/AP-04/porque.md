@@ -26,3 +26,9 @@ nota ni en el vault en el momento de escribirla: es un hecho del sistema que se
 documenta, y cambia después. Un guard que decidiera por el tiempo verbal del
 cuerpo rechazaría la referencia que describe en presente lo que sí existe y
 dejaría pasar la promesa escrita en futuro: un guard débil que da verde sin medir.
+
+## Por qué solo se detecta
+
+Distinguir «lo describe en presente» de «ya está desplegado» exige leer el cuerpo contra el estado real del sistema, y hoy ninguna tool lo hace (`cobertura_descubierta`). Un bloqueo sin detector fiable rechazaría por heurística texto correcto. Queda como deuda con nombre, no como exención.
+
+Severidad alta o crítica sin `tools_enforcing` es una decisión, no un hueco: se anotó el 2026-11-29 (G-11, `docs/AUDITORIA-DE-GOBIERNO.md`).

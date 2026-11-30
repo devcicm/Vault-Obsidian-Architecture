@@ -34,6 +34,7 @@ from vault_io import (  # noqa: E402
 def vault(tmp_path, monkeypatch):
     for carpeta in ("18_Bugs", "16_AI_Governance", "11_Code", "07_Knowledge"):
         (tmp_path / carpeta).mkdir(parents=True)
+    (tmp_path / "01_Projects" / "mi-api").mkdir(parents=True)  # AP-63: proyecto registrado
     set_vault_root(tmp_path)
     monkeypatch.setenv("VAULT_ROOT", str(tmp_path))
     yield tmp_path
