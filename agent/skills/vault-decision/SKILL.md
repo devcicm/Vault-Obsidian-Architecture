@@ -17,6 +17,8 @@ A decision that changes is not rewritten: the new one is written, the old one de
 - Never edit or delete the old decision to "update" it: write the new note and supersede.
 - `vault_supersede` measures by default; it writes only with `--apply`.
 - A closed decision that must change is superseded, not reopened (AP-07, AP-75).
+- Write the new decision with the `decision` shape (Context, Decision, Consequences) and
+  epistemic markers; the `vault-redaccion` skill says how to read the `shape_review`.
 
 ## Steps
 

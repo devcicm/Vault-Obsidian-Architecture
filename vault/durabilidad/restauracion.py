@@ -133,14 +133,15 @@ class ServicioRestauracion:
                 safety_snapshot_path=seguro.get("path"),
             )
 
-        def _limpiar_vivo() -> None:
-            for item in raiz.iterdir():
-                if item.name.startswith(".") or item.name in NO_BORRAR:
-                    continue
-                if item.is_dir():
-                    shutil.rmtree(item)
-                else:
-                    item.unlink()
+        def _vivos() -> list[Path]:
+            return [item for item in raiz.iterdir()
+                    if not item.name.startswith(".") and item.name not in NO_BORRAR]
+
+        def _borrar(item: Path) -> None:
+            if item.is_dir() and not item.is_symlink():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
 
         def _copiar_desde(fuente: Path) -> int:
             cuenta = 0
@@ -156,42 +157,77 @@ class ServicioRestauracion:
                     cuenta += 1
             return cuenta
 
-        def _compensar() -> Optional[str]:
-            """Vuelve al snapshot de seguridad; devuelve por qué no pudo, o None."""
-            seguro_nombre = seguro.get("name")
-            if not seguro_nombre:
-                return "el snapshot de seguridad no declara nombre"
-            seguro_ruta = self._repo.ruta_de(seguro_nombre)
-            if not seguro_ruta.exists():
-                return f"el snapshot de seguridad no existe: {seguro_ruta}"
+        # D-H1: el vivo no se borra antes de copiar. Se *aparta* con renames
+        # (atómicos en el mismo volumen) a una reserva oculta; un fichero
+        # abierto en Windows hace fallar el rename, no deja medio vault borrado.
+        reserva = raiz / f".restaurando-{seguro.get('name') or 'reserva'}"
+        reserva.mkdir(exist_ok=True)
+        apartados: list[Path] = []
+
+        def _devolver_reserva() -> Optional[str]:
+            """Quita lo copiado y devuelve lo apartado; dice por qué no pudo."""
             try:
-                _limpiar_vivo()
-                _copiar_desde(seguro_ruta)
-            except OSError as exc_comp:
-                return f"{type(exc_comp).__name__}: {exc_comp}"
+                nombres = {p.name for p in apartados}
+                for item in _vivos():
+                    if item.name in nombres:
+                        _borrar(item)
+                for item in apartados:
+                    (reserva / item.name).rename(item)
+                reserva.rmdir()
+            except OSError as exc_dev:
+                return f"{type(exc_dev).__name__}: {exc_dev}"
             return None
 
-        _limpiar_vivo()
+        def _compensar() -> Optional[str]:
+            """Vuelve al estado previo: primero la reserva, luego el snapshot."""
+            motivo_reserva = _devolver_reserva()
+            if motivo_reserva is None:
+                return None
+            seguro_nombre = seguro.get("name")
+            if not seguro_nombre:
+                return f"{motivo_reserva}; el snapshot de seguridad no declara nombre"
+            seguro_ruta = self._repo.ruta_de(seguro_nombre)
+            if not seguro_ruta.exists():
+                return f"{motivo_reserva}; el snapshot de seguridad no existe: {seguro_ruta}"
+            try:
+                for item in _vivos():
+                    _borrar(item)
+                _copiar_desde(seguro_ruta)
+            except OSError as exc_comp:
+                return f"{motivo_reserva}; {type(exc_comp).__name__}: {exc_comp}"
+            return None
+
         try:
+            for item in _vivos():
+                item.rename(reserva / item.name)
+                apartados.append(item)
             restaurados = _copiar_desde(ruta)
         except Exception as exc_copia:
-            # Compensacion automatica desde el snapshot de seguridad para no
-            # dejar el vault vivo destruido ante fallo a mitad de la copia. Si
-            # la compensacion tambien falla, el llamante tiene que saberlo: el
-            # vault vivo esta a medias y la unica copia integra es `seguro`.
+            # Compensacion automatica: el vivo vuelve desde la reserva (o, si
+            # eso falla, desde el snapshot de seguridad). Si todo falla, el
+            # llamante tiene que saberlo: la copia integra es `seguro`.
             motivo = _compensar()
             if motivo is not None:
                 raise FalloDeDominio(
                     "RESTAURACION_A_MEDIAS",
                     f"Restore from '{nombre}' failed mid-copy and the automatic "
                     f"rollback also failed; recover manually from "
-                    f"'{seguro.get('name')}': {motivo}",
+                    f"'{seguro.get('name')}' or '{reserva.name}': {motivo}",
                     copy_error=f"{type(exc_copia).__name__}: {exc_copia}",
                     compensation_error=motivo,
+                    reserve_path=str(reserva),
                     safety_snapshot=seguro.get("name"),
                     safety_snapshot_path=seguro.get("path"),
                 ) from exc_copia
             raise
+
+        # La restauración ya está hecha; si la reserva no se puede borrar
+        # (fichero abierto), se dice y se deja: nada se pierde.
+        reserva_pendiente = None
+        try:
+            shutil.rmtree(reserva)
+        except OSError as exc_res:
+            reserva_pendiente = f"{reserva.name}: {type(exc_res).__name__}"
 
         return {
             "restored_from": nombre,
@@ -200,6 +236,7 @@ class ServicioRestauracion:
             "safety_snapshot": seguro.get("name"),
             "safety_snapshot_path": seguro.get("path"),
             "message": f"Vault restored from {nombre} ({notas} notes)",
+            **({"reserve_left": reserva_pendiente} if reserva_pendiente else {}),
         }
 
 

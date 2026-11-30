@@ -62,6 +62,9 @@ def vault_con_dos_banderas(tmp_path, monkeypatch):
                 agent="ejecutor-1",
             )
             assert f["ok"] is True, f
+            # M-P2-5: solo se cura lo triado.
+            assert curacion.actualizar_estado_bandera(
+                raiz, f["flag"]["flag_id"], "triaged", agent="curator")["ok"]
         yield raiz, notas
     finally:
         vault_io.set_vault_root(prev)
@@ -92,7 +95,7 @@ def test_estado_que_no_transiciona_deshace_su_anexo_y_no_duplica(vault_con_dos_b
     assert any(o["flag_id"] == "FLAG-001" and "anexo deshecho" in o["reason"] for o in app["skipped"])
     assert any(d["step"] == "flag_status" and d["error_code"] == "NOTE_LOCKED" for d in app["degraded"])
     assert (raiz / notas[0]).read_bytes() == antes[notas[0]], "el anexo de FLAG-001 se deshace"
-    assert _estados(raiz)["FLAG-001"] == "open"
+    assert _estados(raiz)["FLAG-001"] == "triaged"
     assert app["change_log"]["action"] == "curated" and app["change_log"]["id"]
 
     # Reintentar ya sin fallo aplica FLAG-001 una sola vez.
@@ -126,7 +129,7 @@ def test_lote_cortado_sin_git_se_compensa_con_los_bytes_previos(vault_con_dos_ba
     assert app["compensation"]["change_log"] is not None, app["compensation"]
     assert _bytes(raiz, notas) == antes
     # FLAG-001 llegó a `applied` antes del corte; la cola vuelve a como estaba.
-    assert _estados(raiz) == {"FLAG-001": "open", "FLAG-002": "open"}
+    assert _estados(raiz) == {"FLAG-001": "triaged", "FLAG-002": "triaged"}
 
 
 def test_lote_cortado_con_git_lo_compensa_la_saga(vault_con_dos_banderas, monkeypatch):
@@ -143,7 +146,7 @@ def test_lote_cortado_con_git_lo_compensa_la_saga(vault_con_dos_banderas, monkey
     assert comp["mechanism"] == "saga_pre_sha" and comp["ok"] is True, comp
     assert notas[0] in comp["saga"]["restored"]
     assert _bytes(raiz, notas) == antes
-    assert _estados(raiz) == {"FLAG-001": "open", "FLAG-002": "open"}
+    assert _estados(raiz) == {"FLAG-001": "triaged", "FLAG-002": "triaged"}
 
 
 def test_fallo_del_change_log_va_a_degraded(vault_con_dos_banderas, monkeypatch):
@@ -162,3 +165,67 @@ def test_fallo_del_change_log_va_a_degraded(vault_con_dos_banderas, monkeypatch)
     assert app["ok"] is True and app["applied_count"] == 2
     assert app["change_log"] is None
     assert any(d["step"] == "change_log" and d["message"] == "disco lleno" for d in app["degraded"])
+
+
+# --- M-P2-5 (revisión adversarial 2026-11-30) --------------------------------
+
+def test_m_p2_5_una_bandera_open_no_se_aplica(tmp_path, monkeypatch):
+    raiz = _vault(tmp_path)
+    monkeypatch.setenv("VAULT_AGENT", "ejecutor-1")
+    prev = vault_io.set_vault_root(raiz)
+    try:
+        w = vault_write.vault_write(
+            "08_Runbooks", "Reporte de ventas",
+            "# Reporte de ventas\n\nConsultar la columna net_total.\n"
+            "Agrupar por sucursal y por mes.\n"
+            "Exportar el resultado a CSV para finanzas.\n",
+            tags=["runbook"],
+        )
+        assert w["ok"] is True, w
+        f = vault_ronda.levantar_senal(kind="schema_drift", observed="cambio",
+                                       proposed_fix="Usar otra columna.", target_note=w["path"],
+                                       agent="ejecutor-1")
+        app = curacion.aplicar_curacion(raiz, agent="curator")
+        assert app["applied_count"] == 0
+        assert "triage" in app["skipped"][0]["reason"], app
+        assert _estados(raiz)[f["flag"]["flag_id"]] == "open"
+    finally:
+        vault_io.set_vault_root(prev)
+
+
+def test_m_p2_5_un_anexo_que_lanza_no_tumba_el_lote(vault_con_dos_banderas, monkeypatch):
+    raiz, notas = vault_con_dos_banderas
+    real = curacion.bitacora_de_cambios()
+
+    class YamlRoto:
+        def anexar(self, target, *a, **k):
+            if target == notas[0]:
+                raise ValueError("YAML ilegible")
+            return real.anexar(target, *a, **k)
+
+        def anotar(self, *a, **k):
+            return real.anotar(*a, **k)
+
+    monkeypatch.setattr(curacion, "bitacora_de_cambios", lambda: YamlRoto())
+    antes = (raiz / notas[0]).read_bytes()
+    app = curacion.aplicar_curacion(raiz, agent="curator")
+    assert [a["flag_id"] for a in app["applied"]] == ["FLAG-002"], app
+    assert "YAML ilegible" in app["skipped"][0]["reason"]
+    assert (raiz / notas[0]).read_bytes() == antes
+
+
+def test_m_p2_5_proposed_fix_no_abre_secciones_ni_enlaces():
+    bloque = curacion._neutralizar("arreglo\n## Seccion falsa\n[[Otra]] [x](http://e)")
+    assert "\n" not in bloque and "[[" not in bloque and "[x](" not in bloque
+
+
+def test_m_p2_5_target_note_de_sistema_se_rechaza(tmp_path, monkeypatch):
+    raiz = _vault(tmp_path)
+    prev = vault_io.set_vault_root(raiz)
+    try:
+        for destino in ("00_System/.flags.jsonl", "00_System/tool-spec.json", "07_Knowledge/x.txt"):
+            r = vault_ronda.levantar_senal(kind="schema_drift", observed="x",
+                                           target_note=destino, agent="ejecutor-1")
+            assert r["ok"] is False and r["error_code"] == "INVALID_PATH", (destino, r)
+    finally:
+        vault_io.set_vault_root(prev)

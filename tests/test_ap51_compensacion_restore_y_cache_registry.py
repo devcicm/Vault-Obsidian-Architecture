@@ -46,6 +46,16 @@ def test_a1_restore_avisa_si_la_compensacion_tambien_falla(tmp_path, monkeypatch
         return original(src, dst, *args, **kwargs)
 
     monkeypatch.setattr(shutil, "copytree", _copytree_siempre_falla_en_07)
+    # D-H1: la primera compensación es devolver la reserva; para llegar al
+    # caso «todo falla» también tiene que fallar ese rename de vuelta.
+    renombrar = Path.rename
+
+    def _rename_no_vuelve(self, destino):
+        if self.parent.name.startswith(".restaurando-"):
+            raise OSError("disco lleno simulado al devolver la reserva")
+        return renombrar(self, destino)
+
+    monkeypatch.setattr(Path, "rename", _rename_no_vuelve)
 
     with pytest.raises(FalloDeDominio) as exc:
         ServicioRestauracion(ctx).restaurar(b0["name"], confirmado=True)

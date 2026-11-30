@@ -45,6 +45,32 @@ def _alfa(vault, *extra):
                  "--tags", "t1", *extra)
 
 
+def test_null_en_meta_quita_una_propiedad_heredada(vault):
+    """Heredar lo propio (CRUD-2) dejaba sin salida un valor equivocado.
+
+    Una nota escrita con `--shape reporte` por error conservaba
+    `document_shape: reporte` en cada reescritura: omitirlo lo heredaba y la
+    validación rechazaba `null`. Medido en vault-dev-codex el 2026-11-30.
+    """
+    assert _alfa(vault, "--content", CUERPO, "--shape", "reporte", "--meta",
+                 '{"owner": "ivan", "cia_sensitivity": "restricted"}')["ok"]
+    assert _alfa(vault, "--content", CUERPO_V2)["ok"]
+    assert "document_shape: reporte" in (vault / ALFA).read_text(encoding="utf-8")
+
+    env = _alfa(vault, "--content", CUERPO_V2, "--meta",
+                '{"document_shape": null, "cia_sensitivity": null}')
+    assert env["ok"], env
+    texto = (vault / ALFA).read_text(encoding="utf-8")
+    assert "document_shape" not in texto and "cia_sensitivity: restricted" not in texto
+    assert "owner: ivan" in texto, "quitar un campo no arrastra a los demás"
+    assert "shape_review" not in env
+
+    # Lo que decide el write path no se quita por --meta.
+    for campo in ("status", "type", "agent"):
+        rechazo = _alfa(vault, "--content", CUERPO_V2, "--meta", json.dumps({campo: None}))
+        assert rechazo["ok"] is False, (campo, rechazo)
+
+
 def test_reescribir_conserva_campos_propios_y_solo_meta_conserva_cuerpo(vault):
     creada = _alfa(vault, "--content", CUERPO, "--meta",
                    '{"owner": "ivan", "cia_sensitivity": "restricted"}')

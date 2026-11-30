@@ -4140,6 +4140,8 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
         },
         "guards": ["No guardar tokens en texto plano"],
         "side_effects": [],
+        # S-P2-1: la tool lee, salvo `--reset`, que borra el log de tokens.
+        "write_flags": {"reset": "Borra el log de tokens (00_System/token-usage)"},
         "example": 'python vault_tokens.py --summary\npython vault_tokens.py --since "2026-01-01" --top 10',
         "related": ["vault_token_counter", "vault_token_service"],
     },
@@ -4603,6 +4605,21 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
         "example": "python vault_graph_inspect.py",
         "related": ["vault_graph", "vault_graph_merge", "vault_graph_fix"],
     },
+    "vault_infografia": {
+        "name": "vault_infografia",
+        "script": "vault_infografia.py",
+        "group": "Salud del Vault",
+        "purpose": "Infografía HTML autónoma (sin red ni JavaScript) del estado del vault: notas por sección, tipos, estados, etiquetas, proyectos, actividad, grafo, calidad, bugs y banderas. Solo lee lo que el vault ya publica y nombra las fuentes ausentes.",
+        "params": {
+            "project": {"type": "string", "required": False, "description": "Limita la infografía a las notas de un proyecto", "validators": []},
+            "max_sensitivity": {"type": "string", "required": False, "description": "Tope CIA de los títulos que se nombran (default: internal)", "validators": ["enum:internal,public,restricted"]},
+            "json": {"type": "boolean", "required": False, "description": "Solo devuelve los datos, sin escribir", "validators": []},
+        },
+        "guards": [],
+        "side_effects": ["Genera 02_Observability/infografia.html (o infografia-<proyecto>.html con --project)"],
+        "example": "python vault_infografia.py\npython vault_infografia.py --project mi-api\npython vault_infografia.py --json",
+        "related": ["vault_graph", "vault_quality_check", "vault_quality_dashboard", "vault_audit"],
+    },
     "vault_graph_fix": {
         "name": "vault_graph_fix",
         "script": "vault_graph_fix.py",
@@ -4833,7 +4850,7 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "add": {"type": "string", "required": False,
                     "description": "Ruta de la nota a retener", "validators": ["within_vault"]},
             "restore": {"type": "string", "required": False,
-                        "description": "Ruta en cuarentena a devolver a su origen", "validators": ["within_vault"]},
+                        "description": "Nota a devolver a su origen: su ruta en 20_Quarantine/ o la de origen que muestra list", "validators": ["within_vault"]},
             "list": {"type": "bool", "required": False,
                      "description": "Lista lo retenido y sin restaurar", "validators": []},
             "reason": {"type": "string", "required": False,
@@ -5055,7 +5072,7 @@ GROUPS: Dict[str, List[str]] = {
         "vault_move",
     ],
     "Observabilidad": ["vault_log_error"],
-    "Salud del Vault": ["vault_fuente_unica", "vault_audit", "vault_gobernanza", "vault_validate", "vault_graph", "vault_graph_merge", "vault_graph_inspect"],
+    "Salud del Vault": ["vault_fuente_unica", "vault_audit", "vault_gobernanza", "vault_validate", "vault_graph", "vault_graph_merge", "vault_graph_inspect", "vault_infografia"],
     "Patrones": ["vault_pattern_save", "vault_pattern_list"],
     "Diagramas": [
         "vault_diagram_save",
@@ -5424,7 +5441,9 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
         # literal, no se leía, y `--reversible` se publicaba como texto.
         if accion in ("store_true", "store_false", "negable"):
             tipo = "boolean"
-        elif nargs in ("*", "+") or isinstance(nargs, int):
+        elif nargs in ("*", "+") or isinstance(nargs, int) or accion == "append":
+            # T-P3-8: `action="append"` también es una lista (`--only a --only
+            # b`); publicada como `string`, el agente solo podía pasar uno.
             tipo = "array"
             items = escalar if escalar in ("integer", "number") else "string"
         else:
@@ -5467,6 +5486,8 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
             params[largos[0][2:]]["items"] = items
         if accion == "negable":
             params[largos[0][2:]]["negable"] = True
+        if accion == "append":
+            params[largos[0][2:]]["repetible"] = True
     return params
 
 
@@ -5590,6 +5611,10 @@ def _convert_to_json_schema(py_tool: Dict[str, Any]) -> Dict[str, Any]:
             # servidor solo sabe omitir el flag, y el default de un negable
             # puede ser `True`.
             prop["x-negable"] = True
+        if pinfo.get("repetible"):
+            # T-P3-8: cada elemento lleva su flag (`--only a --only b`); en un
+            # `nargs` van todos tras uno solo.
+            prop["x-repetible"] = True
         if "ruta" in pinfo:
             # AP-36 exemption (BF-01): the param takes a path OUTSIDE the
             # vault by design. `vault run` reads this marker from the published
@@ -5781,6 +5806,10 @@ def sync_to_json(output_path: Optional[str] = None) -> str:
         }
         if tool.get("related"):
             tools_json[name]["related"] = tool["related"]
+        if tool.get("write_flags"):
+            # S-P2-1: flags que escriben dentro de una tool de lectura. El
+            # transporte exige `operador` para ellos (RBAC por flag).
+            tools_json[name]["write_flags"] = sorted(tool["write_flags"])
         if acepta_modo_json(tool.get("script", "")):
             # El transporte añade `--json`: sin él la tool contesta en prosa.
             tools_json[name]["json_flag"] = True

@@ -42,6 +42,7 @@ import sys
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+import vault_baseline
 import vault_grafo_import
 from vault_mcp_catalog import TOOLS_CATALOG
 from vault_errors import emit_error, wrap_main
@@ -218,14 +219,29 @@ def revisar_campos() -> Dict[str, Any]:
     }
 
 
-def congelar_campos() -> Dict[str, Any]:
+def congelar_campos(admitir_retirados: bool = False) -> Dict[str, Any]:
     """Congela los `stable` actuales.
 
     Esta baseline **puede crecer**, al revés que las tres de deuda: cada campo
     nuevo es una promesa que se adquiere, no una infracción que se tolera. Lo
-    que no puede es encoger sin pasar por `superseded_fields`, y de eso se
-    encarga `--check-fields`.
+    que no puede es encoger sin pasar por `superseded_fields`: si recongelar
+    borrara un campo estable que nadie anotó, se niega sin escribir. Antes lo
+    hacía en silencio y, como `vault_fix_all` congela en cada pre-commit, la
+    puerta `--check-fields` no podía ponerse roja nunca (revisión adversarial
+    2026-11-30, G-1). `admitir_retirados` es la salida explícita y humana;
+    `vault_fix_all` no la usa.
     """
+    if not admitir_retirados:
+        revision = revisar_campos()
+        perdidos = revision["removed_fields"] + revision["demoted_to_internal"]
+        if perdidos:
+            return vault_baseline.negativa(
+                "vault_spec_catalog_check", "freeze-fields", "removed_fields",
+                [f"{p['tool']}.{p['field']}" for p in perdidos],
+                "Anota cada campo en superseded_fields del tool-spec (destino "
+                "y motivo) o vuelve a emitirlo; --admitir-retirados solo con "
+                "decisión humana registrada.",
+            )
     tabla = tabla_de_compatibilidad()
     estables = {
         tool: sorted(c for c, clase in campos.items() if clase == "stable")
@@ -314,6 +330,10 @@ def main() -> int:
         help="Congela los campos estables actuales como contrato",
     )
     parser.add_argument(
+        "--admitir-retirados", action="store_true",
+        help="Con --freeze-fields, permite que la baseline encoja (decisión humana)",
+    )
+    parser.add_argument(
         "--strict", action="store_true",
         help="Devuelve código de salida 1 si el contrato está roto",
     )
@@ -331,8 +351,9 @@ def main() -> int:
         return 0
 
     if args.freeze_fields:
-        print(json.dumps(congelar_campos(), indent=2, ensure_ascii=False))
-        return 0
+        resultado = congelar_campos(admitir_retirados=args.admitir_retirados)
+        print(json.dumps(resultado, indent=2, ensure_ascii=False))
+        return 0 if resultado["ok"] else 1
 
     if args.check_fields:
         resultado = revisar_campos()

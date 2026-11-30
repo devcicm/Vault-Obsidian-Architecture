@@ -566,6 +566,14 @@
           "layers": {
             "type": "boolean",
             "description": "Las 7 capas en JSON, sin generar el documento"
+          },
+          "check-no-crecen": {
+            "type": "boolean",
+            "description": "ninguna baseline de deuda trae firmas que --ref no tenía sin `admitidos`"
+          },
+          "ref": {
+            "type": "string",
+            "description": "con --check-no-crecen, contra qué commit se compara"
           }
         },
         "additionalProperties": false
@@ -2465,15 +2473,19 @@
             "description": "Procesar solo esta nota"
           },
           "only": {
-            "type": "string",
+            "type": "array",
             "description": "Filtrar por tipo de hallazgo (repetible); los valores los fija la CLI",
-            "enum": [
-              "empty",
-              "nested_open",
-              "nested_close",
-              "imbalance_open",
-              "imbalance_close"
-            ]
+            "items": {
+              "type": "string",
+              "enum": [
+                "empty",
+                "nested_open",
+                "nested_close",
+                "imbalance_open",
+                "imbalance_close"
+              ]
+            },
+            "x-repetible": true
           },
           "include-sandbox": {
             "type": "boolean",
@@ -3365,6 +3377,51 @@
         "vault_slo_save",
         "vault_runbook_save"
       ]
+    },
+    "vault_infografia": {
+      "name": "vault_infografia",
+      "description": "Infografía HTML autónoma (sin red ni JavaScript) del estado del vault: notas por sección, tipos, estados, etiquetas, proyectos, actividad, grafo, calidad, bugs y banderas. Solo lee lo que el vault ya publica y nombra las fuentes ausentes.",
+      "group": "Salud del Vault",
+      "script": "vault_infografia.py",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Limita la infografía a las notas de un proyecto"
+          },
+          "max-sensitivity": {
+            "type": "string",
+            "description": "Tope CIA de los títulos que se nombran (default: internal)",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ]
+          },
+          "json": {
+            "type": "boolean",
+            "description": "Solo devuelve los datos, sin escribir"
+          }
+        },
+        "additionalProperties": false
+      },
+      "guards": [],
+      "side_effects": [
+        "Genera 02_Observability/infografia.html (o infografia-<proyecto>.html con --project)"
+      ],
+      "perfil_minimo": "operador",
+      "access_mode": "write",
+      "status": "active",
+      "exposed_via_mcp": true,
+      "execution_module": "vault_toolkit.operations.vault_infografia",
+      "related": [
+        "vault_graph",
+        "vault_quality_check",
+        "vault_quality_dashboard",
+        "vault_audit"
+      ],
+      "json_flag": true
     },
     "vault_infra_map": {
       "name": "vault_infra_map",
@@ -5975,7 +6032,7 @@
           },
           "restore": {
             "type": "string",
-            "description": "Ruta en cuarentena a devolver a su origen (obligatorio uno de: add | restore | list)"
+            "description": "Nota a devolver a su origen: su ruta en 20_Quarantine/ o la de origen que muestra list (obligatorio uno de: add | restore | list)"
           },
           "list": {
             "type": "boolean",
@@ -7047,6 +7104,15 @@
             "type": "boolean",
             "description": "Devuelve también las notas históricas (superseded_by, archived, deprecated, obsolete, revoked, fuentes archivadas, cuarentena). Por defecto solo verdad vigente; history_excluded cuenta lo que quedó fuera."
           },
+          "max-sensitivity": {
+            "type": "string",
+            "description": "Tope de cia_sensitivity de las notas devueltas (public, internal, restricted); por MCP vale internal si no se da",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ]
+          },
           "ranking": {
             "type": "string",
             "description": "pesos (título, tags y extracto; por defecto) o bm25 (nota entera, estadísticas del índice)",
@@ -8086,6 +8152,9 @@
       "related": [
         "vault_token_counter",
         "vault_token_service"
+      ],
+      "write_flags": [
+        "reset"
       ]
     },
     "vault_toolkit_audit": {
@@ -8369,8 +8438,12 @@
             "description": "Agente que firma la nota (AP-16)"
           },
           "version-pinned": {
-            "type": "string",
-            "description": "Versión de paquete que la nota da por buena (repetible; AP-08)"
+            "type": "array",
+            "description": "Versión de paquete que la nota da por buena (repetible; AP-08)",
+            "items": {
+              "type": "string"
+            },
+            "x-repetible": true
           },
           "adr": {
             "type": "boolean",
@@ -8448,7 +8521,8 @@
       "vault_validate",
       "vault_graph",
       "vault_graph_merge",
-      "vault_graph_inspect"
+      "vault_graph_inspect",
+      "vault_infografia"
     ],
     "Patrones": [
       "vault_pattern_save",
@@ -8833,6 +8907,16 @@
       "recovery": {
         "action": "manual",
         "hint": "El commit existe pero su árbol no se pudo extraer: comprobar el repo del vault (`git fsck`) y elegir otro commit con `vault_undo --commits`.",
+        "docs": null
+      }
+    },
+    "CONCURRENT_MODIFICATION": {
+      "category": "io",
+      "severity": "error",
+      "message": "La nota cambió en disco entre la lectura y la escritura (lost update evitado).",
+      "recovery": {
+        "action": "retry",
+        "hint": "Volver a leer la nota y repetir la escritura sobre su estado actual.",
         "docs": null
       }
     },

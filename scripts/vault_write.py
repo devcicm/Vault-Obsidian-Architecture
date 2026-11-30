@@ -575,6 +575,12 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
     problemas: List[str] = []
     for clave in meta:
         canon = conocidos.get(clave.lower())
+        if meta[clave] is None and canon in ("type", "status", "agent"):
+            problemas.append(
+                f"`{clave}` no se puede quitar: lo decide el write path; "
+                "--meta con null solo quita propiedades propias"
+            )
+            continue
         if canon in CAMPOS_DEL_WRITE_PATH:
             problemas.append(
                 f"`{clave}` no se fija por --meta: {CAMPOS_DEL_WRITE_PATH[canon]}"
@@ -596,7 +602,7 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
                 f"(CN-03); usa uno de {sorted(STATUS_VOCAB)}"
             )
 
-    if "document_shape" in meta:
+    if meta.get("document_shape") is not None:
         if not isinstance(meta["document_shape"], str) or meta["document_shape"].strip().lower() not in FORMAS_DE_DOCUMENTO:
             problemas.append(
                 f"document_shape {meta['document_shape']!r} no pertenece a las formas "
@@ -606,7 +612,7 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
     from vault_fundamentals_catalog import cia_valores
 
     for campo in ("cia_integrity", "cia_availability", "cia_sensitivity"):
-        if campo in meta and meta[campo] not in cia_valores(campo):
+        if meta.get(campo) is not None and meta[campo] not in cia_valores(campo):
             problemas.append(
                 f"{campo} {meta[campo]!r} fuera de {sorted(cia_valores(campo))}"
             )
@@ -786,7 +792,13 @@ def generate_frontmatter(
     #
     # Un `str` de `meta` es texto aunque tenga forma de fecha; lo demás sale
     # como JSON, que es YAML de flujo válido.
+    # `null` en --meta es la única forma de **quitar** una propiedad: al
+    # reescribir, las propias se heredan del frontmatter previo (CRUD-2), así
+    # que omitirla no la borra. Antes un `document_shape` equivocado quedaba
+    # pegado a la nota para siempre (2026-11-30).
     for key, value in meta.items():
+        if value is None:
+            continue
         fm.set(key, value, texto=isinstance(value, str))
 
     return fm.render()
@@ -1212,6 +1224,10 @@ def vault_write(
     existing_type = None
 
     existing_content = ""
+    # D-H2: lo que se leyó del disco (None: no existía). Dentro del lock se
+    # vuelve a comparar; si otro escritor cambió la nota entretanto, todas las
+    # decisiones de abajo (id, createdAt, estado, merge de meta) son viejas.
+    contenido_leido: Optional[str] = None
 
     # AP-02: el slug no es la identidad entera. «Café con leche» y
     # «cafe-con-leche» dan el mismo fichero, y la segunda escritura reemplazaba
@@ -1237,6 +1253,7 @@ def vault_write(
         # falsa en el historial (O4: el C3 lo midió al ejecutarse por fin el
         # ejemplo con su `@file:` preparado).
         existing_content = vault_path.read_text(encoding="utf-8")
+        contenido_leido = existing_content
 
         # AP-41 — la identidad de la nota se lee AQUÍ, en la rama en la que la
         # nota existe.
@@ -1473,6 +1490,14 @@ def vault_write(
     # onboarding, que escribe por el dueno (medido el 2026-11-09).
 
     with file_lock(vault_path, timeout=10.0):
+        en_disco = vault_path.read_text(encoding="utf-8") if vault_path.exists() else None
+        if en_disco != contenido_leido:
+            return emit_error(
+                "vault_write", "CONCURRENT_MODIFICATION",
+                f"D-H2: '{rel_path}' cambió en disco mientras se preparaba esta "
+                "escritura; se rechaza para no pisar el otro cambio (lost update).",
+                pista="Volver a leer la nota y repetir la escritura sobre su estado actual.",
+            )
         try:
             if vault_path.exists():
                 # El nombre sale del fichero, no de `slugify(title)`: una nota
@@ -1722,7 +1747,8 @@ Notas:
     parser.add_argument("--tags", nargs="*", help="Tags for search")
 
     parser.add_argument(
-        "--meta", type=json.loads, help="Additional frontmatter as JSON"
+        "--meta", type=json.loads,
+        help="Additional frontmatter as JSON; a null value removes an inherited property"
     )
 
     parser.add_argument(
@@ -1884,29 +1910,38 @@ Notas:
     # Sanitize title and content to fix encoding issues from IA or cross-platform
     title = args.title
     if title:
-        title, title_fixes = sanitize_content(title, dry_run=False)
-        if title_fixes:
-            # `error: "encoding_issue_in_title"` era un código de error
-            # inventado en el sitio: la forma exacta que AP-52 persigue. El
-            # catálogo ya tenía `ENCODING_ERROR`, y `fixes` y `suggestion` —que
-            # son lo accionable— se conservan intactos junto al envelope.
+        # M-P2-3 (revisión adversarial 2026-11-30): el título pasaba por la
+        # sanitización de contenido y cualquier cambio era un error, así que
+        # «Plan — Q1», «“Cita”» o un título en NFD (macOS) se rechazaban con un
+        # mensaje que decía «fueron corregidos». La raya y las comillas son
+        # tipografía legítima y NFC no cambia lo que se lee: se normaliza en
+        # silencio y solo se rechazan los caracteres de control.
+        import unicodedata
+
+        title = unicodedata.normalize("NFC", title)
+        de_control = sorted({f"U+{ord(c):04X}" for c in title
+                             if unicodedata.category(c) == "Cc"})
+        if de_control:
+            # `ENCODING_ERROR` es el código del catálogo (AP-52); `fixes` y
+            # `suggestion` son lo accionable y viajan junto al envelope.
+            limpio = "".join(c for c in title if unicodedata.category(c) != "Cc").strip()
             result = {
                 **emit_error(
                     "vault_write",
                     "ENCODING_ERROR",
-                    "El título contiene caracteres problemáticos que fueron corregidos.",
+                    "El título contiene caracteres de control; no se escribió nada.",
                 ),
-                "fixes": title_fixes,
-                "suggestion": f"Usa el título corregido: {title}",
+                "fixes": [{"step": "control_chars", "chars": de_control}],
+                "suggestion": f"Usa el título sin caracteres de control: {limpio}",
             }
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 1
 
+    content_fixes: List[Dict[str, Any]] = []
     if content:
+        # M-P1-2: el código (fences e inline) no se toca, y lo que se corrigió
+        # en la prosa sale en el envelope en vez de perderse en silencio.
         content, content_fixes = sanitize_content(content, dry_run=False)
-        # Log fixes but continue (content fixes are auto-applied)
-        if content_fixes:
-            pass  # Already logged in sanitize_content -> atomic_write_text
 
     meta = args.meta
 
@@ -1924,6 +1959,8 @@ Notas:
     escritor = vault_write_adr if args.adr else vault_write
     result = completar_envelope(
         "vault_write", escritor(args.folder, title, content, args.tags, meta))
+    if content_fixes and result.get("ok"):
+        result["content_fixes"] = content_fixes
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
 

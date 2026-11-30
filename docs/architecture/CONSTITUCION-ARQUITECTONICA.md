@@ -91,7 +91,7 @@ servicio externo.
 | **Gobernanza** | las verificaciones dicen si se ejecutaron | `checks[]` + `completo`; collector fail-closed |
 | **Verificabilidad** | la evidencia pertenece al SHA que declara | recibos con artefacto y hash por subcheck |
 
-**Límites asumidos:** compatibilidad declarada en Python 3.9–3.12 sobre
+**Límites asumidos:** compatibilidad declarada en Python 3.10–3.12 sobre
 Windows y Linux (**aún no acreditada por CI concluyente**); en macOS las tools
 fallan cerradas porque no hay contención de procesos verificada; un único
 usuario local por vault; sin sincronización ni multi-tenant. El MCP por stdio

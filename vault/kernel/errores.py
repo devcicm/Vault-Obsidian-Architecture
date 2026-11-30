@@ -434,6 +434,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": "vault-obsidian-architecture.md §AP-17",
         },
     },
+    "CONCURRENT_MODIFICATION": {
+        "category": "io",
+        "severity": "error",
+        "message": "La nota cambió en disco entre la lectura y la escritura (lost update evitado).",
+        "recovery": {
+            "action": "retry",
+            "hint": "Volver a leer la nota y repetir la escritura sobre su estado actual.",
+            "docs": None,
+        },
+    },
     "CONFLICTING_ARGS": {
         "category": "validation",
         "severity": "error",

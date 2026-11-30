@@ -52,7 +52,7 @@ from vault_io import (
     PoliticaInvalidaError,
     IndiceIlegible,
 )
-from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
+from vault.autoria.nota_de_dominio import completar_contrato, escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -99,6 +99,8 @@ REQ_TYPES = ["functional", "non-functional", "constraint", "assumption"]
 PRIORITIES = ["must-have", "should-have", "nice-to-have", "wont-have"]
 
 STATUSES = ["draft", "reviewed", "approved", "implemented", "verified", "obsolete"]
+#: M-P2-4: estados en los que un guardado por título sin transición no reescribe.
+STATUSES_CONGELADOS = ("approved", "implemented", "verified", "obsolete")
 
 #: The states a requirement may be created in (AP-41). Not a second table: a
 #: requirement enters the lifecycle in an *open* state of
@@ -366,6 +368,14 @@ def vault_requirement_save(
     if status not in STATUSES:
         return emit_error("vault_requirement_save", "INVALID_VALUE", f"status '{status}' not valid. Use: {STATUSES}")
 
+    # M-P2-4: `acceptance_criteria` aceptaba un dict (o cualquier JSON) y la
+    # nota lo pintaba iterando sus claves.
+    if acceptance_criteria is not None and (
+            not isinstance(acceptance_criteria, list)
+            or not all(isinstance(c, str) and c.strip() for c in acceptance_criteria)):
+        return emit_error("vault_requirement_save", "INVALID_VALUE",
+                          "acceptance_criteria debe ser una lista de textos no vacíos")
+
     buffer_val: Optional[str] = None
     if buffer is not None:
         buffer_val = str(buffer).strip().lower()
@@ -444,6 +454,26 @@ def vault_requirement_save(
                  if slugify_strict(str(r.get("title") or "")) == title_slug),
                 None,
             )
+            # M-P2-4 (revisión adversarial 2026-11-30): sin `req_id` la
+            # identidad es el slug, y «Exportar CSV», «exportar csv» y
+            # «Exportar: CSV» caían en el mismo requisito; re-guardar uno
+            # `approved` reescribía criterios y prioridad sin evento. Un slug
+            # que coincide con otro título, o un guardado sin transición sobre
+            # un requisito ya aprobado, exige ahora `--req-id`.
+            if existente is not None:
+                previo = str(existente.get("title") or "").strip()
+                if previo != title.strip():
+                    return emit_error(
+                        "vault_requirement_save", "INVALID_VALUE",
+                        f"el título '{title}' coincide por slug con {existente.get('req_id')} "
+                        f"('{previo}'); usa --req-id para actualizarlo o elige otro título")
+                if (str(existente.get("status") or "") in STATUSES_CONGELADOS
+                        and str(existente.get("status")) == status
+                        and not existente.get("pending_transition")):
+                    return emit_error(
+                        "vault_requirement_save", "INVALID_VALUE",
+                        f"{existente.get('req_id')} está '{status}': modificarlo sin transición "
+                        f"exige --req-id {existente.get('req_id')}")
 
         # AP-41 before anything is reserved or written: a rejected move leaves
         # the counter, the note, the ledger and this projection untouched
@@ -608,7 +638,12 @@ def vault_requirement_save(
         final_content = conservar_nota_generada(
             note_path, sanitize_content(final_content, dry_run=False)[0])
 
-        sin_cambio = bool(previo) and final_content == previo
+        # El escritor de dominio completa el contrato (p. ej. `type`) antes de
+        # escribir y conserva los sellos: se compara contra eso o un re-guardado idéntico nunca sale
+        # `unchanged` (regresión de c37787cd medida por test_iso_25010).
+        sin_cambio = bool(previo) and (
+            final_content == previo
+            or conservar_nota_generada(note_path, completar_contrato(note_path, final_content)) == previo)
 
         previous_pending = existente.get("pending_transition") if existente else None
         if previous_pending and previous_pending["to"] != status:

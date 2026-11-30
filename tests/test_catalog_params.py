@@ -118,7 +118,10 @@ def test_check_params_falla_con_un_valor_de_enum_que_la_cli_rechaza(tmp_path):
         (ROOT / "mcp" / "nodejs" / "tools-catalog.json").read_text(encoding="utf-8")
     )
     tools = real.get("tools", real)
-    tools["vault_fix_brackets"]["inputSchema"]["properties"]["only"]["enum"] = ["empty", "nested"]
+    only = tools["vault_fix_brackets"]["inputSchema"]["properties"]["only"]
+    # `--only` es repetible: se publica como array y el enum vive en `items`.
+    # Inyectarlo arriba dejaba el test en verde contra un esquema que ya no existe.
+    (only["items"] if only.get("type") == "array" else only)["enum"] = ["empty", "nested"]
     roto = tmp_path / "tools-catalog.json"
     roto.write_text(json.dumps(real), encoding="utf-8")
 

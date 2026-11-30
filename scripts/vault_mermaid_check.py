@@ -70,7 +70,7 @@ from vault.kernel import construir  # noqa: E402
 # estándar: Mermaid auto-crea clases/entidades al relacionarlas y el
 # compilador las aprueba, pero el estándar pide clases declaradas.
 #
-# Sin oráculo (sin node o sin `npm install mermaid jsdom`): el estándar
+# Sin oráculo (sin node o sin `npm install --no-save mermaid@11.4.1 jsdom@25.0.1`): el estándar
 # degrada al heurístico DECLARANDO su cobertura parcial en el envelope
 # (`oraculo.disponible: false`) — no simula una validación completa (AP-51).
 # ============================================================================
@@ -78,7 +78,7 @@ from vault.kernel import construir  # noqa: E402
 #: Errores del kernel que son pura sintaxis: el veredicto del compilador manda
 #: sobre ellos. El resto (`undefined_*`, `no_data`, ...) es semántica del
 #: dominio y sobrevive aunque el compilador apruebe el bloque.
-SINTAXIS_PURAS = {"mismatched_braces", "mismatched_brackets"}
+SINTAXIS_PURAS = {"mismatched_braces", "mismatched_brackets", "dangling_edge", "unclosed_bracket"}
 
 _NOMBRE_ORACULO = "mermaid-core"
 
@@ -132,7 +132,7 @@ def oraculo_validar(
     pack = _pack_oraculo()
     if not pack:
         return None, (
-            "sin node_modules (mermaid/jsdom): 'npm install mermaid jsdom' en el dir del helper "
+            "sin node_modules (mermaid/jsdom): 'npm install --no-save mermaid@11.4.1 jsdom@25.0.1' en el dir del helper "
             "o VOAS_MERMAID_ORACLE apuntando a un pack con ambos"
         )
     node = shutil.which("node")
@@ -363,6 +363,9 @@ def scan_vault(
         estado_oraculo = {
             "disponible": True,
             "parser": _NOMBRE_ORACULO,
+            # P-6: el veredicto es reproducible solo con la versión del parser.
+            "parser_version": veredicto.get("parser_version"),
+            "version_drift": bool(veredicto.get("version_drift", True)),
             "bloques_comprobados": len(veredicto.get("results", [])),
             "helper": str(helper),
             "pack": str(pack),
@@ -920,6 +923,13 @@ Ejemplos:
             "pack": str(_pack_oraculo()) if _pack_oraculo() else None,
             "motivo": None if veredicto or not diagramas else motivo_oraculo,
         }
+        # El modo archivo devuelve la forma de `check_file` (`valid`), y la
+        # salida de abajo lee la del scan (`ok`, `total_errors`): un archivo
+        # roto salía «✓ Validación exitosa: 0 diagramas» con rc=0 (H-BX-6,
+        # 2026-11-30). Se añaden los campos del scan; no se quita ninguno.
+        result["ok"] = bool(result.get("valid", True))
+        result["files_with_diagrams"] = 1 if diagramas else 0
+        result["total_errors"] = len(result.get("errors", []))
     elif args.project:
         result = scan_vault(project=args.project)
     else:
@@ -935,7 +945,7 @@ Ejemplos:
                 f"{orac.get('bloques_comprobados')} bloques)"
                 if orac.get("disponible")
                 else "sintaxis vía heurístico — SIN compilador de Mermaid: puede haber "
-                "errores que solo el compilador caza (npm install mermaid jsdom junto a mmd_validate.mjs, o VOAS_MERMAID_ORACLE)"
+                "errores que solo el compilador caza (npm install --no-save mermaid@11.4.1 jsdom@25.0.1 junto a mmd_validate.mjs, o VOAS_MERMAID_ORACLE)"
             )
             print(
                 f"✓ Validación exitosa: {result.get('files_with_diagrams', 0)} diagramas revisados — {cobertura}"
@@ -947,10 +957,10 @@ Ejemplos:
                 print(
                     "⚠ Sin compilador de Mermaid (solo heurístico): los errores de "
                     "sintaxis que listan abajo pueden ser una CURA parcial — "
-                    "'npm install mermaid jsdom' junto a mmd_validate.mjs completa el oráculo"
+                    "'npm install --no-save mermaid@11.4.1 jsdom@25.0.1' junto a mmd_validate.mjs completa el oráculo"
                 )
             print(f"✗ Errores encontrados: {result.get('total_errors', 0)}")
-            for res in result.get("results", []):
+            for res in result.get("results", [result] if "blocks" in result else []):
                 if not res["valid"]:
                     print(f"\nArchivo: {res['file']}")
                     for block in res.get("blocks", []):

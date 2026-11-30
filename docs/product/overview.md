@@ -65,7 +65,7 @@ recuperarlos después, y una persona puede revisar su contenido y procedencia.
 
 | Perspectiva | Promesa |
 |-------------|---------|
-| **Técnica** | Servidor MCP monolítico, cero dependencias npm, expone 100 tools con guard chain de validación (secret scan, bracket balance, Mermaid syntax, content gate) y coordinación asíncrona CQRS lectura/escritura (`AsyncRWCoordinator`). |
+| **Técnica** | Servidor MCP monolítico, cero dependencias npm, expone 101 tools con guard chain de validación (secret scan, bracket balance, Mermaid syntax, content gate) y coordinación asíncrona CQRS lectura/escritura (`AsyncRWCoordinator`). |
 | **De producto** | Agentes LLM en tiempo real con validación semántica profunda y concurrencia segura. |
 | **Simple** | Cualquier IA compatible usa las tools sin configuración. |
 
@@ -149,7 +149,7 @@ de su superficie. El catálogo y las normas se comparten.
 
 - [PRD-CLI](./prd-cli.md)
 - [PRD-MCP](./prd-mcp.md)
-- [PRD-Toolkit](./prd-toolkit.md)
-- [PRD-Estándar](./prd-estandar.md)
+- [Toolkit: referencia de las herramientas](../../scripts/README.md) (no hay PRD propio del toolkit)
+- [Estándar: especificación normativa](../../vault-obsidian-architecture.md) (no hay PRD propio del estándar)
 - [Roadmap-CLI](./roadmap/roadmap-cli.md)
 - [Roadmap-MCP](./roadmap/roadmap-mcp.md)

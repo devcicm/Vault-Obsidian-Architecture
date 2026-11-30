@@ -187,6 +187,13 @@ def levantar_bandera(
             target = resuelta.relative_to(raiz.resolve()).as_posix()
         except ValueError as exc:
             return {"ok": False, "error_code": "INVALID_PATH", "message": str(exc)}
+        # M-P2-5 (revisión adversarial 2026-11-30): la curación anexaba a
+        # cualquier fichero contenido en el vault, `00_System/` incluido. La
+        # bandera solo puede apuntar a una nota `.md` de usuario.
+        primero = target.split("/", 1)[0]
+        if not target.lower().endswith(".md") or primero == "00_System" or primero.startswith("."):
+            return {"ok": False, "error_code": "INVALID_PATH",
+                    "message": f"SP-05: target_note debe ser una nota .md fuera de 00_System/ ({target})"}
 
     r_id = str(round_id or "").strip() or _leer_round_id_activo(raiz)
 

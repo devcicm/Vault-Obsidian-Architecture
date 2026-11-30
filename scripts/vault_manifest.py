@@ -203,6 +203,16 @@ def _bootstrap_spec() -> Dict[str, Any]:
             except Exception as exc:
                 emit_error("vault_manifest", "INTROSPECTION_ERROR",
                           f"{name}: {exc}")
+        else:
+            # T-P3-7: una tool nativa de Node no tiene argparse que leer; su
+            # contrato está en el registro, que es lo que el MCP publica. Sin
+            # esto la spec decía `[]` y el servidor exigía `path`.
+            from vault_mcp_catalog import TOOLS_CATALOG
+            entrada = TOOLS_CATALOG.get(name) or {}
+            if entrada.get("runtime") == "node":
+                required_args = sorted(
+                    f"--{p}" for p, info in (entrada.get("params") or {}).items()
+                    if (info or {}).get("required") is True)
 
         entry: Dict[str, Any] = {
             "group":            group_name,

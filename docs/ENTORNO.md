@@ -6,10 +6,12 @@
 > una en tu shell lo da `python scripts/vault_entorno.py --filtro <nombre>`:
 > se resuelve al llamarse, no al documentarse (AP-49).
 
-Variables: 37.
+Variables: 40.
 
 | Variable | Tipo | Default | Quién la lee | Qué gobierna |
 |---|---|---|---|---|
+| `DATA_GYM_CACHE_DIR` | ruta | — | kernel | Caché alternativa de tiktoken cuando no hay `TIKTOKEN_CACHE_DIR`; se lee con el mismo fin, sin descargar nada (P-2). |
+| `TIKTOKEN_CACHE_DIR` | ruta | — | kernel | Caché de vocabularios de tiktoken (la del propio paquete). Solo se lee para saber si `cl100k_base` ya está local; vacía desactiva la caché y el conteo vuelve a la heurística (P-2). |
 | `VAULT_AGENT` | texto | `''` | autoria | Quién firma la nota cuando no se pasa `--agent` (AP-16). Es el campo `agent:` del frontmatter, no un identificador de sesión. |
 | `VAULT_CALLER_ID` | texto | `''` | meta_toolkit | Identidad explícita del baúl llamador al evaluar `00_System/access-policy.json` en sesiones cruzadas (`GET /sse?vault=`). Vacía, deriva del nombre de la raíz por defecto. Solo la lee el `.mjs`. |
 | `VAULT_CLIENT_CWD` | ruta | — | kernel | El directorio del cliente MCP, que el servidor no comparte con el proceso Python. Sin ella la autodetección mira el CWD del servidor, que no es el del usuario. |
@@ -43,6 +45,7 @@ Variables: 37.
 | `VAULT_SKIP_SECRET_SCAN` | bandera | `False` | kernel | Desactiva el escaneo de secretos del write path. Existe para los tests del propio escáner; en uso normal no se toca. |
 | `VAULT_SMOKE_TIMEOUT` | entero | `150` | meta_toolkit | Segundos por tool en la pasada de humo. Más alto que `VAULT_TOOL_TIMEOUT` porque el smoke arranca un intérprete nuevo. Medido el 2026-11-16: el ejemplo de `vault_fix_all` tardó 91,4 s (51 s son el `pytest --collect-only` de `vault_doc_counts`, que crece con la suite); con 90 s la puerta dependía de la máquina. |
 | `VAULT_STRICT_ROOT` | bandera | `False` | kernel | Hace fallar una detección insegura en vez de caer a la raíz del repo. Basta con estar definida (comportamiento heredado). |
+| `VAULT_TOKENIZER` | texto | `''` | kernel | Tokenizador del conteo de `VAULT_COUNT_TOKENS`. Vacía (defecto): la heurística local, reproducible y sin red. `tiktoken` lo usa solo si `cl100k_base` ya está en su caché: nunca se descarga (P-2). |
 | `VAULT_TOKEN_SERVICE_TOKEN` | texto | `''` | meta_toolkit | Credencial que exige el servicio local de tokens (SP-04). Si falta, el servicio genera una al arrancar y la escribe en `00_System/token-usage/`. Su valor nunca se publica. |
 | `VAULT_TOOL_TIMEOUT` | entero | `60` | kernel | Segundos antes de que una tool se declare colgada. Lo leen `vault_errors` y el servidor MCP, que hasta ahora lo declaraban por separado con el mismo número. |
 | `VAULT_VOICE` | texto | `'1'` | autoria | Verbosidad de la voz del vault: `0` la calla, `verbose` la amplía, cualquier otro valor deja el mensaje normal. |

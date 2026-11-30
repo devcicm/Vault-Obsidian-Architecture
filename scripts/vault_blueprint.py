@@ -1939,6 +1939,36 @@ _BASELINES = [
 ]
 
 
+#: Las baselines que crecen por diseño: el contrato de campos adquiere una
+#: promesa con cada campo nuevo, no tolera una infracción.
+_CRECEN_POR_DISENO = {("field-compat-baseline.json", "stable")}
+
+
+def no_crecen(ref: str = "HEAD") -> Dict[str, Any]:
+    """Ninguna baseline de deuda crece a mano respecto a `ref` (G-2, 2026-11-30).
+
+    `--freeze` ya se negaba a estrenar deuda, pero editar el JSON lo esquivaba.
+    La resta vive en `vault_baseline.crecidas`; aquí solo se elige qué ficheros
+    son deuda, que es lo que este plano ya sabe por `_BASELINES`.
+    """
+    entradas = [(SCRIPTS_DIR / f, c, n) for f, c, n in _BASELINES
+                if (f, c) not in _CRECEN_POR_DISENO and (SCRIPTS_DIR / f).exists()]
+    r = vault_baseline.crecidas(entradas, ref)
+    salida: Dict[str, Any] = {
+        "ok": not r["crecidas"], "tool": "vault_blueprint", "action": "check-no-crecen",
+        "ref": r["ref"], "git_disponible": r["disponible"],
+        "baselines_revisadas": len(entradas), "crecidas": r["crecidas"],
+    }
+    if not r["disponible"]:
+        salida["motivo"] = r.get("motivo")
+    if r["crecidas"]:
+        salida["error_code"] = "DEBT_WOULD_GROW"
+        salida["recovery"] = (
+            "Arregla el hallazgo en vez de congelarlo; si de verdad hay que admitirlo, "
+            "añade a esa baseline `admitidos: [{firma, por_que, dueno}]` por cada firma.")
+    return salida
+
+
 # ── Guards ───────────────────────────────────────────────────────────────────
 
 def _sin_cobertura(cobertura: Optional[List[Dict[str, Any]]] = None) -> set:
@@ -2148,6 +2178,12 @@ def main() -> int:
         help="permite congelar normas sin cobertura que no tenían precedente",
     )
     parser.add_argument("--layers", action="store_true", help="las 7 capas en JSON")
+    parser.add_argument(
+        "--check-no-crecen", action="store_true",
+        help="ninguna baseline de deuda trae firmas que --ref no tenía sin `admitidos`",
+    )
+    parser.add_argument("--ref", default="HEAD",
+                        help="con --check-no-crecen, contra qué commit se compara")
     args = parser.parse_args()
 
     if args.blueprint:
@@ -2171,6 +2207,8 @@ def main() -> int:
         salida = freeze(admitir_nuevos=args.admitir_nuevos)
     elif args.layers:
         salida = {"ok": True, "tool": "vault_blueprint", "layers": capas()}
+    elif args.check_no_crecen:
+        salida = no_crecen(args.ref)
     else:
         salida = check(strict=args.strict)
 

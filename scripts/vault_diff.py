@@ -226,6 +226,11 @@ def vault_diff(
     current_lines = current_text.splitlines()
     entries = _history_entries(note_path)
     history = [e["filename"] for e in entries]
+    # D-H3: líneas de `.patches.jsonl` en cuarentena; se avisa, no se calla.
+    cuarentena = historia.incidencias_diff(_history_dir(), rel)
+    avisos = ({"history_warnings": [
+        {"code": "HISTORY_LINE_QUARANTINED", "file": historia.archivo_patches(_history_dir(), rel).name, **i}
+        for i in cuarentena]} if cuarentena else {})
 
     if not entries:
         out: Dict[str, Any] = {
@@ -238,6 +243,7 @@ def vault_diff(
         }
         if timeline:
             out.update({"timeline": [], "total_versions": 0, "backends_used": []})
+        out.update(avisos)
         return out
 
     if timeline:
@@ -259,6 +265,7 @@ def vault_diff(
             }
             for e in cronologicas
         ]
+        result.update(avisos)
         return result
 
     if version is None:
@@ -282,6 +289,7 @@ def vault_diff(
     result = _run_diff(old_lines, current_lines, target_entry["filename"], path, context, stat_only)
     result["history"] = history
     result["backend"] = target_entry["origen"]
+    result.update(avisos)
     return result
 
 

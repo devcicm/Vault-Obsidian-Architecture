@@ -73,6 +73,16 @@ NOMBRES_FUERA_DEL_PREFIJO: Dict[str, str] = {
         "es configuración del estándar sino una ruta de una dependencia; el "
         "prefijo `VAULT_` queda reservado a la configuración."
     ),
+    "TIKTOKEN_CACHE_DIR": (
+        "Configuración del paquete tiktoken, no del estándar. El núcleo solo "
+        "la lee para saber si `cl100k_base` ya está en caché y así no "
+        "descargar nunca el vocabulario (P-2, revisión 2026-11-30)."
+    ),
+    "DATA_GYM_CACHE_DIR": (
+        "Ruta de caché alternativa que tiktoken consulta tras "
+        "`TIKTOKEN_CACHE_DIR`; se lee con el mismo fin de no descargar "
+        "nada y con el mismo orden que el paquete (P-2)."
+    ),
 }
 
 
@@ -217,6 +227,23 @@ VARIABLES: Dict[str, Variable] = {
             "Añade el conteo de tokens al envelope de error. Apagado por "
             "defecto: contar cuesta más que el propio error.",
             _bandera,
+        ),
+        Variable(
+            "VAULT_TOKENIZER", "texto", "", "kernel",
+            "Tokenizador del conteo de `VAULT_COUNT_TOKENS`. Vacía (defecto): la "
+            "heurística local, reproducible y sin red. `tiktoken` lo usa solo si "
+            "`cl100k_base` ya está en su caché: nunca se descarga (P-2).",
+        ),
+        Variable(
+            "TIKTOKEN_CACHE_DIR", "ruta", None, "kernel",
+            "Caché de vocabularios de tiktoken (la del propio paquete). Solo se "
+            "lee para saber si `cl100k_base` ya está local; vacía desactiva la "
+            "caché y el conteo vuelve a la heurística (P-2).",
+        ),
+        Variable(
+            "DATA_GYM_CACHE_DIR", "ruta", None, "kernel",
+            "Caché alternativa de tiktoken cuando no hay `TIKTOKEN_CACHE_DIR`; "
+            "se lee con el mismo fin, sin descargar nada (P-2).",
         ),
         Variable(
             "VAULT_DEBUG", "bandera", False, "kernel",

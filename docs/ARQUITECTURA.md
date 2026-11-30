@@ -2,7 +2,7 @@
 
 > Documento derivado. Se genera con `python scripts/vault_arch.py --blueprint`; la fuente es `CONTEXTS` en `scripts/vault_arch.py`. No se edita a mano.
 
-**10 contextos**, **181 módulos** clasificados, **37 fronteras cruzadas** pendientes de publicar puerto.
+**10 contextos**, **182 módulos** clasificados, **37 fronteras cruzadas** pendientes de publicar puerto.
 
 ## Los límites
 
@@ -101,7 +101,7 @@ Fronteras que hoy cruza (2), deuda declarada:
 
 - **Lenguaje ubicuo:** norma, guard, enforcement, severidad, violación, estado, transición de estado, fundamento, hallazgo
 - **Puertos publicados:** `FUNDAMENTOS` → `vault_fundamentals:FUNDAMENTALS`, `NORM_CATALOG` → `vault_norms:NORM_CATALOG`, `auditar` → `vault_audit:vault_audit`, `auditar_normas` → `vault_norms:vault_norms_audit`, `auditar_runtime` → `vault/gobernanza/auditoria_runtime:auditar_runtime`, `cuerpo_sin_marcadores` → `vault_norms:cuerpo_sin_marcadores`, `gancho_de_secretos` → `vault/gobernanza/secret_scan:vault_write_hook`, `hay_hallazgos_bloqueantes` → `vault/gobernanza/secret_scan:has_blocking_findings`, `identidad_de_documentacion` → `vault_audit:es_documentacion_del_estandar`, `lineas_de_estado` → `vault_norms:status_frontmatter_lines`, `norma_por_codigo` → `vault_norms:norma_por_codigo`, `normalizar_estado` → `vault_norms:normalize_status`, `penalizaciones` → `vault_audit:PENALIZACIONES`, `puntuar_calidad` → `vault_quality_check:vault_quality_check`, `referencias_de_norma` → `vault_norms:compute_norm_refs`, `registro_de_ciclo_de_vida` → `vault_norms:LIFECYCLE_REGISTRY`, `transiciones_de_estado` → `vault_norms:STATUS_TRANSITIONS`, `validar_mermaid` → `vault_mermaid_check:validate_mermaid`, `valores_cia` → `vault_fundamentals:cia_valores`, `vocabulario_de_dominio` → `vault_norms:DOMAIN_STATUS_VOCABS`, `vocabulario_de_estado` → `vault_norms:STATUS_VOCAB`
-- **Módulos (14):** `vault_audit`, `vault_drift_detect`, `vault_fuente_unica`, `vault_fundamentals`, `vault_insights`, `vault_mermaid_check`, `vault_norms`, `vault_norms_engine`, `vault_quality_check`, `vault_quality_dashboard`, `vault_secret_scan`, `vault_security_rules`, `vault_security_scan`, `vault_validate`
+- **Módulos (15):** `vault_audit`, `vault_drift_detect`, `vault_fuente_unica`, `vault_fundamentals`, `vault_infografia`, `vault_insights`, `vault_mermaid_check`, `vault_norms`, `vault_norms_engine`, `vault_quality_check`, `vault_quality_dashboard`, `vault_secret_scan`, `vault_security_rules`, `vault_security_scan`, `vault_validate`
 
 Fronteras que hoy cruza (2), deuda declarada:
 
@@ -179,7 +179,7 @@ Fronteras que hoy cruza (1), deuda declarada:
 ## Meta-toolkit
 
 - **Lenguaje ubicuo:** catálogo, contrato, spec, smoke, conteo derivado
-- **Puertos publicados:** `GLOBAL_SCOPE_TOOLS` → `vault_mcp_catalog:GLOBAL_SCOPE_TOOLS`, `GROUPS` → `vault_mcp_catalog:GROUPS`, `NATIVE_JS_TOOLS` → `vault_mcp_catalog:NATIVE_JS_TOOLS`, `TOOLS_CATALOG` → `vault_mcp_catalog:TOOLS_CATALOG`, `access_mode` → `vault_mcp_catalog:access_mode`, `check_contracts` → `vault_mcp_catalog:check_contracts`, `distribution_metadata` → `vault_mcp_catalog:distribution_metadata`, `reconciled_params` → `vault_mcp_catalog:reconciled_params`
+- **Puertos publicados:** `GLOBAL_SCOPE_TOOLS` → `vault_mcp_catalog:GLOBAL_SCOPE_TOOLS`, `GROUPS` → `vault_mcp_catalog:GROUPS`, `NATIVE_JS_TOOLS` → `vault_mcp_catalog:NATIVE_JS_TOOLS`, `TOOLS_CATALOG` → `vault_mcp_catalog:TOOLS_CATALOG`, `access_mode` → `vault_mcp_catalog:access_mode`, `acepta_modo_json` → `vault_mcp_catalog:acepta_modo_json`, `check_contracts` → `vault_mcp_catalog:check_contracts`, `distribution_metadata` → `vault_mcp_catalog:distribution_metadata`, `reconciled_params` → `vault_mcp_catalog:reconciled_params`
 - **No cruza:** escribir en una sección de contenido: sus artefactos derivados viven en 00_System/
 - **Módulos (40):** `vault_arch`, `vault_blame_audit`, `vault_blueprint`, `vault_changelog_check`, `vault_ciclos`, `vault_clones`, `vault_criterios`, `vault_distribution_sync`, `vault_doc_counts`, `vault_doc_staleness`, `vault_doc_sync`, `vault_error_contract`, `vault_esquema`, `vault_excepcion_declarada`, `vault_firma_sitio`, `vault_fix_all`, `vault_foreign_check`, `vault_gate`, `vault_kernel`, `vault_manifest`, `vault_mcp`, `vault_mcp_catalog`, `vault_metricas`, `vault_noop_audit`, `vault_norms_coherence`, `vault_procesos_git`, `vault_produccion`, `vault_recursos`, `vault_release`, `vault_servicio`, `vault_smoke`, `vault_spec_catalog_check`, `vault_spec_data`, `vault_spec_generate_catalog`, `vault_spec_memory`, `vault_spec_validate`, `vault_test_runner`, `vault_test_scope`, `vault_tests_higiene`, `vault_toolkit_audit`
 
@@ -257,6 +257,7 @@ Quién escribe qué. Derivado del catálogo (`side_effects`): es el inventario q
 - `vault_graph_merge` (Salud del Vault): Genera 99_Index/graph-enriched.json; Detecta AP-31 (untyped graph), AP-34 (orphan typed relations), AP-35 (relationship silos)
 - `vault_history_compact` (Versionado): Borra archivos de .history/
 - `vault_incident_save` (Producción/SRE): Crea nota en 02_Observability/incidents/
+- `vault_infografia` (Salud del Vault): Genera 02_Observability/infografia.html (o infografia-<proyecto>.html con --project)
 - `vault_infra_map` (Infraestructura): Genera diagrama en 09_Infrastructure/{project}/
 - `vault_infra_save` (Infraestructura): Crea nota en 09_Infrastructure/{project}/
 - `vault_ingest` (Memoria de Contexto): Con --commit: crea notas en la sección destino con status draft; Actualiza el índice de la sección; Con --commit --archivar-fuente: crea la fuente literal en 10_Migrated/fuentes/ (nunca la sobrescribe)

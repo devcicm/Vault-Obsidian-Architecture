@@ -574,3 +574,72 @@ def _serie(commits: Sequence[Tuple[str, str]], blobs: Sequence[Optional[bytes]],
             "sentido": ("encoge" if delta is not None and delta < 0 else
                         "crece" if delta is not None and delta > 0 else
                         "plana" if delta == 0 else None)}
+
+
+# ── La negativa a crecer, también fuera de `--freeze` ────────────────────────
+
+def _identidad(item: Any) -> str:
+    """La identidad opaca de un ítem congelado: la firma si la tiene."""
+    if isinstance(item, str):
+        return item
+    if isinstance(item, dict) and isinstance(item.get("firma"), str):
+        return item["firma"]
+    return json.dumps(item, sort_keys=True, ensure_ascii=False)
+
+
+def _identidades(valor: Any) -> Set[str]:
+    if isinstance(valor, list):
+        return {_identidad(x) for x in valor}
+    if isinstance(valor, dict):
+        return {f"{k}::{_identidad(x)}" for k, v in valor.items()
+                for x in (v if isinstance(v, list) else [v])}
+    return set()
+
+
+def admitidos(datos: Mapping[str, Any]) -> Set[str]:
+    """Las firmas que el dueño admitió por escrito como deuda nueva.
+
+    Solo cuenta una admisión completa —`firma`, `por_que` y `dueno`—: una firma
+    pegada sin motivo ni responsable es exactamente lo que esta comprobación
+    existe para no aceptar.
+    """
+    vistos: Set[str] = set()
+    for a in datos.get("admitidos") or []:
+        if (isinstance(a, dict) and isinstance(a.get("firma"), str)
+                and str(a.get("por_que") or "").strip()
+                and str(a.get("dueno") or "").strip()):
+            vistos.add(a["firma"])
+    return vistos
+
+
+def crecidas(entradas: Sequence[Tuple[Path, str, str]],
+             ref: str = "HEAD") -> Dict[str, Any]:
+    """Las baselines cuya lista en disco trae firmas que `ref` no tenía.
+
+    Hasta la revisión adversarial del 2026-11-30 (G-2) la negativa a crecer
+    solo vivía en `--freeze`: pegar a mano en el JSON la firma que el envelope
+    rojo listaba ponía la puerta en verde, y nada lo veía. Aquí se compara con
+    git: toda firma nueva necesita una entrada en `admitidos` con `por_que` y
+    `dueno`. Una baseline que `ref` no tenía nace, no crece, y no se juzga.
+    """
+    entradas = list(entradas)
+    rels = [p.relative_to(REPO_ROOT).as_posix() for p, _, _ in entradas]
+    try:
+        blobs = _blobs([f"{ref}:{r}" for r in rels])
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"disponible": False, "ref": ref, "motivo": str(e), "crecidas": []}
+    resultado: List[Dict[str, Any]] = []
+    for (path, clave, norma), rel, blob in zip(entradas, rels, blobs):
+        if blob is None or not path.exists():
+            continue
+        try:
+            previa = json.loads(blob.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        datos = cargar_datos(path, norma)
+        antes = _identidades(previa.get(clave) if isinstance(previa, dict) else None)
+        nuevos = sorted(_identidades(datos.get(clave)) - antes - admitidos(datos))
+        if nuevos:
+            resultado.append({"baseline": rel, "clave": clave, "norma": norma,
+                              "nuevos": nuevos})
+    return {"disponible": True, "ref": ref, "crecidas": resultado}

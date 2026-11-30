@@ -175,9 +175,12 @@ def criterio_de_arquitectura(rel: str, datos: Dict[str, Any]) -> List[str]:
 
 
 def _clave_de_historial(rel: str) -> str:
-    """El stem con el que `vault_undo` nombra las versiones de `rel`."""
-    p = Path(rel)
-    return f"{p.parent.as_posix().replace('/', '__')}__{p.stem}"
+    """El stem con el que `vault_undo` nombra las versiones de `rel`.
+
+    superseded_by: vault.kernel.historia.clave (D-H4, 2026-11-30): una sola regla.
+    """
+    from vault.kernel import historia
+    return historia.clave(Path(rel).as_posix())
 
 
 def _versiones_guardadas(raiz: Path) -> Dict[str, List[Tuple[datetime, int, Path]]]:

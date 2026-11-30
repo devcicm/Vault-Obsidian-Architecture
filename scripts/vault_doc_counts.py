@@ -149,6 +149,20 @@ def count_norms() -> int:
     return len(NORM_CATALOG)
 
 
+def count_norms_enforced() -> int:
+    """Normas con guard, audit o ambos (P-4): `recommended` no se impone."""
+    from vault_norms_catalog import NORM_CATALOG
+
+    return sum(1 for n in NORM_CATALOG
+               if n.get("enforcement") in ("guard", "audit", "guard+audit"))
+
+
+def count_norms_recommended() -> int:
+    from vault_norms_catalog import NORM_CATALOG
+
+    return sum(1 for n in NORM_CATALOG if n.get("enforcement") == "recommended")
+
+
 def count_norms_family(prefix: str) -> Callable[[], int]:
     def _count() -> int:
         from vault_norms_catalog import NORM_CATALOG
@@ -386,6 +400,20 @@ COUNTED_FACTS: List[Dict] = [
             # normas manuales" hablando de las que dejaron de serlo. Es otro
             # hecho, y además histórico.
         ],
+    },
+    # P-4: el README decía que «las 106 normas» tenían guard o audit, y 11 son
+    # `recommended`. Las dos cifras se derivan del campo `enforcement`.
+    {
+        "id": "norms_enforced",
+        "description": "Normas con enforcement guard, audit o guard+audit",
+        "value": count_norms_enforced,
+        "patterns": [r"(\d+)\s+de las \d+ normas del catálogo tienen guard o audit"],
+    },
+    {
+        "id": "norms_recommended",
+        "description": "Normas con enforcement `recommended`",
+        "value": count_norms_recommended,
+        "patterns": [r"(\d+)\s+restantes son `recommended`"],
     },
     {
         "id": "norms_ap",

@@ -19,4 +19,4 @@ if __name__ == "__main__":
         "vault_errors",
         legacy_scripts=legacy_scripts_for(__file__),
     )
-    sys.exit(_errores.wrap_main(main, "vault_init"))
+    sys.exit(_errores.wrap_main(main, "vault_init", timeout=_errores.presupuesto_de_vault()))

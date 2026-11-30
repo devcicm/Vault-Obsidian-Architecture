@@ -2,8 +2,9 @@
 
 > **En corto, para un agente:**
 > - Esto es el **estándar** (spec + toolkit) que define cómo se construyen los vaults; no es un vault.
-> - Antes de cerrar un cambio, el carril `dev`: `python scripts/vault_test_scope.py --changed --correr`
->   y `python scripts/vault_gate.py --strict --nivel rapida`.
+> - Antes de cerrar un cambio, el carril `dev`: `python scripts/vault_test_scope.py --changed --correr --sin-suite`
+>   y `python scripts/vault_gate.py --strict --nivel rapida`. Salida 3 = el cambio toca kernel o
+>   configuración y pide la suite entera: no se lanza sola, queda pendiente para el carril `merge`.
 > - Las decisiones viven en `docs/adr/`; el porqué de cada norma, en `normas/<código>/porque.md`.
 > - Todo lo que se ejecuta va contra `vault-sandbox/`, nunca contra la raíz del repo ni un vault real.
 > - Lo derivado no se edita a mano: se regenera con su dueño (abajo, «Cuatro cosas…»).
@@ -19,9 +20,9 @@ vaults. Es spec + toolkit. Confundir ambas cosas es el error más caro que se pu
 | Ruta | Qué es |
 |---|---|
 | `vault-obsidian-architecture.md` | **El manifiesto.** Representación pública del estándar (~13.000 líneas). Fuente normativa. |
-| `scripts/*.py` | ~173 scripts, 130 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
+| `scripts/*.py` | ~174 scripts, 131 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
 | `scripts/README.md` | Referencia de tools por grupo, con ejemplos de CLI. |
-| `tests/` | Suite pytest (8505 tests). Toda norma con guard debe tener test. |
+| `tests/` | Suite pytest (8783 tests). Toda norma con guard debe tener test. |
 | `normas/` | Normas como paquete (`normas/<código>/`: `norma.py`, `porque.md`, `guard.py`, `heal.py`, `test_*.py`). Las carga `vault_norms_catalog` en su sitio del catálogo; la forma la vigila `--check-framework`. Desde m186 toda norma vive aquí (cuántas, `NORMAS_EN_PAQUETE`). `guard.py`/`heal.py` son derivados —apuntan a la función dueña; los sanadores salen de `vault_norms_catalog.SANADORES`— y se regeneran con `vault_norms_engine.escribir_caras_derivadas`, no a mano. |
 | `cli/` | CLI consolidada + `safety.py` (guards anti-poison, `scan_content`). |
 | `mcp/nodejs/` | Servidor MCP monolítico + `tools-catalog.json` (sincronizado desde Python). |
@@ -150,8 +151,9 @@ Si necesitas un dato de estos, léelo del registro — no lo redefinas ni lo cop
 # Carril dev — cada commit en una rama de trabajo (docs/CARRILES.md).
 # Los tests que alcanzan al cambio y las puertas rápidas. Si el cambio no tiene
 # subconjunto honesto (kernel, conftest, pyproject, código sin mapa) el
-# selector cae a la suite entera y dice por qué.
-python scripts/vault_test_scope.py --changed --correr
+# selector cae a la suite entera y dice por qué. Con --sin-suite no la lanza:
+# sale con 3 y la suite queda como puerta pendiente del carril merge.
+python scripts/vault_test_scope.py --changed --correr --sin-suite
 python scripts/vault_gate.py --strict --nivel rapida
 
 # Carril merge — antes de integrar en main: suite completa y todas las puertas.
@@ -290,6 +292,9 @@ abajo, en «Cuatro cosas que el registro no puede decirte».
 - [ ] `python scripts/vault_spec_catalog_check.py --check-fields --strict`
       Contrato de campos con los repos consumidores: ningún campo estable desaparece sin quedar anotado en superseded_fields.
       *Se arregla con:* anotar el campo en superseded_fields (superseded_by + why) o volver a emitirlo; --freeze-fields solo tras revisar
+- [ ] `python scripts/vault_blueprint.py --check-no-crecen --strict`
+      Ninguna baseline de deuda trae a mano firmas que HEAD no tenía sin una admisión escrita (admitidos: firma, por_que, dueno).
+      *Se arregla con:* arreglar el hallazgo; si se admite, anotarlo en `admitidos` de esa baseline con motivo y dueño
 - [ ] `python scripts/vault_changelog_check.py --check --strict`
       El changelog no contradice a git: hash existente, fecha igual a la del commit, ningún `pending` de una versión ya cerrada.
       *Se arregla con:* python scripts/vault_changelog_check.py --fijar-hash  (cierra la versión en curso); corregir la fecha contra su commit

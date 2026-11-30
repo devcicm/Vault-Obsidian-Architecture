@@ -1010,15 +1010,32 @@ def notas_que_enlazan(rel: str) -> List[str]:
     return sorted(enlazan)
 
 
-def check_move_impact(from_path: str, to_path: str) -> Dict[str, Any]:
-    """Analiza el impacto de un movimiento sin ejecutarlo."""
+def check_move_impact(from_path: str, to_path: str,
+                      note_type: Optional[str] = None) -> Dict[str, Any]:
+    """Analiza el impacto de un movimiento sin ejecutarlo.
+
+    El impacto anunciado es el de un movimiento que se puede hacer: hasta
+    2026-11-30 respondía `ok:true` a un destino que `move_note` rechaza por
+    CN-02 (tipo ajeno a la sección), destino existente o extensión no `.md`
+    (H-BX-1, medido sobre el onboarding de BuilderX). Aplica las mismas
+    validaciones de solo lectura que `move_note`; no toma locks ni escribe.
+    """
     rechazo = _fuera_del_vault(from_path, to_path)
     if rechazo:
         return rechazo
     source = _raiz() / from_path
+    destination = _raiz() / to_path
 
     if not source.exists():
         return emit_error("vault_move", "FILE_NOT_FOUND", f"Archivo no encontrado: {from_path}")
+    if source.suffix.lower() == ".md" and destination.suffix.lower() != ".md":
+        return emit_error("vault_move", "INVALID_PATH",
+                          f"AP-36: el destino de una nota tiene que ser .md: {to_path}")
+    if destination.exists():
+        return emit_error("vault_move", "INVALID_PATH", f"El destino ya existe: {to_path}")
+    rechazo, reclasificado = _reclasificacion(source, from_path, to_path, note_type)
+    if rechazo:
+        return rechazo
 
     old_rel = source.relative_to(_raiz()).as_posix()
 
@@ -1035,6 +1052,7 @@ def check_move_impact(from_path: str, to_path: str) -> Dict[str, Any]:
         "backlinks": backlinks,
         "will_update_index": True,
         "will_update_graph": True,
+        **({"reclassified": reclasificado} if reclasificado else {}),
     }
 
 
@@ -1087,7 +1105,7 @@ Ejemplos:
     if args.impact:
         if not args.from_path or not args.to_path:
             return uso_invalido("--impact requiere --from y --to")
-        result = check_move_impact(args.from_path, args.to_path)
+        result = check_move_impact(args.from_path, args.to_path, note_type=args.note_type)
     elif args.note_type is not None and not (args.from_path and args.to_path):
         return uso_invalido("--type solo vale con --from y --to: se reclasifica nota a nota")
     elif args.folder:

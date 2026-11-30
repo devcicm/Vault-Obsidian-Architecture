@@ -128,12 +128,19 @@ class Fragment:
 
     @property
     def mode(self) -> str:
-        """'read' o 'write'. Determina si el fragmento puede paralelizarse libremente."""
-        if self.side_effects:
-            return "write"
-        if any(v in self.name for v in _READ_VERBS):
-            return "read"
-        return "write"  # sin evidencia de lectura pura → se asume escritura
+        """'read' o 'write'. Determina si el fragmento puede paralelizarse libremente.
+
+        Dueño único: `vault_mcp_catalog.access_mode` (AP-57, P-5). La heurística
+        por verbos daba 118 escritoras frente a las del catálogo; ahora la CLI
+        y el MCP clasifican igual. `global` (toca todo el vault) se agenda como
+        escritura.
+        """
+        try:
+            from vault_mcp_catalog import access_mode
+        except ImportError:  # pragma: no cover - mismo criterio, respaldo local
+            return "write" if (self.name in GLOBAL_SCOPE_TOOLS or self.side_effects) else "read"
+        modo = access_mode(self.name, {"side_effects": self.side_effects})
+        return "read" if modo == "read" else "write"
 
     @cached_property
     def params(self) -> Dict[str, Any]:
@@ -145,6 +152,17 @@ class Fragment:
         from vault_mcp_catalog import reconciled_params
 
         return reconciled_params({"script": self.script, "params": self.declared_params}) or {}
+
+    @cached_property
+    def json_flag(self) -> bool:
+        """¿La tool contesta en prosa salvo que se le pida `--json`? Criterio
+        de `vault_mcp_catalog.acepta_modo_json` (AP-57), el mismo que publica
+        `json_flag` al MCP; el runner lo lee de aquí sin cruzar al catálogo."""
+        if not self.script:
+            return False
+        from vault_mcp_catalog import acepta_modo_json
+
+        return acepta_modo_json(self.script)
 
     @property
     def script_path(self) -> Path:

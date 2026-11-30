@@ -14,7 +14,7 @@ puerta antes de que te falle a ti.
 
 ## Antes de empezar
 
-Necesitas Python 3.9 o superior y el producto instalado. Si todavía no lo
+Necesitas Python 3.10 o superior y el producto instalado. Si todavía no lo
 tienes, sigue [Instalación limpia](INSTALACION-LIMPIA.md) y vuelve aquí. Debe
 responder:
 

@@ -104,7 +104,8 @@ El **padre** de `<ruta-del-vault>` tiene que existir: `vault init` no crea
 directorios intermedios, y con el padre ausente sale con código 8,
 `INVALID_PATH` y `"state": "INIT_INVALID_TARGET"` sin tocar nada. Crea antes
 la carpeta del proyecto (`mkdir -p <proyecto>`). Medido el 2026-10-15 en
-Linux con Python 3.9 siguiendo esta guía al pie de la letra.
+Linux con Python 3.9 siguiendo esta guía al pie de la letra (el piso actual
+es Python 3.10: `requires-python = ">=3.10"`).
 
 Para que ninguna tool adivine la raíz, exporta `VAULT_ROOT=<ruta-del-vault>` y
 `VAULT_STRICT_ROOT=1`: con la raíz sin resolver, la tool falla en vez de caer en

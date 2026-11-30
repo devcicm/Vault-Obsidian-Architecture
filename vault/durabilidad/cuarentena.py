@@ -193,6 +193,22 @@ class ServicioCuarentena:
         entrada = next((e for e in reversed(ledger["entries"])
                         if e["path"] == rel and not e["restored"]), None)
         if entrada is None:
+            # La ruta de origen también identifica la retención: `--list`
+            # enseña las dos y `vault_delete --trash-only` devuelve la de
+            # origen, que respondía NOT_QUARANTINED (H-BX-5, 2026-11-30).
+            # Solo si es inequívoca: dos retenciones vivas del mismo origen
+            # no se resuelven eligiendo una.
+            por_origen = [e for e in ledger["entries"]
+                          if e.get("origin") == rel and not e["restored"]]
+            if len(por_origen) > 1:
+                return {"ok": False, "error_code": "INVALID_INPUT",
+                        "error": (f"'{rel}' tiene {len(por_origen)} retenciones sin restaurar; "
+                                  f"indica la ruta en cuarentena: "
+                                  f"{[e['path'] for e in por_origen]}")}
+            if por_origen:
+                entrada = por_origen[0]
+                rel = entrada["path"]
+        if entrada is None:
             return {"ok": False, "error_code": "NOT_QUARANTINED",
                     "error": f"'{rel}' no consta como retenida y sin restaurar"}
 

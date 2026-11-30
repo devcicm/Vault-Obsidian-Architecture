@@ -27,7 +27,7 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 ## Qué es ley para quién
 
 - **Para quien usa el vault**: las 83 normas de consumidor, aplicadas por las tools de escritura y consulta — contrato de nota, vocabulario de estados, protocolo de borrado y buenas prácticas.
-- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 23 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (29), que miden este repo y no el vault de nadie, por las 29 puertas de `docs/PUERTAS.md`.
+- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 23 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (29), que miden este repo y no el vault de nadie, por las 30 puertas de `docs/PUERTAS.md`.
 
 ## La superficie que ve el agente por MCP
 
@@ -35,7 +35,7 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 
 ## El mapa: capacidad → grupo → tool
 
-### Escritura → gobernanza — 91 tools (`escritura_a_gobernanza`)
+### Escritura → gobernanza — 92 tools (`escritura_a_gobernanza`)
 
 - **Backups (13)** — vault_backup, vault_backup_base64, vault_backup_list, vault_restore, vault_restore_base64
 - **Bibliografía (16)** — vault_bibliography_save
@@ -63,7 +63,7 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 - **Requerimientos (19)** — vault_requirement_save
 - **Riesgos/Calidad (30)** — vault_ncr_save, vault_privacy_save, vault_risk_save
 - **Runbooks (7)** — vault_runbook_log, vault_runbook_save
-- **Salud del Vault (6)** — vault_audit, vault_fuente_unica, vault_gobernanza, vault_graph, vault_graph_inspect, vault_graph_merge, vault_validate
+- **Salud del Vault (6)** — vault_audit, vault_fuente_unica, vault_gobernanza, vault_graph, vault_graph_inspect, vault_graph_merge, vault_infografia, vault_validate
 - **Seguridad (14)** — vault_security_scan
 - **Session Delta y Tags (27)** — vault_delta, vault_ronda, vault_tags
 - **Skills (37)** — vault_sanacion, vault_sdd_init
@@ -108,4 +108,4 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 
 ## Las puertas
 
-La gobernanza se ejerce por 29 puertas de cierre, una por registro. El porqué de cada una está en [docs/PUERTAS.md](PUERTAS.md), derivado de `vault_gate.PUERTAS`.
+La gobernanza se ejerce por 30 puertas de cierre, una por registro. El porqué de cada una está en [docs/PUERTAS.md](PUERTAS.md), derivado de `vault_gate.PUERTAS`.

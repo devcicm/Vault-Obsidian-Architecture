@@ -197,6 +197,15 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                           "AUDITORIA-DE-GOBIERNO G-06",
                 "cuando": "se abrió una ronda con vault_ronda --abrir",
             },
+            {
+                "tool": "vault_write",
+                "uso": "--folder 04_Sessions --title <fecha-y-objetivo> --content <plantilla-DN>",
+                "para": "dejar la nota de sesión con lo hecho, los errores y las casillas "
+                        "DN-01..DN-10 marcadas solo con evidencia real; sin --shape",
+                "fuente": "skill vault-mejora-continua, etapa 5; auditoría de skills y "
+                          "documentos 2026-11-30 (SD-3): sin ronda no quedaba nota de sesión",
+                "cuando": "no se abrió ronda: vault_ronda --cerrar ya deja la nota de sesión",
+            },
         ],
     },
 }

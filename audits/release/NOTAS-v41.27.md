@@ -81,6 +81,13 @@ licencias va en `sbom.spdx.json` (SPDX).
   - Registro de errores y patrones: `docs/auditorias/2026-11-29-registro-de-errores-y-patrones.md`;
     lecciones por familia (F12 16, F4 10, F3 9, F10 4, F7 3, F1 3):
     `docs/auditorias/2026-11-29-lecciones-por-familia.md`.
+- **Auditoría de copias en `%TEMP%` y onboarding de BuilderX (H-BX-1..H-BX-6, 2026-11-30):**
+  - `vault_move --impact` / `--dry-run` rechaza lo mismo que el movimiento real (CN-02 con `--type`, AP-36, destino ocupado).
+  - `vault_flow_save --steps` acepta pasos de texto (`["leer", "emitir"]`) y rechaza otras formas con `INVALID_INPUT`, no `UNEXPECTED_ERROR`.
+  - Sin oráculo de Mermaid, la heurística detecta `dangling_edge` (`A -->`) y `unclosed_bracket` por línea; `vault_diagram_save` ya no guarda esos diagramas.
+  - `vault_quarantine --restore` acepta la ruta de origen cuando identifica una sola retención viva.
+  - `vault_mermaid_check --path` sobre un archivo roto sale con rc=1 y lista los errores (antes «✓ Validación exitosa: 0 diagramas»).
+  - Detalle: `docs/auditorias/2026-11-30-auditoria-copias-temp-y-builderx.md`; regresiones en `tests/test_hallazgos_builderx.py`.
 
 ## Qué se mide antes de autorizar el tag
 

@@ -1,14 +1,14 @@
 # Vault Scripts
 
-Scripts Python del estándar **Vault Obsidian Architecture** (versión vigente: `vault_version.CURRENT_VERSION`). Implementan las 130 tools activas del vault como ejecutables CLI independientes + módulo de observabilidad + MCP server monolith.
+Scripts Python del estándar **Vault Obsidian Architecture** (versión vigente: `vault_version.CURRENT_VERSION`). Implementan las 131 tools activas del vault como ejecutables CLI independientes + módulo de observabilidad + MCP server monolith.
 
-- **173 archivos Python** — 130 tools activas (125 con script + 2 JS-native backup/restore base64) + tools internas + meta/spec + bibliotecas; las 8 archivadas viven aparte en `_archived/`. Cuáles están disponibles, cuáles tienen ejemplo verificado y cuáles no deben usarse: [`../docs/DISPONIBILIDAD-DE-TOOLS.md`](../docs/DISPONIBILIDAD-DE-TOOLS.md)
+- **174 archivos Python** — 131 tools activas (125 con script + 2 JS-native backup/restore base64) + tools internas + meta/spec + bibliotecas; las 8 archivadas viven aparte en `_archived/`. Cuáles están disponibles, cuáles tienen ejemplo verificado y cuáles no deben usarse: [`../docs/DISPONIBILIDAD-DE-TOOLS.md`](../docs/DISPONIBILIDAD-DE-TOOLS.md)
 - **AP-36 (v38.1, reforzado en v39)** — contención e idempotencia: todo side-effect (backups, traces, locks, stubs) vive DENTRO del vault; rutas derivadas de `get_vault_root()`, nunca de `__file__` ni CWD. `vault_norms.py --audit` lo verifica hasta **2 niveles** por encima del vault (el punto ciego del patrón `parent.parent.parent`) y reporta si la raíz se detectó por suposición
 - **Contrato de tools (v39)** — `tool-spec.json` vive en **`<vault>/00_System/`**, resuelto por `vault_io.tool_spec_path()`. `resolve_tool_spec()` mantiene `scripts/tool-spec.json` como fallback de solo lectura para vaults no migrados
 - **`VAULT_STRICT_ROOT` (v39)** — si la detección de raíz tendría que caer a la raíz del repo, lanza `RuntimeError` en vez de adivinar. Inspecciona la rama que resolvió con `vault_io.vault_root_origin()` / `vault_root_is_confident()`
 - **Saneamiento de índices (v38.1)** — `vault_section_index.py --heal [--root]` regenera índices con formato legacy `[[stem|alias]]` o ausentes; el auto-index post-write se auto-cura si un agente escribe `index.md` a mano
-- **MCP Server:** `../mcp/nodejs/vault-mcp-server.mjs` — monolito Node.js que expone 100 de las 130 tools activas via MCP Protocol (las otras 30 se ejecutan por CLI o en el checkout) (JSON-RPC 2.0) con transporte dual stdio + SSE/HTTP. Catálogo canónico generado desde `vault_mcp_catalog.py --sync`
-- **Python 3.9+** requerido — una dependencia obligatoria, PyYAML (declarada en `pyproject.toml`)
+- **MCP Server:** `../mcp/nodejs/vault-mcp-server.mjs` — monolito Node.js que expone 101 de las 131 tools activas via MCP Protocol (las otras 30 se ejecutan por CLI o en el checkout) (JSON-RPC 2.0) con transporte dual stdio + SSE/HTTP. Catálogo canónico generado desde `vault_mcp_catalog.py --sync`
+- **Python 3.10+** requerido — una dependencia obligatoria, PyYAML (declarada en `pyproject.toml`)
 - **VAULT_ROOT** auto-detectado por `vault_io.py` — soporta layouts consumer-repo (`scripts/` + `vault-foo/`) y scripts-inside-vault; requiere marcador de CONTENIDO (01_Projects/02_Observability/03_Decisions/.obsidian), no solo 00_System/99_Index (evita el ciclo auto-reforzado de detección); override runtime con `set_vault_root()`/env `VAULT_ROOT`
 - **Timeout automático** — todas las tools terminan en ≤60s (configurable via `VAULT_TOOL_TIMEOUT` env var)
 - **JSON siempre** — cualquier error devuelve `{"ok": false, "error_code": "...", "recovery": {...}}`
@@ -30,7 +30,7 @@ Scripts Python del estándar **Vault Obsidian Architecture** (versión vigente: 
 | [Grupo 3 — Patrones](#grupo-3--patrones) | vault_pattern_save, vault_pattern_list |
 | [Grupo 4 — Diagramas](#grupo-4--diagramas) | vault_diagram_save, vault_relation_add, vault_mermaid_check, vault_diagram_export |
 | [Grupo 5 — Conocimiento](#grupo-5--conocimiento) | vault_knowledge_save, vault_knowledge_get |
-| [Grupo 6 — Salud del Vault](#grupo-6--salud-del-vault) | vault_fuente_unica, vault_audit, vault_gobernanza, vault_validate, vault_graph, vault_graph_merge, vault_graph_inspect |
+| [Grupo 6 — Salud del Vault](#grupo-6--salud-del-vault) | vault_fuente_unica, vault_audit, vault_gobernanza, vault_validate, vault_graph, vault_graph_merge, vault_graph_inspect, vault_infografia |
 | [Grupo 7 — Runbooks](#grupo-7--runbooks) | vault_runbook_save, vault_runbook_log |
 | [Grupo 8 — Infraestructura](#grupo-8--infraestructura) | vault_infra_save, vault_infra_map, vault_env_save, vault_env_matrix |
 | [Grupo 9 — Migración](#grupo-9--migración) | vault_migrate_docs, vault_migrate_rollback |
@@ -364,7 +364,7 @@ python vault_relation_add.py --project mi-api --from "ServiceA" --to "ServiceB" 
 ### `vault_mermaid_check.py`
 Valida la sintaxis de los bloques Mermaid del vault antes de que Obsidian los renderice rotos. `--fix` sana los bloques que el compilador rechaza: el heal de AP-25 (guard en `vault_diagram_save`, audit aquí).
 
-Cuando el oráculo está instalado, la sintaxis la valida el **compilador real de Mermaid** (`mermaid.parse` sobre jsdom, via `mcp/nodejs/mmd_validate.mjs`), que caza errores que el parser heurístico deja pasar (labels con paréntesis sin comillas, saltos `\n` literales, `<br/>(...)` antes del `]`) y refuta los falsos positivos de llaves/corchetes; las reglas semánticas del dominio (`undefined_class/entity/state`) siguen siendo del estándar. Sin oráculo degrada al heurístico **declarando la cobertura** en el envelope (`oraculo.disponible: false` + `motivo`). El oráculo requiere Node y `npm install mermaid jsdom` junto a `mmd_validate.mjs` (o un pack externo en `VOAS_MERMAID_ORACLE`).
+Cuando el oráculo está instalado, la sintaxis la valida el **compilador real de Mermaid** (`mermaid.parse` sobre jsdom, via `mcp/nodejs/mmd_validate.mjs`), que caza errores que el parser heurístico deja pasar (labels con paréntesis sin comillas, saltos `\n` literales, `<br/>(...)` antes del `]`) y refuta los falsos positivos de llaves/corchetes; las reglas semánticas del dominio (`undefined_class/entity/state`) siguen siendo del estándar. Sin oráculo degrada al heurístico **declarando la cobertura** en el envelope (`oraculo.disponible: false` + `motivo`). El oráculo requiere Node y `npm install --no-save mermaid@11.4.1 jsdom@25.0.1` junto a `mmd_validate.mjs` (versiones fijadas; el envelope publica `parser_version` y `version_drift`) (o un pack externo en `VOAS_MERMAID_ORACLE`).
 
 La sanación también exige el compilador: cada bloque roto recibe composiciones de sanadores mecánicos (`saltos_literales`, `edge_label_especial`, `er_etiqueta`, `label_especial`, `corchete_abierto`) y **solo se escribe la propuesta que el compilador aprueba** — un bloque con varios defectos exige la composición, porque la propuesta parcial sigue parseando mal. Lo no salvable queda declarado intacto con el error activo. El escaneo de secretos se conserva (`guarda_secretos` en guardas); el saneado de `atomic_write_text` se omite a propósito: mutaría los bytes que el compilador aprobó. `--dry-run` propone y reporta sin escribir.
 
@@ -784,6 +784,25 @@ Lo es **en general**. La observación que lo desbloquea es que no hay que resolv
 **Lo que encontró en el contraste de la regla 7** —y no era reproducible en `vault-sandbox/`, que lo genera este repo—: dos conflictos reales en `/ans`, ambos en `09_Infrastructure/servers/`. `host_ip` valía `10.10.10.45` en `proxmox-01.md` y `10.10.10.50` en `proxmox-new.md`; `pve_version`, `9.1.1` en la primera y `8.4.16` en la segunda. Es exactamente el daño que la norma describe: un agente que lea la nota equivocada se conecta al host que no es. `/vcloud`, el vault de control, salió en cero.
 
 Excluye instantáneas, documentación del estándar y bloques de código preguntando a sus dueños canónicos (AP-57) — un `ip: 10.9.9.9` dentro de un fence es un ejemplo, no una afirmación, y contarlo habría sido cometer AP-57 en la tool escrita para cumplirlo.
+
+### `vault_infografia.py`
+
+Infografía HTML del estado del vault en una sola página: indicadores (notas, tocadas en 30 días, calidad de datos, enlaces rotos, huérfanas, bugs abiertos, banderas abiertas), notas por sección, tipos, estados, proyectos, las notas más enlazadas, sensibilidad CIA, etiquetas y actividad por mes. Escribe `02_Observability/infografia.html` (o `infografia-<proyecto>.html` con `--project`).
+
+```bash
+python vault_infografia.py
+python vault_infografia.py --project mi-api
+python vault_infografia.py --max-sensitivity public   # nombra solo títulos públicos
+python vault_infografia.py --json                     # solo los datos, sin escribir
+```
+
+**Autónoma por promesa de producto.** El HTML lleva el CSS dentro y no carga nada de la red ni ejecuta JavaScript: se abre con doble clic y se puede adjuntar o versionar como cualquier otro fichero del vault. Sigue el tema claro u oscuro del sistema.
+
+**Solo lee lo que el vault ya publica.** Las notas (frontmatter), `99_Index/graph.json`, `00_System/quality-index.json` y `00_System/.flags.jsonl`. No ejecuta otras tools: una fuente ausente se nombra en la página y en `nextActions` (`vault_graph`, `vault_quality_check`), no se recalcula a escondidas ni se inventa.
+
+**CIA.** Una nota por encima de `--max-sensitivity` (default `internal`) cuenta en los agregados, pero su título no sale en la página: aparece como «(nota reservada)». Todo texto que viene de una nota se escapa antes de dibujarse.
+
+**Idempotente (C3).** Si lo único que cambia es el sello de generación, el fichero no se reescribe (`written: false`).
 
 ---
 
@@ -2651,7 +2670,7 @@ El vault expone sus herramientas como un **servidor MCP** que las IAs consumen d
 
 **Archivo:** `../mcp/nodejs/vault-mcp-server.mjs` (~1650 líneas, cero dependencias npm)  
 **Plan:** `../mcp/PLAN.md` — documento de evidencia con 8 fases de implementación
-**Catálogo:** `../mcp/nodejs/tools-catalog.json` — generado desde `vault_mcp_catalog.py --sync` (130 tools)
+**Catálogo:** `../mcp/nodejs/tools-catalog.json` — generado desde `vault_mcp_catalog.py --sync` (131 tools)
 
 Los parámetros que el catálogo publica **se derivan del `argparse` de cada script**,
 no se escriben a mano: el servidor compone `--<param>` literal, así que un param
@@ -3679,7 +3698,7 @@ Referencia completa de la capa de skills —instalación, ciclo de vida, cómo a
 
 ## Requisitos
 
-- Python 3.9+
+- Python 3.10+
 - Sin dependencias externas obligatorias (solo stdlib: `pathlib`, `json`, `hashlib`, `subprocess`, `uuid`, `datetime`, `threading`, `queue`)
 - `nltk` opcional — solo para `vault_dataset.py` modo nlp (fallback a diccionario si no está instalado)
 - Acceso de escritura al directorio vault

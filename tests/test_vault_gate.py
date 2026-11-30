@@ -325,10 +325,47 @@ def test_preparar_entorno_informa_si_el_bootstrap_falla(monkeypatch):
     assert "boom" in r["stderr"]
 
 
+def _puertas_falsas(monkeypatch, puertas, preparacion):
+    llamadas = []
+
+    def preparar():
+        llamadas.append(1)
+        return preparacion
+    monkeypatch.setattr(vault_gate, "preparar_entorno", preparar)
+    monkeypatch.setattr(vault_gate, "PUERTAS", puertas)
+    monkeypatch.setattr(vault_gate, "_correr",
+                        lambda p: {"gate": p["id"], "ok": True, "seconds": 0})
+    return llamadas
+
+
 def test_el_envelope_de_las_puertas_publica_la_preparacion(monkeypatch):
-    monkeypatch.setattr(vault_gate, "preparar_entorno", lambda: {"necesaria": False, "ok": True})
-    monkeypatch.setattr(vault_gate, "PUERTAS", [])
+    _puertas_falsas(monkeypatch, [{"id": "s", "nivel": "rapida", "requiere_sandbox": True}],
+                    {"necesaria": False, "ok": True})
     assert vault_gate.correr_todas()["preparacion"] == {"necesaria": False, "ok": True}
+
+
+def test_g3_sin_puerta_de_sandbox_no_se_prepara(monkeypatch):
+    """G-3: `--gate X` reconstruía el sandbox aunque X no lo mirase."""
+    llamadas = _puertas_falsas(monkeypatch, [{"id": "x", "nivel": "rapida"}],
+                               {"necesaria": True, "ok": True})
+    r = vault_gate.correr_todas()
+    assert llamadas == [] and r["preparacion"]["necesaria"] is False
+    assert r["repaired_gates"] == []
+
+
+def test_g3_una_puerta_verde_tras_reparar_sale_reparada(monkeypatch):
+    """G-3: `doc_staleness` reparada antes de medir no es un verde limpio."""
+    _puertas_falsas(monkeypatch, [{"id": "s", "nivel": "rapida", "requiere_sandbox": True},
+                                  {"id": "x", "nivel": "rapida"}],
+                    {"necesaria": True, "ok": True})
+    r = vault_gate.correr_todas()
+    assert r["repaired_gates"] == ["s"]
+    assert r["gates"][0].get("reparada") is True and "reparada" not in r["gates"][1]
+
+
+def test_g3_las_puertas_que_miden_el_sandbox_lo_declaran():
+    declaran = {p["id"] for p in vault_gate.PUERTAS if p.get("requiere_sandbox")}
+    assert {"doc_staleness", "noop", "toolkit_audit"} <= declaran
 
 
 # ── Niveles: el carril `dev` no paga lo que solo exige `merge` ─────────────────
@@ -383,7 +420,7 @@ def test_cada_puerta_declara_su_eje():
 
 def test_seleccion_por_eje_y_por_gate_aisla_las_puertas():
     contratos = vault_gate.seleccion(eje="contratos")
-    assert {p["id"] for p in contratos} == {"catalogo", "contratos", "campos", "esquemas"}
+    assert {p["id"] for p in contratos} == {"catalogo", "contratos", "campos", "baselines_no_crecen", "esquemas"}
 
     puntuales = vault_gate.seleccion(gates=["catalogo", "procesos_git"])
     assert [p["id"] for p in puntuales] == ["catalogo", "procesos_git"]

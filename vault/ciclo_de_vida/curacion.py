@@ -236,6 +236,18 @@ def _compensar_lote(
     return informe
 
 
+def _neutralizar(texto: str) -> str:
+    """Texto de una bandera listo para ir en UNA viñeta de la nota curada.
+
+    M-P2-5: `proposed_fix` se anexaba tal cual. Un salto de línea seguido de
+    `## ...` abría una sección nueva en la nota, y `[[...]]` o `[..](..)` metían
+    enlaces que el grafo y el índice tomaban por del autor. Se aplana a una
+    línea y se escapan los corchetes.
+    """
+    plano = " ".join(str(texto or "").split())
+    return plano.replace("[", "\\[").replace("]", "\\]")
+
+
 def _curar_candidatas(
     raiz: Path,
     candidatas: List[Dict[str, Any]],
@@ -281,16 +293,27 @@ def _curar_candidatas(
             })
             continue
 
+        traza = " ".join(str(flag.get("trace_ref") or "").split()).replace("`", "'")
         bloque = (
-            f"- **[{fid} · {flag['kind']}]** {propuesta}"
-            + (f" _(observado: {flag['observed']})_" if flag.get("observed") else "")
-            + (f" · traza: `{flag['trace_ref']}`" if flag.get("trace_ref") else "")
+            f"- **[{fid} · {flag['kind']}]** {_neutralizar(propuesta)}"
+            + (f" _(observado: {_neutralizar(flag['observed'])})_" if flag.get("observed") else "")
+            + (f" · traza: `{traza}`" if traza else "")
         )
         previo = full_target.read_bytes()
         previos.setdefault(target, previo)
-        res_app = bitacora.anexar(
-            target, bloque, "## Actualizaciones curadas (SP-05)", True,
-        )
+        # M-P2-5: una nota con YAML ilegible hacía que `anexar` lanzase y el
+        # lote entero se compensaba por una sola bandera (poison pill). El fallo
+        # de anexar se aísla en su bandera; los cortes de después (estado de la
+        # bandera, cola) siguen compensando el lote (AP-83).
+        try:
+            res_app = bitacora.anexar(
+                target, bloque, "## Actualizaciones curadas (SP-05)", True,
+            )
+        except Exception as exc:  # noqa: BLE001 - se aísla en su bandera y se informa (AP-51)
+            _restaurar_bytes(full_target, previo)
+            omitidas.append({"flag_id": fid, "target_note": target,
+                             "reason": f"anexo fallido ({type(exc).__name__}: {exc}); nota intacta"})
+            continue
         if not isinstance(res_app, dict) or not res_app.get("ok"):
             omitidas.append({
                 "flag_id": fid,
@@ -353,14 +376,19 @@ def aplicar_curacion(
         }
 
     filtro_ids = {str(x).strip().upper() for x in (flag_ids or []) if str(x).strip()}
-    candidatas = [
-        f for f in res_flags["flags"]
-        if f.get("status") in ("open", "triaged")
-        and (not filtro_ids or f["flag_id"] in filtro_ids)
-    ]
+    # M-P2-5: solo se aplica lo triado. Una bandera `open` no la ha revisado
+    # nadie y antes llegaba a la nota en el mismo lote en que se levantó.
+    elegibles = [f for f in res_flags["flags"]
+                 if not filtro_ids or f["flag_id"] in filtro_ids]
+    candidatas = [f for f in elegibles if f.get("status") == "triaged"]
+    sin_triage = [f["flag_id"] for f in elegibles if f.get("status") == "open"]
 
     aplicadas: List[Dict[str, Any]] = []
-    omitidas: List[Dict[str, Any]] = []
+    omitidas: List[Dict[str, Any]] = [
+        {"flag_id": fid, "reason": "pendiente de triage: vault_propagate --resolve-flag "
+                                   f"{fid} --flag-status triaged"}
+        for fid in sin_triage
+    ]
     degradado: List[Dict[str, Any]] = []
     por_nota_trazas: Dict[str, Dict[str, List[str]]] = {}
 

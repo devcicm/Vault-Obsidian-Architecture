@@ -36,6 +36,7 @@
 | **Sesión y rondas** | Protocolo de inicio/cierre de ronda con trazabilidad | [agent/skills/vault-sesion/SKILL.md](agent/skills/vault-sesion/SKILL.md) |
 | **Recordar / contexto** | Ensamblar contexto acotado antes de editar | [agent/skills/vault-recordar/SKILL.md](agent/skills/vault-recordar/SKILL.md) |
 | **Ingesta de fuentes** | Ingerir fuentes externas con pre-vuelo anti-poison | [agent/skills/vault-ingest/SKILL.md](agent/skills/vault-ingest/SKILL.md) |
+| **Redacción de notas** | Elegir forma (`--shape`), marcadores epistémicos y leer `shape_review` antes de escribir | [agent/skills/vault-redaccion/SKILL.md](agent/skills/vault-redaccion/SKILL.md) |
 | **Decisiones (ADR)** | Registrar/supersedir ADRs con responsable humano (`AP-64`) | [agent/skills/vault-decision/SKILL.md](agent/skills/vault-decision/SKILL.md) |
 | **Code Review** | Revisar diff contra reglas del vault, ADRs y `SP-06` | [agent/skills/vault-code-review/SKILL.md](agent/skills/vault-code-review/SKILL.md) |
 | **Sanación de vault ajeno** | Sanar un vault preexistente sin borrar nada (12 fases) | [agent/skills/vault-sanacion/SKILL.md](agent/skills/vault-sanacion/SKILL.md) · [docs/MODO-AGENTICO-SANACION.md](docs/MODO-AGENTICO-SANACION.md) |
@@ -48,6 +49,6 @@
 
 - **Destino:** todo runtime va contra `vault-sandbox/`, nunca sobre la raíz del repo ni sobre vaults reales sin orden explícita.
 - **Derivados:** nunca edites a mano lo derivado; corre `python scripts/vault_fix_all.py`.
-- **Carril `dev`:** `python scripts/vault_test_scope.py --changed --correr` y `python scripts/vault_gate.py --strict --nivel rapida`.
+- **Carril `dev`:** `python scripts/vault_test_scope.py --changed --correr --sin-suite` y `python scripts/vault_gate.py --strict --nivel rapida`. Salida 3 = pide la suite entera: no la lances sin orden del responsable; queda para `merge`.
 - **Carril `merge` (en serie, nunca a la vez sobre `vault-sandbox/`):** `python scripts/vault_gate.py --strict` y `python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider`.
 - **No-derogación:** nunca borres tools, normas ni secciones del manifiesto; anota `superseded_by:`.

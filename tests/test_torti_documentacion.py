@@ -392,3 +392,33 @@ def test_audit_guidance_proposes_the_adr_write_path_not_an_empty_template(tmp_pa
     assert "--content @file:" in adr["command"]
     assert "## Contexto" not in adr["command"]
     assert "## Contexto" in adr["template"] or "Contexto" in adr["template"]
+
+
+# ── SD-10 (2026-11-30): un enlace relativo de la documentación llega a algo ──
+
+def test_sd10_un_enlace_relativo_roto_es_un_problema(tmp_path):
+    import vault_doc_sync
+
+    docs = tmp_path / "docs" / "auditorias"
+    docs.mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "x.py").write_text("X = 1\n", encoding="utf-8")
+    (docs / "a.md").write_text(
+        "- [bien](../../scripts/x.py)\n"
+        "- [roto](scripts/x.py)\n"             # escrito como si viviera en la raíz
+        "- [web](https://example.org/x)\n"
+        "- `[ejemplo](no-existe.md)` es sintaxis, no un enlace\n"
+        "```\n[en bloque](tampoco-existe.md)\n```\n",
+        encoding="utf-8")
+
+    problemas = vault_doc_sync.enlaces_relativos_rotos(tmp_path, (("docs", "**/*.md"),))
+
+    assert [p["kind"] for p in problemas] == ["enlace_roto"]
+    assert "'scripts/x.py'" in problemas[0]["detail"]
+    assert problemas[0]["detail"].startswith("docs/auditorias/a.md")
+
+
+def test_sd10_la_documentacion_del_repo_no_tiene_enlaces_rotos():
+    import vault_doc_sync
+
+    assert vault_doc_sync.enlaces_relativos_rotos() == []

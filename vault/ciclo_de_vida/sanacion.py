@@ -449,8 +449,24 @@ def main() -> int:
 
     plan = plan_de_sanacion()
     if args.baseline:
+        # S-P3-1: el sobre es de una corrida anterior; vive en el vault o junto
+        # a quien lanza la tool. Fuera de ahí, `--baseline` era un oráculo de
+        # lectura sobre cualquier JSON del disco (p. ej. por MCP).
+        # El CWD que cuenta es el del cliente (VAULT_CLIENT_CWD por MCP), no
+        # el del proceso, que por MCP es `scripts/`.
+        trabajo = vault_io.client_cwd().resolve()
+        destino = Path(args.baseline).expanduser()
+        destino = (destino if destino.is_absolute() else trabajo / destino).resolve()
+        anclas = (Path(vault_io.get_vault_root()).resolve(), trabajo)
+        if not any(destino.is_relative_to(a) for a in anclas):
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_PATH",
+                           "--baseline debe estar dentro del vault o del directorio de trabajo"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
         try:
-            baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+            baseline = json.loads(destino.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             print(json.dumps(
                 emit_error("vault_sanacion", "INVALID_VALUE",

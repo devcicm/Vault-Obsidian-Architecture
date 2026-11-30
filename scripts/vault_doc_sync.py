@@ -25,6 +25,9 @@ Qué comprueba:
   7. Toda receta `vault_x --flag` que el **código** entrega —ejemplos del
      catálogo MCP, `nextActions`, `tool_hint`, plantillas de vault_sdd_init—
      usa flags que la tool acepta (ver `recetas_en_codigo`).
+  8. Todo enlace Markdown relativo de la documentación (`docs/`, las skills,
+     `README.md`, `AGENTS.md`, `CLAUDE.md`, `scripts/README.md`, `cli/*.md`)
+     llega a un fichero que existe (ver `enlaces_relativos_rotos`).
 
 La sexta llegó tarde y con factura. `AGENTS.md` publicaba
 `vault_audit.py --root vault-sandbox` y `vault_quality_check.py --root ...` en
@@ -144,6 +147,12 @@ RE_FLAG_USADO = re.compile(r"(?<![\w-])--[a-zA-Z][a-zA-Z0-9_-]*")
 # comillas con espacios —`--title "Q1 2026 Test Plan"`— y todo flag posterior
 # quedaba sin medir (v41.3). Se conserva: lo citan los tests y otros módulos.
 RE_INVOCACION = re.compile(r"python\s+(?:scripts/)?([a-z0-9_]+\.py)")
+# P-3 (revisión adversarial 2026-11-30): las tablas del README citan la tool
+# sin `python` —`vault_audit --trace`— y el guard solo veía la forma larga, así
+# que un flag inexistente se publicaba en verde. La forma corta solo cuenta
+# dentro de un span de código y con un flag detrás: sin flag no hay nada que
+# medir, y un nombre que no es script (una tool MCP) no se denuncia aquí.
+RE_INVOCACION_CORTA = re.compile(r"`(vault_[a-z0-9_]+)(?=\s+--)")
 RE_FLAG_DECLARADO = re.compile(r"""add_argument\(\s*["'](--[a-zA-Z][a-zA-Z0-9_-]*)["']""")
 
 
@@ -224,6 +233,17 @@ def comandos_publicados() -> List[Dict]:
                             "kind": "flag_no_aceptado",
                             "detail": f"{donde} — {m.group(1)} no acepta {flag}",
                         })
+            for m in RE_INVOCACION_CORTA.finditer(linea):
+                script = REPO_ROOT / "scripts" / f"{m.group(1)}.py"
+                if not script.exists():
+                    continue
+                declarados = _flags_declarados(script)
+                for flag in _flags_de_receta(linea[m.end():]):
+                    if flag not in declarados and flag != "--help":
+                        problems.append({
+                            "kind": "flag_no_aceptado",
+                            "detail": f"{doc}:{numero} — {m.group(1)} no acepta {flag}",
+                        })
     return problems
 
 
@@ -259,6 +279,49 @@ def adr_citados_sin_fichero(raiz: Path = None, zonas=None) -> List[Dict]:
                             "detail": (f"AP-72: {fichero.relative_to(raiz).as_posix()}:{numero} "
                                        f"cita {m.group(0)} y docs/adr/ no tiene {m.group(1)}-*.md"),
                         })
+    return problemas
+
+
+# Octava comprobación (2026-11-30, auditoría de skills y documentos SD-10).
+# Medidos ese día: 22 enlaces de `docs/auditorias/2026-09-25-...` escritos como
+# si el documento viviera en la raíz y dos de `docs/product/overview.md` a PRD
+# que nunca existieron. Ninguna puerta los veía. Se ignoran los bloques de
+# código y el código inline (los ejemplos de sintaxis no son enlaces) y los
+# destinos con esquema (`https:`, `mailto:`) o entre `<...>`.
+ZONAS_CON_ENLACES = (
+    ("docs", "**/*.md"), ("agent/skills", "*/SKILL.md"), (".", "README.md"),
+    (".", "AGENTS.md"), (".", "CLAUDE.md"), (rutas.SCRIPTS, "README.md"), (rutas.CLI, "*.md"),
+)
+RE_ENLACE_MD = re.compile(r"(?<!!)\[[^\]\n]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
+RE_BLOQUE_CODIGO = re.compile(r"```.*?```", re.DOTALL)
+RE_CODIGO_EN_LINEA = re.compile(r"`[^`\n]*`")
+
+
+def enlaces_relativos_rotos(raiz: Path = None, zonas=None) -> List[Dict]:
+    """Enlaces `[texto](ruta)` relativos cuyo destino no existe."""
+    raiz = Path(raiz) if raiz is not None else REPO_ROOT
+    problemas: List[Dict] = []
+    vistos = set()
+    for zona, patron in (zonas if zonas is not None else ZONAS_CON_ENLACES):
+        base = raiz / zona
+        if not base.is_dir():
+            continue
+        for fichero in sorted(base.glob(patron)):
+            if not fichero.is_file() or fichero in vistos:
+                continue
+            vistos.add(fichero)
+            texto = fichero.read_bytes().decode("utf-8", "replace")
+            texto = RE_CODIGO_EN_LINEA.sub("", RE_BLOQUE_CODIGO.sub("", texto))
+            for m in RE_ENLACE_MD.finditer(texto):
+                destino = m.group(1)
+                if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", destino) or destino.startswith("<"):
+                    continue
+                if not (fichero.parent / destino).exists():
+                    problemas.append({
+                        "kind": "enlace_roto",
+                        "detail": (f"{fichero.relative_to(raiz).as_posix()} enlaza "
+                                   f"{destino!r} y ese destino no existe"),
+                    })
     return problemas
 
 
@@ -391,7 +454,7 @@ TOOLS_DE_CUIDADO: Dict[str, str] = {
     "vault_undo": "Por defecto restaura sin sobrescribir; con `--force` sobrescribe la nota actual.",
     "vault_migrate_rollback": "Revierte una migración ya hecha; exige `confirm`.",
     "vault_history_compact": "Con `--apply` borra versiones de `.history/` (conserva las N más recientes); lo borrado no se recupera.",
-    "vault_quarantine": "Mueve la nota a `20_Quarantine/` y anota el movimiento en el libro append-only; `--restore` la devuelve.",
+    "vault_quarantine": "Mueve la nota a `20_Quarantine/` y anota el movimiento en el libro append-only; `--restore` la devuelve (con la ruta en cuarentena o la de origen, si es inequívoca).",
     "vault_mermaid_check": "Con `--fix` (sin `--dry-run`) reescribe los `.md` cuyo bloque Mermaid corrige.",
     "vault_fix_all": "Regenera artefactos derivados del checkout del estándar (catálogos, planos, documentación); no es de un vault.",
 }
@@ -586,6 +649,7 @@ def scan() -> Dict:
     problems: List[Dict] = []
     problems.extend(comandos_publicados())
     problems.extend(adr_citados_sin_fichero())  # AP-72
+    problems.extend(enlaces_relativos_rotos())  # SD-10
     problems.extend(disponibilidad_problemas())
     problems.extend(tabla_del_readme_raiz())
     problems.extend({k: v for k, v in p.items() if k != "sitio"} for p in recetas_en_codigo())

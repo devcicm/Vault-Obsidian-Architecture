@@ -88,10 +88,28 @@ def con_titulo(titulo: str, cuerpo: str) -> str:
     cuerpo = cuerpo.lstrip("﻿")
     if abre_con_h1(cuerpo):
         return cuerpo
-    titulo = " ".join(str(titulo or "").split())
+    titulo = escapar_titulo_h1(" ".join(str(titulo or "").split()))
     if not titulo:
         return cuerpo
     return f"# {titulo}\n\n{cuerpo.lstrip(chr(10))}"
+
+
+def escapar_titulo_h1(titulo: str) -> str:
+    """El título como texto literal dentro de un H1 ATX (M-P3-6).
+
+    Sin escapar, un título `[[Otra nota]]` creaba en el H1 un wikilink al
+    grafo que nadie pidió, `# Título` abría con `# # Título` (un H1 cuyo texto
+    empieza por `#`) y un `#` final se comía como secuencia de cierre ATX.
+    Se escapan con barra, que Markdown y Obsidian muestran como el carácter.
+    """
+    titulo = titulo.replace("[[", r"\[\[").replace("]]", r"\]\]")
+    if titulo.startswith("#"):
+        titulo = "\\" + titulo
+    # Cierre ATX: `#`s finales precedidos de espacio («Notas #»); `C#` no lo es.
+    cierre = re.search(r"\s(#+)$", titulo)
+    if cierre:
+        titulo = titulo[:cierre.start(1)] + "\\" + cierre.group(1)
+    return titulo
 
 
 # ── AP-07: qué es un ADR y qué secciones le faltan ──────────────────────────

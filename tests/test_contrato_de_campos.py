@@ -307,3 +307,26 @@ def test_freeze_fields_conserva_las_claves_que_no_genera(tmp_path, monkeypatch):
 
     escrito = json.loads(baseline.read_text(encoding="utf-8"))
     assert escrito["sin_objetivo_porque"] == "crece por diseño"
+
+
+def test_freeze_fields_se_niega_a_encoger_sin_superseded(spec_editable, tmp_path, monkeypatch):
+    """Recongelar no puede borrar un campo estable en silencio (G-1, 2026-11-30).
+
+    `vault_fix_all` congela en cada pre-commit: si el congelador encogiera la
+    baseline, `--check-fields` no podría ponerse roja nunca.
+    """
+    baseline = tmp_path / "field-compat-baseline.json"
+    baseline.write_bytes(vscc.FIELDS_BASELINE.read_bytes())
+    monkeypatch.setattr(vscc, "FIELDS_BASELINE", baseline)
+    spec_editable(lambda d: d["tools"]["vault_infografia"]["declared_returns"].remove("bytes"))
+    antes = baseline.read_bytes()
+
+    resultado = vscc.congelar_campos()
+
+    assert resultado["ok"] is False
+    assert resultado["error_code"] == "DEBT_WOULD_GROW"
+    assert "vault_infografia.bytes" in resultado["removed_fields"]
+    assert baseline.read_bytes() == antes
+
+    assert vscc.congelar_campos(admitir_retirados=True)["ok"] is True
+    assert "bytes" not in json.loads(baseline.read_text(encoding="utf-8"))["stable"]["vault_infografia"]

@@ -513,3 +513,34 @@ def test_an_audited_freeze_example_never_changes_repository_baselines():
     vault_smoke.run_one("vault_tests_higiene", argv=[
         vault_smoke.sys.executable, str(SCRIPTS / "vault_tests_higiene.py"), "--freeze"])
     assert {p.name: p.read_bytes() for p in SCRIPTS.glob("*-baseline.json")} == antes
+
+
+def test_una_firma_pegada_a_mano_en_la_baseline_se_ve(tmp_path, monkeypatch):
+    """G-2 (revisión adversarial 2026-11-30): pegar en el JSON la firma que el
+    envelope rojo lista ponía la puerta en verde. Contra HEAD se ve, y solo una
+    admisión con motivo y dueño la deja pasar."""
+    ruta, _git = _repo_con_historia(tmp_path, [2])
+    monkeypatch.setattr(B, "REPO_ROOT", tmp_path)
+    entrada = [(ruta, "sitios", "AP-XX")]
+    assert B.crecidas(entrada)["crecidas"] == []
+
+    ruta.write_text(json.dumps({"sitios": [0, 1, "mod::f::abc"]}), encoding="utf-8")
+    r = B.crecidas(entrada)
+    assert r["disponible"] is True
+    assert r["crecidas"][0]["nuevos"] == ["mod::f::abc"]
+
+    sin_dueno = {"sitios": [0, 1, "mod::f::abc"],
+                 "admitidos": [{"firma": "mod::f::abc", "por_que": "x"}]}
+    ruta.write_text(json.dumps(sin_dueno), encoding="utf-8")
+    assert B.crecidas(entrada)["crecidas"], "una admisión sin dueño no vale"
+
+    sin_dueno["admitidos"][0]["dueno"] = "humano"
+    ruta.write_text(json.dumps(sin_dueno), encoding="utf-8")
+    assert B.crecidas(entrada)["crecidas"] == []
+
+
+def test_encoger_no_es_crecer(tmp_path, monkeypatch):
+    ruta, _git = _repo_con_historia(tmp_path, [3])
+    monkeypatch.setattr(B, "REPO_ROOT", tmp_path)
+    ruta.write_text(json.dumps({"sitios": [0]}), encoding="utf-8")
+    assert B.crecidas([(ruta, "sitios", "AP-XX")])["crecidas"] == []

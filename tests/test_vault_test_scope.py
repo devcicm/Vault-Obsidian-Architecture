@@ -314,3 +314,34 @@ def test_los_barridos_reales_incluyen_los_que_fallaron_solo_en_merge():
         assert ".py" in barridos[fichero]
     assert ".md" in barridos["tests/test_propiedad_docs.py"]
 
+
+
+@pytest.mark.parametrize("sin_suite, esperado", [(True, 3), (False, 0)])
+def test_sin_suite_no_lanza_la_suite_cuando_el_carril_es_merge(tmp_path, monkeypatch, capsys,
+                                                               sin_suite, esperado):
+    """Opt-in (DN-09): con --sin-suite la escalada a `merge` se dice y no se corre.
+
+    El 2026-11-30 `--changed --correr` escaló en silencio a la suite entera
+    porque el cambio tocaba el kernel (error de proceso F12). Sin la opción, el
+    comportamiento de siempre: se lanza la suite del carril `merge`.
+    """
+    from vault.meta_toolkit.estandar import test_scope as real
+
+    mapa = real.construir_mapa(_repo_con_lectores(tmp_path))
+    monkeypatch.setattr(real, "construir_mapa", lambda *a, **k: mapa)
+    lanzados = []
+
+    class _Hecho:
+        returncode = 0
+
+    monkeypatch.setattr(real.subprocess, "run",
+                        lambda argv, **k: lanzados.append(argv) or _Hecho())
+    argv = ["vault_test_scope", "--for", "tests/conftest.py", "--correr"]
+    monkeypatch.setattr(real.sys, "argv", argv + (["--sin-suite"] if sin_suite else []))
+
+    assert real.main() == esperado
+    if sin_suite:
+        assert lanzados == [], "con --sin-suite no se lanza ningún pytest"
+        assert "puerta pendiente" in capsys.readouterr().err
+    else:
+        assert lanzados and "tests/" in lanzados[0]

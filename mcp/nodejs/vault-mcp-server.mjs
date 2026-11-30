@@ -1616,6 +1616,33 @@ function comprobarLlamada(name, args, session) {
       message: "SP-05: el perfil `ejecutor` no puede abrir ni cerrar rondas en `vault_ronda`; usa `flag`, `flags` o `activa`.",
     };
   }
+  // S-P2-1: una tool de lectura puede tener flags que escriben (`vault_tokens
+  // --reset` borra el log). El catálogo los publica en `write_flags` y exigen el
+  // perfil de los escritores, `operador`, aunque la tool entera sea `lector`.
+  const presenteFlag = (v) => v !== undefined && v !== null && v !== false && v !== "false";
+  const flagsDeEscritura = (tool.write_flags || []).filter((f) => presenteFlag(args[f]));
+  if (perfilActivo && flagsDeEscritura.length
+    && PERFILES_DE_TOKEN.indexOf(perfilActivo) < PERFILES_DE_TOKEN.indexOf("operador")) {
+    return {
+      code: "PERMISSION_DENIED",
+      message: `S-P2-1: '${name}' con ${flagsDeEscritura.map((f) => "--" + f).join(", ")} escribe y requiere el perfil \`operador\` (activo: ${perfilActivo}).`,
+    };
+  }
+  // S-P1-3 (PAT-7): el perfil `lector` lee hasta `internal`. Las tools que
+  // aceptan `max-sensitivity` (búsqueda, lectura, context pack) reciben ese
+  // tope si no lo dan, y no pueden subirlo: antes un `lector` leía `restricted`.
+  if (perfilActivo === "lector" && tool.inputSchema?.properties?.["max-sensitivity"]) {
+    const pedido = String(args["max-sensitivity"] ?? "").trim().toLowerCase();
+    if (!pedido) {
+      args["max-sensitivity"] = "internal";
+    } else if (!(pedido in _ORDEN_SENSIBILIDAD_CRUZADA)
+      || _ORDEN_SENSIBILIDAD_CRUZADA[pedido] > _ORDEN_SENSIBILIDAD_CRUZADA.internal) {
+      return {
+        code: "PERMISSION_DENIED",
+        message: `PAT-7: el perfil \`lector\` no puede pedir max-sensitivity=${pedido} en '${name}' (tope: internal).`,
+      };
+    }
+  }
   const error = validarArgumentos(tool.inputSchema || { properties: {} }, args)
     || validarAlternativas(tool.requires_one_of || [], args);
   return error ? { code: "INVALID_ARGS", message: `${name}: ${error}` } : null;
@@ -1741,7 +1768,9 @@ function argumentosACli(args, schema) {
       else if (props[key]?.["x-negable"] && (value === false || value === "false")) cli.push("--no-" + key);
     } else if (tipo === "array") {
       const elementos = (Array.isArray(value) ? value : [value]).map(String);
-      if (elementos.length) cli.push(flag, ...elementos);
+      // T-P3-8: un `action="append"` (`x-repetible`) repite el flag por elemento.
+      if (props[key]?.["x-repetible"]) for (const e of elementos) cli.push(`${flag}=${e}`);
+      else if (elementos.length) cli.push(flag, ...elementos);
     } else if (typeof value === "object") {
       // Params objeto (p. ej. --meta) viajan como JSON, no como "[object Object]".
       cli.push(`${flag}=${JSON.stringify(value)}`);
@@ -1853,19 +1882,52 @@ function detectPython() {
 }
 
 /**
- * Timeout de una tool, en ms. Misma variable y mismo default (60 s) que
- * `vault_errors.TOOL_TIMEOUT_SECONDS` en Python: había 120 s fijos aquí, así
- * que las tools largas que el propio repo reconoce —`vault_smoke`,
- * `vault_onboard`— eran inalcanzables por MCP y no había forma de subirlo.
- * Se toma el mayor de los dos para no acortar lo que hoy funciona.
+ * Presupuesto de las tools que recorren el vault entero, en s. Espejo de
+ * `vault_errors.presupuesto_de_vault()`: `max(VAULT_TOOL_TIMEOUT, 3600)`.
+ */
+const PRESUPUESTO_DE_VAULT_S = 3600;
+/** Margen para que el envelope `TOOL_TIMEOUT` del propio hijo llegue antes. */
+const MARGEN_TIMEOUT_MS = 30000;
+
+/**
+ * Timeout del `spawn`, en ms: la guarda EXTERIOR, no el presupuesto de la tool.
+ *
+ * T-P1-2: aquí había `max(VAULT_TOOL_TIMEOUT, 120 s)`, más corto que los 3600 s
+ * que `wrap_main(..., timeout=presupuesto_de_vault())` concede en Python a
+ * init/reindex/audit/graph...: por MCP esas tools morían a los 120 s con un
+ * `killed by signal` sin envelope, mientras por CLI terminaban. El hijo ya
+ * aplica su propio presupuesto (el de por defecto para la mayoría, el de vault
+ * para las largas) y devuelve `TOOL_TIMEOUT` estructurado; este límite solo
+ * debe saltar si el hijo no lo hace, así que va por encima del mayor de ellos.
  */
 function toolTimeoutMs() {
   const s = parseInt(process.env.VAULT_TOOL_TIMEOUT || "", 10);
-  if (Number.isFinite(s) && s > 0) return Math.max(s * 1000, 120000);
-  // El default sale del registro, no de un número escrito aquí. El suelo de
-  // 120 s se mantiene y es decisión de este consumidor: por MCP arranca un
-  // intérprete nuevo por llamada.
-  return Math.max(envDefault("VAULT_TOOL_TIMEOUT") * 1000, 120000);
+  const declarado = (Number.isFinite(s) && s > 0) ? s : envDefault("VAULT_TOOL_TIMEOUT");
+  return Math.max(declarado, PRESUPUESTO_DE_VAULT_S) * 1000 + MARGEN_TIMEOUT_MS;
+}
+
+/**
+ * Envelope de un hijo que el transporte tuvo que matar. Antes se rechazaba con
+ * `Error("Python process killed by signal SIGTERM")`: el agente no sabía si era
+ * un timeout, si hubo escrituras ni qué hacer después.
+ */
+/** T-P3-6: tope declarado de la salida (stdout o stderr) de una tool por MCP. */
+export const TOPE_SALIDA_TOOL_CHARS = 16 * 1024 * 1024;
+
+function envelopeDeHijoMatado(scriptPath, signal, timeoutMs) {
+  const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
+  return {
+    ok: false,
+    error_code: "TOOL_TIMEOUT",
+    tool,
+    error: `La tool ${tool} superó el límite del transporte MCP (${Math.round(timeoutMs / 1000)} s) y se detuvo con ${signal}.`,
+    args: { timeout_seconds: Math.round(timeoutMs / 1000), signal, escrituras: "desconocidas" },
+    nextActions: [
+      "Revisa el estado con vault_doctor antes de reintentar: el corte no deshace escrituras previas.",
+      "Si el trabajo es legítimamente largo, sube VAULT_TOOL_TIMEOUT y reinicia el servidor MCP.",
+      "Para vaults grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
+    ],
+  };
 }
 
 // El envelope de una tool: JSON puro, o JSON precedido de un preámbulo
@@ -1939,7 +2001,10 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
     const proc = spawn(python, spawnArgs, {
       cwd: spawnCwd,
       timeout: toolTimeoutMs(),
-      stdio: ["pipe", "pipe", "pipe"],
+      // T-P2-5: sin `ignore` el hijo heredaba un stdin abierto que nadie
+      // cierra, y una tool que lo lee (`vault_ingest` sin `--source`) se colgaba
+      // hasta el timeout. El runner nunca escribe en él.
+      stdio: ["ignore", "pipe", "pipe"],
       env,
     });
 
@@ -1950,12 +2015,42 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
     // carácter multibyte por la mitad y `toString()` lo sustituye por U+FFFD.
     proc.stdout.setEncoding("utf8");
     proc.stderr.setEncoding("utf8");
-    proc.stdout.on("data", (d) => { stdout += d; });
-    proc.stderr.on("data", (d) => { stderr += d; });
+    // T-P3-6: la salida de un hijo tiene tope. Sin él, una tool desbocada
+    // llenaba la memoria del servidor (y el contexto del agente). Un envelope
+    // truncado no es JSON, así que no se trunca: se corta el hijo y se dice.
+    let excedida = false;
+    const acumular = (actual, d) => {
+      if (excedida) return actual;
+      if (actual.length + d.length > TOPE_SALIDA_TOOL_CHARS) {
+        excedida = true;
+        proc.kill();
+        return actual;
+      }
+      return actual + d;
+    };
+    proc.stdout.on("data", (d) => { stdout = acumular(stdout, d); });
+    proc.stderr.on("data", (d) => { stderr = acumular(stderr, d); });
 
     proc.on("close", (code, signal) => {
+      if (excedida) {
+        const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
+        resolve({
+          ok: false,
+          tool,
+          structured: false,
+          error_code: "TOOL_SALIDA_EXCESIVA",
+          error: `La tool ${tool} superó el tope de salida del transporte MCP (${TOPE_SALIDA_TOOL_CHARS} caracteres) y se detuvo.`,
+          args: { max_output_chars: TOPE_SALIDA_TOOL_CHARS, escrituras: "desconocidas" },
+          nextActions: [
+            "Acota la consulta (--limit, --folder, --max-tokens) y reintenta.",
+            "Para volcados grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
+          ],
+        });
+        return;
+      }
       if (signal !== null) {
-        reject(new Error(`Python process killed by signal ${signal}`));
+        // T-P1-2: un envelope que el agente pueda leer, no un Error genérico.
+        resolve(envelopeDeHijoMatado(scriptPath, signal, toolTimeoutMs()));
         return;
       }
       const raw = stdout.trim();
@@ -3401,4 +3496,5 @@ export {
   handleToolsList,
   handleToolsCall,
   evaluateCrossVaultAccessPolicy,
+  argumentosACli,
 };

@@ -466,7 +466,7 @@ CONTEXTS: dict[str, dict] = {
             # registro de etiquetas y la nota de `02_Observability/`— lo
             # publica Gobernanza, y desde Autoría leer el índice era un cruce
             # de frontera que ningún test había ejecutado.
-            "vault_quality_dashboard", "vault_insights",
+            "vault_quality_dashboard", "vault_insights", "vault_infografia",
         ],
     },
     "indices": {
@@ -596,6 +596,10 @@ CONTEXTS: dict[str, dict] = {
             # declarado). La CLI leía `TOOLS_CATALOG[t]["params"]` crudo, con 81
             # params que ningún script tiene; el dueño es el que publica el MCP.
             "reconciled_params": "vault_mcp_catalog:reconciled_params",
+            # Si la tool habla en prosa salvo `--json` (el `json_flag` que
+            # publica el MCP). `vault run` lo cumplía; el runner del bus no y
+            # recibía texto como `non_json_output` (revisión 2026-11-30).
+            "acepta_modo_json": "vault_mcp_catalog:acepta_modo_json",
         },
         # Éste es el contexto que v39.6 dejó a medias: sus módulos ya están
         # anotados `internal` con motivo, pero nada impedía que uno tocase un
