@@ -892,6 +892,30 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    # RSC-1 (2026-11-30): el plan aceptado con `--accept-plan` ya no es el que
+    # la tool ejecutaría; el vault o la fuente cambiaron desde el ensayo.
+    "PLAN_CHANGED": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El plan cambió desde el ensayo aceptado; no se escribió nada.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md",
+        },
+    },
+    # RSC-2 (2026-11-30): una revisión registrada con `--ledger` ya agotó sus
+    # rondas. Una cuarta ronda suele perseguir ruido: lo decide un humano.
+    "REVIEW_ROUNDS_EXCEEDED": {
+        "category": "validation",
+        "severity": "error",
+        "message": "La revisión ya tiene sus 3 rondas registradas; no se registró otra.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md",
+        },
+    },
     # ── Catch-all ─────────────────────────────────────────────────────────────
     # ── Catalogados en v40.34 (D3) ────────────────────────────────────────────
     # Se emitían por `emit_error` sin estar aquí: el envelope llevaba el código

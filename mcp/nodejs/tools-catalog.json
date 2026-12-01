@@ -1313,6 +1313,10 @@
           "reviewer": {
             "type": "string",
             "description": "Revisor humano de pareja (XP Nivel 3, SP-06)"
+          },
+          "ledger": {
+            "type": "string",
+            "description": "Anota la ronda en 00_System/.review-ledger.jsonl bajo esta clave (rama, PR): publica solo hallazgos nuevos y rechaza la ronda 4 (RSC-2)"
           }
         },
         "additionalProperties": false
@@ -4918,6 +4922,10 @@
           "dry-run": {
             "type": "boolean",
             "description": "Simular sin escribir"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "Escribe solo si el plan actual tiene este plan_id (el que publicó --dry-run); si no, PLAN_CHANGED y no se escribe nada (RSC-1)."
           },
           "agent": {
             "type": "string",
@@ -10010,6 +10018,16 @@
         "docs": null
       }
     },
+    "PLAN_CHANGED": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El plan cambió desde el ensayo aceptado; no se escribió nada.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md"
+      }
+    },
     "POISON_DETECTED": {
       "category": "governance",
       "severity": "error",
@@ -10205,6 +10223,16 @@
         "action": "fix_input",
         "hint": "Los nombres reservados son 'index' y 'readme' (y sus variantes con mayúsculas). Son nombres de los índices de sección y maestro; elegir otro título.",
         "docs": null
+      }
+    },
+    "REVIEW_ROUNDS_EXCEEDED": {
+      "category": "validation",
+      "severity": "error",
+      "message": "La revisión ya tiene sus 3 rondas registradas; no se registró otra.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md"
       }
     },
     "ROUND_ALREADY_ACTIVE": {

@@ -28,6 +28,10 @@ Qué comprueba:
   8. Todo enlace Markdown relativo de la documentación (`docs/`, las skills,
      `README.md`, `AGENTS.md`, `CLAUDE.md`, `scripts/README.md`, `cli/*.md`)
      llega a un fichero que existe (ver `enlaces_relativos_rotos`).
+  9. El texto de cada `agent/skills/<id>/SKILL.md` vigente, leído como prompt,
+     no cita modelos retirados, no narra su historia, no menciona skills que
+     no existen ni deja bloques de código sin cerrar; toda excepción lleva
+     motivo (ver `vault.meta_toolkit.estandar.auditoria_de_prompts`, RSC-3).
 
 La sexta llegó tarde y con factura. `AGENTS.md` publicaba
 `vault_audit.py --root vault-sandbox` y `vault_quality_check.py --root ...` en
@@ -70,6 +74,7 @@ from vault.kernel.rutas import cita_repo  # noqa: E402
 from vault_errors import emit_error  # noqa: E402
 from vault_mcp_catalog import GROUPS, TOOLS_CATALOG  # noqa: E402
 from vault.meta_toolkit import flags_cli  # extractor único de add_argument (v41.9)  # noqa: E402
+from vault.meta_toolkit.estandar import auditoria_de_prompts  # RSC-3  # noqa: E402
 from vault.meta_toolkit.catalogo_producto import catalogo_producto  # noqa: E402
 
 _RE_VAULT_DOC_SYNC_1 = re.compile('--[A-Za-z][\\w-]*')
@@ -650,6 +655,7 @@ def scan() -> Dict:
     problems.extend(comandos_publicados())
     problems.extend(adr_citados_sin_fichero())  # AP-72
     problems.extend(enlaces_relativos_rotos())  # SD-10
+    problems.extend(auditoria_de_prompts.auditar_skills(REPO_ROOT / "agent" / "skills", REPO_ROOT))  # RSC-3
     problems.extend(disponibilidad_problemas())
     problems.extend(tabla_del_readme_raiz())
     problems.extend({k: v for k, v in p.items() if k != "sitio"} for p in recetas_en_codigo())

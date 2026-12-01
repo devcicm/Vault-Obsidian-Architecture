@@ -28,6 +28,9 @@ vault run vault_init --list          # the vaults of the home
 VAULT_ROOT=$HOME/.vault-master/mi-api vault run vault_onboard \
     --project mi-api --path /ruta/al/repo
 
+# Write exactly the plan you reviewed: pass the dry run's plan_id
+vault run vault_onboard --project mi-api --path /ruta/al/repo --accept-plan 3f9c0a1b2d4e5f60
+
 # Bound the git window explicitly; the cap is reported, never silent
 vault run vault_onboard --project mi-api --path /repo --max-commits 2000
 
@@ -50,6 +53,7 @@ owns them. This table must list exactly the flags of the argparse —
 | `--project` | Project name — becomes the slug under each section |
 | `--path` | Path to the code repository. **Read-only**: the tool never writes there |
 | `--dry-run` | Show the plan without writing |
+| `--accept-plan` | Write only if the current plan has this `plan_id` (the one `--dry-run` published). If the vault or the source changed since, it answers `PLAN_CHANGED` and writes nothing. Not combinable with `--dry-run` |
 | `--heal-legacy` | Maintenance pass: walks the whole vault and heals legacy frontmatter (quotes `title:` values containing `:`, fills required `status`/`tags`/`updatedAt`). Use it after upgrading a vault from an older standard version |
 | `--no-git` | Skip git archaeology entirely |
 | `--git-phases` | Maximum number of development phases reconstructed from the commit history |

@@ -24,7 +24,7 @@ import tokenize
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from . import features_y_flujos, procesos_git, rutas
+from . import features_y_flujos, procesos_git, riesgo_de_cambio, rutas
 from .contenido import es_adr, falta_de_responsable
 from .errores import construir_error
 from .trazabilidad_codigo import (
@@ -1183,6 +1183,8 @@ def ejecutar_code_review(
         "ok": True,
         "verdict": verdict,
         "review_scope": review_scope,
+        # RSC-4: la profundidad la fija lo que toca el cambio, no el autor.
+        "review_depth": riesgo_de_cambio.profundidad_de_cambio(diff_por_archivo),
         "repo": str(repo),
         "project": project,
         "summary": resumen,

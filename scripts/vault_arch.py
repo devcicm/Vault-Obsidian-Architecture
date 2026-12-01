@@ -1384,6 +1384,13 @@ CARPETA_SISTEMA = "00_System"
 #: (2026-10-08). Un test exige que ninguna entrada de aquí aparezca también en
 #: un repositorio.
 SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO: dict[str, dict] = {
+    ".review-ledger.jsonl": {
+        "dueno": KERNEL,
+        "por_que": "Rondas de `vault_code_review --ledger` (RSC-2, 2026-11-30). "
+                   "Lo anota solo `vault/kernel/registro_de_revision` con lock y "
+                   "escritura atómica; la revisión es transversal y no tiene "
+                   "repositorio de contexto.",
+    },
     ".tool-trace.json": {
         "dueno": KERNEL,
         "por_que": "La traza de cada llamada la escribe `vault_errors_trace`, "

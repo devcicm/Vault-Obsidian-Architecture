@@ -41,6 +41,8 @@ ESTADO_DEL_VAULT: Dict[str, Dict[str, Any]] = {
                           "reconstruye": "no: registro de cambios SP-01"},
     ".flags.jsonl": {"naturaleza": "memoria", "git": True,
                      "reconstruye": "no: señales del ejecutor SP-05"},
+    ".review-ledger.jsonl": {"naturaleza": "memoria", "git": True,
+                             "reconstruye": "no: rondas de revisión de código (RSC-2)"},
     "inmutable.json": {"naturaleza": "memoria", "git": True,
                        "reconstruye": "no: política de inmutabilidad (AP-75)"},
     "reglas.json": {"naturaleza": "memoria", "git": True,

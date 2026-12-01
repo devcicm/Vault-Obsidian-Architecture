@@ -69,6 +69,7 @@ from vault_fundamentals_catalog import cia_por_defecto
 from vault_raiz import leer_puntero
 from vault.kernel import features_y_flujos, patrones_diseno, procesos_git, proyectos, rutas
 from vault.kernel.fallos import FalloDeDominio
+from vault.kernel import huella_de_plan
 from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado
 from vault_write import tipo_por_carpeta
 
@@ -1476,6 +1477,25 @@ class _OnboardNotaBloqueada(Exception):
         super().__init__(str(path))
 
 
+def _anotar_en_el_plan(vault_path: Path, new_content: str) -> None:
+    """RSC-1: cada nota que el onboarding tocaría entra en la huella del plan.
+
+    Se anota antes de decidir entre ensayo y escritura, para que los dos modos
+    describan el mismo plan. El estado en disco se lee aquí: si alguien edita
+    la nota entre el ensayo y la ejecución, el plan cambia.
+    """
+    contexto = _CONTEXTO_ONBOARD.get()
+    if contexto is None:
+        return
+    try:
+        rel = vault_path.relative_to(_raiz()).as_posix()
+    except ValueError:
+        rel = vault_path.as_posix()
+    actual = (huella_de_plan.huella_de_bytes(vault_path.read_bytes())
+              if vault_path.is_file() else None)
+    contexto.setdefault("plan", []).append((rel, actual, new_content))
+
+
 def _merge_stub(vault_path: Path, new_content: str, dry_run: bool) -> str:
     """
     Create the file if missing. If it exists, append only missing ## sections.
@@ -1488,6 +1508,7 @@ def _merge_stub(vault_path: Path, new_content: str, dry_run: bool) -> str:
     completa aborta con `frontmatter sin ['status', 'tags']`. Medido 2026-10-18
     contra el vault real de SMART POS CR (v34, 158 notas).
     """
+    _anotar_en_el_plan(vault_path, new_content)
     if dry_run:
         return "dry_run"
 
@@ -4546,7 +4567,7 @@ def vault_onboard(
     sanacion_plan = _plan_de_sanacion_compacto(
         mode_resolution["evidence"]["prior_overview"], resolved_mode)
 
-    return {
+    resultado = {
         "ok": True,
         "project": project,
         "onboarding_mode": resolved_mode,
@@ -4636,6 +4657,41 @@ def vault_onboard(
             else []
         ),
     }
+    if dry_run:
+        # RSC-1: solo el ensayo publica la huella. En el modo real las notas
+        # recién escritas cambian el estado en disco a mitad de corrida, y su
+        # huella no describiría el plan que se revisó.
+        resultado["plan_id"] = huella_de_plan.huella_de_plan(contexto.get("plan", []))
+        resultado["plan_size"] = len(contexto.get("plan", []))
+    return resultado
+
+
+def vault_onboard_aceptando(accept_plan: str, **kwargs: Any) -> Dict[str, Any]:
+    """RSC-1: ejecuta el onboarding solo si su plan es el que se aceptó.
+
+    Recalcula el plan con un ensayo en el mismo proceso y compara su
+    `plan_id` con el aceptado. Si difieren no escribe nada y devuelve
+    `PLAN_CHANGED` con las dos huellas. Si el ensayo falla, devuelve su error.
+    """
+    kwargs = {**kwargs, "dry_run": True}
+    ensayo = vault_onboard(**kwargs)
+    if not ensayo.get("ok"):
+        return ensayo
+    actual = ensayo.get("plan_id")
+    if actual != accept_plan:
+        return {
+            **emit_error("vault_onboard", "PLAN_CHANGED",
+                         f"El plan aceptado ({accept_plan}) no es el actual ({actual}).",
+                         pista="Repetir --dry-run, revisar el plan y aceptar su plan_id."),
+            "plan_expected": accept_plan,
+            "plan_id": actual,
+            "plan_size": ensayo.get("plan_size"),
+        }
+    kwargs["dry_run"] = False
+    resultado = vault_onboard(**kwargs)
+    if resultado.get("ok"):
+        resultado["plan_accepted"] = accept_plan
+    return resultado
 
 
 def main() -> int:
@@ -4668,6 +4724,10 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
     parser.add_argument("--max-modules", dest="max_modules", type=int, default=20)
     parser.add_argument("--lang", dest="lang_hint")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+        help="Escribe solo si el plan actual tiene este plan_id (el que publicó "
+             "--dry-run); si no, PLAN_CHANGED y no se escribe nada (RSC-1).")
     parser.add_argument("--agent", default=agente_por_defecto())
     parser.add_argument(
         "--skip",
@@ -4719,7 +4779,17 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
     if not args.project or not args.path:
         parser.error("--project y --path son obligatorios (o use --heal-legacy)")
 
-    result = vault_onboard(
+    # F4: el ensayo no acepta lo que el modo real rechaza. Aceptar un plan es
+    # una orden de escribir; combinarla con --dry-run no tiene sentido.
+    if args.accept_plan and args.dry_run:
+        parser.error("--accept-plan escribe; no se combina con --dry-run")
+
+    ejecutar = vault_onboard
+    if args.accept_plan:
+        def ejecutar(**kw: Any) -> Dict[str, Any]:
+            return vault_onboard_aceptando(args.accept_plan, **kw)
+
+    result = ejecutar(
         project=args.project,
         path=args.path,
         depth=args.depth,

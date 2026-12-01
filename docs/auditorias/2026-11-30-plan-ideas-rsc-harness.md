@@ -142,3 +142,41 @@ Cada lote va en su propio commit. Al terminar el lote se corren los tests del lo
 1. **L0:** autorizar el commit del trabajo SD y el carril `merge`. Hasta entonces el plan está bloqueado.
 2. **Alcance:** decidir si se ejecutan solo L1, L2, L4 y L5 (las ideas confirmadas) o también L6 a L9.
 3. **RSC-7:** nombrar a un responsable humano para el ADR de la evaluación por comportamiento.
+
+## 8. Ejecución (2026-11-30)
+
+El responsable eligió L1, L2, L4 y L5. L0 se cerró con los commits `faca0f30` (VOA)
+y `e7e9bb7` (Teseo), sin `wheel/`. El golden master de `vault_onboard --dry-run` y
+de `vault_code_review --files` se capturó antes de tocar código; sus claves se
+comprueban como subconjunto en los tests de cada lote.
+
+| Lote | Hecho | Pruebas | Estado |
+|---|---|---|---|
+| L1 (RSC-3) | `vault/meta_toolkit/estandar/auditoria_de_prompts.py`, enganchada en `vault_doc_sync.scan()` | `tests/test_auditoria_de_prompts.py` (10) | Observado: verde; skills del repo limpias |
+| L2 (RSC-1) | hoja `vault/kernel/huella_de_plan.py`; `vault_onboard --dry-run` publica `plan_id` y `plan_size`; `--accept-plan <id>`; código `PLAN_CHANGED` | `tests/test_huella_de_plan.py` (9) y contratos de catálogo y errores (130) | Observado: verde |
+| L4 (RSC-4) | hoja `vault/kernel/riesgo_de_cambio.py`; campo `review_depth` en `vault_code_review` | `tests/test_riesgo_de_cambio.py` (22) | Observado: verde |
+| L5 (RSC-2) | hoja `vault/kernel/registro_de_revision.py`; `vault_code_review --ledger <clave>`; código `REVIEW_ROUNDS_EXCEEDED`; skill `vault-code-review` v1.1 (v1.0 congelada) con el paso del refutador | `tests/test_registro_de_revision.py` (7) | Observado: verde |
+
+**Desviaciones del plan (Decisión):**
+
+- **L1** no añade una tool ni una puerta nuevas: la auditoría vive dentro de la
+  puerta `doc_sync`. Una tool nueva exige catálogo MCP, README, spec y RBAC; la
+  puerta existente ya agrega problemas por `kind`.
+- **L2:** solo el ensayo publica `plan_id`. En el modo real cada nota escrita
+  cambia el disco a mitad de corrida, y su huella no describiría el plan
+  revisado. `--accept-plan` recalcula el plan con un ensayo interno antes de
+  escribir.
+- **L4:** la tabla de rutas no es la de `vault_test_scope`. Aquella es de este
+  repositorio y vive fuera de la wheel; la de revisión es genérica, porque el
+  repositorio revisado es el del usuario. Cada tabla tiene una sola fuente.
+- **L5:** `findings` sigue completo en cada ronda (contrato L0). Lo nuevo de la
+  ronda va en `review_ledger.new`. Sin `--ledger` el sobre no cambia.
+- **Paridad de modos (F4):** `--accept-plan` con `--dry-run` se rechaza con
+  `INVALID_ARGS`, con test. `--ledger` no tiene modo de ensayo, así que no entra
+  en `tests/test_paridad_de_modos.py`.
+
+**Pendiente (Sin verificar):** el carril `merge` (suite completa y
+`vault_gate --strict`), obligatorio porque L2, L4 y L5 tocan `vault/kernel/`.
+Se lanza solo con orden del responsable. L6 a L9 siguen fuera de alcance.
+
+- **Hallazgo de la puerta rápida (corregido):** `arquitectura` marcó `00_System/.review-ledger.jsonl` como escritura de sistema sin dueño. Se declara con dueño kernel en `SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO` (`scripts/vault_arch.py`) y como memoria con git en `ESTADO_DEL_VAULT` (`vault/kernel/estado_del_vault.py`). Tras corregirlo, `vault_gate --strict --nivel rapida` da 28/28.

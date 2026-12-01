@@ -2,11 +2,16 @@
 name: vault-code-review
 description: "Trigger: code review, PR review, diff review, revisar cambios, revisar rama, revisar etiquetas @vault en código. Runs deterministic 7-axis code review: resolves file and symbol-level @vault: refs (including short IDs like REQ-042), brings live business rules from the vault, checks PAT-10 and RDD coverage, scans added code lines for security and AP-51 hygiene, computes vault impact, and optionally generates a clickable HTML preview or saves an audit note."
 allowed-tools: Bash(vault *) Bash(python *) Read Glob Grep
-argument-hint: "[--path PATH] [--project SLUG] [--base REF --head REF | --staged | --files FILE ...] [--run-linters] [--html-preview] [--save] [--report] [--strict]"
-version: "1.0"
+argument-hint: "[--path PATH] [--project SLUG] [--base REF --head REF | --staged | --files FILE ...] [--run-linters] [--html-preview] [--save] [--report] [--strict] [--ledger CLAVE]"
+version: "1.1"
 ---
 
-# vault-code-review
+# vault-code-review (v1.1)
+
+> **v1.1 (2026-11-30):** el sobre publica `review_depth` (profundidad fijada por las
+> rutas tocadas, no por el autor) y `--ledger` anota cada ronda: máximo 3, sin repetir
+> hallazgos, y los graves pasan por un refutador antes de actuar (RSC-2, RSC-4).
+> v1.0 is archived in `SKILL-v1.0.md`.
 
 Ejecuta una revisión de código / PR determinista en 7 ejes guiada por las notas vivas del vault:
 
@@ -24,6 +29,8 @@ Ejecuta una revisión de código / PR determinista en 7 ejes guiada por las nota
 - **Containment (AP-36).** Tanto `--save` (`19_Audits/code-review/`) como `--html-preview` (`19_Audits/previews/`) escriben únicamente dentro del vault.
 - **No silent approval on broken refs (AP-72).** Cualquier `@vault:` roto o secreto/vulnerabilidad bloqueante en líneas añadidas produce veredicto `REQUEST_CHANGES`.
 - **Never fabricate linter output.** Si un linter no está instalado se reporta `skipped: not_installed`, nunca aprobado.
+- **La profundidad no se elige.** `review_depth.level` (0 superficial, 1 normal, 3 profunda) sale de las rutas tocadas (`vault/kernel/riesgo_de_cambio.py`). Con nivel 3, lee cada fichero de `review_depth.drivers` entero, no solo el diff.
+- **Tres rondas como mucho.** Con `--ledger <clave>` la cuarta ronda responde `REVIEW_ROUNDS_EXCEEDED` y no escribe. Lo pendiente se cierra con el responsable, no con otra ronda.
 
 ## Prerequisites
 
@@ -50,7 +57,25 @@ vault run vault_code_review --path . --project mi-api --files src/fiscal.py --ht
 
 # 4. Ejecutar linters y guardar el acta oficial en 19_Audits/code-review/
 vault run vault_code_review --path . --project mi-api --base main --head HEAD --run-linters --save
+
+# 5. Ronda registrada de una rama: publica en review_ledger.new solo lo no visto
+vault run vault_code_review --path . --project mi-api --base main --head HEAD --ledger rama/pago
 ```
+
+### Paso del refutador (hallazgos con `verify: true`)
+
+Cada hallazgo grave (`blocker`) de `review_ledger.new` llega con `verify: true`. Antes de
+pedir cambios por él:
+
+1. Abre un agente nuevo, sin el contexto de la revisión, y dale solo el hallazgo
+   (`file`, `line`, `code`, `message`) y el fichero.
+2. Pídele que intente **refutarlo**: que muestre por qué no es un defecto, con evidencia
+   del código (`archivo:línea`).
+3. Si lo refuta con evidencia, el hallazgo se descarta y se anota el motivo en el acta.
+   Si no, se mantiene y se pide el cambio.
+
+El refutador no hereda la conclusión del revisor: así un falso positivo no sobrevive
+por inercia.
 
 ## Decision gates
 
@@ -70,6 +95,7 @@ vault run vault_code_review --path . --project mi-api --base main --head HEAD --
 | `--base` | Referencia git base del diff (ej. `main` o commit SHA) |
 | `--files` | Lista explícita de archivos fuente a revisar sin exigir diff git |
 | `--head` | Referencia git destino del diff (default: `HEAD`) |
+| `--ledger` | Anota la ronda en `00_System/.review-ledger.jsonl` bajo esta clave (rama, PR): publica solo hallazgos nuevos y rechaza la cuarta ronda |
 | `--html-preview` | Genera visor web HTML autocontenido con `@vault:` clicables en `19_Audits/previews/` |
 | `--no-rdd` | Omite el cálculo de matriz de trazabilidad RDD |
 | `--path` | Ruta al repositorio o carpeta de código fuente a revisar |
@@ -83,15 +109,18 @@ vault run vault_code_review --path . --project mi-api --base main --head HEAD --
 
 ## Output contract
 
-Report: esta skill y versión (`v1.0`); el alcance revisado (`review_scope`); el veredicto
+Report: esta skill y versión (`v1.1`); el alcance revisado (`review_scope`) y su
+profundidad (`review_depth.level` y sus `drivers`); el veredicto
 (`APPROVE` / `COMMENT` / `REQUEST_CHANGES`); conteo de bloqueantes, advertencias e
 informativos; las reglas vivas `@vault:` resueltas; la cobertura RDD y notas impactadas
-del vault; y las rutas creadas si se solicitó `--save` o `--html-preview`.
+del vault; las rutas creadas si se solicitó `--save` o `--html-preview`; y con `--ledger`,
+la ronda (`review_ledger.round` de 3), los hallazgos nuevos, los repetidos y cuántos
+pasaron por el refutador con qué resultado.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | Revisión completada (o sin bloqueantes bajo `--strict`) |
-| 1 | Error de ejecución/ruta inválida o veredicto `REQUEST_CHANGES` con `--strict` |
+| 1 | Error de ejecución/ruta inválida, cuarta ronda (`REVIEW_ROUNDS_EXCEEDED`) o veredicto `REQUEST_CHANGES` con `--strict` |
 | 2 | Error de argumentos (argparse) |
