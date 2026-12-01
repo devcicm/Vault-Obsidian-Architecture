@@ -35,10 +35,10 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | ID | Descripción | Esfuerzo |
 |---|---|---|
 | D2 | Hotfix path undocumented | Bajo |
-| D3 | `vault_init --clean` no hace backup antes de wipe | Bajo |
+| D3 | ~~`vault_init --clean` no hace backup antes de wipe~~ — **saldada; verificado 2026-11-30** (`--clean --confirm` mueve a cuarentena verificada, `scripts/vault_init.py:26`) | Bajo |
 | G1 | No guidance para concurrent users (multi-user) | Medio |
 | G2 | No fork-and-modify scenario guidance | Medio |
-| H1 | No `vault_undo` tool (recovery desde `.history/`) | Medio |
+| H1 | ~~No `vault_undo` tool (recovery desde `.history/`)~~ — **saldada; verificado 2026-11-30** (`scripts/vault_undo.py`) | Medio |
 | H2 | `--dry-run` solo en 12 de 94 scripts | Medio |
 | J1 | No plugin/extension system | Alto |
 | J3 | NORM_CATALOG no es extensible externamente | Alto |
@@ -50,7 +50,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | ID | Descripción |
 |---|---|
 | D4 | Version detection por folder heuristic es frágil |
-| D5 | No hay forma de descubrir upgrades disponibles sin probar |
+| D5 | ~~No hay forma de descubrir upgrades disponibles sin probar~~ — **saldada; verificado 2026-11-30** (`vault_standard_upgrade --check`) |
 | D7 | No consumer-side schema version vs spec version |
 | E1 | Bilingual section descriptions (mix ES/EN) |
 | E2 | Folder numbering vs spec docs discrepancy |
@@ -58,7 +58,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | G4 | `vault-backups/` sin rotation policy |
 | H3 | No `--quiet` flag |
 | H4 | Error messages often non-actionable |
-| H6 | Missing common commands (vault_delete, vault_rename, etc.) |
+| H6 | ~~Missing common commands (vault_delete, vault_rename, etc.)~~ — **saldada; verificado 2026-11-30** (`scripts/vault_delete.py`, `scripts/vault_move.py`) |
 | J4 | SUBFOLDERS registry hardcoded |
 | J5 | Tool group assignment is hardcoded |
 
@@ -66,23 +66,39 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 
 | ID | Descripción |
 |---|---|
-| D6 | Migrations dict has duplicate keys |
+| D6 | ~~Migrations dict has duplicate keys~~ — **saldada; verificado 2026-11-30** (21 claves únicas en `scripts/vault_standard_upgrade.py:98`) |
 | D8 | `vault_init --target` bypasses MIGRATIONS dict |
-| E3 | vault_init y vault-hub dicen 17 folders, crean 18 |
+| E3 | ~~vault_init y vault-hub dicen 17 folders, crean 18~~ — **saldada; verificado 2026-11-30** (la puerta `conteos` vigila el número de secciones) |
 | E4 | Subfolder naming inconsistent |
-| E5 | tools_count inconsistente (69/61/53) |
-| E6 | vault_init README "85 archivos" (actual 95+) |
+| E5 | ~~tools_count inconsistente (69/61/53)~~ — **saldada; verificado 2026-11-30** (la puerta `conteos`, `vault_doc_counts`, comprueba 65 cifras) |
+| E6 | ~~vault_init README "85 archivos" (actual 95+)~~ — **saldada; verificado 2026-11-30** (la cifra ya no aparece en los README) |
 | G5 | No concept of "remote vault" |
-| G6 | vault_init --clean no backup before wipe |
+| G6 | ~~vault_init --clean no backup before wipe~~ — **saldada; verificado 2026-11-30** (duplicado de D3) |
 | H7 | Onboarding ~10 commands |
 | H8 | No vault_lint pre-commit hook |
-| H9 | Token-counter syntax errors silently absorbed |
-| H10 | No JSON schema validation |
+| H9 | ~~Token-counter syntax errors silently absorbed~~ — **saldada; verificado 2026-11-30** (emite `SERVICE_UNAVAILABLE`, `vault/consulta/token_counter.py:85-90`) |
+| H10 | ~~No JSON schema validation~~ — **saldada; verificado 2026-11-30** (puerta `esquemas`, `scripts/vault_gate.py:382`) |
 | I2-I9 | Resto de issues de seguridad |
 | J2 | Override pattern undocumented |
-| J6 | vault_mcp.py is meta-tool but undocumented |
+| J6 | ~~vault_mcp.py is meta-tool but undocumented~~ — **saldada; verificado 2026-11-30** (`scripts/README.md:2599`) |
 | J7 | No extension points for frontmatter validators |
 | K1-K10 | Code quality issues |
+
+### Revisión del 2026-11-30 (L7 del plan rsc-harness)
+
+Se contrastó cada pendiente con el repositorio.
+
+- **Saldados (Observado):** 12, tachados arriba con su evidencia.
+- **Siguen abiertos (Observado):**
+  - H3: ninguna tool tiene `--quiet`.
+  - G4: `vault_backup` no tiene rotación ni retención.
+  - D2: ningún documento describe un camino de hotfix.
+  - J1: no existe sistema de plugins.
+- **Sin verificar:** el resto. O la descripción es demasiado vaga para medirla
+  con evidencia (I2-I9, K1-K10), o exige leer el diseño y no basta un grep
+  (G1, G2, G3, H2, H4, H7, H8, J2, J3, J4, J5, J7, D4, D7, D8, E1, E2, E4).
+
+Detalle en [la auditoría del plan](../auditorias/2026-11-30-plan-ideas-rsc-harness.md), sección 8.2.
 
 ### Acciones manuales requeridas
 
