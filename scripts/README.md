@@ -1168,7 +1168,12 @@ python vault_backup.py
 python vault_backup.py --label "pre-migration"
 python vault_backup.py --label "antes-de-refactor-auth"
 python vault_backup.py --verify vault-2026-08-06-101500-pre-migration
+python vault_backup.py --keep 5            # ensayo: qué backups se borrarían
+python vault_backup.py --keep 5 --apply    # borra los más antiguos y conserva 5
 ```
+
+- **Rotación (G4, 2026-11-30).** `--keep N` conserva los N backups más recientes del registro y sin `--apply` solo lista los que borraría (`would_remove`). Un directorio que no está en el registro no se toca. `--apply` sin `--keep` es error de uso; `--keep` con `--verify` o `--label` da `CONFLICTING_ARGS`.
+- **`--quiet` (H3, 2026-11-30).** Lo acepta cualquier tool, porque lo procesa `wrap_main` (`scripts/vault_errors.py`): con salida 0 no imprime nada; un fallo se imprime siempre (AP-37). No cambia el catálogo MCP.
 
 Dos campos nuevos en v40.0, **aditivos**: ninguno de los anteriores cambia de nombre ni de significado.
 

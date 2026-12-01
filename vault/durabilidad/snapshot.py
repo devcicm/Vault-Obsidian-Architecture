@@ -375,6 +375,49 @@ class ServicioSnapshot:
         }
 
 
+    def rotar(self, conservar: int, aplicar: bool = False) -> dict:
+        """Deja solo las `conservar` copias más recientes del registro (G4).
+
+        Sin `aplicar` es un ensayo: dice qué copias se borrarían y no toca nada.
+        Solo entran las copias del registro; un directorio de `vault-backups/`
+        que el registro no conoce no lo creó esta tool y no se borra. La copia
+        más reciente se conserva siempre (`conservar >= 1`): es la que usa la
+        deduplicación de `crear` y la que `vault_restore` ofrece primero.
+        """
+        if conservar < 1:
+            raise ValueError("conservar debe ser 1 o más")
+        registro = self._repo.registro_crudo()
+        copias = [b for b in registro.get("backups", []) if isinstance(b, dict)]
+        copias.sort(key=lambda b: str(b.get("createdAt") or ""), reverse=True)
+        quedan, sobran = copias[:conservar], copias[conservar:]
+        borrables: List[dict] = []
+        omitidas: List[str] = []
+        for copia in sobran:
+            try:
+                self._repo.ruta_de(str(copia.get("name") or ""))
+            except ValueError:
+                omitidas.append(str(copia.get("name")))
+                quedan.append(copia)
+                continue
+            borrables.append(copia)
+        if aplicar and borrables:
+            for copia in borrables:
+                ruta = self._repo.ruta_de(copia["name"])
+                if ruta.exists():
+                    shutil.rmtree(ruta)
+            registro["backups"] = quedan
+            self._repo.guardar_registro(registro)
+        nombres = [c["name"] for c in borrables]
+        return {
+            "keep": conservar,
+            "total": len(copias),
+            "kept": [str(c.get("name")) for c in quedan],
+            "applied": aplicar,
+            ("removed" if aplicar else "would_remove"): nombres,
+            "skipped_invalid_names": omitidas,
+        }
+
+
 __all__ = [
     "MERKLE_ALGO", "VOLATILES", "NO_COPIAR", "CARPETA_BACKUPS",
     "ServicioSnapshot", "merkle_de", "raiz_merkle", "inventario",

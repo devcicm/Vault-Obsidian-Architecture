@@ -642,6 +642,22 @@ def _isolated_entry(payload: dict) -> int:
     return _wrap_main_local(fn, payload["tool"])
 
 
+#: H3 (2026-11-30): toda tool acepta `--quiet`. Con éxito (código 0) no
+#: imprime el envelope: quien llama solo mira el código de salida (scripts de
+#: shell, hooks). Un fallo se imprime siempre, porque callar un error es AP-37.
+#: Se quita de argv aquí, antes de argparse, así que ninguna tool lo declara y
+#: el catálogo MCP no cambia: por MCP el envelope es el contrato y no se calla.
+OPCION_SILENCIO = "--quiet"
+
+
+def _extraer_silencio() -> bool:
+    """Quita `--quiet` de `sys.argv` y dice si estaba."""
+    if OPCION_SILENCIO not in sys.argv[1:]:
+        return False
+    sys.argv = [sys.argv[0], *(a for a in sys.argv[1:] if a != OPCION_SILENCIO)]
+    return True
+
+
 def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
     """Run an importable callback in a contained process, never a timed thread.
 
@@ -689,6 +705,7 @@ def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
                            "The callback is not published under its importable name.")
         _write_output(json.dumps(error, ensure_ascii=False))
         return 1
+    silencio = _extraer_silencio()
     limit = timeout if timeout is not None else TOOL_TIMEOUT_SECONDS
     module_name = getattr(getattr(module, "__spec__", None), "name", None) or fn.__module__
     payload = {"module": module_name, "qualname": qualname,
@@ -725,7 +742,7 @@ def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
                            args={"reintentar": False, "causa": causa})
         _write_output(json.dumps(error, ensure_ascii=False))
         return 1
-    if result["stdout"]:
+    if result["stdout"] and not (silencio and result["code"] == 0):
         _write_output(result["stdout"].removesuffix("\n"))
     sys.stderr.write(result["stderr"])
     return result["code"]

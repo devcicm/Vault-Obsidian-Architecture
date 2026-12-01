@@ -34,7 +34,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 
 | ID | Descripción | Esfuerzo |
 |---|---|---|
-| D2 | Hotfix path undocumented | Bajo |
+| D2 | ~~Hotfix path undocumented~~ — **saldada; 2026-11-30** (`docs/HOTFIX.md`) | Bajo |
 | D3 | ~~`vault_init --clean` no hace backup antes de wipe~~ — **saldada; verificado 2026-11-30** (`--clean --confirm` mueve a cuarentena verificada, `scripts/vault_init.py:26`) | Bajo |
 | G1 | No guidance para concurrent users (multi-user) | Medio |
 | G2 | No fork-and-modify scenario guidance | Medio |
@@ -55,8 +55,8 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | E1 | Bilingual section descriptions (mix ES/EN) |
 | E2 | Folder numbering vs spec docs discrepancy |
 | G3 | Git merge conflicts en vault files unresolved |
-| G4 | `vault-backups/` sin rotation policy |
-| H3 | No `--quiet` flag |
+| G4 | ~~`vault-backups/` sin rotation policy~~ — **saldada; 2026-11-30** (`vault_backup --keep N [--apply]`, `vault/durabilidad/snapshot.py`) |
+| H3 | ~~No `--quiet` flag~~ — **saldada; 2026-11-30** (`--quiet` en todas las tools vía `wrap_main`, `scripts/vault_errors.py`) |
 | H4 | Error messages often non-actionable |
 | H6 | ~~Missing common commands (vault_delete, vault_rename, etc.)~~ — **saldada; verificado 2026-11-30** (`scripts/vault_delete.py`, `scripts/vault_move.py`) |
 | J4 | SUBFOLDERS registry hardcoded |
@@ -90,10 +90,10 @@ Se contrastó cada pendiente con el repositorio.
 
 - **Saldados (Observado):** 12, tachados arriba con su evidencia.
 - **Siguen abiertos (Observado):**
-  - H3: ninguna tool tiene `--quiet`.
-  - G4: `vault_backup` no tiene rotación ni retención.
-  - D2: ningún documento describe un camino de hotfix.
-  - J1: no existe sistema de plugins.
+  - H3: ninguna tool tiene `--quiet`. Saldada el mismo día (ver tabla).
+  - G4: `vault_backup` no tiene rotación ni retención. Saldada el mismo día (ver tabla).
+  - D2: ningún documento describe un camino de hotfix. Saldada el mismo día (ver tabla).
+  - J1: no existe sistema de plugins. Sigue abierta.
 - **Sin verificar:** el resto. O la descripción es demasiado vaga para medirla
   con evidencia (I2-I9, K1-K10), o exige leer el diseño y no basta un grep
   (G1, G2, G3, H2, H4, H7, H8, J2, J3, J4, J5, J7, D4, D7, D8, E1, E2, E4).

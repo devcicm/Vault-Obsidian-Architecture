@@ -904,6 +904,37 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md",
         },
     },
+    # ADR-0004 (2026-11-30): verificador de evaluación de skills, meta_toolkit.
+    "INVALID_CASES": {
+        "category": "validation",
+        "severity": "error",
+        "message": "agent/skills/<id>/evals/cases.yaml falta o no cumple el esquema del ADR-0004.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+        },
+    },
+    "INVALID_RUNS": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El registro de corridas del arnés externo no se puede leer como JSON.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+        },
+    },
+    "SKILL_MISMATCH": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El registro de corridas es de otra skill; no se evaluó nada.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Pasar en --skill la misma skill que declara el registro.",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+        },
+    },
     # RSC-2 (2026-11-30): una revisión registrada con `--ledger` ya agotó sus
     # rondas. Una cuarta ronda suele perseguir ruido: lo decide un humano.
     "REVIEW_ROUNDS_EXCEEDED": {

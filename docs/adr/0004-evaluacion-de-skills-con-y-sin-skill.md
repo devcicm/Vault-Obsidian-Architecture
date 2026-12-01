@@ -1,10 +1,10 @@
 # ADR-0004: evaluar una skill comparando corridas con skill y sin ella
 
-- **Estado:** propuesto
+- **Estado:** aceptado (2026-11-30)
 - **Fecha:** 2026-11-30
 - **Decisión propuesta:** una skill se mide con casos declarados en `cases.yaml`. Cada caso se corre dos veces con el mismo modelo, una con la skill y otra sin ella, y la medida se anula si alguna de las dos corridas leyó lo que no debía.
 - **Alcance:** las skills de `agent/skills/`. No incluye las tools ni las normas, que ya se miden con tests.
-- **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Este ADR queda en `propuesto` hasta que lo apruebe de forma explícita. Mientras tanto no se escribe código del verificador.
+- **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Lo aprobó en el chat del 2026-11-30 («Procede en todo»), sobre la opción C y con el resto de esta decisión. Hasta esa aprobación no se escribió código del verificador.
 - **Origen:** plan de ideas de rsc-harness, lote L9 (`docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md`, sección 8.2).
 
 ## Contexto
@@ -36,9 +36,9 @@ Las corridas las hace un arnés externo. El producto aporta dos piezas, ambas co
 1. el esquema de `cases.yaml`;
 2. un verificador de integridad que lee el registro de cada corrida y dice si la medida vale.
 
-## Decisión propuesta
+## Decisión
 
-Se propone la **opción C**:
+Se adopta la **opción C**:
 
 1. **Casos.** Cada skill que se evalúe tiene `agent/skills/<id>/evals/cases.yaml`. Cada caso declara:
    - `id`: identificador estable del caso;
@@ -53,6 +53,15 @@ Se propone la **opción C**:
 4. **Resultado.** Una medida válida publica, por caso, si cada corrida cumplió `expect` y `forbid`. Con cero casos válidos el resultado es `UNVERIFIED`, nunca un éxito.
 5. **Fuera del núcleo.** El verificador vive en `meta_toolkit`, fuera de la wheel, como el resto de la meta-gobernanza. Nunca escribe notas de usuario.
 
+## Implementación
+
+- **Verificador:** `vault/meta_toolkit/estandar/evaluacion_de_skills.py`. Se corre con `python -m vault.meta_toolkit.estandar.evaluacion_de_skills --skill <id> --check-cases` o `--runs <registro.json>`. No está en el catálogo de tools ni llama a ningún modelo.
+- **Piloto:** `vault-curate`, con tres casos en `agent/skills/vault-curate/evals/cases.yaml`.
+- **Registro de lecturas:** JSON con `skill`, `model` y una lista `runs`; cada corrida trae `case`, `mode` (`with_skill` o `without_skill`), `reads` (rutas relativas al repo) y `output`. El formato completo está en el docstring del verificador.
+- **Leer `expect` o `forbid`** se detecta como lectura de `evals/`, donde viven.
+- **Tests:** `tests/test_evaluacion_de_skills.py`.
+- **Sin verificar:** ninguna corrida real. El piloto queda en `UNVERIFIED` hasta que un arnés externo entregue un registro.
+
 ## Consecuencias
 
 - **Positivas:**
@@ -61,7 +70,5 @@ Se propone la **opción C**:
 - **Negativas:**
   - Cada corrida cuesta tokens y tiempo. Por eso la ejecución es manual y nunca entra en el carril `dev`.
   - Un caso mal escrito mide mal; el verificador solo comprueba la integridad, no si el caso es bueno.
-- **Pendiente de decidir por el responsable:**
-  - aprobar, cambiar o rechazar la opción C;
-  - qué skill hace de piloto;
-  - qué formato tiene el registro de lecturas del arnés externo.
+- **Decidido el 2026-11-30:** opción C, piloto `vault-curate` y el formato de registro descrito en Implementación.
+- **Pendiente:** elegir el arnés externo y correr el piloto.

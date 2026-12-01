@@ -22,7 +22,7 @@ Total de hallazgos documentados en auditoría 2026-06-28: 85+
 
 | ID | Severidad | Descripción |
 |---|---|---|
-| D2 | HIGH | Hotfix path undocumented |
+| D2 | HIGH | ~~Hotfix path undocumented~~ -- saldada; 2026-11-30 (`docs/HOTFIX.md`) |
 | D3 | HIGH | ~~vault_init --clean no backup before wipe~~ -- saldada; verificado 2026-11-30 (cuarentena verificada, `scripts/vault_init.py:26`) |
 | D4 | MEDIUM | Version detection by folder heuristic is fragile |
 | G1 | HIGH | No guidance for concurrent users |

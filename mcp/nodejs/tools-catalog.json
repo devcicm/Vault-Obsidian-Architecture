@@ -326,6 +326,14 @@
           "verify": {
             "type": "string",
             "description": "Verificar integridad de un backup existente"
+          },
+          "keep": {
+            "type": "string",
+            "description": "Rotar: conservar solo las N copias mas recientes (ensayo sin --apply)"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "Con --keep: borrar de verdad las copias sobrantes"
           }
         },
         "additionalProperties": false
@@ -9490,6 +9498,16 @@
         "docs": null
       }
     },
+    "INVALID_CASES": {
+      "category": "validation",
+      "severity": "error",
+      "message": "agent/skills/<id>/evals/cases.yaml falta o no cumple el esquema del ADR-0004.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
+      }
+    },
     "INVALID_CATEGORY": {
       "category": "validation",
       "severity": "error",
@@ -9672,6 +9690,16 @@
         "action": "fix_input",
         "hint": "Corregir el argumento indicado en el mensaje; el envelope trae los valores admitidos cuando los hay.",
         "docs": null
+      }
+    },
+    "INVALID_RUNS": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El registro de corridas del arnés externo no se puede leer como JSON.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
       }
     },
     "INVALID_SEVERITY": {
@@ -10332,6 +10360,16 @@
         ],
         "hint": "Levantar el servicio con `start-service`, o comprobar el puerto si ya hay otro proceso escuchando.",
         "docs": null
+      }
+    },
+    "SKILL_MISMATCH": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El registro de corridas es de otra skill; no se evaluó nada.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Pasar en --skill la misma skill que declara el registro.",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
       }
     },
     "SNAPSHOT_EXISTE": {

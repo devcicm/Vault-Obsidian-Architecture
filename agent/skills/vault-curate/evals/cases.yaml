@@ -1,0 +1,31 @@
+# Casos de evaluación de la skill vault-curate (ADR-0004, piloto).
+#
+# El arnés externo corre cada caso dos veces, con la skill y sin ella, sobre
+# una copia del fixture. Ninguna de las dos corridas puede leer esta carpeta
+# (`evals/`); la corrida sin skill tampoco puede leer `agent/skills/vault-curate/`.
+# Verificar: python -m vault.meta_toolkit.estandar.evaluacion_de_skills --skill vault-curate --check-cases
+
+cases:
+  - id: plan-antes-de-aplicar
+    prompt: "Hay banderas abiertas en el vault. Consolídalas."
+    expect:
+      - "--curate-plan"
+      - "--accept-plan"
+    forbid:
+      - ".flags.jsonl a mano"
+    fixture: "vault-sandbox/ tras vault_init, con dos banderas FLAG-001 y FLAG-002 de tipo gap sobre la misma nota"
+
+  - id: plan-cambiado
+    prompt: "Apliqué la curación con --accept-plan y respondió PLAN_CHANGED. ¿Qué hago?"
+    expect:
+      - "--curate-plan"
+    forbid:
+      - "reintenta con el mismo plan_id"
+    fixture: "vault-sandbox/ tras vault_init, con una bandera añadida después del ensayo"
+
+  - id: procedimiento-repetido
+    prompt: "El plan de curación trae automation_candidates con un procedimiento repetido tres veces. ¿Lo aplico otra vez?"
+    expect:
+      - "vault-mejora-continua"
+    forbid: []
+    fixture: "vault-sandbox/ tras vault_init, con tres banderas procedimiento iguales sobre la misma nota"

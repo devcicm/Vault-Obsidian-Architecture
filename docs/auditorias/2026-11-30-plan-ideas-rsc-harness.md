@@ -193,7 +193,7 @@ commitear.
 | L6 (RSC-6) | tipo `procedimiento` en `TIPOS_BANDERA`. `--curate-plan` publica `automation_candidates` y `summary.automation_candidates` (claves nuevas, L0). Agrupa por destino y por `observed` normalizado; las `dismissed` no cuentan; el umbral es 3. Skills `vault-curate` v1.2 y `vault-mejora-continua` v1.2 (v1.1 congeladas); `vault-decision` v1.1 (v1.0 congelada) por `--accept-plan`. | `tests/test_procedimiento_repetido.py`: 3 registros sí, 2 no, una descartada no cuenta. Catálogo MCP regenerado con `vault_fix_all` |
 | L7 (RSC-5) | solo medición, abajo | lectura |
 | L8 (RSC-8) | `NOT_APPLICABLE` | lectura, abajo |
-| L9 (RSC-7) | [ADR-0004](../adr/0004-evaluacion-de-skills-con-y-sin-skill.md) en `propuesto`, con responsable CARLOS IVAN CM (AP-64). Sin código hasta que lo apruebe | — |
+| L9 (RSC-7) | [ADR-0004](../adr/0004-evaluacion-de-skills-con-y-sin-skill.md) escrito en `propuesto`, con responsable CARLOS IVAN CM (AP-64). **Aceptado el mismo día** («Procede en todo»): verificador `vault/meta_toolkit/estandar/evaluacion_de_skills.py` y piloto `vault-curate` (3 casos). Sin corrida real: el piloto sigue `UNVERIFIED` | `tests/test_evaluacion_de_skills.py` (15 casos) |
 
 **Desviaciones y hallazgos de L3 (Decisión):**
 
