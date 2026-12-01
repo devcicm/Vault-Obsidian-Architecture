@@ -851,7 +851,7 @@ python vault_runbook_save.py --project mi-api --title "Restaurar checkout" --cat
 Registra la ejecución de un runbook (quién lo ejecutó, cuándo, resultado).
 
 ```bash
-python vault_runbook_log.py --path "06_Runbooks/deploy/mi-api-deploy.md" \
+python vault_runbook_log.py --path "08_Runbooks/deploy/mi-api-deploy.md" \
   --outcome success --notes "Deploy v1.4.2 sin incidentes"
 ```
 

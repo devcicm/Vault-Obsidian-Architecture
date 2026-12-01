@@ -1,3 +1,5 @@
+<!-- propiedad: CARLOS IVAN CM · revisión: manual -->
+
 # Camino de hotfix: corregir una versión ya publicada
 
 > **Origen:** hueco D2 de [`docs/sdd/gaps.md`](sdd/gaps.md), cerrado el 2026-11-30.
@@ -41,10 +43,13 @@ Si el defecto puede esperar, no es un hotfix: se corrige en una rama de trabajo 
 8. **Publicar.** El propietario sube el tag (`git tag v41.27` y luego `git push origin v41.27`). El workflow hace el resto.
 9. **Devolver a `main`.** Integrar la rama del hotfix en `main` por el carril `merge` habitual. Así la corrección no se pierde en la siguiente versión, y el test del paso 1 queda en la suite.
 
+## La rama del candidato (medido el 2026-11-30)
+
+- **Observado:** ni `release.yml` ni `tests/test_manifiesto_candidato.py` validan el campo `rama:` del manifiesto. El workflow exige que el `product_sha` sea ancestro del tag (`git merge-base --is-ancestor`), y ese requisito se cumple con un tag sobre `hotfix/*`. El campo `rama` es informativo: en el manifiesto hay rondas con `tmp/...` y `work/...`.
+- **Observado:** QG-07 (`audits/fase2/colector_qg.py`) solo acredita la CI con una corrida de **Vault CI** cuyo `headSha` sea el `product_sha`. Vault CI (`.github/workflows/vault-ci.yml`) se dispara con push a `main`/`master`, con pull request hacia `main`/`master` y con tags `v*`.
+- **Inferencia:** un push a `hotfix/*` no dispara la CI. El tag sí la dispara, pero sobre el commit del tag, que es el del manifiesto y no el `product_sha`. Por eso, sin un paso más, QG-07 sale `BLOCKED`.
+- **Regla de este camino:** entre los pasos 5 y 7 se abre un pull request de `hotfix/<versión>` hacia `main`. Esa PR corre Vault CI sobre el `product_sha`, y con ella QG-07 puede acreditarla. Se integra después, en el paso 9.
+
 ## Sin verificar
 
-- `tests/test_manifiesto_candidato.py` y el manifiesto declaran `rama: main`. No se ha medido si un candidato cuyo `product_sha` vive en una rama `hotfix/*` pasa esa validación.
-- Si no la pasa, hay dos salidas:
-  - integrar el hotfix en `main` antes de etiquetar, con lo que el paso 9 pasa a ir antes del 7;
-  - o ampliar la validación con un ADR.
-- La decisión es del propietario.
+- No se ha corrido ningún hotfix real de punta a punta. La regla anterior sale de leer los workflows, no de una ejecución.

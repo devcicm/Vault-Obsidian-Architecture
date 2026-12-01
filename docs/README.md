@@ -32,6 +32,8 @@ cada cambio.
 | [Onboarding](MODO-AGENTICO-ONBOARDING.md) | Poblar un vault desde un proyecto que no tenía |
 | [Orquestación y ciclo de vida](MODO-AGENTICO-ORQUESTACION.md) | Marco transversal de ejecución durable, DAG, ACID, resiliencia y patrón `Dispose`/RAII |
 | [Sanación](MODO-AGENTICO-SANACION.md) | Adaptar un vault preexistente sin borrar nada |
+| [Concurrencia](CONCURRENCIA.md) | Varios agentes o personas sobre un mismo vault: qué garantiza el lock y qué no |
+| [Hotfix](HOTFIX.md) | Corregir una versión ya publicada sin saltarse puertas ni la autorización |
 
 ## Arquitectura
 
