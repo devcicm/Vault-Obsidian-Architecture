@@ -64,7 +64,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from vault_contrato_nota import POR_DEFECTO, campos_recomendados, clase_de_nota, faltantes
 from vault_entorno import leer as _env
-from vault_errors import emit_error, fuera_de_sesion, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, fuera_de_sesion, wrap_main
 from vault_fundamentals_catalog import cia_por_defecto
 from vault_io import (assert_within_vault, atomic_write_text, escrituras_en_lote, get_vault_root,
                       is_snapshot_path, tomar_lock)
@@ -292,16 +292,26 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true", help="exit 1 si queda algo por completar")
     ap.add_argument("--path", help="una sola nota, ruta relativa al vault")
     ap.add_argument("--agent", help="valor de agent para las notas que no lo llevan")
+    ap.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                    help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
     args = ap.parse_args()
 
-    if args.apply and args.check:
+    if (args.apply or args.accept_plan) and args.check:
         env = emit_error(TOOL, "CONFLICTING_ARGS",
                          "--apply y --check piden cosas distintas: o mide o escribe",
                          pista="elige uno")
         print(json.dumps(env, ensure_ascii=False))
         return 1
 
-    r = completar(path=args.path, apply=args.apply, agent=args.agent)
+    if args.accept_plan:
+        r = con_plan_aceptado(
+            TOOL, args.accept_plan,
+            lambda: completar(path=args.path, apply=False, agent=args.agent),
+            lambda: completar(path=args.path, apply=True, agent=args.agent))
+    elif args.apply:
+        r = completar(path=args.path, apply=True, agent=args.agent)
+    else:
+        r = con_huella(completar(path=args.path, apply=False, agent=args.agent))
     print(json.dumps(r, ensure_ascii=False))
     return 1 if (args.strict or "error_code" in r) and not r["ok"] else 0
 

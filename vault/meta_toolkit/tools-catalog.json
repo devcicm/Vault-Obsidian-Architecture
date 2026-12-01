@@ -2729,6 +2729,10 @@
           "agent": {
             "type": "string",
             "description": "Valor de agent para las notas que no lo llevan (default: VAULT_AGENT o el del escritor)"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -2770,6 +2774,10 @@
           "strict": {
             "type": "boolean",
             "description": "Exit 1 si queda frontmatter ilegible"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -3208,6 +3216,10 @@
           "apply": {
             "type": "boolean",
             "description": "Aplicar el pruning (sin esto solo dry-run)"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -5534,6 +5546,10 @@
             "type": "boolean",
             "description": "Con --heal: escribe (copia previa en .history/)"
           },
+          "accept-plan": {
+            "type": "string",
+            "description": "Con --heal: escribe solo si el ensayo actual tiene este plan_id; si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
+          },
           "title": {
             "type": "string",
             "description": "Título de la ficha (con add)"
@@ -5798,6 +5814,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "Con --curate-apply: aplica solo si --curate-plan da hoy este plan_id; si no, PLAN_CHANGED y no escribe nada (RSC-1)"
           },
           "resolve-flag": {
             "type": "string",
@@ -6821,7 +6841,8 @@
               "gap",
               "stale",
               "schema_drift",
-              "format_feedback"
+              "format_feedback",
+              "procedimiento"
             ]
           },
           "observed": {
@@ -7712,6 +7733,10 @@
           "replace": {
             "type": "boolean",
             "description": "Sustituye una superseded_by distinta ya escrita"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "required": [

@@ -180,3 +180,82 @@ comprueban como subconjunto en los tests de cada lote.
 Se lanza solo con orden del responsable. L6 a L9 siguen fuera de alcance.
 
 - **Hallazgo de la puerta rápida (corregido):** `arquitectura` marcó `00_System/.review-ledger.jsonl` como escritura de sistema sin dueño. Se declara con dueño kernel en `SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO` (`scripts/vault_arch.py`) y como memoria con git en `ESTADO_DEL_VAULT` (`vault/kernel/estado_del_vault.py`). Tras corregirlo, `vault_gate --strict --nivel rapida` da 28/28.
+
+### 8.2 Segunda tanda: L3, L6, L7, L8 y L9 (2026-11-30)
+
+Orden del responsable: «Hacer opción a y c, seguir implementando». La opción A
+es el commit `9cf2cc41` (L1, L2, L4 y L5, sin `wheel/`). Lo que sigue está sin
+commitear.
+
+| Lote | Resultado | Evidencia |
+|---|---|---|
+| L3 (RSC-1) | `--accept-plan PLAN_ID` en `vault_supersede`, `vault_frontmatter_completar`, `vault_frontmatter_heal`, `vault_history_compact`, `vault_project --heal` y `vault_propagate --curate-apply`. El ensayo publica `plan_id`; el modo real repite el ensayo y escribe solo si la huella coincide. Si no, `PLAN_CHANGED`, salida 1 y nada escrito. Fuera de su modo, error de uso; con `--check`, `CONFLICTING_ARGS`. | `tests/test_plan_aceptado.py` (15 casos) más los tests de cada tool: 76 en verde |
+| L6 (RSC-6) | tipo `procedimiento` en `TIPOS_BANDERA`. `--curate-plan` publica `automation_candidates` y `summary.automation_candidates` (claves nuevas, L0). Agrupa por destino y por `observed` normalizado; las `dismissed` no cuentan; el umbral es 3. Skills `vault-curate` v1.2 y `vault-mejora-continua` v1.2 (v1.1 congeladas); `vault-decision` v1.1 (v1.0 congelada) por `--accept-plan`. | `tests/test_procedimiento_repetido.py`: 3 registros sí, 2 no, una descartada no cuenta. Catálogo MCP regenerado con `vault_fix_all` |
+| L7 (RSC-5) | solo medición, abajo | lectura |
+| L8 (RSC-8) | `NOT_APPLICABLE` | lectura, abajo |
+| L9 (RSC-7) | borrador de especificación, abajo. Falta el responsable humano del ADR (AP-64) | — |
+
+**Desviaciones y hallazgos de L3 (Decisión):**
+
+- **Huella del sobre, no de ficheros.** Estas tools ya enumeran cada cambio en
+  su ensayo. Su huella es la del sobre (`huella_de_resultado`), quitando lo
+  volátil a cualquier profundidad: `plan_*`, `timestamp`, `vault_says` y
+  tiempos. También normaliza instantes ISO, barras invertidas y **UUID**. Los
+  tests lo destaparon: `frontmatter_completar` propone un `id` nuevo en cada
+  ensayo, y sin normalizarlo dos ensayos seguidos nunca coincidían.
+- **`--curate-apply`** toma la instantánea previa dentro de la aplicación. Un
+  `PLAN_CHANGED` no deja ni la instantánea.
+- **`vault_frontmatter_heal`** salía con 0 aunque el sobre fuera
+  `ok: false`, salvo con `--strict`. Ahora `PLAN_CHANGED` sale con 1 siempre.
+  El resto de la semántica de salida no cambia.
+- **`vault_onboard`** no cambia: ya tenía su propia aceptación de plan (L2).
+
+**L7: medición en solo lectura (Observado).**
+
+- `docs/sdd/gaps.md` y `docs/sdd/08-roadmap.md` son la foto de la auditoría
+  del 2026-06-28, que generó `vault_sdd_init`. Desde entonces solo se tocaron a
+  mano: K3 y K4 se tacharon como saldadas.
+- Declarados «pendientes» con el trabajo ya en el repositorio:
+  - **H1**: «No `vault_undo` tool». Existe `scripts/vault_undo.py`.
+  - **D3 y G6** (el mismo hallazgo, repetido): «`vault_init --clean` no hace
+    backup». Hoy `--clean --confirm` mueve el vault a una cuarentena verificada
+    (`scripts/vault_init.py:26`).
+  - **H6**: «Missing vault_delete, vault_rename». Existen
+    `scripts/vault_delete.py` y `scripts/vault_move.py`.
+- **Sin verificar** (hace falta leer más que un grep): D2, G1, G2, H2, J1, J3,
+  D4, D5, D7, E1 a E6, G3, G4, H3, H4, H7 a H10, J2, J4 a J7, I2 a I9 y K1 a
+  K10.
+- **Propuesta:** 4 estados obsoletos en 2 ficheros no justifican todavía un
+  verificador nuevo. Sí justifican corregir esos estados con su evidencia,
+  tachándolos como K3 y K4, y repasar los «Sin verificar». La decisión es del
+  responsable.
+
+**L8 (Observado).** `vault_gate` mide la **salud**: el repositorio contra sí
+mismo, con puertas. `vault_produccion --check --strict` mide la
+**preparación**: cada promesa al consumidor tiene un ejecutor que existe. Su
+docstring dice «Las 20 puertas existentes miden el repo contra sí mismo… el
+consumidor no está en la sala». Son dos tools con su propia salida
+(`scripts/vault_produccion.py:1297`). RSC-8 se cierra como `NOT_APPLICABLE`.
+
+**L9: borrador de especificación (Propuesta, sin código).**
+
+- **Casos.** `agent/skills/<id>/evals/cases.yaml`, una lista de casos. Cada
+  caso tiene:
+  - `id`;
+  - `prompt`: la tarea, sin nombrar la skill;
+  - `expect`: hechos observables en el vault o en el sobre, como «existe
+    `superseded_by:` en X» o «`error_code` es `PLAN_CHANGED`»;
+  - `forbid`: lo que no debe ocurrir;
+  - `fixture`: el vault de partida, como ruta a una plantilla.
+- **Ejecución fuera del producto.** Quien evalúa corre el modelo dos veces,
+  con la skill y sin ella, y entrega dos transcripciones en JSONL.
+- **Verificador de integridad.** Es lo único que entraría en el producto, solo
+  con stdlib. Lee las transcripciones y **anula la medida** si la corrida sin
+  skill leyó `agent/skills/<id>/` o `evals/`, o si alguna de las dos leyó las
+  respuestas esperadas. Después compara `expect` y `forbid` contra el estado
+  final del fixture.
+- **Requisito.** Es un ADR con un responsable humano (AP-64), porque añade un
+  formato de fichero al estándar. Sin ese responsable no se escribe código.
+
+**Pendiente (Sin verificar):** el carril `merge` (suite completa y
+`vault_gate --strict`). Se lanza solo con orden del responsable.

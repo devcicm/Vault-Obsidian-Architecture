@@ -63,7 +63,7 @@ from typing import Any, Dict, List, Optional
 
 from vault_audit_catalog import es_documentacion_del_estandar
 from vault_fundamentals_catalog import cia_por_defecto
-from vault_errors import emit_error, emit_fallo, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, emit_fallo, wrap_main
 # superseded_by: vault_errors.proyecto_registrado (v40.34). Vivió aquí;
 # se reexporta para quien lo importara de la tool.
 from vault_errors import proyecto_registrado  # noqa: F401
@@ -611,6 +611,9 @@ def main() -> int:
     accion.add_argument("--heal", action="store_true",
                         help="Canoniza project: al slug registrado (dry-run salvo --apply)")
     ap.add_argument("--apply", action="store_true", help="Con --heal: escribe (copia previa en .history/)")
+    ap.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                    help="Con --heal: escribe solo si el ensayo actual tiene este plan_id; "
+                         "si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
     ap.add_argument("--title", help="Título de la ficha (con --add)")
     ap.add_argument("--alias", nargs="*", default=[], help="Alias del proyecto (con --add)")
     ap.add_argument("--status", default="in-progress", choices=sorted(STATUS_VOCAB),
@@ -628,6 +631,8 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    if args.accept_plan and not args.heal:
+        ap.error("--accept-plan solo vale con --heal")
     if args.link and not args.path:
         r = emit_error(TOOL, "MISSING_REQUIRED_ARG", "--link necesita --path")
     elif args.list:
@@ -646,8 +651,11 @@ def main() -> int:
         r = retirar(args.remove)
     elif args.sync_status:
         r = estado_sync(args.sync_status)
+    elif args.heal and args.accept_plan:
+        r = con_plan_aceptado(TOOL, args.accept_plan,
+                              lambda: sanar(apply=False), lambda: sanar(apply=True))
     elif args.heal:
-        r = sanar(apply=args.apply)
+        r = sanar(apply=True) if args.apply else con_huella(sanar(apply=False))
     else:
         r = reconstruir()
     print(json.dumps(r, ensure_ascii=False, indent=2))

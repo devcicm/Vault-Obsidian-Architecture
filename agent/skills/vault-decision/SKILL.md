@@ -4,10 +4,12 @@ description: "Trigger: we changed our mind, replace a decision, supersede, undo 
 allowed-tools: Bash(vault *) Read Glob Grep
 argument-hint: "--path OLD_NOTE --by NEW_NOTE [--apply]"
 entry-point: vault_supersede
-version: "1.0"
+version: "1.1"
 ---
 
-# vault-decision
+# vault-decision (v1.1)
+
+> **v1.1 (2026-11-30):** the dry run publishes `plan_id`; `--accept-plan <plan_id>` writes only if the plan is still the one you reviewed, otherwise `PLAN_CHANGED` and nothing is written (RSC-1). v1.0 is archived in `SKILL-v1.0.md`.
 
 A decision that changes is not rewritten: the new one is written, the old one declares
 `superseded_by:` and stays on disk. Readers get the current one; the history is kept.
@@ -44,6 +46,7 @@ vault run vault_undo --list 07_Knowledge/cola-de-eventos-con-redis.md
 | Situation | Action |
 |---|---|
 | The old note already declares a different `superseded_by:` | Stop: it is a decision already taken; repeat with `--replace` only if the owner confirms |
+| `PLAN_CHANGED` | The vault changed since the dry run: run it again, review the new plan and accept its `plan_id` |
 | `IMMUTABLE_NOTE` | Follow its hint: the section's immutability mode decides whether substitution is allowed |
 | The substitution was a mistake | `vault run vault_undo --restore <old note>` restores the version saved before it |
 
@@ -55,6 +58,7 @@ vault run vault_undo --list 07_Knowledge/cola-de-eventos-con-redis.md
 | `--by` | The note that rules, as a wikilink target: file name, alias or path |
 | `--apply` | Write (by default it only measures) |
 | `--replace` | Replace a different `superseded_by:` already written |
+| `--accept-plan` | Write only if the current dry run has this `plan_id` (the one you reviewed); otherwise `PLAN_CHANGED`. Implies `--apply` |
 
 ## Output contract
 

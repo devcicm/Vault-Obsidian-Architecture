@@ -38,7 +38,7 @@ def test_skill_mejora_continua_existe_y_cubre_ciclo_de_errores():
     fm = yaml.safe_load(partes[1])
     assert fm["name"] == "vault-mejora-continua"
     assert fm["entry-point"] == "none"
-    assert fm["version"] == "1.1"
+    assert fm["version"] == "1.2"
     assert "## Arguments" not in texto
     for clave in (
         "vault_log_error",

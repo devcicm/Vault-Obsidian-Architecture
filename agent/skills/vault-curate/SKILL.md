@@ -2,12 +2,14 @@
 name: vault-curate
 description: "Trigger: curar banderas, consolidate flags, knowledge factory batch curation, SP-05, PAT-7 contradictions. Orchestrates the closed-loop Knowledge Factory (SPEC-04, SP-05): inspects open FLAG-NNN signals from vault_ronda, previews dry-run curation plans, applies approved updates through the governed write path via vault_propagate, and declares bilateral PAT-7 contradictions without overwriting bodies."
 allowed-tools: Bash(vault *) Bash(python *) Read Glob Grep
-argument-hint: "--curate-plan | --curate-apply [--flag-ids FLAG-NNN ...] | --mark-contradicts PATH_A --other-note PATH_B"
+argument-hint: "--curate-plan | --curate-apply [--flag-ids FLAG-NNN ...] [--accept-plan PLAN_ID] | --mark-contradicts PATH_A --other-note PATH_B"
 entry-point: none
-version: "1.1"
+version: "1.2"
 ---
 
-# vault-curate (v1.1)
+# vault-curate (v1.2)
+
+> **v1.2 (2026-11-30):** `--curate-plan` publica `plan_id` y `--curate-apply --accept-plan <plan_id>` solo aplica si el plan sigue siendo el revisado (si no, `PLAN_CHANGED` y no escribe; RSC-1). Nuevo tipo de bandera `procedimiento`: tres registros del mismo procedimiento sobre un mismo destino aparecen en `automation_candidates` del plan (RSC-6). La v1.1 queda archivada en `SKILL-v1.1.md`.
 
 > **v1.1 (2026-11-30):** documents how an executor raises a flag and the envelope it
 > returns, so the curator can cite the `flag_id` without listing the queue again.
@@ -40,7 +42,7 @@ añadir herramientas nuevas al catálogo (Opción A):
 vault run vault_ronda --flag --kind gap --target-note 07_Knowledge/nota.md --observed "Evidencia observada con comando y resultado" --proposed-fix "Ajuste propuesto para el curador"
 ```
 
-- `--kind` acepta solo `gap`, `stale`, `schema_drift` y `format_feedback` (`TIPOS_BANDERA` en `vault/kernel/banderas.py`).
+- `--kind` acepta solo `gap`, `stale`, `schema_drift`, `format_feedback` y `procedimiento` (`TIPOS_BANDERA` en `vault/kernel/banderas.py`). `procedimiento` registra un paso que el ejecutor repitió a mano; `--observed` describe el paso con las mismas palabras cada vez, porque el plan agrupa por destino y por ese texto (sin distinguir mayúsculas ni espacios).
 - El envelope es `{"ok": true, "tool": "vault_ronda", "action": "flag", "flag": {...}, "queue_path": "00_System/.flags.jsonl", "corrupt_lines_skipped": N}`. El identificador está en `flag.flag_id` (`FLAG-NNN`), no en la raíz del envelope; `flag` trae además `kind`, `status: "open"`, `target_note`, `observed`, `proposed_fix`, `round_id`, `agent` y las fechas.
 - Si otra escritura tiene tomada la cola, la respuesta es `ok: false` con `NOTE_LOCKED`: reintenta, no reescribas el JSONL a mano.
 
@@ -52,10 +54,12 @@ vault run vault_ronda --flags --status open
 
 # 2. Planificar el lote de curación en modo solo lectura (dry-run)
 vault run vault_propagate --curate-plan
+#    El sobre trae `plan_id` y `automation_candidates` (procedimientos repetidos >=3 veces).
 
 # 3. Triar y aplicar banderas aprobadas por el write path gobernado (SP-05)
 vault run vault_propagate --resolve-flag FLAG-001 --flag-status triaged
-vault run vault_propagate --curate-apply --flag-ids FLAG-001
+vault run vault_propagate --curate-plan   # repetir tras triar: el plan cambió
+vault run vault_propagate --curate-apply --flag-ids FLAG-001 --accept-plan <plan_id>
 
 # 4. Descartar o triar una bandera con motivo trazable
 vault run vault_propagate --resolve-flag FLAG-002 --flag-status dismissed --resolution-note "Ya reflejado en ADR"
@@ -72,6 +76,8 @@ vault run vault_audit
 
 | Situation | Action |
 |---|---|
+| `--curate-apply --accept-plan` responde `PLAN_CHANGED` | El vault cambió desde el ensayo: repite `--curate-plan`, revisa el plan nuevo y acepta su `plan_id`; no reintentes con el viejo |
+| `--curate-plan` trae `automation_candidates` | El procedimiento se hizo a mano 3 veces o más: propone una tool o un guard (ciclo de `vault-mejora-continua`) en vez de aplicar otra vez el mismo paso |
 | `--curate-plan` reporta `conflict_warnings` | No apliques a ciegas; inspecciona ambas banderas y usa `--mark-contradicts` (`PAT-7`) si persiste desacuerdo |
 | Una bandera carece de `target_note` o `proposed_fix` | Triarla con `--resolve-flag ... --flag-status triaged` hasta definir destino canónico |
 | `POISON_DETECTED` al aplicar o resolver | Detener el lote, registrar el hallazgo y descartar la bandera envenenada |

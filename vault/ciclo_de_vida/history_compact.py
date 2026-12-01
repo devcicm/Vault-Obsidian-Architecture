@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, wrap_main
 from vault_io import get_vault_root
 from vault_lib import Config, utcnow
 
@@ -244,14 +244,21 @@ Notas:
                         help="Solo procesar esta nota especifica")
     parser.add_argument("--apply", action="store_true",
                         help="Aplicar el pruning (sin esto solo hace dry-run)")
+    parser.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                        help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
 
     args = parser.parse_args()
 
-    result = vault_history_compact(
-        keep=args.keep,
-        note_path=args.note_path,
-        apply=args.apply,
-    )
+    def correr(apply: bool) -> Dict[str, Any]:
+        return vault_history_compact(keep=args.keep, note_path=args.note_path, apply=apply)
+
+    if args.accept_plan:
+        result = con_plan_aceptado("vault_history_compact", args.accept_plan,
+                                   lambda: correr(False), lambda: correr(True))
+    elif args.apply:
+        result = correr(True)
+    else:
+        result = con_huella(correr(False))
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1
 

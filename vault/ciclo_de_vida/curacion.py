@@ -14,7 +14,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from vault_io import assert_within_vault, atomic_write_text, tomar_lock
 
@@ -59,6 +59,38 @@ def _fuentes_raw_recientes(raiz: Path, limite: int = 15) -> List[str]:
         reverse=True,
     )
     return [p.relative_to(raiz).as_posix() for p in archivos[:limite]]
+
+
+#: Repeticiones de un mismo procedimiento sobre un mismo destino a partir de
+#: las cuales `--curate-plan` propone automatizarlo (RSC-6).
+UMBRAL_AUTOMATIZACION = 3
+
+
+def _candidatos_a_automatizar(banderas: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Procedimientos registrados `UMBRAL_AUTOMATIZACION` veces o más sobre un destino.
+
+    Cuentan las banderas `procedimiento` de cualquier estado salvo `dismissed`:
+    aplicar una no borra que el procedimiento se hizo a mano. Mismo
+    procedimiento = mismo `observed` sin distinguir mayúsculas ni espacios.
+    """
+    grupos: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    for f in banderas:
+        if f.get("kind") != "procedimiento" or f.get("status") == "dismissed":
+            continue
+        destino = str(f.get("target_note") or "").strip()
+        clave = " ".join(str(f.get("observed") or "").lower().split())
+        grupos.setdefault((destino, clave), []).append(f)
+    return [
+        {
+            "target_note": destino,
+            "procedure": fs[0]["observed"],
+            "count": len(fs),
+            "flag_ids": [f["flag_id"] for f in fs],
+            "reason": "Procedimiento repetido a mano; proponer una tool o un guard que lo automatice (RSC-6).",
+        }
+        for (destino, _), fs in sorted(grupos.items())
+        if len(fs) >= UMBRAL_AUTOMATIZACION
+    ]
 
 
 def planificar_curacion(
@@ -126,6 +158,7 @@ def planificar_curacion(
                 "flag_ids": [fl["flag_id"] for fl in grupo["flags"]],
             })
 
+    candidatos = _candidatos_a_automatizar(res_flags["flags"])
     return {
         "ok": True,
         "norm": "SP-05",
@@ -137,11 +170,13 @@ def planificar_curacion(
             "recent_raw_sources": len(fuentes_raw),
             "target_notes_grouped": len(por_nota),
             "conflict_warnings": len(conflict_warnings),
+            "automation_candidates": len(candidatos),
         },
         "groups": [por_nota[k] for k in sorted(por_nota)],
         "unassigned_flags": sin_destino,
         "recent_raw_sources": fuentes_raw,
         "conflict_warnings": conflict_warnings,
+        "automation_candidates": candidatos,
     }
 
 

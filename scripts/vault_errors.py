@@ -177,6 +177,48 @@ def emit_error(
     return entry
 
 
+def con_plan_aceptado(
+    tool: str,
+    aceptado: str,
+    ensayar: Callable[[], Dict[str, Any]],
+    aplicar: Callable[[], Dict[str, Any]],
+    huella: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None,
+) -> Dict[str, Any]:
+    """Escribe solo si el plan actual es el que el agente aceptó (RSC-1, L3).
+
+    Repite el ensayo, calcula su huella (por defecto `huella_de_resultado`) y
+    la compara con `aceptado`. Si el ensayo falla con un `error_code`, devuelve
+    ese error. Si la huella no coincide, devuelve `PLAN_CHANGED` sin llamar a
+    `aplicar`. Si coincide, devuelve el resultado de `aplicar` con
+    `plan_accepted`.
+    """
+    from vault.kernel.huella_de_plan import huella_de_resultado
+
+    ensayo = ensayar()
+    if ensayo.get("error_code"):
+        return ensayo
+    actual = (huella or huella_de_resultado)(ensayo)
+    if actual != aceptado:
+        return {
+            **emit_error(tool, "PLAN_CHANGED",
+                         f"El plan aceptado ({aceptado}) no es el actual ({actual}).",
+                         pista="Repetir el ensayo, revisar el plan y aceptar su plan_id."),
+            "plan_expected": aceptado,
+            "plan_id": actual,
+            **({"plan_size": ensayo["plan_size"]} if "plan_size" in ensayo else {}),
+        }
+    return {**aplicar(), "plan_accepted": aceptado}
+
+
+def con_huella(resultado: Dict[str, Any]) -> Dict[str, Any]:
+    """El sobre de un ensayo con su `plan_id` (RSC-1, L3). Sin tocar los errores."""
+    if resultado.get("error_code"):
+        return resultado
+    from vault.kernel.huella_de_plan import huella_de_resultado
+
+    return {**resultado, "plan_id": huella_de_resultado(resultado)}
+
+
 def pagina_del_proyecto() -> Optional[str]:
     """The project's Homepage, read from the installed distribution metadata.
 

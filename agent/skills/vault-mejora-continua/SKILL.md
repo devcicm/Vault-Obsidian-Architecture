@@ -4,10 +4,12 @@ description: "Ciclo de mejora continua guiado por errores observados y antipatro
 allowed-tools: Bash, Read, Grep, Glob
 argument-hint: "[--error <sintoma>] [--familia F1..F13] [--ronda]"
 entry-point: none
-version: "1.1"
+version: "1.2"
 ---
 
-# Vault Mejora Continua (v1.1)
+# Vault Mejora Continua (v1.2)
+
+> **Cambios de la v1.2 (2026-11-30):** además de los errores, escala los **procedimientos repetidos** (RSC-6): cada vez que hagas a mano el mismo paso sobre un mismo destino, regístralo con `vault_ronda --flag --kind procedimiento`; a la tercera vez `vault_propagate --curate-plan` lo lista en `automation_candidates` y toca proponer la automatización. La v1.1 queda archivada en `SKILL-v1.1.md`.
 
 > **Cambios de la v1.1 (2026-11-30):** F4 cubre también la divergencia entre modos o canales de una misma operación; F10 exige que el rechazo venga de la regla probada y no de argparse; la etapa 4 añade dos reglas de verificación (el observador primero y el plan del selector antes de correr). La v1.0 queda archivada en `SKILL-v1.0.md`.
 
@@ -100,7 +102,7 @@ Cuenta las ocurrencias previas de la misma familia en `02_Observability/` y `18_
 vault run vault_ronda --flag --kind gap --target-note "<ruta-de-nota-o-norma>" --observed "Recurrencia >=2 de familia <F#> en <modulo>" --proposed-fix "Promover a guard ejecutable + test de frontera"
 ```
 
-   - `--kind` acepta solo `gap`, `stale`, `schema_drift` y `format_feedback` (`TIPOS_BANDERA` en `vault/kernel/banderas.py`). Una recurrencia sin guard es un `gap`: hasta 2026-11-29 la skill decía `norm_violation`, que argparse rechaza (E-27).
+   - `--kind` acepta solo `gap`, `stale`, `schema_drift`, `format_feedback` y `procedimiento` (`TIPOS_BANDERA` en `vault/kernel/banderas.py`). Una recurrencia sin guard es un `gap`: hasta 2026-11-29 la skill decía `norm_violation`, que argparse rechaza (E-27).
 
    - Agrega un **guard ejecutable** que rechace la causa raíz en tiempo de ejecución o puerta (`DN-06`) y un test que demuestre el rechazo con código de error canónico.
    - Si aplica a consolidación en lote de banderas acumuladas, inspecciona la cola de curación:
@@ -108,6 +110,14 @@ vault run vault_ronda --flag --kind gap --target-note "<ruta-de-nota-o-norma>" -
 ```bash
 vault run vault_propagate --curate-plan --flag-status open
 ```
+
+3. **Procedimiento repetido (RSC-6):** un paso que haces a mano no es un error, pero repetido es deuda. Regístralo cada vez con el mismo texto en `--observed`:
+
+```bash
+vault run vault_ronda --flag --kind procedimiento --target-note "<ruta-de-la-nota>" --observed "<el paso, siempre con las mismas palabras>"
+```
+
+   Con 2 registros no pasa nada. Con 3 o más (sin contar los `dismissed`), `--curate-plan` lo lista en `automation_candidates` con sus `flag_ids`: propón una tool o un guard que lo haga, con su test, en vez de repetirlo una cuarta vez.
 
 ---
 

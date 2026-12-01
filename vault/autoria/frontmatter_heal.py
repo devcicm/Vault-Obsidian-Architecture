@@ -58,7 +58,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
-from vault_errors import presupuesto_de_vault, emit_error, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, presupuesto_de_vault, emit_error, wrap_main
 from vault_io import (atomic_write_text, escrituras_en_lote, file_lock,
                       get_vault_root, is_snapshot_path)
 from vault_lib import separar_frontmatter, yaml_scalar
@@ -334,9 +334,11 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true", help="escribe las reparaciones")
     ap.add_argument("--check", action="store_true", help="solo mide (por defecto)")
     ap.add_argument("--strict", action="store_true", help="exit 1 si queda algo roto")
+    ap.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                    help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
     args = ap.parse_args()
 
-    if args.apply and args.check:
+    if (args.apply or args.accept_plan) and args.check:
         # `emit_error` construye el envelope, no lo imprime ni devuelve un exit
         # code: devolverlo desde `main` hacía que `wrap_main` publicara
         # `UNEXPECTED_ERROR` sobre un fallo de uso que tiene arreglo. Salió al
@@ -350,8 +352,16 @@ def main() -> int:
         print(__import__("json").dumps(env, ensure_ascii=False))
         return 1
 
-    resultado = heal(apply=args.apply)
+    if args.accept_plan:
+        resultado = con_plan_aceptado("vault_frontmatter_heal", args.accept_plan,
+                                      lambda: heal(apply=False), lambda: heal(apply=True))
+    elif args.apply:
+        resultado = heal(apply=True)
+    else:
+        resultado = con_huella(heal(apply=False))
     print(__import__("json").dumps(resultado, ensure_ascii=False))
+    if resultado.get("error_code") == "PLAN_CHANGED":
+        return 1
     return 1 if args.strict and not resultado["ok"] else 0
 
 

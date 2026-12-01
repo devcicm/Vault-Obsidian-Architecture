@@ -20,7 +20,10 @@ from .fs import tomar_lock
 from .safety import scan_poison
 
 FICHERO_FLAGS = ".flags.jsonl"
-TIPOS_BANDERA: Tuple[str, ...] = ("gap", "stale", "schema_drift", "format_feedback")
+#: `procedimiento` (RSC-6, 2026-11-30): el ejecutor repitió a mano un mismo
+#: procedimiento sobre un destino; a la tercera vez `--curate-plan` lo propone
+#: como candidato a automatizar (`automation_candidates`).
+TIPOS_BANDERA: Tuple[str, ...] = ("gap", "stale", "schema_drift", "format_feedback", "procedimiento")
 ESTADOS_BANDERA: Tuple[str, ...] = ("open", "triaged", "applied", "dismissed")
 _ESTADOS_ABIERTOS = frozenset({"open", "triaged"})
 _TRANSICIONES_BANDERA: Dict[str, frozenset[str]] = {
