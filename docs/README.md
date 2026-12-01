@@ -33,6 +33,7 @@ cada cambio.
 | [Orquestación y ciclo de vida](MODO-AGENTICO-ORQUESTACION.md) | Marco transversal de ejecución durable, DAG, ACID, resiliencia y patrón `Dispose`/RAII |
 | [Sanación](MODO-AGENTICO-SANACION.md) | Adaptar un vault preexistente sin borrar nada |
 | [Concurrencia](CONCURRENCIA.md) | Varios agentes o personas sobre un mismo vault: qué garantiza el lock y qué no |
+| [Adaptar sin fork](FORK.md) | Extender el estándar desde el vault (carpetas, reglas de frontmatter, hook) y qué hacer si aun así se hace un fork |
 | [Hotfix](HOTFIX.md) | Corregir una versión ya publicada sin saltarse puertas ni la autorización |
 
 ## Arquitectura

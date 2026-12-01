@@ -24,12 +24,12 @@ NORMA = {
     "enforcement": "audit",
     "description": (
         "Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) "
-        "en lugar de 06_Runbooks/. Dificulta la localización en incidentes."
+        "en lugar de 08_Runbooks/. Dificulta la localización en incidentes."
     ),
-    "signal": "Notas con title que contiene 'runbook', 'procedure', 'how-to' fuera de 06_Runbooks/.",
-    "prevention": "Todo runbook va en 06_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.",
+    "signal": "Notas cuyo nombre de fichero contiene 'runbook', 'procedure' o 'playbook' fuera de 08_Runbooks/.",
+    "prevention": "Todo runbook va en 08_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.",
     "tools_enforcing": [],
     "tools_detecting": ["vault_norms"],
     "introduced_version": "v19",
-    "revisado_en": "2026-10-09",
+    "revisado_en": "2026-11-30",
 }

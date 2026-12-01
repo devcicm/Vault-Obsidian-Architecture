@@ -97,9 +97,9 @@ Notas que mencionan versiones específicas de librerías, APIs o protocolos que 
 - **Enforcement:** audit
 - **Detectado por:** vault_norms
 
-Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 06_Runbooks/. Dificulta la localización en incidentes.
+Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 08_Runbooks/. Dificulta la localización en incidentes.
 
-**Prevención:** Todo runbook va en 06_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
+**Prevención:** Todo runbook va en 08_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
 
 ### AP-10: Migración sin plan de rollback
 
@@ -1295,9 +1295,9 @@ Notas que mencionan versiones específicas de librerías, APIs o protocolos que 
 - **Enforcement:** audit
 - **Detected by:** vault_norms
 
-Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 06_Runbooks/. Dificulta la localización en incidentes.
+Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 08_Runbooks/. Dificulta la localización en incidentes.
 
-**Prevention:** Todo runbook va en 06_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
+**Prevention:** Todo runbook va en 08_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
 
 ### AP-10: Migración sin plan de rollback
 

@@ -1699,6 +1699,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    "MERGE_CONFLICT_MARKERS": {
+        "category": "validation",
+        "severity": "error",
+        "message": "Hay notas con marcadores de conflicto de git (<<<<<<< ... >>>>>>>) sin resolver.",
+        "recovery": {
+            "action": "manual",
+            "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
+            "docs": "docs/CONCURRENCIA.md",
+        },
+    },
     "SECRET_DETECTED": {
         "category": "governance",
         "severity": "error",

@@ -411,6 +411,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "DISPONIBILIDAD-DE-TOOLS.md": ("referencia", "qué tools están activas, derivado"),
     "ENTORNO.md": ("referencia", "variables de entorno, derivado de vault_entorno"),
     "EVOLUCION-PRODUCTO-INSTALABLE.md": ("registro", "bitácora de ingeniería de la productización"),
+    "FORK.md": ("guia", "adaptar el estándar: extender en el vault antes que hacer un fork"),
     "GOBIERNO.md": ("explicacion", "qué es una norma y por qué la escalera de enforcement"),
     "GUIA-DE-PRODUCCION.md": ("referencia", "promesas a quien instala y quién las ejerce, derivado"),
     "AUDITORIA-DE-GOBIERNO.md": ("registro", "auditoría de normas, lógica de negocio, memoria y procedimientos contra lo que se hace cumplir"),
@@ -776,7 +777,7 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": "vault_incident_save",
     },
     "02_Observability/slos": {
-        "description": "SLO definitions con error budget y burn rates (ISO 20000-1 §8.3)",
+        "description": "Definiciones de SLO con presupuesto de error y tasa de consumo (burn rate) (ISO 20000-1 §8.3)",
         "owner": "vault_slo_save",
     },
     "02_Observability/risks": {

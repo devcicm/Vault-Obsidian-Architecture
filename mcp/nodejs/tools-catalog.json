@@ -4175,6 +4175,10 @@
               "detect",
               "dedup"
             ]
+          },
+          "dry-run": {
+            "type": "boolean",
+            "description": "Con merge o dedup: devuelve el plan (qué se crea, sobrescribe, renombra o borra) sin escribir"
           }
         },
         "additionalProperties": false
@@ -8374,11 +8378,12 @@
           },
           "check": {
             "type": "string",
-            "description": "What to validate (default: all). cumplimiento: informe de qué contrato de versión cumple cada nota y qué le falta para el vigente",
+            "description": "What to validate (default: all). conflictos: notas con marcadores de conflicto de git (entra en all). cumplimiento: informe de qué contrato de versión cumple cada nota y qué le falta para el vigente",
             "enum": [
               "frontmatter",
               "structure",
               "indexes",
+              "conflictos",
               "all",
               "cumplimiento"
             ]
@@ -9820,6 +9825,16 @@
         "action": "manual",
         "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
         "docs": null
+      }
+    },
+    "MERGE_CONFLICT_MARKERS": {
+      "category": "validation",
+      "severity": "error",
+      "message": "Hay notas con marcadores de conflicto de git (<<<<<<< ... >>>>>>>) sin resolver.",
+      "recovery": {
+        "action": "manual",
+        "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
+        "docs": "docs/CONCURRENCIA.md"
       }
     },
     "MERMAID_INVALID": {
