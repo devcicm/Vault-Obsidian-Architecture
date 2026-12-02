@@ -9,6 +9,7 @@ trazas ni conoce ``scripts/``: esas son responsabilidades del adaptador.
 import copy
 import traceback
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from enum import Enum
 from typing import Any, Dict, List, Literal, Mapping, Optional, TypedDict
 
@@ -901,7 +902,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "fix_input",
             "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
-            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
         },
     },
     # ADR-0004 (2026-11-30): verificador de evaluación de skills, meta_toolkit.
@@ -912,7 +913,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "fix_input",
             "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
-            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
         },
     },
     "INVALID_RUNS": {
@@ -922,7 +923,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "fix_input",
             "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
-            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
         },
     },
     "SKILL_MISMATCH": {
@@ -932,7 +933,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "fix_input",
             "hint": "Pasar en --skill la misma skill que declara el registro.",
-            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
         },
     },
     # RSC-2 (2026-11-30): una revisión registrada con `--ledger` ya agotó sus
@@ -944,7 +945,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "manual",
             "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
-            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
         },
     },
     # ── Catch-all ─────────────────────────────────────────────────────────────
@@ -1706,7 +1707,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "recovery": {
             "action": "manual",
             "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
-            "docs": "docs/CONCURRENCIA.md",
+            "docs": "docs/CONCURRENCIA.md §Cómo trabajar",
         },
     },
     "SECRET_DETECTED": {
@@ -2245,7 +2246,7 @@ def construir_error(
         # Copia, no referencia: el envelope es del invocante y el catálogo es
         # de todos. Una pista añadida a uno no puede llegar a los siguientes.
         "recovery": copy.deepcopy(catalog_entry["recovery"]),
-        "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "timestamp": _tiempo.instante_s(),
     }
     # La pista del sitio es más específica que la del catálogo y va a `hint`;
     # la `action` sigue siendo la del catálogo, que es por la que se decide.

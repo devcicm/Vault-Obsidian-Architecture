@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -33,7 +34,7 @@ _LOCK_TIMEOUT = 10.0
 
 
 def _ahora() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return _tiempo.instante()
 
 
 def _leer_cola_propagacion(raiz: Path, cola_propagacion: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -495,7 +496,7 @@ def aplicar_curacion(
     report_rel: Optional[str] = None
     change_log_entry: Optional[Dict[str, Any]] = None
     if aplicadas:
-        fecha = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        fecha = _tiempo.fecha()
         corto = uuid.uuid4().hex[:6]
         report_rel = f"19_Audits/curation/curation-{fecha}-{corto}.md"
         report_path = assert_within_vault(raiz / report_rel, raiz)

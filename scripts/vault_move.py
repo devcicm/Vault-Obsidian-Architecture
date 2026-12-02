@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Set
 from urllib.parse import quote, unquote
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 from vault_errors import emit_error, fuera_de_sesion, mensaje_de, wrap_main
 from vault_io import (
@@ -670,7 +671,7 @@ def _mover_nota(
             # grafo); va a 00_System/.trash/ con timestamp para rastreabilidad.
             trash_dir = _raiz() / "00_System" / ".trash"
             trash_dir.mkdir(parents=True, exist_ok=True)
-            ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            ts = _tiempo.compacto()
             backup_path = trash_dir / f"{source.stem}-{ts}{source.suffix}.bak"
             shutil.copy2(source, backup_path)
 
@@ -943,7 +944,7 @@ def move_folder(
         if indices:
             trash_dir = _raiz() / "00_System" / ".trash"
             trash_dir.mkdir(parents=True, exist_ok=True)
-            ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            ts = _tiempo.compacto()
             for f in indices:
                 rel = f.relative_to(source).as_posix()
                 if not f.exists():

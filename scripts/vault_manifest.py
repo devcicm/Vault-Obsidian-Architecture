@@ -44,6 +44,7 @@ from vault_io import (  # noqa: E402
     resolve_tool_spec,
     tool_spec_path,
 )
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_errors import emit_error, wrap_main
 from vault_version import CURRENT_VERSION  # generator_version de los artefactos (AP-47)
 import vault_grafo_import  # noqa: E402
@@ -243,7 +244,7 @@ def _bootstrap_spec() -> Dict[str, Any]:
         "version":     CURRENT_VERSION,
         "generator_version": CURRENT_VERSION,
         "schema":      "1.0",
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": _tiempo.instante_s(),
         "description": (
             "Spec-driven tool contracts. "
             "Editar este archivo ANTES de implementar una nueva tool. "
@@ -439,7 +440,7 @@ Ejemplos:
     result: Dict[str, Any] = {
         "ok": True,
         "standard_version": _read_version(),
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": _tiempo.instante_s(),
         "source": source_label,
         "total":      len(manifest),
         "active":     sum(1 for e in manifest if e["status"] == "active"),

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -37,7 +38,7 @@ _LOCK_TIMEOUT = 10.0
 
 
 def _ahora() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return _tiempo.instante()
 
 
 def _resolver_raiz_y_cola(repo_o_raiz: Union[Path, Any]) -> Tuple[Path, Path]:

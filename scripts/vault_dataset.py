@@ -9,6 +9,7 @@ Vault Dataset - Gestión de keywords y búsqueda avanzada tipo LINQ
 import sys
 
 from vault_errors import emit_error, wrap_main
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_io import is_snapshot_path  # AP-57: dueño del criterio instantánea
 
 import json
@@ -401,7 +402,7 @@ def save_index(data: dict):
     index_data = {
         "version": "1.0",
         "mode": "nltk" if NLTK_AVAILABLE else "dictionary",
-        "updatedAt": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "updatedAt": _tiempo.instante_s(),
         "keywords": keywords_info,
     }
 

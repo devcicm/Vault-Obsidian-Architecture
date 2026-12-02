@@ -13,6 +13,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
@@ -91,7 +92,7 @@ def _write_hub_minimo(root: Path) -> None:
     # wheel— lo daba por inválido: ningún vault recién creado validaba limpio.
     # Lleva los campos que exige el validador; `vault_section_index` ya no lo
     # reescribe porque solo crea el hub si falta.
-    ahora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ahora = _tiempo.instante_s()
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     frontmatter = (
         Frontmatter()

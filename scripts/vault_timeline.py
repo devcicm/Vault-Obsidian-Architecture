@@ -35,6 +35,7 @@ import re
 import sys
 
 from vault_errors import wrap_main, proyecto_registrado
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 from datetime import datetime, timedelta, timezone
 
@@ -392,7 +393,7 @@ def vault_timeline(
         from_date = "1900-01-01"
 
     if not to_date:
-        to_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        to_date = _tiempo.fecha()
 
     events: List[Dict[str, Any]] = []
 

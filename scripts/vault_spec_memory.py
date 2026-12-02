@@ -34,6 +34,7 @@ from typing import Any, Dict, List, Optional, Set
 SCRIPTS_DIR = Path(__file__).parent
 
 from vault_errors import emit_error, wrap_main
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_io import resolve_tool_spec  # noqa: E402
 import vault_grafo_import  # noqa: E402
 PYTHON = sys.executable
@@ -241,7 +242,7 @@ def _run_validation() -> Dict[str, Any]:
 
     return {
         "ok": data.get("ok", False),
-        "ran_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ran_at": _tiempo.instante_s(),
         "contracts_total": contracts_data.get("total", 0),
         "contracts_passed": contracts_data.get("passed", 0),
         "contracts_failed": contracts_data.get("failed", 0),
@@ -258,7 +259,7 @@ def build_spec_memory(validate: bool = False) -> Dict[str, Any]:
 
     manifest_entries = _build_manifest()
     version = _read_standard_version()
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = _tiempo.instante_s()
 
     # Run validation if requested
     validation = _run_validation() if validate else {"ok": None, "by_tool": {}, "ran_at": None}

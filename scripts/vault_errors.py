@@ -35,6 +35,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 # La configuración se lee del registro único, no con un default por punto
 # de uso. Ver `vault_entorno.py`.
@@ -344,7 +345,7 @@ def emit_ok(tool: str, data: Dict[str, Any]) -> Dict[str, Any]:
     result = {
         "ok": True,
         "tool": tool,
-        "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "timestamp": _tiempo.instante_s(),
         **data,
     }
     log_trace(result)
@@ -424,7 +425,7 @@ def _inject_tool_envelope(
         data = json.loads(text)
         if isinstance(data, dict) and data.get("ok") is True and "tool" not in data:
             data["tool"] = tool_name
-            data["timestamp"] = datetime.now(timezone.utc).isoformat()[:19] + "Z"
+            data["timestamp"] = _tiempo.instante_s()
             log_trace(data)
         elif (isinstance(data, dict) and data.get("ok") is False
               and data.get("error_code") and problemas_de_forma(data)):

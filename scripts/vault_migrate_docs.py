@@ -35,6 +35,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_lib import slugify, parse_frontmatter
 
 from vault_io import (
@@ -554,7 +555,7 @@ def vault_migrate_docs(
 
 **Relevancia:** {relevance}
 
-**Migrado:** {datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+**Migrado:** {_tiempo.fecha()}
 
 
 ---
@@ -579,7 +580,7 @@ _{staged["preview"][:200]}..._
     for staged_file in _staging_dir().glob("*.md"):
         staged_file.unlink()
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    timestamp = _tiempo.fecha()
 
     report_path = _migrated_dir() / f"_report-{slugify(project)}-{timestamp}.md"
 

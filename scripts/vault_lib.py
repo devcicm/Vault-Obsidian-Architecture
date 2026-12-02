@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault.kernel.regex import RE_BLOQUE_MERMAID  # el fence con un dueño (AP-57)
 from vault.kernel.regex import strip_code_blocks as _strip_code_blocks
 strip_code_blocks = _strip_code_blocks
@@ -142,7 +143,7 @@ class Config:
 
 def utcnow() -> str:
     """Return current UTC time as ISO 8601 with Z suffix."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return _tiempo.instante()
 
 
 def canonical_utc(value) -> str:
@@ -172,22 +173,22 @@ def canonical_utc(value) -> str:
 
 def utcnow_compact() -> str:
     """Return UTC as compact string: YYYYMMDD-HHMMSS."""
-    return datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return _tiempo.compacto()
 
 
 def utcnow_filename() -> str:
     """Return UTC as filename-safe string: YYYY-MM-DD-HHMMSS."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d-%H%M%S")
+    return _tiempo.para_fichero()
 
 
 def utcnow_date() -> str:
     """Return UTC date only: YYYY-MM-DD."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return _tiempo.fecha()
 
 
 def utcnow_iso() -> str:
     """Return UTC as full ISO 8601 with timezone."""
-    return datetime.now(timezone.utc).isoformat()[:19] + "Z"
+    return _tiempo.instante_s()
 
 
 # ============================================================

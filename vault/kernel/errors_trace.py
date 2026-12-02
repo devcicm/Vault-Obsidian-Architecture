@@ -9,6 +9,7 @@ import json
 import re as _re
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -393,7 +394,7 @@ def log_token_usage(tool: str, input_text: str, output_text: str) -> None:
         out_tokens, _ = _count_tokens(output_text)
         entry = {
             "tool": tool,
-            "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+            "timestamp": _tiempo.instante_s(),
             "input_tokens": in_tokens,
             "output_tokens": out_tokens,
             "total_tokens": in_tokens + out_tokens,

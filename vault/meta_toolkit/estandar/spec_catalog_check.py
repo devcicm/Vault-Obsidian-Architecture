@@ -40,6 +40,7 @@ import argparse
 import json
 import sys
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from typing import Any, Dict, List
 
 import vault_baseline
@@ -269,7 +270,7 @@ def congelar_campos(admitir_retirados: bool = False) -> Dict[str, Any]:
         }
     datos = {
         "schema": FIELDS_SCHEMA,
-        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated": _tiempo.instante_s(),
         "why": (
             "Campos que los repos consumidores pueden leer con garantía. Un "
             "campo que sale de aquí sin quedar anotado en superseded_fields "

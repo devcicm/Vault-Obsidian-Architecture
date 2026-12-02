@@ -29,6 +29,7 @@ from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 from vault_errors import emit_error, emit_fallo, wrap_main, proyecto_registrado
 from vault_version import CURRENT_VERSION  # generator_version de los artefactos (AP-47)
@@ -760,7 +761,7 @@ def vault_graph_merge(
         node["class"] = class_index.get(node["type"], folder_derived)
         node["status"] = node.get("status", "active")
 
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    now_iso = _tiempo.instante()
 
     total_edges = len(all_edges)
     typed_edges = len([e for e in all_edges if e.get("predicate") != "wiki_link"])

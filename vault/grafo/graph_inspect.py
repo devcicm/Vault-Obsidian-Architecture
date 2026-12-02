@@ -40,6 +40,7 @@ import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any
 
@@ -495,7 +496,7 @@ def _detect_graph_knowledge(root: Path) -> dict[str, Any]:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()[:19] + "Z"
+    return _tiempo.instante_s()
 
 
 def generate_report(

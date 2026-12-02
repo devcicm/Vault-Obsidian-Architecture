@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from vault_entorno import leer as _env
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_errors import emit_error, wrap_main
 from vault_io import atomic_write_json, get_vault_root, is_snapshot_path, write_report
 from vault_lib import destino_mas_corto, indice_de_nombres, inventario_de_nombres
@@ -70,7 +71,7 @@ SECCION_SESIONES = "04_Sessions"
 
 
 def _ahora() -> str:
-    return datetime.now(timezone.utc).isoformat()[:19] + "Z"
+    return _tiempo.instante_s()
 
 
 def _activa_o_error():

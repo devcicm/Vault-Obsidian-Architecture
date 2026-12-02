@@ -42,6 +42,7 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import utcnow, slugify
 from vault_io import atomic_write_text, get_vault_root, safe_wikilink, write_report
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 
 from pathlib import Path
@@ -341,7 +342,7 @@ def vault_log_error(
 
     meta = meta or {}
 
-    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    date = _tiempo.fecha()
 
     safe_slug = slugify(title)[:50]
 

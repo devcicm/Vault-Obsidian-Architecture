@@ -20,6 +20,7 @@ from vault_encoding import (
     strip_bom,
     decode_safely,
 )
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 from vault_regex import (
     sanitize_wikilink_content,
@@ -245,7 +246,7 @@ def _registrar_escaner_degradado(path: Path, exc: BaseException) -> None:
     Nunca levanta: si esto fallara, el remedio sería peor que la enfermedad.
     """
     entrada = {
-        "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "at": _tiempo.instante_s(),
         "path": str(path),
         "error": f"{type(exc).__name__}: {exc}",
     }
