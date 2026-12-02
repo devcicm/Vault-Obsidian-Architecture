@@ -1473,6 +1473,12 @@ def main() -> int:
         help="Compara el rango del disco contra NORM_CATALOG; 1 si desfasado (AP-47)",
     )
     parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="Reescribe solo los documentos con desfase de contenido (FLAG-004): "
+             "lo que corre vault_fix_all; los demás conservan su marca temporal",
+    )
+    parser.add_argument(
         "--vault-root",
         default=str(_raiz()),
         help="Vault root path (default: auto-detect)",
@@ -1491,6 +1497,31 @@ def main() -> int:
             envelope["ok"] = False
         print(json.dumps(envelope, ensure_ascii=False, indent=2))
         return 0 if envelope["ok"] else 1
+
+    if args.sync:
+        # FLAG-004 (2026-12-02): `docs/sdd/` es derivado y el pre-commit no lo
+        # regeneraba —`vault_fix_all` no tenía paso suyo—, así que 09-metrics y
+        # 08-roadmap quedaban atrás hasta que `test_ap47` lo decía en la
+        # batería. Regenerar los catorce en cada commit reescribiría la marca
+        # temporal de todos; aquí se reescribe solo lo que difiere en contenido,
+        # con el mismo criterio que `--check`. `gaps.md` no está en GENERATORS:
+        # nunca se toca.
+        desfasados = sdd_desfase_de_contenido(vault_root)
+        drift = detect_drift(vault_root)
+        if not args.dry_run:
+            for fname in desfasados:
+                atomic_write_text(sdd_dir / fname, GENERATORS[fname](vault_root, drift))
+        print(json.dumps({
+            "ok": True,
+            "tool": "vault_sdd_init",
+            "sync": True,
+            "dry_run": bool(args.dry_run),
+            "written": [] if args.dry_run else desfasados,
+            "written_count": 0 if args.dry_run else len(desfasados),
+            "would_write": desfasados,
+            "path": str(sdd_dir),
+        }, ensure_ascii=False, indent=2))
+        return 0
 
     # El informe de progreso va a stderr y el envelope a stdout, que son dos
     # lectores distintos. Estaban mezclados en el mismo canal, así que la salida

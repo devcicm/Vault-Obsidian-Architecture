@@ -192,6 +192,18 @@ PASOS: List[Dict[str, Any]] = [
         "por_que": "regenera la tabla de índice de scripts/README.md",
     },
     {
+        # FLAG-004 (2026-12-02): `docs/sdd/` es derivado del registro y no
+        # tenía paso, así que el pre-commit lo dejaba atrás. `--sync` reescribe
+        # solo los documentos con desfase de contenido. `None`: lee el
+        # registro entero (como `blueprint`) y la comparación cuesta ~1 s.
+        "nombre": "sdd",
+        "insumos": None,
+        "salidas": (rutas.cita_repo(rutas.DOCS, "sdd/"),),
+        "script": "vault_sdd_init.py",
+        "args": ["--sync", "--vault-root", "."],
+        "por_que": "regenera los documentos de docs/sdd/ que difieren de su generador",
+    },
+    {
         # v41.21. `guard.py` y `heal.py` de cada paquete de norma son
         # derivados: apuntan a las funciones que nombran la norma en su
         # cuerpo. Su dueño es el motor de normas, y hasta aquí el fixer no lo
@@ -225,6 +237,7 @@ DEPENDENCIAS_PASOS: Dict[str, Tuple[str, ...]] = {
     "blueprint": ("tools_catalog", "field_compat", "arquitectura", "servicio"),
     "doc_counts": ("tools_catalog", "operations", "arquitectura", "servicio", "blueprint"),
     "doc_sync": ("tools_catalog",),
+    "sdd": ("tools_catalog", "metricas", "blueprint", "doc_counts"),
     "caras_de_norma": ("tools_catalog", "blueprint", "doc_counts", "doc_sync"),
 }
 

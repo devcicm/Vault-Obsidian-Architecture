@@ -54,6 +54,7 @@ of the standard, `python scripts/vault_sdd_init.py …` takes the same arguments
 | `--check` | Compare the range on disk against `NORM_CATALOG`; exit 1 if stale (AP-47) |
 | `--dry-run` | Preview changes without writing |
 | `--force` | Accepted for compatibility — derived docs are rewritten every run anyway; never touches `gaps.md` |
+| `--sync` | Rewrite only the `docs/sdd/` files that differ from their generator (`vault_fix_all` step `sdd`); `--dry-run` lists them without writing |
 | `--regenerate-gaps` | Replace `gaps.md` deliberately, overwriting manual content — the only way to regenerate it |
 | `--vault-root` | Custom vault root path (default: auto-detect) |
 
