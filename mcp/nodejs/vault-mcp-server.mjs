@@ -2256,11 +2256,20 @@ function startStdio() {
 
   rl.on("close", () => {
     log("info", "stdin closed, waiting for pending operations...");
+    // Espera acotada: ninguna tool vive más que toolTimeoutMs() (el spawn la
+    // mata antes), así que pasado ese plazo lo pendiente es una fuga del
+    // contador, no trabajo real. Se sale con 1 y se dice cuántas quedaron.
+    const cerradoEn = Date.now();
+    const plazo = toolTimeoutMs();
     const check = setInterval(() => {
       if (pendingOps <= 0) {
         clearInterval(check);
         log("info", "All operations complete, exiting.");
         process.exit(0);
+      } else if (Date.now() - cerradoEn > plazo) {
+        clearInterval(check);
+        log("warn", `shutdown deadline (${plazo} ms) reached with ${pendingOps} pending operation(s); exiting.`);
+        process.exit(1);
       }
     }, 100);
   });

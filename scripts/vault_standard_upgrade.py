@@ -771,8 +771,15 @@ def _run_compliance_check(target_version: str) -> Dict[str, Any]:
             audit_spec.loader.exec_module(vault_audit_mod)
             audit_result = vault_audit_mod.vault_audit()
             audit_score = audit_result.get("healthScore")
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 — se declara como gap, no se calla
+        gaps.append(
+            {
+                "type": "audit_unavailable",
+                "severity": "warning",
+                "detail": f"vault_audit no corrió ({type(exc).__name__}): "
+                          "audit_score cuenta como 0 en compliance_score",
+            }
+        )
 
     compliance_score = round(
         (

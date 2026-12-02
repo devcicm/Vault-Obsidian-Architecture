@@ -499,8 +499,8 @@ def _compute_ap18(notes: List[Path]) -> Set[str]:
     for n in notes:
         try:
             digest = hashlib.md5(n.read_bytes()).hexdigest()
-        except Exception:
-            continue
+        except OSError:
+            continue  # ilegible: sale en `notes_unreadable`, que la publica
         rel = str(n.relative_to(_raiz())).replace("\\", "/")
         hash_map[digest].append(rel)
 

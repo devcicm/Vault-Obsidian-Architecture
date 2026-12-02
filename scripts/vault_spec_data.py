@@ -548,8 +548,8 @@ def _load_declared_returns() -> Dict[str, List[str]]:
                 name: entry.get("declared_returns", [])
                 for name, entry in spec.get("tools", {}).items()
             }
-        except Exception:
-            pass
+        except (OSError, ValueError, AttributeError):
+            pass  # spec ilegible o malformado: cae al fallback declarado debajo
     # Fallback hardcodeado (pre-spec-driven)
     return {
         "vault_write":            ["path", "id"],

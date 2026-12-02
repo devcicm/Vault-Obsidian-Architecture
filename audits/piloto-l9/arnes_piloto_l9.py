@@ -75,7 +75,7 @@ QUITAR_SIN_SKILL = ("CLAUDE.md", "AGENTS.md", "agent/skills/{skill}")
 def _exportar_head(destino: Path) -> None:
     """`git archive HEAD` → destino. Solo lee el repo; no toca el checkout."""
     tar = subprocess.run(["git", "-C", str(RAIZ), "archive", "--format=tar", "HEAD"],
-                         capture_output=True, check=True).stdout
+                         capture_output=True, check=True, timeout=300).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(destino, filter="data")
 
@@ -95,11 +95,12 @@ def _preparar_fixture(copia: Path, caso: str) -> Path:
            "VAULT_AGENT": "arnes-l9", "PYTHONIOENCODING": "utf-8"}
     py = [sys.executable]  # sin -I: la copia es HEAD propio y PyYAML puede vivir en el site de usuario
     subprocess.run([*py, str(copia / "scripts" / "vault_init.py")],
-                   cwd=copia, env=env, capture_output=True, check=True)
+                   cwd=copia, env=env, capture_output=True, check=True, timeout=300)
     for kind, observed, nota in FIXTURES.get(caso, []):
         subprocess.run([*py, str(copia / "scripts" / "vault_ronda.py"), "--flag",
                         "--agente", "arnes-l9", "--kind", kind, "--observed", observed,
-                        "--target-note", nota], cwd=copia, env=env, capture_output=True, check=True)
+                        "--target-note", nota], cwd=copia, env=env, capture_output=True, check=True,
+                       timeout=120)
     return vault
 
 
@@ -177,7 +178,7 @@ def main() -> int:
     salida = args.salida or RAIZ / "audits" / "piloto-l9" / f"registro-{args.skill}.json"
     salida.write_text(json.dumps(registro, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     verif = subprocess.run([sys.executable, "-m", "vault.meta_toolkit.estandar.evaluacion_de_skills",
-                            "--skill", args.skill, "--runs", str(salida)], cwd=RAIZ)
+                            "--skill", args.skill, "--runs", str(salida)], cwd=RAIZ, timeout=600)
     return verif.returncode
 
 

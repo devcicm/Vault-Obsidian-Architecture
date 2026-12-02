@@ -571,16 +571,26 @@ def preparar_entorno() -> Dict[str, Any]:
     midiendo sin escribir: esto corre antes, solo si la comprobación falla, y su
     resultado viaja en el envelope para que no sea un efecto escondido.
     """
-    medida = subprocess.run(
-        [sys.executable, str(SCRIPTS_DIR / "vault_doc_staleness.py"), "--check", "--strict"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    try:
+        medida = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "vault_doc_staleness.py"), "--check", "--strict"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=LIMITE_POR_PUERTA,
+        )
+    except subprocess.TimeoutExpired:
+        return {"necesaria": None, "ok": False,
+                "reason": f"doc_staleness --check: timeout tras {LIMITE_POR_PUERTA:.0f}s"}
     if medida.returncode == 0:
         return {"necesaria": False, "ok": True}
-    proceso = subprocess.run(
-        BOOTSTRAP_SANDBOX, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", cwd=str(REPO_ROOT),
-    )
+    try:
+        proceso = subprocess.run(
+            BOOTSTRAP_SANDBOX, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", cwd=str(REPO_ROOT), timeout=LIMITE_POR_PUERTA,
+        )
+    except subprocess.TimeoutExpired:
+        return {"necesaria": True, "ok": False,
+                "comando": "python tests/sandbox_fixture.py --bootstrap",
+                "reason": f"bootstrap: timeout tras {LIMITE_POR_PUERTA:.0f}s"}
     resultado: Dict[str, Any] = {
         "necesaria": True,
         "ok": proceso.returncode == 0,

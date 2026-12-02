@@ -8,6 +8,7 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 """
 
 GUARD = [
+    'scripts/vault_audit.py::_detect_graph_knowledge_antipatterns',
     'scripts/vault_audit.py::vault_audit',
     'scripts/vault_graph_merge.py::vault_graph_merge',
 ]

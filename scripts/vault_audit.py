@@ -312,6 +312,17 @@ def _reset_degradacion() -> None:
     _LECTURAS_FALLIDAS.clear()
 
 
+def _detector_caido(codigo: str, exc: BaseException) -> None:
+    """Un detector que cae no es un detector limpio: va a `degraded[]`.
+
+    Antes el `except Exception: pass` devolvía la lista vacía y el envelope
+    decía «sin hallazgos» de una norma que no se había medido (AP-37: éxito con
+    cero comprobados). La ruta `detector:<norma>` no choca con ninguna nota.
+    """
+    _LECTURAS_FALLIDAS.append({"path": f"detector:{codigo}",
+                               "error": f"{type(exc).__name__}: {exc}"})
+
+
 def degradaciones() -> List[Dict[str, str]]:
     """Lecturas que fallaron en el último audit, para tests y para el envelope."""
     return list(_LECTURAS_FALLIDAS)
@@ -2190,8 +2201,8 @@ def _detect_empty_indexes(
                     }
                 )
 
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 — se declara en degraded[], no se calla
+        _detector_caido("AP-03", exc)
 
     return empty
 
@@ -2220,8 +2231,8 @@ def _detect_mermaid_errors() -> List[Dict[str, Any]]:
                                     "suggestion": err.get("suggestion", ""),
                                 }
                             )
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 — se declara en degraded[], no se calla
+        _detector_caido("AP-25", exc)
     return errors
 
 
@@ -2353,8 +2364,8 @@ def _detect_graph_knowledge_antipatterns() -> Dict[str, Any]:
                     "norm_code": "AP-34",
                     "description": f"{unresolved_code} code relations with unresolved endpoints",
                 })
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 — se declara en degraded[], no se calla
+        _detector_caido("AP-31/AP-34/AP-35", exc)
 
     return result
 
