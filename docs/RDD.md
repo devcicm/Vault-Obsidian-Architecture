@@ -211,6 +211,10 @@ fija esas cifras como techo.
 RDD-12 eran falsas. En los dos casos bastaron un catálogo y un guard, sin
 añadir campos duplicados.
 
+**Plan de cierre:** cada pendiente de esta tabla tiene solución, test y carril en
+[PLAN-DE-CIERRE.md](PLAN-DE-CIERRE.md). Allí consta también que `duration` sí tiene
+fuente (`vault_ronda`), lo que corrige la nota de RDD-13.
+
 ## 12. Directrices y métricas que existían fuera de este RDD (Observado)
 
 Se buscó en `docs/` y `docs/auditorias/` qué documentos fijan directrices o

@@ -240,3 +240,4 @@ términos. El glosario los enlaza; no los copia.
 | [INVENTARIO-DE-PROCESOS.md](INVENTARIO-DE-PROCESOS.md) | Veredicto de cierre de cada proceso con etapas | Manual, medido el 2026-11-29 |
 | [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | Hallazgos `G-01..G-12` entre lo declarado y lo cumplido | Manual, todos cerrados |
 | [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias de error `F1..F13`, ranking y umbral de escalamiento | Manual |
+| [PLAN-DE-CIERRE.md](PLAN-DE-CIERRE.md) | Solución, test, carril y dependencias de cada pendiente del RDD | Manual, propuesto el 2026-12-02 |
