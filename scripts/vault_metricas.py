@@ -211,6 +211,19 @@ METRICAS: List[Dict[str, Any]] = [
      # Línea base: 1.0 sobre una copia de /vcloud (muestra 25) en df0ff4d. Un vault
      # distinto puede dar otra cifra: la fuente de cada observación dice cuál.
      "objetivo": _plazo(1.0)},
+
+    # ── Producto: forma de lo que el estándar escribe (RDD-17, plan P5) ─────
+    # Una por brecha medible del glosario: cuántos tipos de nota la tienen
+    # aún abierta, según `vault_registry.medir_brechas()`. Cuentan lo que los
+    # escritores declaran, no las notas en disco de un vault concreto.
+    *[{"id": f"brecha_{b}", "tipo": "producto", "origen": "calculada", "sentido": "menor",
+       "unidad": "tipos" if b != "B7" else "campos",
+       "que": f"Brecha {b} del glosario ({que}): {'campos prometidos' if b == 'B7' else 'tipos de nota'} "
+              "que aún no la cumplen.",
+       "fuente": "vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS)",
+       "objetivo": _plazo(0)}
+      for b, que in (("B1", "sin dueño"), ("B3", "sin origen"), ("B4", "sin proyecto"),
+                     ("B5", "sin relaciones tipadas"), ("B7", "prometido sin escritor"))],
 ]
 
 
@@ -335,6 +348,11 @@ def _dias_entre_versiones() -> int:
     return (b - a).days
 
 
+def _brecha(brecha: str) -> int:
+    from vault_registry import medir_brechas
+    return int(medir_brechas()[brecha])
+
+
 def _promesas_descubiertas() -> int:
     import vault_produccion
     return int(vault_produccion.check()["descubiertas"])
@@ -350,6 +368,7 @@ CALCULOS: Dict[str, Callable[[], float]] = {
     "commits_ultima_version": _commits_ultima_version,
     "dias_entre_versiones": _dias_entre_versiones,
     "promesas_descubiertas": _promesas_descubiertas,
+    **{f"brecha_{b}": (lambda b=b: _brecha(b)) for b in ("B1", "B3", "B4", "B5", "B7")},
 }
 
 

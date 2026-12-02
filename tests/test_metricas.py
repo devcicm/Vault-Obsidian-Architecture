@@ -199,3 +199,16 @@ def test_la_suite_se_compromete_a_20_minutos_con_cuatro_workers():
     m = next(x for x in vm.METRICAS if x["id"] == "suite_duracion_s")
     assert m["objetivo"]["valor"] == 1200
     assert "-n 4" in m["que"]
+
+
+def test_las_brechas_del_glosario_se_miden_desde_el_registro():
+    """P5: cada brecha medible tiene su métrica calculada y cuenta lo mismo
+    que `medir_brechas()`; el techo lo lee el test desde el registro."""
+    import vault_metricas as vm
+    from vault_registry import TECHO_DE_BRECHAS, medir_brechas
+    medidas = medir_brechas()
+    for b in ("B1", "B3", "B4", "B5", "B7"):
+        mid = f"brecha_{b}"
+        assert any(m["id"] == mid for m in vm.METRICAS), mid
+        assert vm.CALCULOS[mid]() == medidas[b]
+        assert vm.CALCULOS[mid]() <= TECHO_DE_BRECHAS[b]

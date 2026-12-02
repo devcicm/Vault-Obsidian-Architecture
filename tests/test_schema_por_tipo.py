@@ -112,9 +112,8 @@ def test_el_sdd_publica_la_tabla_derivada():
             assert f"`{campo}`" in fila[0].rsplit("|", 2)[-2], (tipo, campo)
 
 
-#: RDD-18: techo por brecha del glosario, medido el 2026-12-02. Solo encoge:
-#: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
-TECHO_DE_BRECHAS = {"B1": 2, "B3": 2, "B4": 2, "B5": 10, "B6": 0, "B7": 0, "B8": 0}
+#: RDD-18: el techo vive en el registro (P5); el test lo lee, no lo copia.
+TECHO_DE_BRECHAS = reg.TECHO_DE_BRECHAS
 
 
 def test_rdd18_cada_brecha_tiene_un_contador_que_solo_encoge():

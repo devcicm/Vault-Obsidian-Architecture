@@ -224,7 +224,7 @@ reglas de medida.
 
 | Documento | Qué fija | Relación con el RDD |
 |---|---|---|
-| [METRICAS.md](METRICAS.md) | 19 métricas (13 de desarrollo, 6 de producto), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí, pero ninguna de sus métricas es de dominio del baúl |
+| [METRICAS.md](METRICAS.md) | 24 métricas (13 de desarrollo, 11 de producto; cinco miden las brechas B1, B3, B4, B5 y B7 desde el registro), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí, pero ninguna de sus métricas es de dominio del baúl |
 | [GUIA-DE-PRODUCCION.md](GUIA-DE-PRODUCCION.md) | Promesas al consumidor y quién las ejerce; métrica `promesas_descubiertas` | Directriz de producto que el RDD no recoge |
 | [PUERTAS.md](PUERTAS.md) · [CARRILES.md](CARRILES.md) | Qué se verifica, cuándo y con qué presupuesto de tiempo | Recoge las «puertas de calidad» de §2 |
 | [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | El registro canónico de cada cifra y el test que la fija | Sostiene RDD-11 (fuente única) |

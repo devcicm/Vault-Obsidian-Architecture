@@ -810,6 +810,14 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
 }
 
 
+#: RDD-18: techo por brecha del glosario, medido el 2026-12-02. Solo encoge:
+#: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
+#: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
+#: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
+TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 2, "B3": 2, "B4": 2, "B5": 10,
+                                    "B6": 0, "B7": 0, "B8": 0}
+
+
 def medir_brechas() -> Dict[str, Optional[int]]:
     """RDD-18: un contador por brecha del glosario, medido sobre lo que se escribe.
 

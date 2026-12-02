@@ -34,6 +34,11 @@
 | `smoke_fallos` | Tools del catálogo que fallan el smoke. | observada | baja | ≤ 0 tools para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `failing` de `python scripts/vault_smoke.py` (--registrar-smoke) |
 | `banco_tareas_fallidas` | Tareas del banco del agente (orientar, escribir, recuperarse…) que no salen ok. | observada | baja | ≤ 0 tareas para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | informe JSON de `tests/banco_agente.py` (--registrar-banco) |
 | `recall_pack_ajeno` | Recall del paquete de contexto sobre la copia de un vault ajeno (regla 7). | observada | sube | ≥ 1.0 fracción para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `recuerdo_preexistente.recall_pack` de `banco_agente.py --copiar-de` (--registrar-banco) |
+| `brecha_B1` | Brecha B1 del glosario (sin dueño): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B3` | Brecha B3 del glosario (sin origen): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B4` | Brecha B4 del glosario (sin proyecto): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B5` | Brecha B5 del glosario (sin relaciones tipadas): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B7` | Brecha B7 del glosario (prometido sin escritor): campos prometidos que aún no la cumplen. | calculada | baja | ≤ 0 campos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 
 ## Histórico de observaciones
 
