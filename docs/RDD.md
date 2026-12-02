@@ -175,7 +175,7 @@ ADR están en §11.
 
 **Decisión del responsable (2026-12-02):** «procede con todo». ADR-0006 a
 ADR-0011 quedan aceptados; las respuestas de detalle las propuso el agente y
-constan en cada ADR. ADR-0012 queda propuesto.
+constan en cada ADR. ADR-0012 queda propuesto. (Actualización 2026-12-02: el responsable aceptó ADR-0012 con A2 + B2.) ADR-0013 (B9), ADR-0014 (B11) y ADR-0015 (B12) quedan propuestos, pendientes del responsable.
 
 ## 11. Seguimiento por requisito (2026-12-02)
 
@@ -183,14 +183,14 @@ Los enunciados de §7 no se reescriben (no-derogación). Donde la decisión
 tomada se aparta del enunciado, la columna «Nota» dice cómo y por qué.
 
 **Brechas tras los ADR** (`medir_brechas()`, al día el 2026-12-02): B1 = 0, B3 = 0,
-B4 = 2 (espera la decisión D8), B5 = 8, B6 = 0, B7 = 0, B8 = 0. B13 cerrada en
+B4 = 0 (D8, adenda 2 de ADR-0007), B5 = 8, B6 = 0, B7 = 0, B8 = 0. B13 cerrada en
 `vault_audit` y `vault_norms_scan`. `TECHO_DE_BRECHAS` (`vault/kernel/registry.py`,
 importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 
 | ID | Estado | Dónde | Nota |
 |---|---|---|---|
-| RDD-1 | Parcial | `completar_identidad` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)) | Los `*_save` escriben el bloque. ADR y Session (los escribe `vault_write`) no escriben `project`, `owner` ni `origin`. El campo es `createdAt`, no `created` |
-| RDD-2 | Parcial | AP-64 (`falta_de_responsable`) | El alias está hecho y `owner` toma el `responsable` de `reglas.json` o el hueco `sin-asignar`. Faltan ADR y Session |
+| RDD-1 | Parcial | `completar_identidad` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)) | Los `*_save` escriben el bloque. ADR y Session (`vault_write`) escriben `owner` y `origin`, y desde D8 (2026-12-02) `project`: explícito con `--project` o derivado si el vault tiene un único proyecto registrado; con varios queda vacío (B4 = 0 en lo declarado). Sigue parcial por el nombre: el campo es `createdAt`, no `created`. Antes: «ADR y Session no escriben `project`, `owner` ni `origin`» |
+| RDD-2 | Cumplido | AP-64 (`falta_de_responsable`) | El alias está hecho y `owner` toma el `responsable` de `reglas.json` o el hueco `sin-asignar`. ADR y Session lo escriben vía `vault_write` (`owner_por_defecto`); B1 = 0 en `medir_brechas()`. Antes: «Faltan ADR y Session» |
 | RDD-3 | Parcial | idem | Vocabulario cerrado: `session`, `ingest`, `onboard`, `migration`, `manual`. Los `*_save` escriben `session`; `vault_ingest` y `vault_onboard` todavía no escriben `origin` |
 | RDD-4 | Cumplido | `vault_context_pack` (`history_excluded`) | Sin cambios |
 | RDD-5 | Cumplido por otro camino | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Se comprobó la premisa y era falsa: `status` y `*_state` son dos ejes distintos. Se declararon los dos y un guard avisa si no concuerdan (`incoherencias_de_estado`) |
@@ -205,7 +205,7 @@ importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 | RDD-14 | Sin seguimiento nuevo | `vault_blueprint` | — |
 | RDD-15 | Cumplido | `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`) | Tres puntos con su fichero, función y guards, verificados por `ast` en el test |
 | RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
-| RDD-17 | Parcial | `vault_metricas` (`brecha_B1`, `brecha_B3`, `brecha_B7`, `identidad_escrita`) | Sin dueño, sin origen y prometido sin escritor se publican, y `identidad_escrita` los mide sobre lo escrito (FLAG-006). Huérfanos queda abierto: `vault_metricas` mide el repo, no un vault en disco ([plan](PLAN-DE-CIERRE.md) P5) |
+| RDD-17 | Cumplido | `vault_metricas` (`brecha_B1`, `brecha_B3`, `brecha_B7`, `identidad_escrita`, `huerfanos`) | Sin dueño, sin origen y prometido sin escritor se calculan desde el registro, y `identidad_escrita` los mide sobre lo escrito (FLAG-006). **Cerrado 2026-12-02:** `huerfanos` es observada: `vault_metricas --registrar-huerfanos VAULT` corre `vault_graph_inspect` sobre un vault en disco (primera observación: 0 en vault-dev-codex). Antes: «Huérfanos queda abierto: `vault_metricas` mide el repo, no un vault en disco» |
 | RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2 y B9–B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA` |
 
 **Lección de método:** comprobar antes de corregir. Las premisas de RDD-5 y
@@ -225,7 +225,7 @@ reglas de medida.
 
 | Documento | Qué fija | Relación con el RDD |
 |---|---|---|
-| [METRICAS.md](METRICAS.md) | 25 métricas (13 de desarrollo, 12 de producto; cinco miden las brechas B1, B3, B4, B5 y B7 desde el registro y `identidad_escrita` mide los dorados), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí; publica tres de sus cuatro contadores |
+| [METRICAS.md](METRICAS.md) | 26 métricas (13 de desarrollo, 13 de producto; cinco miden las brechas B1, B3, B4, B5 y B7 desde el registro `identidad_escrita` mide los dorados y `huerfanos` un vault en disco), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí; publica sus cuatro contadores |
 | [GUIA-DE-PRODUCCION.md](GUIA-DE-PRODUCCION.md) | Promesas al consumidor y quién las ejerce; métrica `promesas_descubiertas` | Directriz de producto que el RDD no recoge |
 | [PUERTAS.md](PUERTAS.md) · [CARRILES.md](CARRILES.md) | Qué se verifica, cuándo y con qué presupuesto de tiempo | Recoge las «puertas de calidad» de §2 |
 | [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | El registro canónico de cada cifra y el test que la fija | Sostiene RDD-11 (fuente única) |

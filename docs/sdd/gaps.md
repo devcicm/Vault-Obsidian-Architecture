@@ -1,8 +1,14 @@
 # Gaps — Brechas Detectadas
 
+<!-- propiedad: CARLOS IVAN CM · revisión: manual · revisado: 2026-12-02 -->
+
 > Lista priorizada de brechas detectadas durante la generación del SDD.
-> Esta lista se actualiza con cada ejecución de la skill.
-> Última actualización: 2026-06-28
+> Documento **manual** (D9 del plan de cierre, 2026-12-02): `vault_sdd_init` lo
+> escribe una sola vez como plantilla y ninguna ejecución posterior lo pisa;
+> solo `--regenerate-gaps` lo reemplaza, a sabiendas. Las 142 líneas que no
+> salen del generador son redacción del responsable.
+> Texto anterior (conservado): «Esta lista se actualiza con cada ejecución de la skill.»
+> Última actualización del contenido: 2026-06-28
 
 ---
 

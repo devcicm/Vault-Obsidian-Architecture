@@ -25,7 +25,7 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | Concepto | Definición en el baúl | Mecanismo que lo materializa (Observado) |
 |---|---|---|
 | **Baúl** | El contenedor gobernado: una carpeta de Markdown + JSON/JSONL + Git | Raíz `VAULT_ROOT`; secciones `00_System` … `19_Audits` declaradas en `vault/kernel/registry.py` |
-| **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto | `vault_search` (BM25), `vault_context_pack`, `vault/consulta/evaluacion_memoria.py` |
+| **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto | `vault_search` (BM25), `vault_context_pack`, `vault/meta_toolkit/estandar/evaluacion_memoria.py` (laboratorio, fuera de la wheel; ADR-0012) |
 | **Recuerdo** | Una unidad de memoria: una nota con frontmatter | Un `.md` escrito por `vault_write` / `vault_append` (write path único) |
 | **Nodo** | Un recuerdo visto como vértice del grafo | Cada nota; `vault/grafo/` la indexa |
 | **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo, `superseded_by:` y `relations:` tipadas (`depends_on`, `implements`, `validates`, `decided_by`; [ADR-0009](adr/0009-relaciones-tipadas.md)) en frontmatter; `vault/grafo/aristas.py`; las tipadas las lee `vault_graph_merge` |
@@ -195,15 +195,15 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B1 | Dueño | Solo NCR y Risk escriben `owner`; ADR usa `responsable` y no figura en su `escribe`. Pattern, Requirement, Test, Runbook, Incident, SLO y Session no tienen dueño. `agent` es autoría, no propiedad | `SCHEMA_POR_TIPO`, `vault/kernel/registry.py` | 8 → **0**: ADR y Session los completa `vault_write` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md), adenda) |
 | B2 | Dueño | Dos nombres para el mismo concepto (`owner` / `responsable`) | idem; AP-64 | **Cerrada:** AP-64 lee `owner` como alias |
 | B3 | Origen | Ningún tipo declara un campo de origen común; el origen de una ingesta se pierde al reescribir la nota | `SCHEMA_POR_TIPO` | 10 → **0** (`origin: session` en ADR y Session desde `vault_write`) |
-| B4 | Pertenencia | ADR y Session no escriben `project` | idem | **2** (ADR y Session): espera la decisión D8 del [plan de cierre](PLAN-DE-CIERRE.md) |
+| B4 | Pertenencia | ADR y Session no escriben `project` | idem | **0** (cerrada por D8, 2026-12-02): `vault_write --project` validado o derivado del único proyecto registrado ([ADR-0007](adr/0007-bloque-de-identidad-comun.md), adenda 2) |
 | B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | 10 → **8**. El campo `relations:` existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)); lo emiten `vault_requirement_save` y `vault_test_save`, los otros ocho tipos no. La clave se llama `validates`, no `verifies` |
 | B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem | **Redefinida y en 0:** cuenta los `*_state` sin eje declarado en `DOMAIN_STATUS_VOCABS`. Los dos ejes son deliberados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)) |
 | B7 | Esquema/contrato | Campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` | **Cerrada** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)). `coverage` lo escribe `vault_test_save --coverage` (forma `si_se_da`); `duration` es `si_se_da`: lo escribe `vault_ronda --cerrar`, que mide desde `opened_at` |
 | B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem | **0:** el catálogo `CAMPO_DE_SUBTIPO` y `subtipo_de(fm)` los leen como uno; no se añadió un campo duplicado |
-| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 | **Abierta:** es un cambio de norma del manifiesto y necesita aprobación propia |
+| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 | **Abierta, con propuesta:** [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) (borrador del manifiesto, pendiente del responsable) |
 | B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` | **Cerrada por registro:** `PUNTOS_DE_GANCHO` declara los tres puntos y sus guards |
-| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta**, fuera de ADR-0007 |
-| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta**, fuera de ADR-0010 |
+| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta, con propuesta:** [ADR-0014](adr/0014-custodia-y-confidencialidad.md) (`cia_sensitivity` + custodio por vault) |
+| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta, con propuesta:** [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) (`RACI_POR_TIPO` en el registro) |
 | B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **Cerrada:** `exceptions:` se valida con aviso; `vault_audit` descuenta AP-16/26/27/29/30 (en `issues.exempted`) y `vault_norms_scan` saca la norma de `applicable_norms` y la publica en `exempted`. AP-14 no se exime |
 
 ## 6. Cierre de las brechas (decidido el 2026-12-02)
@@ -216,12 +216,15 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | Bloque | ADR | Estado |
 |---|---|---|
 | Saldar `prometido_sin_escritor` (B7) | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) | Aceptado e implementado |
-| Identidad común (B1–B4) | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) | Aceptado; implementado en los `*_save` y en `vault_write` para ADR y Session (salvo `project`, D8) |
+| Identidad común (B1–B4) | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) | Aceptado; implementado en los `*_save` y en `vault_write` para ADR y Session (`project` por D8, adenda 2) |
 | Estado (B6) | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Aceptado con la opción D (dos ejes y guard) |
 | Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector y validación hechos, falta escritor |
 | Subtipo, hooks y excepciones (B8, B10, B13) | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Aceptado en parte; B12 fuera |
 | Dueño de `reglas.json` | [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | Aceptado |
-| Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Propuesto |
+| Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Aceptado (A2 + B2) |
+| Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Propuesto |
+| Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Propuesto |
+| RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Propuesto |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
