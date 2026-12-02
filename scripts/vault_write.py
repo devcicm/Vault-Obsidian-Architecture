@@ -60,6 +60,7 @@ from vault_io import (
     file_lock,
     guarda_secretos,  # dueño único del escaneo de secretos (AP-57)
     guardar_version_actual,  # dueño único de versionar antes de sobrescribir
+    owner_por_defecto,  # ADR-0007: dueño de una Session sin owner declarado
 )
 from vault_encoding import (
     sanitize_content,
@@ -1454,6 +1455,21 @@ def vault_write(
                       "de la sección (vault_section --add NN_Nombre --tipos a,b).",
             )
         meta["type"] = existing_type
+
+    # ADR-0007 (P1 del plan de cierre): ADR y Session no tienen `*_save`
+    # propio —los escribe este write path— y por eso eran los dos tipos sin
+    # `owner` ni `origin` (brechas B1 y B3). Se completan aquí, solo para sus
+    # dos secciones, y solo si ni `--meta` ni la nota previa los traen (el
+    # merge de arriba ya los heredó al reescribir). El `owner` de un ADR nace
+    # `sin-asignar`: quien responde de una decisión lo nombra una persona
+    # (AP-64), no el `reglas.json` del vault.
+    seccion = folder.replace("\\", "/").split("/")[0]
+    if seccion in ("03_Decisions", "04_Sessions"):
+        from vault.kernel.registry import OWNER_SIN_ASIGNAR
+        meta.setdefault("origin", "session")
+        if "owner" not in meta:
+            meta["owner"] = (OWNER_SIN_ASIGNAR if seccion == "03_Decisions"
+                             else owner_por_defecto(_raiz()))
 
     frontmatter = generate_frontmatter(
         title, tags, meta, nota_id, existing_created, norm_refs, folder, _raiz()

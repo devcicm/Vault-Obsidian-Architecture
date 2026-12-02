@@ -60,3 +60,19 @@ Respuestas a las tres preguntas:
 - **ADR y Session (los 2 que quedan en B1, B3 y B4):** los escribe `vault_write`, el escritor general de todas las secciones. Además, un `owner` por defecto en un ADR contaría como responsable por el alias de AP-64, y un agente podría cerrar un ADR sin persona. Se tratará en su propio cambio, con el carril `merge`.
 - **B9:** es un cambio de norma del manifiesto y necesita aprobación propia.
 - **B11:** queda fuera de este ADR.
+
+## Adenda (2026-12-02): ADR y Session
+
+Propuesto por el agente, dentro de la aprobación «procede con todo» del responsable (CARLOS IVAN CM, 2026-12-02).
+
+- `vault_write` completa `origin` y `owner` **solo** para notas de `03_Decisions` y `04_Sessions`, y solo si ni `--meta` ni la nota previa los traen. Al reescribir, el merge de campos propios (CRUD-2) los conserva.
+- `origin` por defecto es `session`. `--meta` puede fijar otro valor del vocabulario.
+- El `owner` de un ADR nace `sin-asignar`. Ese valor es relleno para AP-64: el ADR sigue necesitando una persona en `responsable` o en `owner` para cerrarse. Así se evita el riesgo descrito arriba.
+- El `owner` de una Session es `owner_por_defecto()`, igual que en los `*_save`. Esto cubre también las Session que escribe `vault_ronda --cerrar`.
+
+| Brecha | Antes | Después |
+|---|---|---|
+| B1 `owner` | 2 | 0 |
+| B3 `origin` | 2 | 0 |
+
+B4 (`project` en ADR y Session) sigue abierta: decidir de dónde sale `project` es la decisión D8 del responsable. `TECHO_DE_BRECHAS` vive ahora en `vault/kernel/registry.py`.
