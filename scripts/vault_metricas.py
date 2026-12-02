@@ -223,7 +223,8 @@ METRICAS: List[Dict[str, Any]] = [
        "fuente": "vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS)",
        "objetivo": _plazo(0)}
       for b, que in (("B1", "sin dueño"), ("B3", "sin origen"), ("B4", "sin proyecto"),
-                     ("B5", "sin relaciones tipadas"), ("B7", "prometido sin escritor"))],
+                     ("B5", "sin relaciones tipadas"), ("B7", "prometido sin escritor"),
+                     ("B12", "sin RACI declarado"))],
     # FLAG-006 (2026-12-02): lo anterior cuenta lo declarado en `SCHEMA_POR_TIPO`;
     # esta cuenta lo escrito. Un escritor fuera de la tabla escribió sin dueño
     # ni origen sin que ninguna medida lo viera (BUG-029).
@@ -403,7 +404,7 @@ CALCULOS: Dict[str, Callable[[], float]] = {
     "commits_ultima_version": _commits_ultima_version,
     "dias_entre_versiones": _dias_entre_versiones,
     "promesas_descubiertas": _promesas_descubiertas,
-    **{f"brecha_{b}": (lambda b=b: _brecha(b)) for b in ("B1", "B3", "B4", "B5", "B7")},
+    **{f"brecha_{b}": (lambda b=b: _brecha(b)) for b in ("B1", "B3", "B4", "B5", "B7", "B12")},
     "identidad_escrita": _identidad_escrita,
 }
 

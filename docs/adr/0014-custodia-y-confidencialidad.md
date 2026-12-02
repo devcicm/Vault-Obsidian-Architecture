@@ -1,8 +1,9 @@
 # ADR-0014: custodia y confidencialidad del recuerdo (B11)
 
-- **Estado:** propuesto (2026-12-02). Pendiente de aprobación del responsable.
+- **Estado:** aceptado (2026-12-02, CARLOS IVAN CM). Propuesto el mismo día; el responsable eligió A + C.
 - **Fecha:** 2026-12-02
-- **Decisión pendiente:** si `cia_sensitivity` basta como campo de confidencialidad y cómo se declara la custodia.
+- **Decisión:** A + C.
+- **Pregunta:** si `cia_sensitivity` basta como campo de confidencialidad y cómo se declara la custodia.
 - **Alcance:** `SCHEMA_POR_TIPO` (`vault/kernel/registry.py`), `vault/kernel/safety.py`, filtros de lectura (`vault_context_pack --max-sensitivity`, perfiles MCP).
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Las opciones las redactó el agente (decisión D2 del [plan de cierre](../PLAN-DE-CIERRE.md)).
 - **Origen:** brecha B11 del glosario.
@@ -28,3 +29,12 @@
 - B11 pasa a «cerrada por lectura» en `BRECHAS_SIN_MEDIDA`, con este ADR como motivo.
 - Con C, `reglas.json` gana la clave opcional `custodio`, documentada en `docs/ARQUITECTURA.md` y leída por `vault_io.py`; sin escritor (ADR-0011).
 - Si se elige B, el ADR se supersede por uno que declare el escritor y el contador; nada de lo anterior se borra.
+
+## Decisión (Decisión, 2026-12-02)
+
+El responsable aceptó **A + C**. Hecho:
+
+- `cia_sensitivity` es el campo de confidencialidad y `owner` el custodio del recuerdo; sin campo nuevo.
+- `reglas.json` admite la clave opcional de texto `custodio` (`vault_io.CLAVES_TEXTO_REGLAS`). La lee `vault_io.custodio_declarado()` y la publica el adaptador de `vault_preferences --adapters` cuando está declarada. No tiene escritor (ADR-0011).
+- `docs/ARQUITECTURA.md` la documenta (derivado de `scripts/vault_arch.py`).
+- B11 pasa a «cerrada por lectura» en `BRECHAS_SIN_MEDIDA`.

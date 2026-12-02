@@ -32,6 +32,14 @@ Todo lo anterior está declarado, medido y forzado en **[Marco de Datos y Gobern
 
 **Política de no-derogación.** Este documento no se mutila: ninguna tool, norma o sección se elimina al evolucionar el estándar. Lo reemplazado se marca `superseded_by:` y conserva su contrato — ver [Política de no-derogación](#política-de-no-derogación).
 
+### Memoria y recuerdo
+
+Un **recuerdo** es la unidad de memoria del estándar: una nota Markdown con frontmatter YAML que declara al menos `type`, `status`, `project`, `agent`, `owner`, `origin` y `createdAt` (ADR-0007), escrita por el write path único (`vault_write` / `vault_append` y los `*_save`).
+
+La **memoria** de un agente es la suma de los recuerdos de su vault, más el grafo de enlaces entre ellos y los índices derivados que los hacen consultables (`vault_search`, `vault_context_pack`). Los índices se reconstruyen; los recuerdos no.
+
+«Nota» y «recuerdo» designan el mismo fichero: «nota» es su forma en disco, «recuerdo» su papel en la memoria. (ADR-0013, aceptado el 2026-12-02.)
+
 ---
 
 > **v39.2 (2026-08-05):** Tres defectos que solo un proyecto ajeno podía enseñar.

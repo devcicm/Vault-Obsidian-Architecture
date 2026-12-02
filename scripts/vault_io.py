@@ -1045,7 +1045,10 @@ CLAVES_XP_REGLAS = ("xp_level", "xp_prerequisites")
 #: Claves de texto libre de `reglas.json` (ADR-0007, ADR-0011): `responsable` es
 #: la persona dueña del vault y el `owner` por defecto de las notas de dominio.
 #: Solo la escribe esa persona; una cadena vacía o que no sea texto bloquea.
-CLAVES_TEXTO_REGLAS = ("responsable",)
+#: `custodio` (ADR-0014, opción C): quién guarda el soporte del vault y
+#: responde del backup; distinto de `responsable` cuando quien decide el
+#: contenido no es quien custodia el disco. Opcional; tampoco tiene escritor.
+CLAVES_TEXTO_REGLAS = ("responsable", "custodio")
 
 
 def _leer_politica(fichero: Path, claves: tuple, requeridas: tuple = ()) -> dict:
@@ -1146,6 +1149,7 @@ CLAVES_DE_REGLAS = (
     "xp_level",
     "xp_prerequisites",
     "responsable",
+    "custodio",
 )
 
 
@@ -1209,6 +1213,15 @@ def responsable_declarado(raiz: Optional[Path] = None) -> str:
     """
     _base, datos, _inmutables = _cargar_reglas_validadas(raiz)
     return str(datos.get("responsable") or "")
+
+
+def custodio_declarado(raiz: Optional[Path] = None) -> str:
+    """Quien custodia el vault según `reglas.json` (ADR-0014), o `""`.
+
+    Solo se lee y se informa (`vault_preferences`); no se escribe en las notas.
+    """
+    _base, datos, _inmutables = _cargar_reglas_validadas(raiz)
+    return str(datos.get("custodio") or "")
 
 
 def owner_por_defecto(raiz: Optional[Path] = None) -> str:

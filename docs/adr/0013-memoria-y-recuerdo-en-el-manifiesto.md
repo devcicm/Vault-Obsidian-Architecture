@@ -1,8 +1,9 @@
 # ADR-0013: definir «recuerdo» y «memoria = Σ recuerdos» en el manifiesto (B9)
 
-- **Estado:** propuesto (2026-12-02). Pendiente de aprobación del responsable.
+- **Estado:** aceptado (2026-12-02, CARLOS IVAN CM). Propuesto el mismo día; el responsable eligió A.
 - **Fecha:** 2026-12-02
-- **Decisión pendiente:** si el manifiesto incorpora la unidad «recuerdo» y la relación memoria = Σ recuerdos como texto normativo.
+- **Decisión:** A (la subsección «Memoria y recuerdo» entra en el manifiesto).
+- **Pregunta:** si el manifiesto incorpora la unidad «recuerdo» y la relación memoria = Σ recuerdos como texto normativo.
 - **Alcance:** `vault-obsidian-architecture.md` §«Qué es este estándar»; vocabulario del `docs/GLOSARIO.md` §1.
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). El borrador lo redactó el agente (decisión D1 del [plan de cierre](../PLAN-DE-CIERRE.md)).
 - **Origen:** brecha B9 del glosario.
@@ -40,3 +41,9 @@ Borrador para el manifiesto, tras el párrafo «Qué es este estándar»:
 - B9 pasa a «cerrada por texto» en `BRECHAS_SIN_MEDIDA`, con este ADR como motivo; sigue sin contador porque no es un campo.
 - Si se acepta, el cambio del manifiesto lleva su propio commit y sube la versión del manifiesto.
 - Si se rechaza (B), este ADR queda `rejected` y B9 abierta con ese motivo.
+
+## Decisión (Decisión, 2026-12-02)
+
+El responsable aceptó la opción **A** («procede con las recomendaciones y aplica aceptación»). La subsección está en el manifiesto, bajo «Qué es este estándar», sin sustituir texto. Las filas **Memoria** y **Recuerdo** del glosario §1 llevan `superseded_by: manifiesto §Memoria y recuerdo`. B9 pasa a «cerrada por texto» en `BRECHAS_SIN_MEDIDA`.
+
+Versión: v41.27 aún no está publicada (sin tag); la subsección viaja con ella y no se abre versión nueva. El changelog no se toca: sus entradas van atadas al hash que fija `vault_changelog_check --fijar-hash` al cerrar la versión.

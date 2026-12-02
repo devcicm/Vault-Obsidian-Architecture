@@ -3314,7 +3314,9 @@ def blueprint() -> str:
                 "gobernadas hasta que se corrija. Una clave que el toolkit no reconoce "
                 "se ignora y la auditoria AP-70 la informa como aviso; si el fichero "
                 "declara `\"obligatoria\": true`, esa misma clave detiene las mutaciones "
-                "gobernadas.",
+                "gobernadas. La clave opcional `custodio` nombra a quien guarda el "
+                "soporte del vault y responde del backup (ADR-0014); la escribe el "
+                "responsable, el toolkit solo la lee y la informa en `vault_preferences`.",
             ]
     except (ImportError, AttributeError):
         # Sin la clasificacion de secciones, el plano se publica sin la

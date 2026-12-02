@@ -1,8 +1,9 @@
 # ADR-0015: roles RACI por tipo de nota (B12)
 
-- **Estado:** propuesto (2026-12-02). Pendiente de aprobación del responsable.
+- **Estado:** aceptado (2026-12-02, CARLOS IVAN CM). Propuesto el mismo día; el responsable eligió A.
 - **Fecha:** 2026-12-02
-- **Decisión pendiente:** si el estándar declara quién hace, aprueba, es consultado e informado por cada tipo de nota, y dónde.
+- **Decisión:** A.
+- **Pregunta:** si el estándar declara quién hace, aprueba, es consultado e informado por cada tipo de nota, y dónde.
 - **Alcance:** `SCHEMA_POR_TIPO` (`vault/kernel/registry.py`), AP-64, perfiles MCP (`lector` < `ejecutor` < `operador`).
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Las opciones las redactó el agente (decisión D3 del [plan de cierre](../PLAN-DE-CIERRE.md)).
 - **Origen:** brecha B12 del glosario (ADR-0010 la dejó fuera).
@@ -28,3 +29,12 @@
 - B12 pasa de `None` a contador: tipos sin entrada en `RACI_POR_TIPO`, con techo que solo encoge (RDD-18).
 - Las filas **Consenso** y **RACI** del glosario §5 dejan de ser «—» y apuntan a la tabla.
 - Si se elige C, B12 se cierra por alcance con este ADR como motivo; si se elige B, se supersede por un ADR que declare escritor y regla.
+
+## Decisión (Decisión, 2026-12-02)
+
+El responsable aceptó la opción **A**. Hecho:
+
+- `RACI_POR_TIPO` en `vault/kernel/registry.py`, con fila para los diez tipos de `SCHEMA_POR_TIPO`: R = `agent` y A = `owner` en todos; C = `relations:validates` en Requirement; el resto de C e I, vacíos y declarados.
+- `raci_sin_declarar()` cuenta los tipos sin fila completa o cuyo R/A no escribe su escritor. B12 sale de `BRECHAS_SIN_MEDIDA`, entra en `TECHO_DE_BRECHAS` con techo 0 y en `vault_metricas` como `brecha_B12`.
+- Lector hoy: `medir_brechas` y `vault_metricas`. Que la auditoría y `vault_context_pack` lean la tabla queda como trabajo futuro (Sin verificar que haga falta: ningún requisito lo pide todavía).
+- El consenso multi-agente queda fuera de alcance.

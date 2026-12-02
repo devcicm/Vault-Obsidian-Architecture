@@ -39,6 +39,7 @@
 | `brecha_B4` | Brecha B4 del glosario (sin proyecto): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 | `brecha_B5` | Brecha B5 del glosario (sin relaciones tipadas): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 | `brecha_B7` | Brecha B7 del glosario (prometido sin escritor): campos prometidos que aún no la cumplen. | calculada | baja | ≤ 0 campos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B12` | Brecha B12 del glosario (sin RACI declarado): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 | `identidad_escrita` | Escritores cuya nota dorada sale sin `owner` o sin `origin` (B1 y B3 sobre lo escrito). | calculada | baja | ≤ 0 escritores para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.escritores_sin_identidad sobre tests/dorados/saves/ |
 | `huerfanos` | Notas sin enlaces de salida ni de entrada en un vault medido (RDD-17). | observada | baja | ≤ 0 notas para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `summary.orphans` de `vault_graph_inspect --root VAULT` (--registrar-huerfanos) |
 

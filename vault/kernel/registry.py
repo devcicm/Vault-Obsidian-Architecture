@@ -814,14 +814,49 @@ def subtipo_de(fm: Dict[str, object]) -> Optional[Tuple[str, str]]:
     return None
 
 
+#: ADR-0015 (B12, aceptado con A): quién hace (R), aprueba (A), es consultado
+#: (C) y es informado (I) por cada tipo de `SCHEMA_POR_TIPO`. R y A nombran el
+#: campo del frontmatter que los lleva; C e I, el perfil MCP o la relación
+#: tipada (`relations:<clave>`) de quien entra en ese papel. Una tupla vacía es
+#: «nadie, declarado», no un olvido. Solo se lee: no añade campos a las notas.
+#: AP-64: en ADR, A (`owner`) tiene que ser distinto del agente que escribe.
+#: El consenso entre varios agentes queda fuera: ningún escenario del RDD lo pide.
+_RA = {"R": "agent", "A": "owner"}
+RACI_POR_TIPO: Dict[str, Dict[str, object]] = {
+    "Pattern": {**_RA, "C": (), "I": ()},
+    "Requirement": {**_RA, "C": ("relations:validates",), "I": ()},
+    "Test": {**_RA, "C": (), "I": ()},
+    "Runbook": {**_RA, "C": (), "I": ()},
+    "ADR": {**_RA, "C": (), "I": ()},
+    "Incident": {**_RA, "C": (), "I": ()},
+    "Session": {**_RA, "C": (), "I": ()},
+    "SLO": {**_RA, "C": (), "I": ()},
+    "NCR": {**_RA, "C": (), "I": ()},
+    "Risk": {**_RA, "C": (), "I": ()},
+}
+
+
+def raci_sin_declarar() -> List[str]:
+    """B12: tipos de `SCHEMA_POR_TIPO` sin fila completa en `RACI_POR_TIPO`.
+
+    Una fila es completa si declara R, A, C e I; R y A tienen que ser campos
+    que el escritor del tipo escribe (si no, el papel no se puede leer)."""
+    faltan: List[str] = []
+    for tipo, s in SCHEMA_POR_TIPO.items():
+        fila = RACI_POR_TIPO.get(tipo)
+        if (not isinstance(fila, dict) or set(fila) != {"R", "A", "C", "I"}
+                or fila["R"] not in s["escribe"] or fila["A"] not in s["escribe"]):
+            faltan.append(tipo)
+    return faltan
+
+
 #: Brechas del glosario (`docs/GLOSARIO.md` §5) que no se pueden contar
 #: sobre `SCHEMA_POR_TIPO`, con su motivo: un hueco con nombre, no un cero.
 BRECHAS_SIN_MEDIDA: Dict[str, str] = {
     "B2": "cerrada por lectura (ADR-0007): AP-64 acepta `owner` como alias de `responsable`; no hay campo que contar",
-    "B9": "es vocabulario del manifiesto, no un campo",
+    "B9": "cerrada por texto (ADR-0013): el manifiesto define «recuerdo» y «memoria = Σ recuerdos» en §Memoria y recuerdo; es vocabulario, no un campo",
     "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_adr0010_subtipo_ganchos_excepciones.py`",
-    "B11": "no hay campo de confidencialidad ni de custodia que contar",
-    "B12": "no hay modelo RACI en el repo",
+    "B11": "cerrada por lectura (ADR-0014, A + C): la confidencialidad es `cia_sensitivity` y el custodio del recuerdo es `owner`; la custodia del vault es la clave opcional `custodio` de `reglas.json`; no hay campo nuevo que contar",
     "B13": "cerrada en `vault_audit` (ADR-0010): `exceptions:` se valida en la nota y descuenta AP-16/26/27/29/30 de la salud, a la vista en `issues.exempted`; `vault_norms_scan` la saca de `applicable_norms` y la publica en `exempted` (AP-14 no se exime)",
 }
 
@@ -831,7 +866,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
 #: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
 #: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
 TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 8,
-                                    "B6": 0, "B7": 0, "B8": 0}
+                                    "B6": 0, "B7": 0, "B8": 0, "B12": 0}
 
 
 def medir_brechas() -> Dict[str, Optional[int]]:
@@ -859,6 +894,8 @@ def medir_brechas() -> Dict[str, Optional[int]]:
         "B7": sum(len(prometido_sin_escritor(t)) for t in SCHEMA_POR_TIPO),
         # ADR-0010: cuenta los `*_type` sin eje de subtipo declarado.
         "B8": len(subtipos - set(CAMPO_DE_SUBTIPO.values())),
+        # ADR-0015: tipos sin fila RACI completa y legible.
+        "B12": len(raci_sin_declarar()),
     }
     medidas.update({b: None for b in BRECHAS_SIN_MEDIDA})
     return dict(sorted(medidas.items(), key=lambda kv: int(kv[0][1:])))

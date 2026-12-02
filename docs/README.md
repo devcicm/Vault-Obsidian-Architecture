@@ -81,9 +81,9 @@ cada cambio.
 | [0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Subtipo, hooks, RACI y excepción declarada |
 | [0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` es del responsable humano |
 | [0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Afirmaciones con evidencia y banco de `vault-indagar` |
-| [0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Memoria y recuerdo en el manifiesto (B9, propuesto) |
-| [0014](adr/0014-custodia-y-confidencialidad.md) | Custodia y confidencialidad (B11, propuesto) |
-| [0015](adr/0015-raci-por-tipo-de-nota.md) | RACI por tipo de nota (B12, propuesto) |
+| [0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Memoria y recuerdo en el manifiesto (B9, aceptado) |
+| [0014](adr/0014-custodia-y-confidencialidad.md) | Custodia y confidencialidad (B11, aceptado) |
+| [0015](adr/0015-raci-por-tipo-de-nota.md) | RACI por tipo de nota (B12, aceptado) |
 
 ## Producto
 

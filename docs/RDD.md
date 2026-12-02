@@ -175,7 +175,7 @@ ADR están en §11.
 
 **Decisión del responsable (2026-12-02):** «procede con todo». ADR-0006 a
 ADR-0011 quedan aceptados; las respuestas de detalle las propuso el agente y
-constan en cada ADR. ADR-0012 queda propuesto. (Actualización 2026-12-02: el responsable aceptó ADR-0012 con A2 + B2.) ADR-0013 (B9), ADR-0014 (B11) y ADR-0015 (B12) quedan propuestos, pendientes del responsable.
+constan en cada ADR. ADR-0012 queda propuesto. (Actualización 2026-12-02: el responsable aceptó ADR-0012 con A2 + B2.) ADR-0013 (B9), ADR-0014 (B11) y ADR-0015 (B12) quedan propuestos, pendientes del responsable. (Actualización 2026-12-02: el responsable los aceptó con las opciones propuestas: A, A + C y A. B9 y B11 se cierran por texto y por lectura; B12 pasa a contador con techo 0.)
 
 ## 11. Seguimiento por requisito (2026-12-02)
 
@@ -206,7 +206,7 @@ importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 | RDD-15 | Cumplido | `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`) | Tres puntos con su fichero, función y guards, verificados por `ast` en el test |
 | RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
 | RDD-17 | Cumplido | `vault_metricas` (`brecha_B1`, `brecha_B3`, `brecha_B7`, `identidad_escrita`, `huerfanos`) | Sin dueño, sin origen y prometido sin escritor se calculan desde el registro, y `identidad_escrita` los mide sobre lo escrito (FLAG-006). **Cerrado 2026-12-02:** `huerfanos` es observada: `vault_metricas --registrar-huerfanos VAULT` corre `vault_graph_inspect` sobre un vault en disco (primera observación: 0 en vault-dev-codex). Antes: «Huérfanos queda abierto: `vault_metricas` mide el repo, no un vault en disco» |
-| RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2 y B9–B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA` |
+| RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2, B9–B11 y B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA`. B12 cuenta tipos sin RACI (ADR-0015), techo 0 |
 
 **Lección de método:** comprobar antes de corregir. Las premisas de RDD-5 y
 RDD-12 eran falsas. En los dos casos bastaron un catálogo y un guard, sin

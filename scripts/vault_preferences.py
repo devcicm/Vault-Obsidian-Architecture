@@ -644,6 +644,8 @@ def _cuerpo_adapter(cliente: str, contexto: dict, reglas: dict) -> str:
         "dueño; se revocan, no se borran).",
         "- La inmutabilidad, en `00_System/inmutable.json`; el resto de reglas "
         "de mutación, en `00_System/reglas.json`.",
+        *([f"- Custodio del vault (backup y soporte, ADR-0014): `{reglas['custodio']}`."]
+          if reglas.get("custodio") else []),
         f"- Este fichero no pasa de {LINEAS_MAXIMAS_ADAPTER} líneas; lo que no "
         "cabe se lee con `vault_preferences --context`.",
     ]
@@ -742,12 +744,14 @@ def vault_preferences_adapters(destino: str, force: bool = False) -> dict:
         return emit_error("vault_preferences", "PREFERENCES_UNREADABLE",
                           f"no se pudo leer el contexto: {exc}")
     try:
-        from vault_io import comandos_de_prueba_declarados, reglas_declaradas, xp_level_declarado
+        from vault_io import (comandos_de_prueba_declarados, custodio_declarado,
+                              reglas_declaradas, xp_level_declarado)
 
         reglas = {
             **reglas_declaradas(),
             "comandos_de_prueba": comandos_de_prueba_declarados(),
             "xp_level": xp_level_declarado(),
+            "custodio": custodio_declarado(),
         }
     except Exception:
         return emit_error("vault_preferences", "INVALID_INPUT",

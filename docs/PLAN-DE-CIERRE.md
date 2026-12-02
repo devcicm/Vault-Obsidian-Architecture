@@ -75,9 +75,9 @@ Carriles:
 
 | # | Estado | Qué quedó hecho | Qué espera al responsable |
 |---|---|---|---|
-| D1 | Propuesto | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) con el borrador de la subsección «Memoria y recuerdo» y el `superseded_by` de la fila del glosario | Aceptar o rechazar; si acepta, el commit del manifiesto |
-| D2 | Propuesto | [ADR-0014](adr/0014-custodia-y-confidencialidad.md): `cia_sensitivity` como confidencialidad + `custodio` por vault en `reglas.json` (A + C) | Elegir A + C, B o C |
-| D3 | Propuesto | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md): tabla `RACI_POR_TIPO` en el registro (A) | Elegir A, B o C |
+| D1 | Hecho | ADR-0013 aceptado (A): subsección «Memoria y recuerdo» en el manifiesto y `superseded_by` en las filas del glosario; B9 cerrada por texto | Nada |
+| D2 | Hecho | ADR-0014 aceptado (A + C): clave opcional `custodio` en `reglas.json`, leída por `vault_io.custodio_declarado` e informada en `vault_preferences`; B11 cerrada por lectura | Nada |
+| D3 | Hecho | ADR-0015 aceptado (A): `RACI_POR_TIPO` en el registro para los diez tipos; B12 pasa a contador (`raci_sin_declarar`), techo 0, y métrica `brecha_B12` | Nada |
 | D4 | Hecho | ADR-0012 aceptado con A2 + B2: sección `## Afirmaciones` en la skill `vault-indagar`; el banco se movió a `vault/meta_toolkit/estandar/evaluacion_memoria.py`, fuera de la wheel. El alias de la ruta vieja se retiró porque cruzaba `consulta→meta_toolkit` (`vault_arch`) | Nada |
 | D5 | Preparado | Arnés `audits/piloto-l9/arnes_piloto_l9.py`: copias de `HEAD` sin `evals/` (y sin `CLAUDE.md`, `AGENTS.md` ni la skill en la corrida sin skill), fixtures por `vault_init` + `vault_ronda --flag`, `claude -p` headless y verificador de ADR-0004. Probado con `--ensayo` (6 copias, sin modelo) | Correrlo: gasta tokens |
 | D6 | Preparado | Lista de dorados por paso, abajo | Lanzar `vault_gate --strict` y la suite entera, en serie |

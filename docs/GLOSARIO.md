@@ -25,8 +25,8 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | Concepto | Definición en el baúl | Mecanismo que lo materializa (Observado) |
 |---|---|---|
 | **Baúl** | El contenedor gobernado: una carpeta de Markdown + JSON/JSONL + Git | Raíz `VAULT_ROOT`; secciones `00_System` … `19_Audits` declaradas en `vault/kernel/registry.py` |
-| **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto | `vault_search` (BM25), `vault_context_pack`, `vault/meta_toolkit/estandar/evaluacion_memoria.py` (laboratorio, fuera de la wheel; ADR-0012) |
-| **Recuerdo** | Una unidad de memoria: una nota con frontmatter | Un `.md` escrito por `vault_write` / `vault_append` (write path único) |
+| **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto (`superseded_by: manifiesto §Memoria y recuerdo`, ADR-0013) | `vault_search` (BM25), `vault_context_pack`, `vault/meta_toolkit/estandar/evaluacion_memoria.py` (laboratorio, fuera de la wheel; ADR-0012) |
+| **Recuerdo** | Una unidad de memoria: una nota con frontmatter (`superseded_by: manifiesto §Memoria y recuerdo`, ADR-0013) | Un `.md` escrito por `vault_write` / `vault_append` (write path único) |
 | **Nodo** | Un recuerdo visto como vértice del grafo | Cada nota; `vault/grafo/` la indexa |
 | **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo, `superseded_by:` y `relations:` tipadas (`depends_on`, `implements`, `validates`, `decided_by`; [ADR-0009](adr/0009-relaciones-tipadas.md)) en frontmatter; `vault/grafo/aristas.py`; las tipadas las lee `vault_graph_merge` |
 | **Tipo** | Qué clase de recuerdo es (ADR, Pattern, Requirement…) | Campo `type`; `SCHEMA_POR_TIPO` en `vault/kernel/registry.py` |
@@ -71,7 +71,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Integridad** | El recuerdo no se corrompe ni cambia sin traza | Escritura atómica, huella (`vault/kernel/huella.py`), triada CIA en `safety.py` | 406 |
-| **Confidencialidad** | Solo lo ve quien debe | Triada CIA (`vault/kernel/safety.py`); `--max-sensitivity` de `vault_context_pack` | 11 |
+| **Confidencialidad** | Solo lo ve quien debe | Campo `cia_sensitivity` (ADR-0014); triada CIA (`vault/kernel/safety.py`); `--max-sensitivity` de `vault_context_pack` | 11 |
 | **Disponibilidad** | El baúl responde cuando se le pide | Triada CIA; presupuestos de tiempo (`presupuesto_de_vault`) | 222 |
 | **Sensibilidad** | Nivel de secreto de un recuerdo | Campo `sensitivity`; filtro de `vault_context_pack` | 321 |
 | **Envenenamiento** | Entrada que intenta manipular al agente | Anti-poison de `vault/kernel/safety.py`; pre-vuelo de `vault_ingest` | 282 |
@@ -156,9 +156,9 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Contexto acotado** | Zona del código con un solo dueño | [ARQUITECTURA.md](ARQUITECTURA.md) (`vault_arch`) | 56 |
 | **Alcance** | Hasta dónde llega una regla o tarea | Alcance de normas y de `vault_test_scope` | 331 |
 | **Conflicto** | Dos escrituras que chocan | `vault/kernel/conflictos_git.py`; `vault merge --dry-run` | 279 |
-| **Custodia** | Quién guarda y responde por algo | Naturaleza de custodia (`vault/meta_toolkit/naturalezas.py`) | 22 |
-| **Consenso** | Acuerdo entre varios agentes o personas | — (ver brecha B12) | 0 |
-| **RACI** | Quién hace, aprueba, es consultado y es informado | — (ver brecha B12) | 0 |
+| **Custodia** | Quién guarda y responde por algo | Del recuerdo: `owner`; del vault: clave opcional `custodio` de `00_System/reglas.json` (ADR-0014). En el meta-toolkit, naturaleza de custodia (`vault/meta_toolkit/naturalezas.py`) | 22 |
+| **Consenso** | Acuerdo entre varios agentes o personas | Fuera de alcance por ADR-0015: ningún escenario del RDD lo pide | 0 |
+| **RACI** | Quién hace, aprueba, es consultado y es informado | `RACI_POR_TIPO` en `vault/kernel/registry.py` (ADR-0015) | 0 |
 
 ## 4. Cómo encajan (vista de grafo)
 
@@ -200,10 +200,10 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem | **Redefinida y en 0:** cuenta los `*_state` sin eje declarado en `DOMAIN_STATUS_VOCABS`. Los dos ejes son deliberados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)) |
 | B7 | Esquema/contrato | Campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` | **Cerrada** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)). `coverage` lo escribe `vault_test_save --coverage` (forma `si_se_da`); `duration` es `si_se_da`: lo escribe `vault_ronda --cerrar`, que mide desde `opened_at` |
 | B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem | **0:** el catálogo `CAMPO_DE_SUBTIPO` y `subtipo_de(fm)` los leen como uno; no se añadió un campo duplicado |
-| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 | **Abierta, con propuesta:** [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) (borrador del manifiesto, pendiente del responsable) |
+| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 | **Cerrada por texto:** [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) aceptado; el manifiesto define recuerdo y memoria en §Memoria y recuerdo |
 | B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` | **Cerrada por registro:** `PUNTOS_DE_GANCHO` declara los tres puntos y sus guards |
-| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta, con propuesta:** [ADR-0014](adr/0014-custodia-y-confidencialidad.md) (`cia_sensitivity` + custodio por vault) |
-| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta, con propuesta:** [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) (`RACI_POR_TIPO` en el registro) |
+| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Cerrada por lectura:** [ADR-0014](adr/0014-custodia-y-confidencialidad.md) aceptado (A + C): `cia_sensitivity` es la confidencialidad, `owner` el custodio del recuerdo y `custodio` en `reglas.json` el del vault |
+| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Cerrada, con contador:** [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) aceptado (A): `RACI_POR_TIPO`; B12 cuenta tipos sin fila completa, techo 0 |
 | B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **Cerrada:** `exceptions:` se valida con aviso; `vault_audit` descuenta AP-16/26/27/29/30 (en `issues.exempted`) y `vault_norms_scan` saca la norma de `applicable_norms` y la publica en `exempted`. AP-14 no se exime |
 
 ## 6. Cierre de las brechas (decidido el 2026-12-02)
@@ -222,9 +222,9 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | Subtipo, hooks y excepciones (B8, B10, B13) | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Aceptado en parte; B12 fuera |
 | Dueño de `reglas.json` | [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | Aceptado |
 | Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Aceptado (A2 + B2) |
-| Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Propuesto |
-| Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Propuesto |
-| RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Propuesto |
+| Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Aceptado (A) |
+| Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Aceptado (A + C) |
+| RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
