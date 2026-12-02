@@ -83,6 +83,27 @@ def _index_file() -> Path:
     return _repo().seccion("15_Tests") / ".tests-index.json"
 
 
+def requisito_validado(es_del, req_id: str) -> Optional[str]:
+    """El destino de `relations.validates` para `req_id` del proyecto (RDD-8).
+
+    `REQ-NNN` es correlativo por proyecto, así que el ID solo no basta: se
+    busca en el índice de `vault_requirement_save` la fila de ese proyecto
+    y se devuelve su nota como wiki-link. `None` si no resuelve; quien llama
+    avisa y escribe la nota igual, porque un destino que no existe es
+    hallazgo de auditoría y no error de escritura (ADR-0009).
+    """
+    indice = _repo().seccion("14_Requirements") / ".requirements-index.json"
+    try:
+        filas = json.loads(indice.read_text(encoding="utf-8")).get("requirements", [])
+    except (OSError, ValueError, AttributeError):
+        return None
+    for fila in filas:
+        if (isinstance(fila, dict) and fila.get("req_id") == req_id
+                and es_del(fila.get("project")) and fila.get("relPath")):
+            return f"[[{Path(fila['relPath']).stem}]]"
+    return None
+
+
 TEST_TYPES = ["unit", "integration", "e2e", "performance", "security", "acceptance"]
 
 # El vocabulario se declara una vez y se consume, no se copia. Ver
@@ -264,8 +285,19 @@ def vault_test_save(
 
         frontmatter.lineas(status_frontmatter_lines("vault_test_save", status))
 
+        avisos = []
         if related_requirement:
+            # SP-06 lee `related_requirement`; se conserva y la relación
+            # tipada se añade al lado cuando el ID resuelve (plan P2).
             frontmatter.set("related_requirement", related_requirement)
+            destino = requisito_validado(es_del, related_requirement)
+            if destino:
+                frontmatter.set("relations", {"validates": [destino]})
+            else:
+                avisos.append(
+                    f"related_requirement '{related_requirement}' no está en el índice "
+                    f"de requisitos del proyecto '{project}': la nota no lleva "
+                    "relations.validates (ADR-0009: es hallazgo de auditoría, no error)")
 
         # Optional ISO/IEC/IEEE 29119 and ISO/IEC 25010/25019 declarations:
         # written only when given, so a note without them is unchanged.
@@ -383,6 +415,7 @@ def vault_test_save(
         **write_report(),
         "path": str(note_path.relative_to(_raiz())).replace("\\", "/"),
         "test_id": test_id,
+        **({"warnings": avisos} if avisos else {}),
         "action": ("unchanged" if existente is not None and sin_cambio else
                    ("updated" if existente is not None else "created")),
     }
