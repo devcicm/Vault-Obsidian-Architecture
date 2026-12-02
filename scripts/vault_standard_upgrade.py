@@ -542,6 +542,19 @@ def _version_index(v: str) -> int:
 
 
 _FORMA_DE_VERSION = re.compile(r"v\d+(?:\.\d+)?")
+_PARTES_DE_VERSION = re.compile(r"v(\d+)(?:\.(\d+))?$")
+
+
+def _version_tupla(v: Any) -> Optional[tuple]:
+    """`v41.27` → `(41, 27)`; `v39` → `(39, 0)`; otra forma → `None`."""
+    m = _PARTES_DE_VERSION.match(v) if isinstance(v, str) else None
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else None
+
+
+def _es_mas_nueva(v: Any, referencia: Any) -> bool:
+    """`v` es posterior a `referencia` contando la menor (D7)."""
+    a, b = _version_tupla(v), _version_tupla(referencia)
+    return a is not None and b is not None and a > b
 
 
 def version_conocida(v: Any) -> bool:
@@ -1005,6 +1018,28 @@ def vault_standard_upgrade(
 
     if to_version == "latest":
         to_version = CURRENT_VERSION
+
+    # D7: un vault sellado por un toolkit más nuevo no se re-sella hacia atrás.
+    # `_version_index` compara solo la versión mayor, así que v99.0 → v41.27
+    # salía como «salto menor pendiente de sellar» y sin `--check` bajaba el
+    # sello en silencio. Se compara con la menor y no se escribe nada.
+    registrada = state.get("applied_version")
+    if (not from_version and isinstance(registrada, str)
+            and _es_mas_nueva(registrada, CURRENT_VERSION)):
+        return {
+            "ok": bool(check_only or dry_run or report_mode),
+            "action": "toolkit_behind",
+            "message": (
+                f"El vault está sellado en {registrada}, más nueva que este "
+                f"toolkit ({CURRENT_VERSION}). No se escribe nada: actualiza el "
+                "toolkit antes de operar sobre este vault."
+            ),
+            "current_version": registrada,
+            "toolkit_version": CURRENT_VERSION,
+            "target_version": to_version,
+            "version_stamped": False,
+            "stamp_pending": False,
+        }
 
     pending = _pending_migrations(current_applied, to_version)
 

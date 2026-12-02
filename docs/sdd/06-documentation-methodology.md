@@ -53,7 +53,7 @@ o se anote su `superseded_by`.
 | ADR | id, title, status, date | vault_write | `date` |
 | Incident | id, title, severity, status | vault_incident_save | ninguno |
 | Session | id, title, date, duration | vault_write | `date`, `duration` |
-| SLO | id, title, sli_type, status | vault_slo_save | `sli_type`, `status` |
+| SLO | id, title, sli_type, status | vault_slo_save | `sli_type` |
 | NCR | id, title, severity, status | vault_ncr_save | ninguno |
 | Risk | id, title, level, treatment | vault_risk_save | ninguno |
 

@@ -40,8 +40,8 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | G2 | ~~No fork-and-modify scenario guidance~~ — **saldada; 2026-11-30** (`docs/FORK.md`: extender en el vault antes que hacer un fork) | Medio |
 | H1 | ~~No `vault_undo` tool (recovery desde `.history/`)~~ — **saldada; verificado 2026-11-30** (`scripts/vault_undo.py`) | Medio |
 | H2 | ~~`--dry-run` solo en 12 de 94 scripts~~ — **saldada; 2026-11-30** (`vault_merge --dry-run` para `merge` y `dedup`; las 49 restantes, clasificadas en la revisión 3) | Medio |
-| J1 | No plugin/extension system — **ADR-0005 aceptado, 2026-11-30** (extensiones declarativas; primer lote J7 implementado; plugins de código, fuera) | Alto |
-| J3 | NORM_CATALOG no es extensible externamente — ADR-0005 aceptado; segundo lote, sin implementar | Alto |
+| J1 | ~~No plugin/extension system~~ — **saldada; 2026-12-02** (ADR-0005: extensiones declarativas J7, J3, J2 y J5 implementadas; plugins de código, fuera) | Alto |
+| J3 | ~~NORM_CATALOG no es extensible externamente~~ — **saldada; 2026-12-02** (`00_System/extensiones/normas.yaml`, `vault/kernel/extensiones_normas.py`; solo en `vault_norms_scan`) | Alto |
 | K3 | ~~25+ implementaciones duplicadas de `slugify()`~~ — **saldada en v41.25** (CN-05: 15 sombras borradas, un dueño) | Medio |
 | K4 | ~~`utcnow()` duplicado en 15+ scripts~~ — **saldada en v41.25** (CN-05: 9 sombras borradas, un dueño) | Bajo |
 
@@ -51,7 +51,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 |---|---|
 | D4 | ~~Version detection por folder heuristic es frágil~~ — **saldada; verificado 2026-11-30** (lee el fichero de versión; residual: `v20` por defecto si no existe, `scripts/vault_standard_upgrade.py:1004`) |
 | D5 | ~~No hay forma de descubrir upgrades disponibles sin probar~~ — **saldada; verificado 2026-11-30** (`vault_standard_upgrade --check`) |
-| D7 | No consumer-side schema version vs spec version |
+| D7 | ~~No consumer-side schema version vs spec version~~ -- saldada; 2026-12-02 (`vault_standard_upgrade` no re-sella hacia atrás un vault más nuevo: `action: toolkit_behind`; `tests/test_upgrade_vault_mas_nuevo.py`) |
 | E1 | ~~Bilingual section descriptions (mix ES/EN)~~ — **saldada; 2026-11-30** (`02_Observability/slos` en español, `vault/kernel/registry.py`) |
 | E2 | ~~Folder numbering vs spec docs discrepancy~~ — **saldada; 2026-11-30** (AP-09 dice `08_Runbooks/`; SDD regenerado) |
 | G3 | ~~Git merge conflicts en vault files unresolved~~ — **saldada; 2026-11-30** (`vault_validate --check conflictos`, `MERGE_CONFLICT_MARKERS`, `vault/kernel/conflictos_git.py`) |
@@ -60,7 +60,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | H4 | ~~Error messages often non-actionable~~ — **saldada; verificado 2026-11-30** (194 códigos en `ERROR_CATALOG`, todos con `recovery.hint`) |
 | H6 | ~~Missing common commands (vault_delete, vault_rename, etc.)~~ — **saldada; verificado 2026-11-30** (`scripts/vault_delete.py`, `scripts/vault_move.py`) |
 | J4 | SUBFOLDERS registry hardcoded — **parcial, documentado 2026-11-30** (las carpetas propias van por `vault_folder_registry`, `docs/FORK.md`) |
-| J5 | Tool group assignment is hardcoded — ADR-0005 aceptado; tercer lote, sin implementar |
+| J5 | ~~Tool group assignment is hardcoded~~ — **saldada; 2026-12-02** (`00_System/extensiones/tools.yaml`, `vault/kernel/extensiones_tools.py`; CLI, no MCP) |
 
 #### Bajos — nice-to-have
 
@@ -79,7 +79,7 @@ Los 7 fixes críticos fueron aplicados en esta sesión:
 | H9 | ~~Token-counter syntax errors silently absorbed~~ — **saldada; verificado 2026-11-30** (emite `SERVICE_UNAVAILABLE`, `vault/consulta/token_counter.py:85-90`) |
 | H10 | ~~No JSON schema validation~~ — **saldada; verificado 2026-11-30** (puerta `esquemas`, `scripts/vault_gate.py:382`) |
 | I2-I9 | Resto de issues de seguridad |
-| J2 | Override pattern undocumented — **documentado en ADR-0005** (endurecer sí, relajar no); segundo lote, sin implementar |
+| J2 | ~~Override pattern undocumented~~ — **saldada; 2026-12-02** (`endurecer` en `normas.yaml`: solo sube la severidad) |
 | J6 | ~~vault_mcp.py is meta-tool but undocumented~~ — **saldada; verificado 2026-11-30** (`scripts/README.md:2599`) |
 | J7 | ~~No extension points for frontmatter validators~~ — **saldada; 2026-11-30** (`00_System/extensiones/frontmatter.yaml`, `vault/kernel/extensiones_frontmatter.py`, ADR-0005) |
 | K1-K10 | Code quality issues |
@@ -130,8 +130,8 @@ solución para completar las fases y cerrar trabajos abiertos»).
   - Las 49 restantes **crean** notas nuevas (las `*_save`, `vault_write`, `vault_append`), **regeneran** derivados que se reconstruyen (`vault_graph`, `vault_master_index`, `vault_section_index`…) o **registran** estado reversible (`vault_quarantine --restore`, `vault_folder_registry --remove`). Lo que tapan queda en `.history/` y lo devuelve `vault_undo`. Decisión: no añadirles ensayo (Inferencia: no evita ningún daño irreversible).
 - **Aplazado con motivo (Decisión):** G5. Un vault remoto es un remoto git; un servicio con estado remoto contradice la promesa de producto (sin base de datos).
 - **Parcial (Observado):** J4. Las carpetas propias ya van por `vault_folder_registry`; las 66 subcarpetas estándar siguen fijas en el código.
-- **ADR-0005 (Decisión):** aceptado. J7 implementado; J3 y J2 (normas propias), y J5 (grupos), quedan como lotes siguientes.
-- **Sin verificar:** D7.
+- **ADR-0005 (Observado, 2026-12-02):** los tres lotes implementados (J7; J3 y J2; J5). J1 queda saldada en el sentido acotado del ADR. Límite: `vault_audit` aún no aplica las normas propias.
+- **D7, medido (Observado, 2026-12-02).** Un vault con `applied_version: v99.0` y el toolkit en v41.27: `--check` lo daba como «salto de versión menor pendiente de sellar» y sin `--check` bajaba el sello a v41.27, contado como `version_stamped`. Causa: `_version_index` compara solo la versión mayor. Corrección: `_es_mas_nueva` compara mayor y menor; si el sello del vault es más nuevo que el toolkit, la tool devuelve `action: toolkit_behind` y no escribe (falla al aplicar, informa en `--check`/`--dry-run`). Límite: `vault_search` y `vault_audit` siguen sin avisar de un vault más nuevo (Sin verificar si hace falta).
 
 ### Acciones manuales requeridas
 
