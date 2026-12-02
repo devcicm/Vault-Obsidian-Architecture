@@ -112,9 +112,11 @@ La respuesta tiene cinco partes, en este orden:
 
 ## Fuera de alcance (propuesta, sin implementar)
 
-- Afirmaciones con identificador estable y evidencia por afirmación: depende de
-  las relaciones tipadas de ADR-0009 y de un esquema que no existe.
+- Afirmaciones con identificador estable y evidencia por afirmación: las
+  relaciones tipadas ya existen (ADR-0009, aceptado el 2026-12-02); falta el
+  esquema de la afirmación. Opciones en ADR-0012 (propuesto).
 - Un banco de evaluación versionado (precisión, recall, tasa de respuestas sin
-  fuente): el inventario lo marca «banco de evaluación sin cablear».
+  fuente): el inventario lo marca «banco de evaluación sin cablear». Opciones en
+  ADR-0012.
 - Cualquier motor adicional (índice derivado, modelo de lenguaje): exige un ADR y
   una comparación contra la línea base en Markdown.

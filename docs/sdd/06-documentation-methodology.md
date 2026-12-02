@@ -48,7 +48,7 @@ o se anote su `superseded_by`.
 |---|---|---|---|---|
 | Pattern | id, title, status, lifecycle_state | vault_pattern_save | ninguno | `lifecycle_state` → superseded_by: pattern_state |
 | Requirement | id, title, status, priority | vault_requirement_save | ninguno | -- |
-| Test | id, title, status, coverage | vault_test_save | ninguno | `coverage` → sin_fuente: vault_test_save registra un resultado, no mide cobertura; ninguna tool la lee |
+| Test | id, title, status, coverage | vault_test_save | ninguno | `coverage` → si_se_da: vault_test_save --coverage; la cobertura la mide quien llama, la tool no |
 | Runbook | id, title, status, last_run | vault_runbook_save | ninguno | `last_run` → escrito_despues: vault_runbook_log |
 | ADR | id, title, status, date | vault_write | ninguno | `date` → superseded_by: createdAt |
 | Incident | id, title, severity, status | vault_incident_save | ninguno | -- |

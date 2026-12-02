@@ -42,3 +42,9 @@ Se adopta **C**. `vault/kernel/registry.py` declara `PROMETIDO_SALDADO` con tres
 - **Positivas:** RDD-13 se cumple. El SDD dice quién escribe cada campo prometido o por qué nadie lo hace.
 - **Negativas:** `coverage` y `duration` siguen sin escribirse. Cerrarlos exige una tool que mida el dato, no un ADR.
 - **Tests:** `tests/test_schema_por_tipo.py` (saldo completo y techos por brecha) y `tests/test_runbook_log_lock.py` (`last_run`).
+
+## Adenda (2026-12-02): cuarta forma `si_se_da`
+
+`coverage` (Test) deja de ser `sin_fuente`. `vault_test_save --coverage` escribe el porcentaje cuando quien llama lo mide (un informe de cobertura); la tool no lo mide y sin dato no escribe el campo. Para nombrarlo se añade la forma `si_se_da` a `PROMETIDO_SALDADO`. Aprobado por el responsable con «procede con todo»; la forma la propuso el agente.
+
+`duration` (Session) sigue `sin_fuente`: la sesión la escribe `vault_write`, cuyo cambio de identidad para ADR y Session quedó fuera de ADR-0007 por el riesgo de AP-64, y ninguna tool mide cuánto dura una sesión. `vault_ronda` mide rondas, no sesiones.

@@ -7917,6 +7917,10 @@
             "type": "string",
             "description": "Comma-separated ISO/IEC 25010:2023 characteristics or characteristic.subcharacteristic"
           },
+          "coverage": {
+            "type": "number",
+            "description": "Porcentaje de cobertura (0-100) medido fuera de la tool, p. ej. de un informe de pytest-cov"
+          },
           "quality_in_use": {
             "type": "string",
             "description": "Comma-separated ISO/IEC 25019:2023 quality-in-use characteristics"

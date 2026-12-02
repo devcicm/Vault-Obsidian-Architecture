@@ -158,8 +158,19 @@ def vault_test_save(
     techniques: Optional[List[str]] = None,
     quality_characteristics: Optional[List[str]] = None,
     quality_in_use: Optional[List[str]] = None,
+    coverage: Optional[float] = None,
 ) -> Dict[str, Any]:
     es_del = _proyectos.pertenencia_en(_raiz(), project)
+    # RDD-13 / ADR-0006: `coverage` lo mide quien llama (un informe de
+    # cobertura); la tool solo lo registra. Sin dato no se escribe (AP-45).
+    if coverage is not None:
+        try:
+            coverage = float(coverage)
+        except (TypeError, ValueError):
+            return emit_error("vault_test_save", "INVALID_VALUE", f"coverage '{coverage}' no es un número")
+        if not 0 <= coverage <= 100:
+            return emit_error("vault_test_save", "INVALID_VALUE",
+                              f"coverage {coverage} fuera de rango: es un porcentaje entre 0 y 100")
     if test_type not in TEST_TYPES:
         return emit_error("vault_test_save", "INVALID_VALUE", f"test_type '{test_type}' not valid. Use: {TEST_TYPES}")
 
@@ -260,6 +271,9 @@ def vault_test_save(
         # written only when given, so a note without them is unchanged.
         for campo, valor in declarado.items():
             frontmatter.set(campo, valor)
+
+        if coverage is not None:
+            frontmatter.set("coverage", round(coverage, 2))
 
         frontmatter.set("createdAt", now)
 
@@ -508,6 +522,9 @@ Notes:
 
     parser.add_argument("--quality_characteristics", help="Comma-separated ISO/IEC 25010:2023 characteristics or characteristic.subcharacteristic")
 
+    parser.add_argument("--coverage", type=float,
+                        help="Porcentaje de cobertura (0-100) medido fuera de la tool, p. ej. de un informe de pytest-cov")
+
     parser.add_argument("--quality_in_use", help="Comma-separated ISO/IEC 25019:2023 quality-in-use characteristics")
 
     args = parser.parse_args()
@@ -555,6 +572,7 @@ Notes:
         techniques=args.techniques,
         quality_characteristics=args.quality_characteristics,
         quality_in_use=args.quality_in_use,
+        coverage=args.coverage,
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

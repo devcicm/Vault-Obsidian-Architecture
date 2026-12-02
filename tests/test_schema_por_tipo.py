@@ -95,7 +95,7 @@ def test_lo_prometido_sin_escritor_se_deriva_y_no_se_borra():
         pendiente = set(s["prometido"]) - set(s["escribe"])
         assert pendiente == set(reg.prometido_saldado(tipo)), tipo
         for forma in reg.PROMETIDO_SALDADO.get(tipo, {}):
-            assert forma in {"escrito_despues", "superseded_by", "sin_fuente"}, forma
+            assert forma in {"escrito_despues", "superseded_by", "sin_fuente", "si_se_da"}, forma
         for campo, destino in reg.PROMETIDO_SALDADO.get(tipo, {}).get("superseded_by", {}).items():
             assert destino in s["escribe"], (tipo, campo, destino)
 

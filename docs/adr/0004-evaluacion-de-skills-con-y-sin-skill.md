@@ -72,3 +72,12 @@ Se adopta la **opción C**:
   - Un caso mal escrito mide mal; el verificador solo comprueba la integridad, no si el caso es bueno.
 - **Decidido el 2026-11-30:** opción C, piloto `vault-curate` y el formato de registro descrito en Implementación.
 - **Pendiente:** elegir el arnés externo y correr el piloto.
+
+## Nota (2026-12-02): el piloto sigue sin correr
+
+Con «procede con todo» se revisó si el piloto `vault-curate` podía correrse desde una sesión de agente. No se corrió, por dos razones:
+
+1. **La corrida sin skill no estaría aislada.** Una sesión en este repo carga `CLAUDE.md`, que enlaza `agent/skills/vault-curate/SKILL.md`. El verificador anularía la medida (lectura bajo `agent/skills/<id>/`), y con razón: sería el oráculo degradado que este ADR existe para evitar.
+2. **El arnés sigue sin elegir.** Es la decisión pendiente de arriba y es del responsable. Las corridas cuestan tokens y son manuales.
+
+Para correrlo hace falta un arnés que arranque el modelo en una copia del repo sin `CLAUDE.md` ni `agent/skills/` en la corrida sin skill, y que guarde `reads` de cada corrida. El piloto sigue `UNVERIFIED`.

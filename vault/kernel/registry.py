@@ -731,6 +731,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
 #: - `superseded_by`: el concepto ya se escribe con otro nombre.
 #: - `sin_fuente`: ninguna tool tiene el dato; se publica como hueco nombrado
 #:   (AP-45) en vez de inventarse un valor.
+#: - `si_se_da` (2026-12-02): el escritor lo escribe cuando quien llama le da
+#:   el dato medido fuera; sin dato no inventa uno.
 PROMETIDO_SALDADO: Dict[str, Dict[str, Dict[str, str]]] = {
     "Pattern": {"superseded_by": {"lifecycle_state": "pattern_state"}},
     "Runbook": {"escrito_despues": {"last_run": "vault_runbook_log"}},
@@ -741,8 +743,8 @@ PROMETIDO_SALDADO: Dict[str, Dict[str, Dict[str, str]]] = {
                                    "`vault_ronda` abre y cierra rondas, no sesiones"},
     },
     "SLO": {"superseded_by": {"sli_type": "slo_type"}},
-    "Test": {"sin_fuente": {"coverage": "vault_test_save registra un resultado, "
-                                        "no mide cobertura; ninguna tool la lee"}},
+    "Test": {"si_se_da": {"coverage": "vault_test_save --coverage; la cobertura "
+                                      "la mide quien llama, la tool no"}},
 }
 
 
