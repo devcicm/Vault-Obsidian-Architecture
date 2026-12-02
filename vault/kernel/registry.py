@@ -637,6 +637,16 @@ def conservacion_de(seccion: str) -> Optional[dict]:
 #: de lo que el escritor deja de verdad. Desde c37787cd
 #: (`escribir_nota_de_dominio` completa el contrato) los `*_save` de dominio
 #: escriben también `type`, y el de SLO además `status`.
+#: ADR-0007 (B3): vocabulario cerrado de `origin`, el modo en que nació la
+#: nota. Vivía en `vault/autoria/nota_de_dominio.py` y nadie lo usaba para
+#: validar: cualquier `origin` entraba por `--meta` (plan de cierre P1c).
+ORIGENES_DE_NOTA: tuple = ("session", "ingest", "onboard", "migration", "manual")
+
+#: ADR-0007 (B1): `owner` cuando el vault no declara `responsable`. Es un
+#: hueco nombrado (AP-45), no una persona; AP-64 lo trata como relleno.
+OWNER_SIN_ASIGNAR = "sin-asignar"
+
+
 SCHEMA_POR_TIPO: Dict[str, dict] = {
     "Pattern": {
         "escritor": "vault_pattern_save",

@@ -41,6 +41,7 @@ from ..kernel.frontmatter_parsing import (
     separar_frontmatter,
 )
 from .ronda import round_id_activo
+from ..kernel.registry import ORIGENES_DE_NOTA, OWNER_SIN_ASIGNAR
 
 _RE_LINEA_ROUND_ID = re.compile(r"(?m)^round_id:[^\n]*\n?")
 _RE_SECCION = re.compile(r"(?m)^## (?P<titulo>[^\n]+)\n")
@@ -227,13 +228,13 @@ def completar_contrato(path: Path, texto: str) -> str:
 #: Un `*_save` lo llama un agente o una persona dentro de una sesión de trabajo:
 #: por eso su valor es `session`. Los otros cuatro los ponen las tools que los
 #: conocen (`vault_ingest`, `vault_onboard`, `vault_migrate_docs`) o la persona.
-ORIGENES = ("session", "ingest", "onboard", "migration", "manual")
+ORIGENES = ORIGENES_DE_NOTA  # fuente única en el registro (P1c)
 ORIGEN_DE_UN_SAVE = "session"
 
 #: ADR-0007 (B1): `owner` cuando el vault no declara `responsable` en
 #: `00_System/reglas.json`. Es un hueco nombrado (AP-45), no una persona: la
 #: auditoría lo puede contar y AP-64 lo trata como relleno.
-OWNER_SIN_ASIGNAR = "sin-asignar"
+# `OWNER_SIN_ASIGNAR` se declara en `vault.kernel.registry` y se reexporta aquí.
 
 
 def _identidad_previa(previo: Optional[str]) -> dict:

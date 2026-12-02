@@ -617,6 +617,15 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
                 f"{campo} {meta[campo]!r} fuera de {sorted(cia_valores(campo))}"
             )
 
+    if meta.get("origin") is not None:
+        from vault.kernel.registry import ORIGENES_DE_NOTA
+
+        if not isinstance(meta["origin"], str) or meta["origin"].strip() not in ORIGENES_DE_NOTA:
+            problemas.append(
+                f"origin {meta['origin']!r} fuera del vocabulario de ADR-0007; "
+                f"usa uno de {list(ORIGENES_DE_NOTA)}"
+            )
+
     for campo in ("type", "agent"):
         if campo in meta and (not isinstance(meta[campo], str) or not meta[campo].strip()):
             problemas.append(f"{campo} tiene que ser texto no vacío")
