@@ -1,8 +1,8 @@
 # ADR-0012: afirmaciones con evidencia y banco de evaluación para `vault-indagar`
 
-- **Estado:** propuesto (2026-12-02). No se escribe código hasta que el responsable elija opción.
+- **Estado:** aceptado (2026-12-02, CARLOS IVAN CM). Propuesto el mismo día; el responsable eligió A2 + B2.
 - **Fecha:** 2026-12-02
-- **Decisión propuesta:** ver «Propuesta».
+- **Decisión:** A2 + B2 (ver «Decisión»).
 - **Alcance:** «Fuera de alcance» de [`vault-indagar`](../../agent/skills/vault-indagar/SKILL.md) y hallazgo S-02 del [inventario](../INVENTARIO-DE-CARACTERISTICAS.md).
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`).
 - **Origen:** «procede con todo» del 2026-12-02; el agente propone en vez de implementar porque las dos piezas crean contrato nuevo.
@@ -10,7 +10,7 @@
 ## Contexto (Observado, 2026-12-02)
 
 - **Afirmaciones:** la skill marca cada afirmación con su marcador y la ruta de su fuente, pero la afirmación vive solo en la respuesta. No tiene identificador estable y no se puede volver a ella. Su dependencia, las relaciones tipadas, existe desde [ADR-0009](0009-relaciones-tipadas.md) (`relations:` con `depends_on`, `implements`, `validates` y `decided_by`). Falta el esquema de la afirmación.
-- **Banco de evaluación:** `vault/consulta/evaluacion_memoria.py` (412 líneas, `recall_at_k`, `mrr`, `unanswered_rejection_rate`) tiene un test y ningún importador de producción (S-02). No hay casos etiquetados: preguntas con las notas que deberían salir y las que no.
+- **Banco de evaluación:** `vault/consulta/evaluacion_memoria.py` al proponer (hoy en `vault/meta_toolkit/estandar/`, ver «Decisión»; 412 líneas, `recall_at_k`, `mrr`, `unanswered_rejection_rate`) tiene un test y ningún importador de producción (S-02). No hay casos etiquetados: preguntas con las notas que deberían salir y las que no.
 - **Motores adicionales:** ninguno propuesto. La regla de la skill sigue: un motor nuevo exige ADR y comparación contra la línea base en Markdown.
 
 ## Opciones
@@ -37,10 +37,15 @@
 
 ## Decisión
 
-Pendiente del responsable. Mientras no elija opción, no hay código ni contrato nuevo.
+**Decisión (CARLOS IVAN CM, 2026-12-02): A2 + B2.** Sustituye a la «Propuesta» (A3 + B1), que se conserva como antecedente.
+
+- **A2. Afirmaciones como sección de la nota que las produce.** Cuando una indagación acaba en una nota de sesión o de decisión, sus afirmaciones van en una sección `## Afirmaciones` con una fila por afirmación: identificador local `C-NNN` (correlativo dentro de la nota), enunciado, marcador (Observado, Inferencia, Propuesta, Decisión, Sin verificar) y la ruta de su fuente. Sin tipo nuevo, sin cambio de `SCHEMA_POR_TIPO` y sin contrato MCP. El grafo no ve la afirmación; ve el enlace a la fuente, que ya cuenta. El formato vive en [`vault-indagar`](../../agent/skills/vault-indagar/SKILL.md).
+- **B2. El banco es herramienta de laboratorio.** `evaluacion_memoria` se muda a `vault/meta_toolkit/estandar/` y queda fuera de la wheel (`SUBPAQUETES_FUERA_DE_LA_WHEEL`, `empaquetado/fuera-de-la-wheel.json`). No se deja alias en `vault/consulta/`: un alias tampoco viajaría en la wheel y sería un cruce `consulta → meta_toolkit` sin consumidor de producción. La ruta vieja queda anotada `superseded_by` en el docstring del dueño. S-02 se cierra como decisión.
 
 ## Consecuencias
 
-- Hasta la decisión, `vault-indagar` sigue sin afirmaciones tipadas ni banco de evaluación, y no puede afirmarse que la búsqueda mejoró.
-- Con la opción propuesta, A2 crea contrato solo cuando una indagación acabe en decisión, y B1 exige un banco escrito a mano por el responsable.
+- Antes de la decisión, `vault-indagar` no tenía afirmaciones persistibles ni un destino para el banco. (Texto original conservado: «Hasta la decisión, `vault-indagar` sigue sin afirmaciones tipadas ni banco de evaluación».)
+- Con A2, una afirmación se puede citar como `nota#C-NNN` sin esquema nuevo. No es un nodo del grafo: si un segundo consumidor pide consultarlas como nodos, A1 vuelve a abrirse con un ADR nuevo.
+- Con B2, sigue sin poder afirmarse que la búsqueda mejoró: no hay banco etiquetado. Si hace falta, B1 exige un ADR nuevo y preguntas escritas a mano por el responsable.
+- `vault_arch --check` sin cruces nuevos y `vault_servicio --check` en verde tras la mudanza (2026-12-02).
 - Secciones añadidas el 2026-12-02 para cumplir AP-07; no deciden nada.

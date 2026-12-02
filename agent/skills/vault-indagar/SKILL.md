@@ -13,8 +13,9 @@ Ciencia de datos sobre el vault sin base de datos ni embeddings: una pregunta se
 responde con afirmaciones citadas, su incertidumbre y lo que falta para decidir.
 Nace de la propuesta `07_Knowledge/vault-data-science-and-reasoning-proposal.md`
 de vault-dev-codex. Esta skill cubre las fases que se pueden hacer hoy con tools
-del catálogo. El modelo de afirmación/evidencia y el banco de evaluación siguen
-siendo propuesta (ver «Fuera de alcance»).
+del catálogo. Las afirmaciones se persisten como sección de la nota que las
+produce (ADR-0012, A2: ver «Afirmaciones persistidas»); el banco de evaluación es
+herramienta de laboratorio fuera de la wheel (ADR-0012, B2).
 
 `vault-recordar` arma el contexto. `vault-indagar` lo examina: decide qué se
 sostiene, qué choca y qué falta.
@@ -110,13 +111,27 @@ La respuesta tiene cinco partes, en este orden:
 5. **Límites de la consulta:** sensibilidad máxima aplicada, notas excluidas como
    histórico, avisos del pack, truncamientos y notas ilegibles.
 
+## Afirmaciones persistidas (ADR-0012, A2)
+
+Solo cuando la indagación acaba en una nota de sesión o de decisión. La nota
+lleva una sección `## Afirmaciones` con una fila por afirmación:
+
+| ID | Afirmación | Marcador | Fuente |
+|---|---|---|---|
+| C-001 | Enunciado breve y comprobable | Observado | `ruta/de/la-nota.md` |
+
+- `C-NNN` es correlativo dentro de la nota y no se reutiliza; se cita como
+  `[[nota#Afirmaciones]]` más el ID.
+- Una afirmación sin fuente lleva el marcador «Sin verificar».
+- Sin tipo nuevo ni campo de frontmatter: la nota se escribe con `vault_write`
+  como cualquier otra.
+
 ## Fuera de alcance (propuesta, sin implementar)
 
-- Afirmaciones con identificador estable y evidencia por afirmación: las
-  relaciones tipadas ya existen (ADR-0009, aceptado el 2026-12-02); falta el
-  esquema de la afirmación. Opciones en ADR-0012 (propuesto).
-- Un banco de evaluación versionado (precisión, recall, tasa de respuestas sin
-  fuente): el inventario lo marca «banco de evaluación sin cablear». Opciones en
-  ADR-0012.
+- Afirmaciones como nodos del grafo (tipo `Claim`, opción A1): descartada por
+  ADR-0012 (aceptado A2 el 2026-12-02); reabrirla exige un ADR nuevo.
+- Un banco de evaluación cableado a una tool (opción B1): ADR-0012 eligió B2.
+  `evaluacion_memoria` vive en `vault/meta_toolkit/estandar/` y no viaja en la
+  wheel.
 - Cualquier motor adicional (índice derivado, modelo de lenguaje): exige un ADR y
   una comparación contra la línea base en Markdown.
