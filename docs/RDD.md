@@ -153,9 +153,9 @@ Prioridad: **M** (debe), **S** (debería), **C** (podría).
 ## 10. Revisión del 2026-12-02
 
 **Cifras (Observado):** 106 normas (83 AP, 5 CN, 11 PAT, 7 SP), 131 tools en
-`mcp/nodejs/tools-catalog.json`, 16 skills y 728 ficheros `tests/test_*.py`. El
-borrador decía 734 ficheros de test y situaba el catálogo en la raíz; se
-corrigió arriba.
+`mcp/nodejs/tools-catalog.json`, 17 skills y 734 ficheros `tests/test_*.py`
+(recuento del contraste del 2026-12-02; una versión anterior de este párrafo
+decía 16 y 728). El borrador situaba el catálogo en la raíz; se corrigió arriba.
 
 **Avance de §9:**
 
@@ -193,14 +193,14 @@ fija esas cifras como techo.
 | RDD-3 | Parcial | idem | Vocabulario cerrado: `session`, `ingest`, `onboard`, `migration`, `manual`. Los `*_save` escriben `session`; `vault_ingest` y `vault_onboard` todavía no escriben `origin` |
 | RDD-4 | Cumplido | `vault_context_pack` (`history_excluded`) | Sin cambios |
 | RDD-5 | Cumplido por otro camino | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Se comprobó la premisa y era falsa: `status` y `*_state` son dos ejes distintos. Se declararon los dos y un guard avisa si no concuerdan (`incoherencias_de_estado`) |
-| RDD-6 | Sin seguimiento nuevo | `cambio_de_cuerpo_exige_nota_nueva` | No se midió en esta revisión |
+| RDD-6 | Cumplido por tests existentes | `cambio_de_cuerpo_exige_nota_nueva` | `test_torti_documentacion.py` (nota cerrada → `IMMUTABLE_NOTE`) y `test_flujo_supersede.py`; rige solo con `sustitucion` en `reglas.json` ([plan](PLAN-DE-CIERRE.md) P7) |
 | RDD-7 | Sin seguimiento nuevo | `BitacoraCambios` | No se midió en esta revisión |
 | RDD-8 | Parcial | [ADR-0009](adr/0009-relaciones-tipadas.md), `vault_graph_merge._relaciones_tipadas` | El grafo lee `relations:` y avisa de destinos inexistentes. La clave es `validates`, no `verifies`. Ningún escritor emite `relations` todavía (B5 = 10) |
 | RDD-9 | Cumplido | `vault/kernel/normativa/relaciones.py` | Cada destino es un nombre simple |
 | RDD-10 | Abierto | — | Depende de que los escritores emitan `relations` |
 | RDD-11 | Sin seguimiento nuevo | puerta `fuente_unica` | — |
 | RDD-12 | Cumplido por otro camino | `CAMPO_DE_SUBTIPO`, `subtipo_de(fm)` | No se añadió `subtype`: el catálogo lee los nombres que ya existen como uno solo y B8 cuenta los que falten |
-| RDD-13 | Cumplido y ratificado | `PROMETIDO_SALDADO` | Hay una cuarta forma de saldo, `si_se_da`: `coverage` se escribe solo si quien llama lo mide (`vault_test_save --coverage`). `duration` sigue `sin_fuente` |
+| RDD-13 | Cumplido y ratificado | `PROMETIDO_SALDADO` | Hay una cuarta forma de saldo, `si_se_da`: `coverage` se escribe solo si quien llama lo mide (`vault_test_save --coverage`). `duration` sigue `sin_fuente`, aunque `vault_ronda` ya guarda `opened_at` y escribe la Session al cerrar ([plan](PLAN-DE-CIERRE.md) P3) |
 | RDD-14 | Sin seguimiento nuevo | `vault_blueprint` | — |
 | RDD-15 | Cumplido | `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`) | Tres puntos con su fichero, función y guards, verificados por `ast` en el test |
 | RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
@@ -238,4 +238,4 @@ reglas de medida.
 |---|---|---|---|
 | RDD-19 | S | `vault_metricas` publica las brechas de `medir_brechas()` como métricas calculadas, con techo y dirección «baja» | `vault_metricas --check` incluye B1, B3, B4 y B5, y METRICAS.md las lista. Salda RDD-17 |
 | RDD-20 | C | Cada proceso con etapas tiene un veredicto medido y un test de cierre | Ningún proceso `roto` en el inventario de procesos sin entrada de deuda |
-| RDD-21 | C | Una familia de error que llega a dos casos tiene guard y test | El ranking de lecciones sin familias `>= 2` «sin guard» |
+| RDD-21 | C | Una familia de error que llega a dos casos tiene guard y test (ya lo exige la skill `vault-mejora-continua`; falta medirlo) | El ranking de lecciones sin familias `>= 2` «sin guard» |

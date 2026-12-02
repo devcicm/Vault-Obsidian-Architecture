@@ -28,19 +28,19 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto | `vault_search` (BM25), `vault_context_pack`, `vault/consulta/evaluacion_memoria.py` |
 | **Recuerdo** | Una unidad de memoria: una nota con frontmatter | Un `.md` escrito por `vault_write` / `vault_append` (write path único) |
 | **Nodo** | Un recuerdo visto como vértice del grafo | Cada nota; `vault/grafo/` la indexa |
-| **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo, `superseded_by:` y `relations:` tipadas (`depends_on`, `implements`, `validates`, `decided_by`; [ADR-0009](adr/0009-relaciones-tipadas.md)) en frontmatter; `vault/grafo/aristas.py`, `vault_graph_inspect` |
+| **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo, `superseded_by:` y `relations:` tipadas (`depends_on`, `implements`, `validates`, `decided_by`; [ADR-0009](adr/0009-relaciones-tipadas.md)) en frontmatter; `vault/grafo/aristas.py`; las tipadas las lee `vault_graph_merge` |
 | **Tipo** | Qué clase de recuerdo es (ADR, Pattern, Requirement…) | Campo `type`; `SCHEMA_POR_TIPO` en `vault/kernel/registry.py` |
 | **Clasificación** | Ubicación del tipo dentro de una taxonomía | Sección (carpeta) + `tags` (`00_System/tag-registry.json`) + clase documental de la sección |
 | **Catálogo** | Lista canónica y única de algo que se puede elegir | `tools-catalog.json`, `ERROR_CATALOG` (`vault/kernel/errores.py`), catálogo de normas (`vault_norms_catalog`), `tag-registry.json` |
-| **Esquema** | Forma que debe tener un recuerdo de un tipo | `SCHEMA_POR_TIPO` (`prometido` / `escribe`), `vault-ontology.json` |
+| **Esquema** | Forma que debe tener un recuerdo de un tipo | `SCHEMA_POR_TIPO` (`prometido` / `escribe`), `scripts/vault_ontology.json` |
 | **Contrato** | Promesa verificable entre una tool y quien la usa | Envelope `{ok, error_code, recovery, nextActions}`; `00_System/tool-contracts.json`; `docs/CONTRATO-*.md` |
 | **Norma** | Regla nombrada, con porqué, severidad y enforcement | Paquetes `normas/<código>/` (AP, CN, PAT, SP) con `norma.py`, `porque.md`, `guard.py`, `heal.py` y test |
 | **Regla** | Condición concreta que una norma hace cumplir | La función a la que apunta `guard.py`; reglas de frontmatter extensibles del vault (`docs/FORK.md`) |
 | **Guard** | Código que comprueba una regla y bloquea o informa | `normas/*/guard.py`, `vault/kernel/safety.py` (anti-poison, CIA), puertas de `vault_gate` |
 | **Hook** | Punto de enganche que ejecuta un guard en un momento del ciclo | Registro único `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`): `pre-escritura` (`atomic_write_text`), `pre-borrado` (`vault_delete`) y `pre-commit` (`.githooks/pre-commit`); hook del vault en `docs/FORK.md` |
 | **Decisión** | Elección registrada con responsable humano | ADR (`03_Decisions`, `docs/adr/`), skill `vault-decision`, AP-64 (`responsable` ≠ `agent`) |
-| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) que `completar_identidad` añade a los `*_save` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)); `vault_ingest` (con `source`). ADR y Session aún no lo escriben (B3) |
-| **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los ocho tipos con `*_save` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). ADR y Session aún no lo escriben (B1) |
+| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) en el vocabulario `ORIGENES`; hoy `completar_identidad` solo escribe `session` en los `*_save` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)); `vault_ingest` (con `source`). ADR y Session aún no lo escriben (B3) |
+| **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los `*_save` de dominio que pasan por `completar_identidad` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). ADR y Session aún no lo escriben (B1) |
 | **Propiedad** | Qué contexto del código es dueño de cada operación | Contextos acotados de `docs/ARQUITECTURA.md`; puertos del kernel (`vault/kernel/puertos.py`); AP-57 (una sola implementación) |
 | **Pertenencia** | A qué proyecto y sección pertenece un recuerdo | Campo `project` + carpeta de sección |
 | **Estado** | Situación actual de un recuerdo en su ciclo de vida | Dos ejes declarados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)): `status` (vocabulario `STATUS_VOCAB`, 12 valores; transiciones en `regimen_de_estado`) y el `*_state` de dominio de `DOMAIN_STATUS_VOCABS`. `incoherencias_de_estado` avisa si no concuerdan |
@@ -71,7 +71,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Integridad** | El recuerdo no se corrompe ni cambia sin traza | Escritura atómica, huella (`vault/kernel/huella.py`), triada CIA en `safety.py` | 406 |
-| **Confidencialidad** | Solo lo ve quien debe | Triada CIA (`vault/kernel/safety.py`); `--max-sensitivity` (PAT-7) | 11 |
+| **Confidencialidad** | Solo lo ve quien debe | Triada CIA (`vault/kernel/safety.py`); `--max-sensitivity` de `vault_context_pack` | 11 |
 | **Disponibilidad** | El baúl responde cuando se le pide | Triada CIA; presupuestos de tiempo (`presupuesto_de_vault`) | 222 |
 | **Sensibilidad** | Nivel de secreto de un recuerdo | Campo `sensitivity`; filtro de `vault_context_pack` | 321 |
 | **Envenenamiento** | Entrada que intenta manipular al agente | Anti-poison de `vault/kernel/safety.py`; pre-vuelo de `vault_ingest` | 282 |
@@ -88,8 +88,8 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Cuarentena** | Aislar un recuerdo dudoso sin perderlo | `vault_quarantine`, `vault/durabilidad/cuarentena.py` | 431 |
 | **Bandera** | Señal de algo por revisar (`FLAG-NNN`) | `.flags.jsonl` (`vault/kernel/banderas.py`, SP-05) | 272 |
 | **Contradicción** | Dos recuerdos que afirman cosas opuestas | `vault_propagate --mark-contradicts` (PAT-7) | 178 |
-| **Huérfano** | Recuerdo sin relaciones en el grafo | `vault_graph_inspect` | 442 |
-| **Enlace roto** | Relación que apunta a un nodo inexistente | `vault_graph_inspect`, auditoría de enlaces | 146 |
+| **Huérfano** | Recuerdo sin relaciones en el grafo | `vault_graph` (`orphans`) | 442 |
+| **Enlace roto** | Relación que apunta a un nodo inexistente | `vault_graph` (`brokenLinks`, AP-14), auditoría de enlaces | 146 |
 | **Deriva** | Un derivado o entorno ya no coincide con su fuente | `vault_drift_detect`; hook `pre-commit` (`vault_fix_all --staged`) | 395 |
 
 ### 3.4 Durabilidad
@@ -102,7 +102,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Lock** | Turno exclusivo para escribir | `vault/kernel/bloqueo.py` | 599 |
 | **Idempotencia** | Repetir una operación no cambia el resultado | Snapshot, restauración y producto (`vault/durabilidad/`, `vault/ciclo_de_vida/producto.py`) | 194 |
 | **Saga / compensación** | Deshacer pasos ya hechos si uno falla | `vault/kernel/ciclo_ejecucion.py`; curación y restauración | 108 |
-| **Retención / olvido** | Cuánto se guarda y cuándo se archiva | Retención de cuarentena y de privacidad; `history_compact` | 1246 |
+| **Retención / olvido** | Cuánto se guarda y cuándo se archiva | Retención de cuarentena y de privacidad; `vault_history_compact` | 1246 |
 
 ### 3.5 Gobierno y verificación
 
@@ -114,7 +114,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Deuda** | Lo que se sabe roto y está anotado | Baselines; deuda viva de [BLUEPRINT.md](BLUEPRINT.md) | 1179 |
 | **Hallazgo** | Defecto encontrado con evidencia | Sanación, revisión de código (`vault_code_review`), auditorías | 819 |
 | **Evidencia** | Prueba que sostiene una afirmación | Marcador **Observado**; evidencia en sanación y evaluación de memoria | 634 |
-| **Excepción declarada** | Regla eximida con motivo escrito | En el repo, `scripts/excepcion-declarada-baseline.json`; en una nota, el campo `exceptions:` con `norma`, `motivo` y `owner` humano (`vault/kernel/normativa/excepciones.py`, [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md)) | 6 |
+| **Excepción declarada** | Regla eximida con motivo escrito | En una nota, el campo `exceptions:` con `norma`, `motivo` y `owner` humano (`vault/kernel/normativa/excepciones.py`, [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md)) | 6 |
 | **Aprobación** | Visto bueno humano, distinto de la autoría | `Responsable:` del ADR (AP-64) | 108 |
 | **No-derogación** | Nada se borra: se sustituye con historia | `superseded_by` en tools, normas y notas | 241 |
 | **Fuente única** | Cada dato vive en un solo sitio | `vault/gobernanza/fuente_unica.py` | 58 |
@@ -204,7 +204,7 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` | **Cerrada por registro:** `PUNTOS_DE_GANCHO` declara los tres puntos y sus guards |
 | B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta**, fuera de ADR-0007 |
 | B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta**, fuera de ADR-0010 |
-| B13 | Excepción declarada | Las exenciones viven en un baseline del repo, pero un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | `scripts/excepcion-declarada-baseline.json` | **A medias:** `exceptions:` se lee y se valida con aviso; falta que `vault_audit` respete la exención (carril `merge`) |
+| B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **A medias:** `exceptions:` se lee y se valida con aviso; falta que `vault_audit` respete la exención (carril `merge`) |
 
 ## 6. Cierre de las brechas (decidido el 2026-12-02)
 

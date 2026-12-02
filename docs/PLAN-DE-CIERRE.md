@@ -2,68 +2,105 @@
 
 <!-- propiedad: CARLOS IVAN CM · revisión: manual · revisado: 2026-12-02 -->
 
-> **Estado:** propuesto por el agente el 2026-12-02. Es un plan y no una decisión.
+> **Estado:** propuesto por el agente el 2026-12-02. Es la versión 2, ajustada tras
+> el contraste de seis revisores de solo lectura (§5). Es un plan, no una decisión.
 > Los pasos marcados «decide el responsable» no se ejecutan sin su orden.
-> Para el contexto, ver el [RDD](RDD.md) §11. El vocabulario está en el [Glosario](GLOSARIO.md).
+> Contexto: [RDD](RDD.md) §11. Vocabulario: [Glosario](GLOSARIO.md).
 >
-> **Método:** se comprobó la premisa de cada pendiente en el código antes de proponer
-> una solución. Cada fila dice qué se observó (Observado) y qué se propone (Propuesta).
+> **Método:** comprobar antes de corregir. Cada fila dice qué se observó en el
+> código (Observado) y qué se propone (Propuesta).
 
-## 1. Premisa refutada
+## 1. Premisas que cambian el plan
 
-**Observado:** `scripts/vault_ronda.py` guarda `opened_at` al abrir la ronda.
-`cerrar()` conoce la hora de cierre (`_ahora()`) y escribe la nota Session a
-través de `vault_write`. Por eso `duration` **sí tiene fuente**: es la hora de
-cierre menos `opened_at`. La afirmación «`duration` sigue `sin_fuente`», que
-aparece en el ADR-0006, el RDD §11 (RDD-13) y el Glosario, es falsa.
+**`duration` sí tiene fuente (Observado).** `vault_ronda.abrir()` guarda
+`opened_at` (`scripts/vault_ronda.py:133`), y `cerrar()` escribe la Session a
+través de `vault_write` y ya imprime en el cuerpo las horas de apertura y de
+cierre. La adenda del ADR-0006 alega que «`vault_ronda` mide rondas, no
+sesiones». El argumento no se sostiene, porque el cierre de la ronda *es* el
+escritor de la Session. Aun así, una Session escrita a mano sigue sin duración,
+y por eso la forma correcta es `si_se_da` y no `escrito_despues`.
 
-**Propuesta:** cerrar este pendiente con P3. Las tres fuentes se corrigen en
-el mismo commit, con un addendum al ADR-0006 (no-derogación: no se reescribe
-el texto original).
+**`medir_brechas()` mide lo declarado, no el disco (Observado).** Cuenta sobre
+`SCHEMA_POR_TIPO[...]["escribe"]`, que `tests/test_schema_por_tipo.py` fija
+contra los dorados de `tests/dorados/saves/` (y, para ADR y Session, ejecutando
+`vault_write` sin ronda). Dos consecuencias:
+- Una brecha solo baja si cambian a la vez el escritor, la tupla `escribe` y el dorado.
+- B1 = 0 no garantiza que ningún escritor fuera de la tabla deje notas sin dueño.
+  `vault_onboard` (`_make_frontmatter`, línea 1749) y `vault_knowledge_save`
+  (`vault/autoria/conocimiento.py:115`) escriben sin `owner` ni `origin`, y la
+  medida no los ve.
 
 ## 2. Pendientes, solución y cierre
 
 Carriles:
 - **dev:** tests acotados y puerta rápida.
-- **merge:** cambia golden masters o caracterizaciones, o pide la suite entera. Lo lanza el responsable.
+- **merge:** cambia un dorado, `TECHO_DE_BRECHAS` o una salida fijada por test. Lo lanza el responsable.
 
 | # | Pendiente | Observado | Solución (Propuesta) | Ficheros | Test de cierre | Carril | Depende de |
 |---|---|---|---|---|---|---|---|
-| P1 | RDD-1/2: ADR y Session sin `owner`, `origin` ni `project` (B1, B3, B4 = 2) | `generate_frontmatter` (`vault_write.py:655`) es el único autor del frontmatter y no llama a `completar_identidad` | `vault_write` completa el bloque de identidad. Valores de `origin`: `manual` por defecto y `session` cuando llama `vault_ronda`. En un ADR, `owner` vale `sin-asignar` salvo `--owner` explícito; nunca toma el `responsable` de `reglas.json`, porque eso esquivaría AP-64 | `scripts/vault_write.py`, `scripts/vault_ronda.py` | B1 = B3 = B4 = 0 en `TECHO_DE_BRECHAS`; test de que un ADR nace con `owner: sin-asignar` | **merge** (cambian las caracterizaciones de `vault_write`) | — |
-| P2 | RDD-8: ningún escritor emite `relations:` (B5 = 10) | `vault_test_save` ya recibe `--related_requirement REQ-NNN` (línea 268). Los requisitos viven en `req-NNN-slug.md` | `vault_test_save` traduce `REQ-NNN` al nombre real de la nota y escribe `relations: {validates: [req-NNN-slug]}`. Si no resuelve el ID, falla de forma explícita. Mantiene `related_requirement` como alias | `scripts/vault_test_save.py` | B5 baja a 9; test de la resolución y del rechazo de un ID inexistente | dev | — |
-| P2b | B5 por debajo de 9 | `--related` de pattern y `--related_requirement` de NCR no encajan en el vocabulario cerrado (`depends_on`, `implements`, `validates`, `decided_by`) | Añadir `--decided_by ADR-NNNN` a `vault_requirement_save` y `--implements` a feature. No se amplía el vocabulario sin ADR | `scripts/vault_requirement_save.py`, saves de feature | B5 baja según los tipos cubiertos | dev | P2 |
-| P3 | RDD-13: `duration` sin fuente | §1 | `cerrar()` pasa `duration` (en minutos) y `date` como meta. En `PROMETIDO_SALDADO`, `duration` de Session pasa de `sin_fuente` a `si_se_da`. Incluye el addendum al ADR-0006 y la corrección del RDD y el Glosario | `scripts/vault_ronda.py`, `vault/kernel/registry.py`, `docs/` | Test: una ronda cerrada lleva `duration` ≥ 0 y `date` | dev | — |
-| P4 | B13: `vault_audit` no respeta `exceptions:` | Los hallazgos son dicts con `norm` y `path`. `excepciones.py` ya lee la declaración | Un solo filtro al final de `vault_audit`: si la nota declara esa norma en `exceptions:`, el hallazgo pasa de `findings` a `exempted` con su motivo. Así no se pierde nada | `scripts/vault_audit.py` | Test: una nota exenta de AP-79 sale en `exempted` y no en `findings`; B13 pasa a medirse | **merge** (cambia la salida de la auditoría) | — |
-| P5 | RDD-17 (no cumplido); propuesta RDD-19 | `vault_metricas` no publica brechas; `medir_brechas()` vive en `registry` | Añadir entradas `brecha_B1`…`brecha_B8` a `METRICAS` (calculada, sentido `menor`, objetivo = `TECHO_DE_BRECHAS`) con su `CALCULOS`, y regenerar METRICAS.md con `vault_fix_all` | `scripts/vault_metricas.py` | Test: `vault_metricas` da las mismas cifras que `medir_brechas()`. RDD-17 pasa a cumplido | dev | — |
-| P6 | RDD-3: `origin` en ingest y onboard | `vault_ingest` sabe si la fuente es inline, stdin, file o url (líneas 257–308), pero no pasa `origin`. Las plantillas de `vault_onboard` (2528, 2696, 2768) tampoco | Ingest escribe `origin: ingest` y `source: <tipo>`. Las plantillas de onboard añaden `origin: onboard` | `scripts/vault_ingest.py`, `scripts/vault_onboard.py` | Test por cada tool: la nota resultante lleva su `origin` | dev (onboard puede tocar el golden master: si lo toca, pasa a **merge**) | P1 (comparte el bloque de identidad) |
-| P7 | RDD-6: inmutabilidad del cuerpo | `vault_io.py:521-533` ya aplica `cambio_de_cuerpo_exige_nota_nueva`, pero ningún test la nombra | Test parametrizado por tipo: cambiar el cuerpo de un ADR `accepted` se rechaza y uno en `draft` se acepta | `tests/` (nuevo) | El propio test | dev | — |
-| P7b | RDD-7, 11 y 14: sin medir | 69 tests ejercitan `BitacoraCambios`. La puerta `fuente_unica` existe. `cobertura_de_normas` da todas las normas como cubiertas; cuatro (AP-06, AP-23, AP-66, CN-05) solo por puerta, sin test | Registrar la medición en el RDD §11 como Observado. Para esas cuatro normas, test o declaración explícita | `docs/RDD.md`; opcionalmente `tests/` | Fila del RDD con la cifra y su fuente | dev | — |
-| P8 | RDD-10: matriz de trazabilidad | Sin `relations` emitidas no hay aristas | `vault_trazabilidad` (o una sección de `vault_metricas`) genera la cadena requisito → test → ADR a partir de `relations:`, y lista los requisitos sin test y los tests sin requisito | tool nueva o `vault_metricas` | Test sobre un vault de juguete con las tres notas | dev | P2, P2b |
-| P9 | RDD-20 (veredicto por proceso) y RDD-21 (familia con ≥ 2 casos lleva guard y test) | Propuestos en el RDD §11 | Un ADR propuesto para cada uno, con `Responsable:`. No se implementan antes de aceptarse | `docs/adr/` | Puerta `framework` (AP-07, AP-64) | dev | — |
+| P0 | Referencias rotas y erratas | `ganchos.py:9` y `BRECHAS_SIN_MEDIDA["B10"]` (`registry.py:795`) citan `tests/test_registro_de_ganchos.py`, que no existe; el test real es `test_adr0010_subtipo_ganchos_excepciones.py`. El ADR-0006 y `registry.py:727` dicen «tres formas», pero hay cuatro. `docs/README.md` enlaza `PR_BODY.md`, que no existe | Corregir las cadenas. Al ADR se le pone adenda, no se reescribe | `vault/kernel/ganchos.py`, `vault/kernel/registry.py`, `docs/adr/0006-*.md`, `docs/README.md` | El test del ADR-0010 sigue verde | dev | — |
+| P1 | RDD-1/2: ADR y Session sin `owner`, `origin` ni `project` (B1, B3, B4 = 2) | `vault_write` no llama a `completar_identidad`, que solo corre dentro de `escribir_nota_de_dominio` (`nota_de_dominio.py:311`) y solo rellena `owner` y `origin`, no `project`. `test_orden_frontmatter_contrato.py:48-53` fija el orden de claves de `generate_frontmatter`. `--meta '{"owner":..}'` ya funciona | En `vault_write`, y **solo** para `03_Decisions` y `04_Sessions`: añadir `owner` (`OWNER_SIN_ASIGNAR` por defecto en un ADR, nunca el de `reglas.json`, por AP-64) y `origin` (de `ORIGENES`). Para `project` hay que decidir de dónde sale: o se da explícito, o se queda en hueco nombrado. Adenda al ADR-0007 | `scripts/vault_write.py`, `vault/kernel/registry.py` (tuplas `escribe`), `tests/test_schema_por_tipo.py` (`TECHO_DE_BRECHAS`) | B1 = B3 = 0. B4 = 0 solo si se decide la fuente de `project` | **merge** | — |
+| P1b | Identidad fuera de la medida | `vault_onboard._make_frontmatter` escribe ADR, Session y Pattern con `provenance: onboarding`, sin `owner` ni `origin`. `vault_knowledge_save` construye su propio `Frontmatter()`. Hay otros escritores fuera de la identidad: `vault_relation_add`, `vault_code_module`, `vault_migrate_docs` y `curacion.py:507` | Onboard: añadir `origin: onboard` y `owner` en `_make_frontmatter` (una línea cerca de la 1781). Knowledge: pasar por `completar_identidad`. Los demás escritores quedan inventariados como deuda | `scripts/vault_onboard.py`, `vault/autoria/conocimiento.py` | El dorado de `vault_knowledge_save` lleva `owner` y `origin`; test de onboard | **merge** (cambia el dorado de knowledge) | — |
+| P1c | `ORIGENES` no valida nada | `ORIGENES` (`nota_de_dominio.py:230`) no lo usa nadie. Cualquier `origin` entra por `--meta`, y el ADR-0007 no trae tests de `owner` ni de `sin-asignar` | Moverlo al registro (fuente única, AP-05). `problemas_de_meta` rechaza un `origin` fuera del vocabulario. Añadir a `test_ap64_responsable.py` casos con `owner` y `sin-asignar`, y un test de que el bloque se conserva al volver a guardar | `vault/kernel/registry.py`, `vault/autoria/nota_de_dominio.py`, `scripts/vault_write.py`, `tests/` | Los casos nuevos | dev | — |
+| P2 | RDD-8: ningún escritor emite `relations:` (B5 = 10) | `REQ-NNN` es **por proyecto** (`vault_requirement_save.py:519-528`). El índice `14_Requirements/.requirements-index.json` ya guarda `project`, `req_id` y `relPath`. El ADR-0009 dice que un destino inexistente es hallazgo de auditoría, no error de escritura. El dorado de `vault_test_save` se genera sin `--related_requirement` | Resolver `(project, req_id)` con el índice y escribir `relations: {validates: [<nota>]}`. Si el ID no se resuelve, se avisa sin fallar. `related_requirement` se mantiene, porque SP-06 lo lee | `scripts/vault_test_save.py`; dorado de `vault_test_save`; `registry.py` | Test de resolución por proyecto y de aviso. B5 = 9 solo si el dorado incluye la relación | código en **dev**; dorado y techo en **merge** | P2c |
+| P2c | `validates` no es un predicado conocido en el grafo | `RELACIONES_TIPADAS` incluye `validates`, pero `vault/grafo/aristas.py:38+` (`_PREDICADOS_EXTRACTED`), `vault/consulta/subgraph.py:70`, `vault/grafo/analisis.py:45` y `riesgo_de_cambio.py:82` no lo incluyen. Además, los pesos no coinciden (0.9 frente a `semantic_weight` 6) | Que esas tablas deriven de `RELACIONES_TIPADAS` y de `vault_ontology.json` en lugar de copiar la lista (AP-05) | los cuatro módulos | Test: una arista `validates` sale como EXTRACTED con el mismo peso que las otras | dev | — |
+| P2b | B5 por debajo de 9 | `--related` de pattern y `related_requirement` de NCR no encajan en el vocabulario cerrado | `--decided_by` en requirement y `--implements` en feature. `tools-catalog.json` declara `additionalProperties: false`, así que hay que regenerar el catálogo para que el MCP acepte los parámetros | saves y catálogo MCP | B5 baja según los tipos cubiertos | merge (cambian dorados) | P2, P2c |
+| P3 | RDD-13: `duration` sin fuente | §1. `opened_at` usa `instante_s` (`...SSZ`), mientras que `createdAt` usa `instante` (`...SS.000Z`). `date` ya está saldado como `superseded_by: createdAt` | `cerrar()` toma **un solo** instante para el cuerpo y para `duration`, que mide en minutos con `tiempo.leer`. **No** se escribe `date`, porque duplicaría `createdAt`. `duration` de Session pasa a `si_se_da`. Adenda al ADR-0006 que responda el argumento «ronda ≠ sesión». Corregir RDD, Glosario y `docs/sdd/06-documentation-methodology.md:55` | `scripts/vault_ronda.py`, `vault/kernel/registry.py`, `docs/` | Test: una ronda cerrada lleva `duration` ≥ 0. Una Session hecha con `vault_write` sigue sin el campo | dev | — |
+| P4 | B13: `vault_audit` no respeta `exceptions:` | Hoy no se filtra nada en ninguna parte. La puerta `excepcion_declarada` y `excepcion-declarada-baseline.json` tratan de AP-61 (bloques `except` en Python), no de `exceptions:`; el Glosario y el ADR-0010 los citan mal. Los hallazgos de `vault_audit` no tienen una forma común: unos llevan `norm`, otros `norm_code` y otros ninguna. `healthScore` sale de `calcular_salud` | Normalizar la norma de cada familia de hallazgo. Descontar **antes** de `calcular_salud`: el hallazgo eximido pasa a `exempted` con su motivo. Retirar B13 de `BRECHAS_SIN_MEDIDA`. Corregir el Glosario y adenda al ADR-0010 | `scripts/vault_audit.py`, `registry.py`, `docs/` | Test con una norma que penalice (por ejemplo AP-26), no con AP-79, que no penaliza | **merge** | — |
+| P5 | RDD-17 no se cumple | RDD-17 pide cuatro contadores: huérfanos, sin dueño, sin origen y prometidos sin escritor. Los huérfanos no son ninguna brecha y B2 vale `None`. `TECHO_DE_BRECHAS` vive en un módulo de test | Llevar el techo al registro y que el test lo importe, sin copiarlo (AP-57). `vault_metricas` publica B1, B3, B4, B5 y B7, más una métrica de huérfanos a partir del grafo. Actualizar «19 métricas» en el RDD §12 | `scripts/vault_metricas.py`, `vault/kernel/registry.py`, `tests/test_schema_por_tipo.py` | Test: las cifras de `vault_metricas` coinciden con las de `medir_brechas()` | dev | — |
+| P6 | RDD-3: `origin` en ingest | Ingest ya escribe `source` (ruta o URL) e `ingest_origin` (el tipo) (`vault_ingest.py:445-446`). Onboard va en P1b | Añadir solo `origin: ingest` y `owner`. No tocar `source`. Revisar también el segundo frontmatter (línea 638) | `scripts/vault_ingest.py` | Test: una nota ingerida lleva `origin: ingest` | dev | P1c |
+| P7 | RDD-6 | **Refutado:** la conducta ya está probada en `test_torti_documentacion.py` (cerrada → `IMMUTABLE_NOTE`; abierta, editable) y en `test_flujo_supersede.py:122`. La regla va por clase de sección y solo rige con `sustitucion` en `reglas.json` | Sin código nuevo. Corregir RDD-6 en el RDD §11: cumplido por esos tests. Opcional: un test unitario del predicado por clase de sección | `docs/RDD.md` | — | dev | — |
+| P7b | RDD-7, 11 y 14 | 69 tests ejercitan `BitacoraCambios`. La puerta `fuente_unica` existe. `cobertura_de_normas` da todas las normas como cubiertas; cuatro (AP-06, AP-23, AP-66 y CN-05) solo por puerta, sin test | Registrar la medida en el RDD §11. Para las cuatro normas, test o declaración explícita | `docs/RDD.md` | Fila del RDD con la cifra y su fuente | dev | — |
+| P8 | RDD-10: matriz de trazabilidad | Sin `relations` no hay aristas | Generar la cadena requisito → test → ADR desde `relations:`. Lista los requisitos sin test y los tests sin requisito | `vault_metricas` o una tool nueva | Test sobre un baúl de juguete | dev | P2, P2c |
+| P9 | RDD-20 y RDD-21 | **RDD-21 ya existe:** la skill `vault-mejora-continua` (v1.2) exige guard y test al segundo incidente de una familia, y RSC-6 (un procedimiento repetido tres veces pasa a `automation_candidates`) no está en el RDD | RDD-21 pasa a «ya cubierto por la skill». Hay que medir si se cumple: familias con `>= 2` casos sin guard. RDD-20 se queda como ADR propuesto. Se añade RSC-6 al RDD y al Glosario | `docs/RDD.md`, `docs/GLOSARIO.md`, `docs/adr/` | Puerta `framework` | dev | — |
+| P10 | Directrices fuera del RDD y del Glosario | Fijan reglas o umbrales y nadie las enlaza: la Constitución arquitectónica, `audits/fase2/catalogo-qg.yaml` y la política de certificación, `PIRAMIDE-VALIDACION` (umbrales L0–L3), los contratos de context-pack y de descubrimiento, HOTFIX, CONCURRENCIA, FORK, RELEASE-EVIDENCE y `scripts/*-baseline.json`. Varios están huérfanos | Añadirlas a la tabla del RDD §12 y del Glosario §7, con su naturaleza (manual o derivada), y enlazar los huérfanos desde `docs/README.md` | `docs/RDD.md`, `docs/GLOSARIO.md`, `docs/README.md` | La puerta `doc_sync` sigue verde | dev | — |
+| P11 | Documentos que contradicen al código | `docs/sdd/09-metrics.md` fija `healthScore >= 80`, pero el código dice que la puntuación se satura en 0 y que la reemplazó `healthIndex`. `docs/sdd/gaps.md` se presenta como derivado pero lleva cierres hechos a mano, que `--regenerate-gaps` borraría. `AGENTS.md` dice 129 tools y «9024 tests». El RDD §10 dice 16 skills y 728 tests (son 17 y 734) | Los derivados se corrigen en su generador (`vault_sdd_init.GENERATORS`), no en el fichero. Para `gaps.md` hay que decidir si es manual o derivado. Las cifras se corrigen con su fuente | `scripts/vault_sdd_init.py`, `AGENTS.md`, `docs/RDD.md` | La puerta `conteos` sigue verde | dev | — |
+| P12 | Erratas del Glosario | `--max-sensitivity` aparece citado como PAT-7, que es la norma de contradicciones. Relación se atribuye a `vault_graph_inspect`, pero lo lee `vault_graph_merge`. Dueño dice «ocho tipos», cuando son todos los `*_save` de dominio. Origen se lee como si ya se escribiera entero, cuando solo se escribe `session`. Otras: `vault-ontology.json` (es `scripts/vault_ontology.json`), `history_compact` (es `vault_history_compact`), y falta `20_Quarantine` | Corregir cada fila con su evidencia. Añadir los términos que faltan: `BRECHAS_SIN_MEDIDA`, `RELACIONES_TIPADAS`, `ORIGENES`, `prometido`/`escribe`, la confianza epistémica (AP-80), `reglas.json`/`inmutable.json`, «afirmaciones» y «banco de indagar» | `docs/GLOSARIO.md` | — | dev | — |
 
 ## 3. Decide el responsable
 
-Estos pendientes no tienen solución técnica sin una decisión humana.
-
-| # | Pendiente | Qué hace falta decidir | Qué deja listo el agente |
+| # | Pendiente | Qué hay que decidir | Qué deja listo el agente |
 |---|---|---|---|
-| D1 | B9: definición en el manifiesto | Es un cambio de norma: el texto del manifiesto | Un borrador de la sección con `superseded_by` donde aplique |
-| D2 | B11: custodia y confidencialidad | Un ADR nuevo: quién custodia y qué niveles CIA | El ADR en estado `proposed` |
-| D3 | B12: RACI | Un ADR nuevo: los roles por tipo de nota | El ADR en estado `proposed` |
-| D4 | ADR-0012 | Elegir una opción del ADR propuesto | Nada más: la elección es del responsable |
-| D5 | Piloto L9 | Correr sin CLAUDE.md en una copia temporal, en modo headless. Gasta tokens | El guion del arnés, sin ejecutar |
-| D6 | Carril `merge` | Lanzar `vault_gate --strict` y la suite entera; regenerar el golden master L0 si P1, P4 o P6 lo cambian | Lista de los tests y golden masters afectados |
-| D7 | Push | `collaboration-agent` está por delante del remoto | Nada: el push es del responsable |
+| D1 | B9: definición en el manifiesto | Un cambio de norma: el texto del manifiesto | Un borrador con `superseded_by` donde aplique |
+| D2 | B11: custodia y confidencialidad | Un ADR. `cia_sensitivity` ya existe en todas las notas: falta decidir la custodia y si ese campo basta | El ADR en estado `proposed` |
+| D3 | B12: RACI | Un ADR: los roles por tipo de nota | El ADR en estado `proposed` |
+| D4 | ADR-0012 | **Afirmaciones:** A1 (nuevo tipo `Claim`, la opción más cara y la más trazable), A2 (sección `C-NNN` dentro de otra nota, sin cambio de esquema) o A3 (no persistirlas). **Banco de indagar:** B1 (subcomando `--evaluar` y 10–20 preguntas etiquetadas) o B2 (declararlo herramienta de laboratorio). El ADR pone `meta_toolkit` de ejemplo de algo fuera de la wheel, pero `pyproject.toml:60` lo empaqueta (Sin verificar si se excluye por otra vía) | Nada más: la elección es del responsable |
+| D5 | Piloto L9 | Correrlo sin CLAUDE.md en una copia temporal, en modo headless. Gasta tokens | El guion del arnés |
+| D6 | Carril `merge` | Lanzar `vault_gate --strict` y la suite entera. No existe un «golden master L0». Los dorados afectados son: `tests/dorados/saves/*.json` (P1b, P2, P2b), `test_schema_por_tipo.py` (P1, P2, P4, P5), `test_orden_frontmatter_contrato.py` (P1) y el `healthScore` fijado por test (P4) | La lista de dorados por paso |
+| D7 | Push | `collaboration-agent` va 30 commits por delante | Nada |
+| D8 | `project` en ADR y Session | ¿Se da explícito, se deriva o se queda en hueco nombrado? | Las tres opciones con su coste |
+| D9 | `docs/sdd/gaps.md` | ¿Manual o derivado? | Un diff entre el fichero y su generador |
 
 ## 4. Orden propuesto
 
-1. **Lote dev sin dependencias:** P3, P5, P2 y P7. Cada uno lleva su test acotado, la puerta rápida y su propio commit.
-2. **P7b y P9:** documentación y ADR propuestos.
-3. **P2b y P8:** la trazabilidad, cuando ya hay `relations`.
-4. **Lote merge:** P1, P4 y P6. Se implementan en dev y se dejan listos; el responsable lanza D6.
-5. **D1–D5 y D7:** cuando el responsable decida.
+1. **Lote dev sin dependencias:** P0, P3, P2c, P1c, P5 y P7. Cada paso con su test acotado, la puerta rápida y su commit.
+2. **Documentación:** P7b, P9, P10, P11 y P12.
+3. **Código de P2 y P6,** que se apoyan en P2c y P1c.
+4. **Lote merge preparado:** P1, P1b, P2 (dorado), P2b y P4. Se implementan, y el responsable lanza D6.
+5. **P8,** cuando haya `relations` en los dorados.
+6. **D1–D5, D7–D9,** cuando decida el responsable.
 
-**Riesgo residual:** P1 y P4 cambian salidas que hoy consumen otros tests. Si
-se implementan antes de D6, el carril `merge` fallará hasta regenerar el golden
-master, y ese fallo es esperado. Las cifras de B5 tras P2b no están medidas
-(Sin verificar).
+**Riesgo residual:** sin una medida sobre disco, `medir_brechas` puede dar 0
+mientras escritores fuera de la tabla siguen dejando notas sin identidad. Para
+`SCHEMA_POR_TIPO`, un revisor señaló que las claves de la tabla no coinciden con
+el `type:` que llevan las notas (por ejemplo, Pattern escribe `type: architecture`).
+Sin verificar: hay que comprobarlo antes de P8.
+
+## 5. Contraste del 2026-12-02
+
+Seis revisores de solo lectura contrastaron el plan, el RDD, el Glosario, los ADR
+0006–0012, las directrices fuera de índice y el código de escritores y esquema.
+Antes de ajustar el plan, el agente principal comprobó en el repositorio cada
+hallazgo citado aquí.
+
+| Fila de la v1 | Veredicto | Motivo |
+|---|---|---|
+| P1 | Matizado | Falta la fuente de `project`, el cambio debe limitarse a dos carpetas y hay escritores fuera de la medida (P1b) |
+| P2 | Refutado en parte | El ID es por proyecto, la resolución ya existe en el índice, no hay que fallar y el dorado lo lleva a merge |
+| P3 | Matizado | No escribir `date`; hay que responder el argumento del ADR-0006 |
+| P4 | Refutado como diseño | La forma de los hallazgos no es común; hay que descontar antes de `calcular_salud` |
+| P5 | Matizado | RDD-17 pide huérfanos; el techo debe vivir en el registro |
+| P6 | Refutado en parte | `source` ya tiene significado; las líneas citadas de onboard eran cuerpo |
+| P7 | Refutado | La conducta ya tiene tests |
+| P9 | Refutado en parte | RDD-21 ya lo exige la skill `vault-mejora-continua` |
+| P2b, P8, D1, D3, D4, D5, D7 | Confirmados | — |
