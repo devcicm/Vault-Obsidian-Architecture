@@ -692,6 +692,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    "LINK_NOT_FOUND": {
+        "category": "not_found",
+        "severity": "error",
+        "message": "La nota no tiene ningún enlace roto al destino pedido.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Leer los enlaces rotos de la nota y pasar a --link el destino tal como está escrito (FLAG-003).",
+            "docs": None,
+        },
+    },
     "DIAGRAM_NOT_FOUND": {
         "category": "not_found",
         "severity": "error",

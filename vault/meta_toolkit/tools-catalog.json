@@ -4538,6 +4538,18 @@
             "type": "boolean",
             "description": "Analizar impacto sin ejecutar"
           },
+          "relink": {
+            "type": "boolean",
+            "description": "Reescribe un enlace roto de --in para que apunte a --to, sin mover nada"
+          },
+          "in": {
+            "type": "string",
+            "description": "Nota que tiene el enlace roto (con --relink)"
+          },
+          "link": {
+            "type": "string",
+            "description": "Destino escrito del enlace roto (con --relink)"
+          },
           "json": {
             "type": "boolean",
             "description": "Salida JSON"
@@ -7103,6 +7115,10 @@
           "check": {
             "type": "boolean",
             "description": "Compara el rango del disco contra NORM_CATALOG; falla si desfasado (AP-47)"
+          },
+          "sync": {
+            "type": "boolean",
+            "description": "Reescribe solo los documentos con desfase de contenido (FLAG-004): lo que corre vault_fix_all; los demás conservan su marca temporal"
           }
         },
         "additionalProperties": false
@@ -9832,6 +9848,16 @@
       "recovery": {
         "action": "manual",
         "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+        "docs": null
+      }
+    },
+    "LINK_NOT_FOUND": {
+      "category": "not_found",
+      "severity": "error",
+      "message": "La nota no tiene ningún enlace roto al destino pedido.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Leer los enlaces rotos de la nota y pasar a --link el destino tal como está escrito (FLAG-003).",
         "docs": null
       }
     },

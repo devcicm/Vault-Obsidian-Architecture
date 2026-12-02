@@ -2,7 +2,7 @@
 name: vault-move
 description: Moves a note or a whole folder inside the vault with an impact preflight, a dry run and verification. Use when a note is in the wrong section, when a folder must move, or before any relocation that other notes link to — it reports every inbound link and updates them.
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
-argument-hint: "--from NOTE --to NOTE | --folder FROM --to-folder TO [--dry-run] [--impact] [--type TYPE] [--json]"
+argument-hint: "--from NOTE --to NOTE | --folder FROM --to-folder TO | --relink --in NOTE --link TARGET --to NOTE [--dry-run] [--impact] [--type TYPE] [--json]"
 version: "1.1"
 ---
 
@@ -34,6 +34,9 @@ vault run vault_move --from 07_Knowledge/nota.md --to 05_Patterns/nota.md
 
 # Move a whole folder
 vault run vault_move --folder 07_Knowledge/conceptos --to-folder 05_Patterns/conceptos
+
+# Repair one broken inbound link without moving or renaming anything
+vault run vault_move --relink --in 04_Sessions/sesion.md --link old-slug --to 19_Audits/real-note.md
 ```
 
 `vault run vault_move …` is the installed CLI (the wheel). From a checkout of
@@ -50,6 +53,9 @@ the standard, `python scripts/vault_move.py …` takes the same arguments.
 | `--dry-run` | Show what would happen without touching anything |
 | `--type` | New `type` for the note (validated against the section map) |
 | `--impact` | Find every inbound link and other consequences, without moving. It rejects what the real move rejects (CN-02 type/section, AP-36 `.md`, occupied destination); pass `--type` to preview a reclassification |
+| `--relink` | Rewrite, in the note `--in`, only the wikilinks to `--link` that do not resolve, so they point at `--to`; anchor and alias are kept. Nothing moves. With `--dry-run`, counts without writing; no broken link to `--link` is `LINK_NOT_FOUND` |
+| `--in` | With `--relink`: the note to repair, relative to the vault root |
+| `--link` | With `--relink`: the broken link target, as written in the note |
 | `--json` | Machine-readable output |
 
 ## Procedure

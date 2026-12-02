@@ -13,6 +13,7 @@ Usage:
 """
 
 import argparse
+from contextlib import nullcontext
 import json
 import posixpath
 import re
@@ -986,6 +987,72 @@ def move_folder(
     }
 
 
+def relink_note(in_path: str, link: str, to_path: str, dry_run: bool = False) -> Dict[str, Any]:
+    """Reescribe en `in_path` el enlace roto `link` para que apunte a `to_path` (FLAG-003).
+
+    Es la reparación de un solo enlace entrante cuando el nombre del fichero
+    destino no sale de `slugify(title)` (un slug heredado): `vault_write` no
+    renombra y mover la nota reescribiría todos sus backlinks. Solo se toca un
+    enlace que no resuelve a nada y cuyo destino escrito es `link`; el ancla,
+    el alias y el `!` se conservan, y el destino nuevo sale en la forma corta
+    de Obsidian. Si el enlace no está o ya resuelve, no se escribe nada.
+    """
+    rechazo = _fuera_del_vault(in_path, to_path) or _fuera_de_sesion(in_path)
+    if rechazo:
+        return rechazo
+    nota = _raiz() / in_path
+    destino = _raiz() / to_path
+    if not nota.is_file():
+        return emit_error("vault_move", "FILE_NOT_FOUND", f"Archivo no encontrado: {in_path}")
+    if not destino.is_file():
+        return emit_error("vault_move", "FILE_NOT_FOUND", f"La nota destino no existe: {to_path}")
+    try:
+        proteccion = motivo_proteccion_nota(nota, _raiz(), accion="write")
+    except PoliticaInvalidaError as exc:
+        return emit_error("vault_move", "INVALID_INPUT", str(exc))
+    if proteccion:
+        return emit_error("vault_move", proteccion[0], proteccion[1])
+
+    buscado = _sin_md(link.strip()).lower()
+    desde = nota.relative_to(_raiz()).as_posix()
+    new_rel = destino.relative_to(_raiz()).as_posix()
+    notas = [md for md in _raiz().rglob("*.md") if not is_snapshot_path(md)]
+    indice = indice_de_nombres(sorted(md.relative_to(_raiz()).as_posix() for md in notas))
+    cambios = 0
+
+    def wikilink(m: "re.Match[str]") -> str:
+        nonlocal cambios
+        interior = m.group(2)
+        corte = next((i for i, c in enumerate(interior) if c in "#|"), len(interior))
+        escrito, resto = interior[:corte], interior[corte:]
+        if _sin_md(escrito.strip()).lower() != buscado:
+            return m.group(0)
+        if resolver_wikilink(escrito, Path(desde), indice)[0]:
+            return m.group(0)  # ya resuelve: no es el enlace roto
+        cambios += 1
+        return f"{m.group(1)}[[{posixpath.basename(_sin_md(new_rel))}{resto}]]"
+
+    lock = tomar_lock(nota, _LOCK_TIMEOUT) if not dry_run else None
+    if not dry_run and lock is None:
+        return {**emit_error("vault_move", "NOTE_LOCKED",
+                             f"Otro escritor tiene {in_path}; no se cambió nada."), "path": in_path}
+    with (lock if lock is not None else nullcontext()):
+        contenido = nota.read_text(encoding="utf-8")
+        nuevo = _RE_WIKILINK_ENTERO.sub(wikilink, contenido)
+        if not cambios:
+            return emit_error("vault_move", "LINK_NOT_FOUND",
+                              f"No hay en {in_path} un enlace roto a «{link}».",
+                              pista="Comprobar el texto exacto del enlace con vault_audit.")
+        if not dry_run:
+            try:
+                atomic_write_text(nota, nuevo)
+            except NotaInmutableError as exc:
+                return emit_error("vault_move", "IMMUTABLE_NOTE", str(exc))
+            refrescar_grafo(nota)
+    return {"ok": True, "path": desde, "to": new_rel, "links_changed": cambios,
+            "dry_run": dry_run}
+
+
 def notas_que_enlazan(rel: str) -> List[str]:
     """Notas con algún enlace que resuelve a `rel`, con el criterio de mover (AP-14).
 
@@ -1067,6 +1134,7 @@ Ejemplos:
   python vault_move.py --folder "01_Projects/old" --to "01_Projects/new"
   python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --dry-run
   python vault_move.py --impact --from "01_Projects/foo.md" --to "03_Decisions/foo.md"
+  python vault_move.py --relink --in "04_Sessions/s.md" --link "nota-2-5-1" --to "19_Audits/nota-251.md"
         """,
         allow_abbrev=False,
     )
@@ -1087,6 +1155,12 @@ Ejemplos:
     parser.add_argument(
         "--impact", action="store_true", help="Analizar impacto sin ejecutar"
     )
+    parser.add_argument(
+        "--relink", action="store_true",
+        help="Reescribe un enlace roto de --in para que apunte a --to (FLAG-003)",
+    )
+    parser.add_argument("--in", dest="in_path", type=str, help="Nota que tiene el enlace roto (con --relink)")
+    parser.add_argument("--link", type=str, help="Destino escrito del enlace roto (con --relink)")
     parser.add_argument("--json", action="store_true", help="Salida JSON")
 
     args = parser.parse_args()
@@ -1103,7 +1177,11 @@ Ejemplos:
             parser.print_help()
         return 1
 
-    if args.impact:
+    if args.relink:
+        if not (args.in_path and args.link and args.to_path):
+            return uso_invalido("--relink requiere --in, --link y --to")
+        result = relink_note(args.in_path, args.link, args.to_path, dry_run=args.dry_run)
+    elif args.impact:
         if not args.from_path or not args.to_path:
             return uso_invalido("--impact requiere --from y --to")
         result = check_move_impact(args.from_path, args.to_path, note_type=args.note_type)
