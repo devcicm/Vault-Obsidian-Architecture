@@ -11,19 +11,17 @@ veían «sin cambio»:
   identidad, así que reescribía la nota y dejaba una versión en `.history/`.
 
 El oráculo es el disco entero: tras la segunda llamada ningún fichero cambia
-de bytes ni de mtime, y no aparece ninguno nuevo.
+de bytes ni de mtime, y no aparece ninguno nuevo. El reloj se inyecta: la
+segunda llamada ve otro segundo, así que cualquier sello recalculado se nota.
 """
 
-import sys
-import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from vault_io import reset_vault_root, set_vault_root  # noqa: E402
+from vault.kernel import tiempo
+from vault_io import reset_vault_root, set_vault_root
 
 
 @pytest.fixture()
@@ -36,6 +34,17 @@ def vault(tmp_path, monkeypatch):
     monkeypatch.setenv("VAULT_AGENT", "test-idempotencia")
     yield tmp_path
     reset_vault_root()
+
+
+@pytest.fixture()
+def reloj(monkeypatch):
+    """Reloj fijo que el test adelanta a mano (en vez de dormir)."""
+    marca = {"t": datetime(2026, 12, 2, 10, 0, 0, tzinfo=timezone.utc)}
+    monkeypatch.setattr(tiempo, "ahora", lambda: marca["t"])
+
+    def adelantar(segundos):
+        marca["t"] += timedelta(seconds=segundos)
+    return adelantar
 
 
 def _foto(raiz: Path):
@@ -74,11 +83,11 @@ def _bibliografia():
 
 @pytest.mark.parametrize("guardar", [_bug, _test, _decision, _bibliografia],
                          ids=["bug", "test", "ai_decision", "bibliography"])
-def test_re_guardar_lo_mismo_no_toca_el_disco(vault, guardar):
+def test_re_guardar_lo_mismo_no_toca_el_disco(vault, reloj, guardar):
     primero = guardar()
     assert primero["ok"], primero
     antes = _foto(vault)
-    time.sleep(1.1)  # los sellos van al segundo: otra marca, mismo documento
+    reloj(5)  # otra marca de tiempo, mismo documento
     segundo = guardar()
     assert segundo["ok"], segundo
     despues = _foto(vault)
