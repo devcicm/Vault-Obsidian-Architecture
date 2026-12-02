@@ -42,7 +42,8 @@ import vault_contrato_nota
 import vault_fundamentals_catalog
 import vault_tags
 import yaml
-from vault_errors import emit_error, emit_fallo, fuera_de_sesion, mensaje_de, wrap_main
+from vault_errors import (emit_error, emit_fallo, fuera_de_sesion, mensaje_de,
+                          proyecto_registrado, wrap_main)
 
 from vault_io import (
     is_snapshot_path,  # dueño único de qué es una instantánea (AP-57)
@@ -1470,6 +1471,15 @@ def vault_write(
         if "owner" not in meta:
             meta["owner"] = (OWNER_SIN_ASIGNAR if seccion == "03_Decisions"
                              else owner_por_defecto(_raiz()))
+        # D8 del plan de cierre (B4): `project` explícito llega validado por
+        # `--project`; sin él se deriva solo si el vault registra un único
+        # proyecto. Con cero o varios no se escribe: un hueco es mejor que una
+        # atribución inventada.
+        if "project" not in meta:
+            from vault.kernel.proyectos import proyecto_unico
+            unico = proyecto_unico(_raiz())
+            if unico:
+                meta["project"] = unico
 
     frontmatter = generate_frontmatter(
         title, tags, meta, nota_id, existing_created, norm_refs, folder, _raiz()
@@ -1803,6 +1813,13 @@ Notas:
         help="Escribe un ADR en 03_Decisions: siguiente adr-NNN libre, status draft, "
              "y exige Contexto/Decisión/Consecuencias (AP-07)",
     )
+    # D8 (B4): el proyecto de un ADR o una sesión. Validado contra el registro
+    # (AP-63); sin él, `vault_write` lo deriva si el vault registra uno solo.
+    parser.add_argument(
+        "--project", type=proyecto_registrado("vault_write"),
+        help="Proyecto registrado de la nota (solo 03_Decisions y 04_Sessions; "
+             "sin él se deriva si el vault registra un único proyecto)",
+    )
     parser.add_argument(
         "--shape",
         choices=list(FORMAS_DE_DOCUMENTO),
@@ -1823,6 +1840,15 @@ Notas:
             ), ensure_ascii=False))
             return 1
         pins[pin[0]] = pin[1]
+
+    if args.project and args.folder.replace("\\", "/").split("/")[0] not in (
+            "03_Decisions", "04_Sessions"):
+        print(json.dumps(emit_error(
+            "vault_write", "INVALID_INPUT",
+            f"--project solo aplica a 03_Decisions y 04_Sessions, no a {args.folder!r}",
+            pista="Las demás notas de proyecto tienen su tool `*_save` con --project.",
+        ), ensure_ascii=False))
+        return 1
 
     if args.adr and args.scan_path:
         print(json.dumps(emit_error(
@@ -1859,6 +1885,8 @@ Notas:
                 meta = json.load(f)
         if args.agent:
             meta = {**(meta or {}), "agent": args.agent}
+        if args.project:
+            meta = {**(meta or {}), "project": args.project}
         if pins:
             meta = {**(meta or {}), "version_pinned": pins}
 
@@ -1975,6 +2003,8 @@ Notas:
             meta = json.load(f)
     if args.agent:
         meta = {**(meta or {}), "agent": args.agent}
+    if args.project:
+        meta = {**(meta or {}), "project": args.project}
     if pins:
         meta = {**(meta or {}), "version_pinned": pins}
     if args.shape:

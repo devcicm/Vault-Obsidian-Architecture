@@ -646,6 +646,20 @@ def comprobar_ruta_en_sesion(raiz: Path, ruta: object,
         )
 
 
+def proyecto_unico(raiz: Path) -> Optional[str]:
+    """El slug del único proyecto registrado en ``raiz``, o ``None``.
+
+    D8 del plan de cierre (2026-12-02): ADR y Session, que escribe
+    `vault_write`, derivan su `project` solo cuando no hay a quién más
+    atribuirlas. Cero proyectos, dos o más, o un registro con ambigüedades
+    no derivan nada: elegir uno sería inventar la identidad. Solo lectura.
+    """
+    registro = leer_registro(Path(raiz))
+    if len(registro.proyectos) != 1 or registro.ambiguedades():
+        return None
+    return next(iter(registro.proyectos))
+
+
 def proyecto_registrado(
     tool: str,
     raiz: Callable[[], Path],

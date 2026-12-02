@@ -44,6 +44,8 @@ def vault(tmp_path_factory):
     env = dict(os.environ, VAULT_ROOT=str(raiz), PYTHONIOENCODING="utf-8")
     r = correr_tool("vault_init", env=env)
     assert r.returncode == 0, r.stdout + r.stderr
+    # D8: con un único proyecto registrado, ADR y Session derivan `project`.
+    (raiz / "01_Projects" / "medida").mkdir(parents=True, exist_ok=True)
     return raiz, env
 
 
@@ -140,3 +142,36 @@ def test_flag006_ningun_escritor_dorado_sale_sin_owner_ni_origin():
     assert len(fms) >= 17
     assert reg.escritores_sin_identidad(fms) == {"B1": [], "B3": []}
     assert reg.escritores_sin_identidad({"x": {"title": "t"}}) == {"B1": ["x"], "B3": ["x"]}
+
+
+def _escribir(raiz, env, carpeta, titulo, *extra):
+    r = correr_tool("vault_write", "--folder", carpeta, "--title", titulo, "--content", CUERPO,
+                    "--tags", "medida", "--agent", "medida", *extra, env=env)
+    sobre = json.loads(r.stdout.strip().splitlines()[-1])
+    nota = (raiz / sobre["path"]).read_text(encoding="utf-8") if sobre.get("ok") else None
+    return sobre, (_frontmatter(nota) if nota else None)
+
+
+def test_d8_project_explicito_se_valida_y_se_escribe(vault):
+    raiz, env = vault
+    sobre, fm = _escribir(raiz, env, "04_Sessions", "D8 explicita", "--project", "Medida")
+    assert sobre["ok"], sobre
+    assert fm["project"] == "medida"
+    sobre, _ = _escribir(raiz, env, "04_Sessions", "D8 fantasma", "--project", "no-existe")
+    assert not sobre["ok"] and sobre["error_code"] == "PROJECT_NOT_FOUND"
+
+
+def test_d8_project_explicito_fuera_de_adr_y_session_se_rechaza(vault):
+    raiz, env = vault
+    sobre, _ = _escribir(raiz, env, "07_Knowledge", "D8 fuera", "--project", "medida")
+    assert not sobre["ok"] and sobre["error_code"] == "INVALID_INPUT"
+
+
+def test_d8_sin_proyecto_unico_no_se_deriva(tmp_path):
+    env = dict(os.environ, VAULT_ROOT=str(tmp_path), PYTHONIOENCODING="utf-8")
+    assert correr_tool("vault_init", env=env).returncode == 0
+    for slug in ("uno", "dos"):
+        (tmp_path / "01_Projects" / slug).mkdir(parents=True, exist_ok=True)
+    sobre, fm = _escribir(tmp_path, env, "03_Decisions", "D8 dos proyectos")
+    assert sobre["ok"], sobre
+    assert "project" not in fm

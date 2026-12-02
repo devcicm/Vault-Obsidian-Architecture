@@ -84,3 +84,17 @@ Propuesto por el agente, dentro de la aprobación «procede con todo» del respo
 | B3 `origin` | 2 | 0 |
 
 B4 (`project` en ADR y Session) sigue abierta: decidir de dónde sale `project` es la decisión D8 del responsable. `TECHO_DE_BRECHAS` vive ahora en `vault/kernel/registry.py`.
+
+## Adenda 2 (2026-12-02): `project` en ADR y Session (D8)
+
+Decisión del responsable (CARLOS IVAN CM, 2026-12-02): «derivar o explícito».
+
+- `vault_write --project <slug>` fija `project` en notas de `03_Decisions` y `04_Sessions`. El valor se valida contra el registro (`proyecto_registrado`, AP-63), igual que en los `*_save`. En otra carpeta, `--project` es `INVALID_INPUT`.
+- Sin `--project` ni `project` en `--meta` o en la nota previa, `vault_write` lo deriva **solo** si el vault registra un único proyecto y sin ambigüedades (`vault.kernel.proyectos.proyecto_unico`).
+- Con cero proyectos o con dos o más, no se escribe el campo. Un hueco es mejor que una atribución inventada.
+
+| Brecha | Antes | Después |
+|---|---|---|
+| B4 `project` | 2 | 0 |
+
+`escribe` de ADR y Session incluye `project` medido en un vault con un único proyecto registrado (`tests/test_schema_por_tipo.py`). Ese mismo test cubre el caso explícito, el nombre no registrado, la carpeta ajena y el vault con dos proyectos.

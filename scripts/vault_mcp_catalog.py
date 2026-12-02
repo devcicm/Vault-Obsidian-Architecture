@@ -119,6 +119,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Forma documental opcional (resumen, sintesis, informe, reporte, decision, auditoria, referencia)",
                 "validators": [],
             },
+            "project": {
+                "type": "string",
+                "required": False,
+                "description": "Proyecto registrado (solo 03_Decisions y 04_Sessions); sin él se deriva si el vault registra uno solo",
+                "validators": [],
+            },
             "meta-file": {
                 "type": "string",
                 "required": False,
