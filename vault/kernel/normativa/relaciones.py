@@ -44,6 +44,22 @@ def _destinos(valor: Any) -> List[str]:
     return destinos
 
 
+def como_enlace(destino: str) -> str:
+    """`destino` escrito como lo guarda `relations:`: `[[stem]]` (plan P2b).
+
+    Acepta un stem, una ruta (`03_Decisions/adr-0003.md`) o un wikilink con
+    alias; devuelve cadena vacía si no queda nada. Que el destino exista lo
+    comprueba la auditoría, no la escritura (ADR-0009).
+    """
+    limpios = _destinos(destino)
+    if not limpios:
+        return ""
+    stem = limpios[0].replace("\\", "/").rsplit("/", 1)[-1]
+    if stem.lower().endswith(".md"):
+        stem = stem[:-3]
+    return f"[[{stem}]]" if stem else ""
+
+
 def relaciones_declaradas(frontmatter: Mapping[str, Any]) -> List[Tuple[str, str]]:
     """Los pares `(predicado, destino)` válidos que declara la nota."""
     bloque = frontmatter.get(CAMPO) if isinstance(frontmatter, Mapping) else None

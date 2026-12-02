@@ -114,7 +114,8 @@ def test_requirement_without_quality_fields_keeps_its_previous_frontmatter(tmp_p
     assert "quality_characteristics" not in fm and "quality_in_use" not in fm
     assert set(fm) == {"id", "req_id", "title", "project", "req_type", "priority", "status",
                        "createdAt", "updatedAt", "tags", "cia_integrity", "cia_availability",
-                       "cia_sensitivity", "agent", "type"}  # type: contrato de nota de dominio (c37787cd)
+                       "cia_sensitivity", "agent", "type",  # type: contrato de nota de dominio (c37787cd)
+                       "origin", "owner"}  # bloque de identidad común (ADR-0007)
     assert _requisito(raiz, "Login seguro").envelope["action"] == "unchanged"
 
 

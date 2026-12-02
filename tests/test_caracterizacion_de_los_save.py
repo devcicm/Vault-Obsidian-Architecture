@@ -88,6 +88,9 @@ INVOCACIONES = {
         "--project", "demo", "--title", "Búsqueda por categoría",
         "--description", "El usuario busca por categoría.",
         "--type", "functional", "--priority", "must-have",
+        # P2b: la relación tipada `decided_by`; el ADR no tiene que existir
+        # para escribirla (ADR-0009: lo mide la auditoría).
+        "--decided_by", "03_Decisions/adr-0001-busqueda.md",
     ],
     "vault_runbook_save": [
         "--project", "demo", "--title", "Rotación de credenciales",
@@ -99,6 +102,10 @@ INVOCACIONES = {
     "vault_test_save": [
         "--project", "demo", "--title", "Validación de acentos",
         "--test_type", "unit", "--description", "Comprueba la codificación.",
+        # P2 del plan de cierre: el requisito de `vault_requirement_save`, que
+        # corre antes (orden alfabético), es REQ-001 de `demo`; así el dorado
+        # congela `relations.validates` resuelto desde el índice.
+        "--related_requirement", "REQ-001",
     ],
 }
 

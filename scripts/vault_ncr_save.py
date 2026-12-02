@@ -40,7 +40,8 @@ from typing import Any, Dict, List, Optional
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
-from vault_io import assert_within_vault, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
+from vault.kernel.registry import OWNER_SIN_ASIGNAR
 from vault.autoria.nota_de_dominio import (
     conservar_secciones, escribir_nota_de_dominio, leer_previa, reemplazar_seccion,
 )
@@ -166,6 +167,15 @@ def vault_ncr_save(
     severity = severity or "major"
     detected_by = detected_by or "internal"
     status = status or estado_previo or "open"
+    # ADR-0007: el dueño por defecto es el del vault, y el que se escribe en
+    # el cuerpo es el mismo que acaba en el frontmatter. `sin-asignar` es un
+    # hueco, no una persona: se pinta como «Sin asignar». Sin esto, la nota
+    # nacía con «— Sin asignar» y la segunda guarda leía `sin-asignar` del
+    # disco y cambiaba el cuerpo (test_saves_escalonados, 2026-12-02).
+    if owner is None:
+        owner = owner_por_defecto()
+    if owner == OWNER_SIN_ASIGNAR:
+        owner = ""
     owner = owner or ""
     target_date = target_date or ""
     related_requirement = related_requirement or ""

@@ -78,3 +78,34 @@ def test_excepcion_mal_escrita():
     )
     assert len(errores) == 4
     assert excepciones_declaradas({"exceptions": [{"norma": "AP-26", "owner": "claude", "motivo": "m"}]}) == []
+
+
+# --- B13 en `vault_audit` (adenda 2026-12-02) ---------------------------------
+
+def test_vault_audit_descuenta_la_excepcion_bien_escrita_y_la_deja_a_la_vista(tmp_path):
+    from apoyo import correr_tool, escribir_nota
+
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    assert correr_tool("vault_init", vault=vault).envelope["ok"]
+    assert correr_tool("vault_project", "--add", "demo", vault=vault).envelope["ok"]
+    base = {"type": "pattern", "status": "draft", "project": "demo", "agent": "pytest",
+            "createdAt": "2026-12-02T00:00:00Z", "updatedAt": "2026-12-02T00:00:00Z"}
+    cuerpo = "# Patron\n\nUn patron de prueba con cuerpo suficiente.\n"
+    escribir_nota(vault, "05_Patterns/code/demo-exenta.md", {
+        **base, "title": "Exenta",
+        "exceptions": [{"norma": "AP-26", "motivo": "nota externa", "owner": "Ana Pérez"}],
+    }, cuerpo)
+    escribir_nota(vault, "05_Patterns/code/demo-mal-exenta.md", {
+        **base, "title": "Mal exenta",
+        "exceptions": [{"norma": "AP-26", "motivo": "nota externa", "owner": "sin-asignar"}],
+    }, cuerpo)
+
+    issues = correr_tool("vault_audit", vault=vault).envelope["issues"]
+    sin_tags = {h["path"] for h in issues["missingTags"]}
+    assert "05_Patterns/code/demo-exenta.md" not in sin_tags
+    assert "05_Patterns/code/demo-mal-exenta.md" in sin_tags  # owner no es persona
+    assert issues["exempted"] == [{
+        "path": "05_Patterns/code/demo-exenta.md", "norma": "AP-26",
+        "categoria": "missing_tags", "motivo": "nota externa", "owner": "Ana Pérez",
+    }]

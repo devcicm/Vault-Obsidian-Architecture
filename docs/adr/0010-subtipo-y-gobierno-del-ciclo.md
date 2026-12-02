@@ -7,6 +7,10 @@
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`).
 - **Origen:** revisión del RDD del 2026-12-02.
 
+## Contexto
+
+La revisión del RDD del 2026-12-02 dejó cuatro brechas del glosario sin escritor ni lector: B8 (subtipo), B10 (hooks), B12 (RACI) y B13 (excepción declarada en una nota). Cada una se observa y se propone por separado en las secciones siguientes.
+
 ## B8 — subtipo común
 
 - **Observado:** cinco campos de subtipo con nombres distintos: `ncr_type`, `risk_type`, `slo_type`, `test_type` y `req_type` (`medir_brechas()["B8"] == 5`).
@@ -70,3 +74,19 @@ Se acepta la propuesta: con un solo mantenedor no se modela RACI.
 | B8 subtipo | 5 | 0 |
 | B10 hooks | sin medida | cerrada por registro |
 | B13 excepción | sin medida | lector y aviso; exención pendiente |
+
+## Consecuencias
+
+- B8 se mide contra el catálogo `CAMPO_DE_SUBTIPO`; un `*_type` nuevo sin entrada en el catálogo vuelve a contar.
+- B10 queda fijada por test: quitar la llamada a un guard declarado rompe `test_adr0010_subtipo_ganchos_excepciones.py`.
+- B12 no se modela hasta que haya un segundo responsable.
+- B13: una nota puede declarar `exceptions:` y el aviso de `vault_validate` la revisa; el descuento en la salud se documenta en la adenda.
+- Sección añadida el 2026-12-02 para cumplir AP-07; no cambia la decisión.
+
+## Adenda (2026-12-02): `vault_audit` descuenta la exención
+
+- `vault_audit` lee `exceptions:` con `excepciones_declaradas` solo en las notas que ya tienen un hallazgo y descuenta de la salud las normas por nota AP-16, AP-26, AP-27, AP-29 y AP-30. Lo descontado no desaparece: sale en `issues.exempted` con su norma, motivo y owner.
+- Una entrada mal escrita (sin motivo, con `owner: sin-asignar` o un nombre de agente) no exime.
+- Sigue pendiente `vault_norms_scan`, y las normas que no son por nota (huérfanas, enlaces rotos) no admiten exención todavía.
+- Errata: el gate `excepcion_declarada` y su `excepcion-declarada-baseline.json` son de AP-61 (bloques `except` de Python), no del campo `exceptions:`.
+- Lo propuso el agente bajo la aprobación «procede con todo» (2026-12-02).

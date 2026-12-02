@@ -30,7 +30,8 @@ def _dentro_de(casos, plataforma):
               f"Object.defineProperty(process, 'platform', {{value: '{plataforma}'}});\n"
               f"{funcion}\nconsole.log(JSON.stringify({json.dumps(casos)}"
               ".map(([r, b]) => dentroDe(r, b))));")
-    salida = subprocess.run(["node", "-e", codigo], capture_output=True, text=True, check=True)
+    salida = subprocess.run(["node", "-e", codigo], capture_output=True, text=True,
+                            encoding="utf-8", check=True)
     return json.loads(salida.stdout)
 
 

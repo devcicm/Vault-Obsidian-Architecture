@@ -52,7 +52,7 @@ from vault_io import (
     PoliticaInvalidaError,
     IndiceIlegible,
 )
-from vault.autoria.nota_de_dominio import completar_contrato, escribir_nota_de_dominio
+from vault.autoria.nota_de_dominio import completar_contrato, completar_identidad, escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -73,6 +73,7 @@ from vault.autoria.frontmatter import Frontmatter, firmante  # noqa: E402
 from vault_encoding import sanitize_content  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_with_body  # noqa: E402
+from vault.kernel.normativa.relaciones import como_enlace  # noqa: E402
 from vault.kernel.normativa import calidad_iso  # noqa: E402
 from vault.kernel.normativa.xp import XP_BUFFERS  # noqa: E402
 
@@ -357,6 +358,7 @@ def vault_requirement_save(
     quality_characteristics: Optional[List[str]] = None,
     quality_in_use: Optional[List[str]] = None,
     buffer: Optional[str] = None,
+    decided_by: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     es_del = _proyectos.pertenencia_en(_raiz(), project)
     if req_type not in REQ_TYPES:
@@ -583,6 +585,12 @@ def vault_requirement_save(
 
         frontmatter.set("agent", agente, texto=True)
 
+        # RDD-8 / plan P2b: la decisión que fija este requisito, como relación
+        # tipada. Un destino que no existe es hallazgo de auditoría (ADR-0009).
+        decisiones = [e for e in (como_enlace(d) for d in (decided_by or [])) if e]
+        if decisiones:
+            frontmatter.set("relations", {"decided_by": list(dict.fromkeys(decisiones))})
+
 
         body_sections = []
 
@@ -641,9 +649,12 @@ def vault_requirement_save(
         # El escritor de dominio completa el contrato (p. ej. `type`) antes de
         # escribir y conserva los sellos: se compara contra eso o un re-guardado idéntico nunca sale
         # `unchanged` (regresión de c37787cd medida por test_iso_25010).
+        # Lo mismo con `owner`/`origin` (ADR-0007): el escritor los completa
+        # desde lo que ya hay en disco, así que la comparación también.
         sin_cambio = bool(previo) and (
             final_content == previo
-            or conservar_nota_generada(note_path, completar_contrato(note_path, final_content)) == previo)
+            or conservar_nota_generada(note_path, completar_identidad(
+                completar_contrato(note_path, final_content), previo)) == previo)
 
         previous_pending = existente.get("pending_transition") if existente else None
         if previous_pending and previous_pending["to"] != status:
@@ -849,6 +860,10 @@ Notes:
     parser.add_argument("--buffer", choices=list(XP_BUFFERS), default=None,
                         help="Holgura XP opcional (SPEC-03/SP-06): critical | optional")
 
+    parser.add_argument("--decided_by", default=None,
+                        help="ADR(s) que deciden este requisito, separados por coma "
+                             "(stem, ruta o [[enlace]]): se escribe relations.decided_by")
+
     parser.add_argument("--adopt-legacy", action="store_true", dest="adopt_legacy",
                         help="Reconstruye el indice registrando una adopcion explicita para notas legadas sin historia")
 
@@ -904,6 +919,7 @@ Notes:
         quality_characteristics=args.quality_characteristics,
         quality_in_use=args.quality_in_use,
         buffer=args.buffer,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()],
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -1793,9 +1793,14 @@ def _make_frontmatter(
         .set("cia_availability", extra.get("cia_availability", "medium"))
         .set("cia_sensitivity", extra.get("cia_sensitivity", "internal"))
         .set("agent", extra.get("agent", "claude"))
+        # ADR-0007 (P1b): la nota dice que nació de un onboard y de quién es.
+        # Un ADR nace `sin-asignar`: a una decisión la responde una persona
+        # (AP-64), no el `reglas.json` del vault.
+        .set("origin", extra.get("origin", "onboard"), texto=True)
+        .set("owner", extra.get("owner") or _owner_de_onboard(folder), texto=True)
     )
     skip = {"cia_integrity", "cia_availability", "cia_sensitivity", "agent", "type",
-            "confidence"}
+            "confidence", "origin", "owner"}
     # AP-56: un `str` de `extra` salía crudo —`k: v`—, así que `#x` se leía
     # como comentario y `a: b` rompía el bloque entero. Ahora es texto.
     for k, v in extra.items():
@@ -1808,6 +1813,16 @@ def _make_frontmatter(
         # is graph_fix's, in the same field format it writes.
         fm.set("expand_by", _plazo_de_enriquecimiento(), texto=True)
     return fm.render()
+
+
+def _owner_de_onboard(folder: str) -> str:
+    """`owner` de una nota de onboard (ADR-0007): hueco en un ADR, dueño del vault en el resto."""
+    from vault.kernel.registry import OWNER_SIN_ASIGNAR
+    from vault_io import owner_por_defecto
+
+    if folder.replace("\\", "/").split("/")[0] == "03_Decisions":
+        return OWNER_SIN_ASIGNAR
+    return owner_por_defecto()
 
 
 def _plazo_de_enriquecimiento() -> str:

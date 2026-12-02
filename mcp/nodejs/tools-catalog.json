@@ -6584,6 +6584,10 @@
               "optional"
             ]
           },
+          "decided_by": {
+            "type": "string",
+            "description": "ADR(s) que deciden el requisito, separados por coma (stem, ruta o [[enlace]]): se escribe relations.decided_by"
+          },
           "adopt-legacy": {
             "type": "boolean",
             "description": "Reconstruye el indice registrando una adopcion explicita para notas legadas sin historia"

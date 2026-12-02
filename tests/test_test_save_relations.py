@@ -66,3 +66,13 @@ def test_sin_requisito_no_hay_relaciones_ni_aviso(vault):
     assert res["ok"], res
     assert "warnings" not in res
     assert "relations" not in _fm(vault, res)
+
+
+def test_como_enlace_normaliza_stem_ruta_y_wikilink():
+    """P2b: `--decided_by` acepta stem, ruta o enlace y escribe `[[stem]]`."""
+    from vault.kernel.normativa.relaciones import como_enlace
+
+    assert como_enlace("adr-0003") == "[[adr-0003]]"
+    assert como_enlace("03_Decisions/adr-0003.md") == "[[adr-0003]]"
+    assert como_enlace("[[adr-0003|La decisión]]") == "[[adr-0003]]"
+    assert como_enlace("  ") == ""

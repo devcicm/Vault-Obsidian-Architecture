@@ -427,6 +427,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "MODO-AGENTICO-ONBOARDING.md": ("guia", "poblar un vault desde un proyecto que no tenía"),
     "MODO-AGENTICO-ORQUESTACION.md": ("guia", "marco transversal de ciclo de vida de ejecución durable, ACID, orquestación y patrón Dispose/RAII"),
     "MODO-AGENTICO-SANACION.md": ("guia", "adaptar un vault preexistente sin borrar nada"),
+    "PLAN-DE-CIERRE.md": ("registro", "plan de cierre de las brechas del glosario y del RDD, con estado por fila"),
     "PUERTAS.md": ("referencia", "qué mide cada puerta y cómo se arregla, derivado"),
     "RDD.md": ("explicacion", "requisitos de dominio en borrador; cada cambio de esquema pasa por ADR"),
     "README.md": ("indice", "índice de docs/, escrito a mano"),
@@ -662,15 +663,16 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "status", "priority"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "origin", "owner", "priority", "project",
-                    "req_id", "req_type", "status", "tags", "title", "type",
-                    "updatedAt"),
+                    "relations", "req_id", "req_type", "status", "tags", "title",
+                    "type", "updatedAt"),
     },
     "Test": {
         "escritor": "vault_test_save",
         "prometido": ("id", "title", "status", "coverage"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "origin", "owner", "project", "status", "tags",
-                    "test_id", "test_result", "test_type", "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "project", "related_requirement",
+                    "relations", "status", "tags", "test_id", "test_result", "test_type",
+                    "title", "type", "updatedAt"),
     },
     "Runbook": {
         "escritor": "vault_runbook_save",
@@ -806,7 +808,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
     "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_adr0010_subtipo_ganchos_excepciones.py`",
     "B11": "no hay campo de confidencialidad ni de custodia que contar",
     "B12": "no hay modelo RACI en el repo",
-    "B13": "abierta a medias (ADR-0010): `exceptions:` se lee y se valida en la nota; `vault_audit` aún no la descuenta",
+    "B13": "cerrada en `vault_audit` (ADR-0010): `exceptions:` se valida en la nota y descuenta AP-16/26/27/29/30 de la salud, a la vista en `issues.exempted`; `vault_norms_scan` aún no la lee",
 }
 
 
@@ -814,7 +816,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
 #: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
 #: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
 #: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
-TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 2, "B5": 10,
+TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 2, "B5": 8,
                                     "B6": 0, "B7": 0, "B8": 0}
 
 

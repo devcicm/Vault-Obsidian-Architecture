@@ -12,8 +12,9 @@ lo permite:
 
 Cada entrada necesita las tres claves. `owner` tiene que ser una persona: el
 hueco `sin-asignar` (ADR-0007) no responde de nada. Este módulo es el único
-lector (AP-57). La exención en el cálculo de `vault_audit` queda para su
-propio cambio (ver ADR-0010); hoy `vault_validate` avisa si está mal escrita.
+lector (AP-57). `vault_validate` avisa si está mal escrita y `vault_audit`
+descuenta de la salud las normas por nota que declara (AP-16/26/27/29/30), y
+las deja a la vista en `issues.exempted`. `vault_norms_scan` aún no la lee.
 """
 
 from __future__ import annotations

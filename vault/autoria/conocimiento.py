@@ -276,6 +276,12 @@ def guardar_conocimiento(
         text = _render(category, title, content, project, tags, related,
                        existing_id=existing_id, existing_createdAt=existing_createdAt,
                        agent=agent, tipo=tipo)
+        # ADR-0007 (P1b del plan de cierre): `owner` y `origin` como los
+        # demás `*_save`; esta tool arma su propio bloque y se quedaba fuera.
+        # Re-guardar conserva los que ya había en disco.
+        from .nota_de_dominio import completar_identidad
+        previo = path.read_text(encoding="utf-8") if path.exists() else None
+        text = completar_identidad(text, previo)
         # Mismo cuerpo ⇒ misma nota (v41.12): el re-guardado idéntico solo
         # movía `updatedAt`, y el C3 del auditor lo daba por reescritura.
         text = conservar_nota_generada(path, text)

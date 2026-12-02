@@ -4207,6 +4207,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Status: draft, reviewed, approved, implemented, verified, obsolete",
                 "validators": [],
             },
+            "decided_by": {
+                "type": "string",
+                "required": False,
+                "description": "ADR(s) que deciden el requisito, separados por coma (stem, ruta o [[enlace]]): se escribe relations.decided_by",
+                "validators": [],
+            },
         },
         "guards": [],
         "side_effects": ["Crea nota en 01_Projects/{project}/requirements/"],

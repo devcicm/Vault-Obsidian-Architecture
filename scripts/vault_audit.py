@@ -853,6 +853,52 @@ def _leer_nota_partida(nota: Path) -> Optional[Tuple[Dict[str, Any], str]]:
     return fm or {}, cuerpo
 
 
+# B13 / ADR-0010: la norma que cada lista de hallazgos por nota mide. Solo las
+# listas de este mapa admiten la exención declarada en `exceptions:`.
+_NORMA_DE_LISTA: Dict[str, str] = {
+    "missing_agent": "AP-16",
+    "missing_tags": "AP-26",
+    "missing_type": "AP-27",
+    "missing_status": "AP-29",
+    "missing_cia": "AP-30",
+}
+
+
+def _aplicar_excepciones(listas: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """Saca de cada lista lo que su nota declara exento y lo devuelve aparte.
+
+    La lectura de `exceptions:` es de `vault.kernel.normativa.excepciones`
+    (AP-57): una entrada mal escrita no exime. Solo se leen las notas que ya
+    tienen un hallazgo, así que el coste es proporcional a la deuda, no al vault.
+    """
+    from vault.kernel.normativa.excepciones import excepciones_declaradas
+
+    rutas_con_hallazgo = {h.get("path") for nombre in _NORMA_DE_LISTA
+                          for h in listas.get(nombre, []) if h.get("path")}
+    declaradas: Dict[str, Dict[str, Dict[str, str]]] = {}
+    for rel in sorted(rutas_con_hallazgo):
+        partida = _leer_nota_partida(_raiz() / rel)
+        if partida is None:
+            continue
+        por_norma = {e["norma"]: e for e in excepciones_declaradas(partida[0])}
+        if por_norma:
+            declaradas[rel] = por_norma
+    exentos: List[Dict[str, Any]] = []
+    if not declaradas:
+        return exentos
+    for nombre, norma in _NORMA_DE_LISTA.items():
+        quedan = []
+        for h in listas.get(nombre, []):
+            entrada = declaradas.get(h.get("path", ""), {}).get(norma)
+            if entrada is None:
+                quedan.append(h)
+            else:
+                exentos.append({"path": h["path"], "norma": norma, "categoria": nombre,
+                                "motivo": entrada["motivo"], "owner": entrada["owner"]})
+        listas[nombre][:] = quedan
+    return exentos
+
+
 def _detect_fuentes_alteradas(barrido: Optional[List[Path]] = None) -> Dict[str, Any]:
     """AP-73: archived raw sources whose body no longer matches its fingerprint.
 
@@ -3431,6 +3477,9 @@ def vault_audit(
     missing_id = meta_issues["missing_id"]
     missing_frontmatter = meta_issues["missing_frontmatter"]
     missing_contract = meta_issues["missing_contract"]
+    # B13 / ADR-0010: lo que la nota declara exento sale del cálculo de salud
+    # y del reporte de faltantes, pero queda a la vista en `exempted`.
+    exempted = _aplicar_excepciones(meta_issues)
 
     # DQ + propagation data (loaded regardless of refresh_dq; only refresh triggers subprocess)
 
@@ -3723,6 +3772,7 @@ def vault_audit(
             "stubsSinPlazo": stubs_sin_plazo,
             "mermaidErrors": mermaid_errors,
             "poison": poison,
+            "exempted": exempted,
             "missingTags": missing_tags,
             "missingAgent": missing_agent,
             "missingType": missing_type,
