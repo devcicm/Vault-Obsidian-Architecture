@@ -52,7 +52,7 @@ o se anote su `superseded_by`.
 | Runbook | id, title, status, last_run | vault_runbook_save | ninguno | `last_run` → escrito_despues: vault_runbook_log |
 | ADR | id, title, status, date | vault_write | ninguno | `date` → superseded_by: createdAt |
 | Incident | id, title, severity, status | vault_incident_save | ninguno | -- |
-| Session | id, title, date, duration | vault_write | ninguno | `date` → superseded_by: createdAt; `duration` → sin_fuente: ninguna tool mide cuánto dura una sesión; `vault_ronda` abre y cierra rondas, no sesiones |
+| Session | id, title, date, duration | vault_write | ninguno | `date` → superseded_by: createdAt; `duration` → si_se_da: la escribe `vault_ronda --cerrar` en minutos; una Session escrita con `vault_write` no la lleva |
 | SLO | id, title, sli_type, status | vault_slo_save | ninguno | `sli_type` → superseded_by: slo_type |
 | NCR | id, title, severity, status | vault_ncr_save | ninguno | -- |
 | Risk | id, title, level, treatment | vault_risk_save | ninguno | -- |
