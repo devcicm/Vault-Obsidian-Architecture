@@ -357,6 +357,16 @@
       "cardinality": "N:M",
       "semantic_weight": 3,
       "source": "frontmatter"
+    },
+    "decided_by": {
+      "label": "decided by",
+      "description": "El nodo fuente quedo decidido por el destino, una decision registrada; se declara en `relations:` del frontmatter (ADR-0009)",
+      "inverse": "decides",
+      "domain": "*",
+      "range": ["decision"],
+      "cardinality": "N:M",
+      "semantic_weight": 6,
+      "source": "frontmatter"
     }
   },
   "predicate_synonyms": {
@@ -424,6 +434,7 @@
     "documents": 2,
     "re_exports": 2,
     "contradicts": 2,
+    "decided_by": 2,
     "many_to_many": 1,
     "wiki_link": 0
   }

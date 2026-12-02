@@ -30,6 +30,30 @@ def campo_de_dominio(tool: str) -> Optional[str]:
     return entrada[0] if entrada else None
 
 
+def incoherencias_de_estado(fm: Dict[str, Any]) -> list:
+    """ADR-0008: `status` debe ser el que el valor de dominio declara.
+
+    `status` (ciclo de vida canónico) y `*_state` (vocabulario íntegro del
+    dominio) son dos ejes a propósito: `detected` e `investigating` son ambos
+    `in-progress`, y fundirlos perdería información. Lo que no puede pasar es
+    que diverjan: un `incident_state: closed` con `status: in-progress` miente
+    por uno de los dos lados. Devuelve un mensaje por divergencia; un valor de
+    dominio que el catálogo no conoce no se juzga aquí (lo mide la auditoría).
+    """
+    status = str(fm.get("status") or "").strip()
+    hallados = []
+    for campo, mapa in DOMAIN_STATUS_VOCABS.values():
+        valor = fm.get(campo)
+        if not isinstance(valor, str) or valor not in mapa or not status:
+            continue
+        esperado = mapa[valor]
+        if status != esperado:
+            hallados.append(
+                f"{campo}: {valor} exige status: {esperado}, la nota dice {status}"
+            )
+    return hallados
+
+
 def es_reapertura(tool: str, previo: Optional[str], destino: str) -> bool:
     return (previo, destino) in DOMAIN_STATUS_REOPENINGS.get(tool, set())
 

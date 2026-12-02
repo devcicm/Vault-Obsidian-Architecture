@@ -1,8 +1,8 @@
 # ADR-0010: subtipo común, hooks, RACI y excepción declarada (RDD-12, RDD-15)
 
-- **Estado:** propuesto (2026-12-02). No se escribe código hasta que el responsable lo apruebe.
+- **Estado:** aceptado en parte (2026-12-02): B8, B10 y la mitad de B13. B12 queda fuera. Aprobado por el responsable con «procede con todo»; las respuestas de detalle las propuso el agente.
 - **Fecha:** 2026-12-02
-- **Decisión propuesta:** cuatro cambios independientes que se aprueban por separado.
+- **Decisión:** cuatro cambios independientes; ver «Decisión» al final.
 - **Alcance:** RDD-12 y RDD-15 del [RDD](../RDD.md); brechas B8, B10, B12 y B13 del [glosario](../GLOSARIO.md).
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`).
 - **Origen:** revisión del RDD del 2026-12-02.
@@ -10,7 +10,7 @@
 ## B8 — subtipo común
 
 - **Observado:** cinco campos de subtipo con nombres distintos: `ncr_type`, `risk_type`, `slo_type`, `test_type` y `req_type` (`medir_brechas()["B8"] == 5`).
-- **Propuesta:** los escritores emiten además `subtype`; los `*_type` se leen como alias y se anotan `superseded_by: subtype`. Mismo patrón y misma ventana que ADR-0008.
+- **Propuesta (descartada):** los escritores emiten además `subtype`; los `*_type` se leen como alias y se anotan `superseded_by: subtype`. Mismo patrón y misma ventana que ADR-0008.
 
 ## B10 — registro de hooks
 
@@ -30,3 +30,43 @@
 ## Lo que el responsable debe decidir
 
 Qué partes aprueba (B8, B10, B13) y si acepta dejar B12 fuera.
+
+## Decisión (2026-12-02)
+
+### B8: un catálogo, no un campo nuevo
+
+Al comprobar la premisa, como en ADR-0008, los cinco vocabularios no se solapan: `major` es una severidad de NCR, `latency` un tipo de SLO, `functional` un tipo de requisito. Un `subtype` común repetiría el mismo valor en dos campos sin unificar nada, y abriría la puerta a que diverjan. Lo común es la pregunta «¿cuál es el subtipo de esta nota?».
+
+- `CAMPO_DE_SUBTIPO` en `vault/kernel/registry.py` declara qué campo es el subtipo de cada tipo; `subtipo_de(fm)` responde la pregunta.
+- B8 se redefine: cuenta los `*_type` escritos que no están en el catálogo. Pasa de 5 a 0.
+- No se anota `superseded_by` en ningún campo: ninguno se sustituye.
+
+### B10: registro de puntos de gancho
+
+`vault/kernel/ganchos.py` declara los tres puntos, el fichero y la función donde actúan, y sus guards:
+
+| Punto | Dónde | Guards |
+|---|---|---|
+| pre-escritura | `scripts/vault_io.py` · `atomic_write_text` | 8 (inmutabilidad, ADR cerrado, secretos, anti-poison, raíz, traversal, nombre reservado, frontmatter) |
+| pre-borrado | `scripts/vault_delete.py` · `vault_delete` | `motivo_proteccion_nota` |
+| pre-commit | `.githooks/pre-commit` | `vault_fix_all` |
+
+`tests/test_adr0010_subtipo_ganchos_excepciones.py` lee el código con `ast` y falla si un guard declarado deja de llamarse en su punto. B10 queda cerrada por registro; su razón en `BRECHAS_SIN_MEDIDA` lo dice.
+
+### B12: fuera
+
+Se acepta la propuesta: con un solo mantenedor no se modela RACI.
+
+### B13: la nota declara, la auditoría aún no descuenta
+
+- `vault/kernel/normativa/excepciones.py` es el único lector del campo opcional `exceptions:`, una lista de `{norma, motivo, owner}`. `owner` tiene que ser una persona: `sin-asignar` y los nombres de agente no valen.
+- `vault_validate` avisa, sin invalidar, si el campo está mal escrito.
+- **Pendiente:** que `vault_audit` y `vault_norms_scan` descuenten la norma exenta. Cambia la puntuación de salud de vaults reales y entra por el carril `merge`, en su propio cambio. Hasta entonces B13 sigue sin medida y su razón lo dice.
+
+## Resultado medido (`medir_brechas()`, 2026-12-02)
+
+| Brecha | Antes | Después |
+|---|---|---|
+| B8 subtipo | 5 | 0 |
+| B10 hooks | sin medida | cerrada por registro |
+| B13 excepción | sin medida | lector y aviso; exención pendiente |

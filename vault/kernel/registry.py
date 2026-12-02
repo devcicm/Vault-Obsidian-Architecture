@@ -763,15 +763,37 @@ def prometido_sin_escritor(tipo: str) -> tuple:
     return tuple(c for c in s["prometido"] if c not in s["escribe"] and c not in saldado)
 
 
+#: ADR-0010 (B8): cada `*_type` es el eje de subtipo de su tipo. Los
+#: vocabularios son distintos (`major` de una NCR no es un tipo de SLO), así
+#: que un `subtype` común duplicaría el valor sin unificar nada. Lo común es
+#: la pregunta «¿cuál es el subtipo?», y la responde `subtipo_de`.
+CAMPO_DE_SUBTIPO: Dict[str, str] = {
+    "Requirement": "req_type",
+    "Test": "test_type",
+    "SLO": "slo_type",
+    "NCR": "ncr_type",
+    "Risk": "risk_type",
+}
+
+
+def subtipo_de(fm: Dict[str, object]) -> Optional[Tuple[str, str]]:
+    """`(campo, valor)` del subtipo declarado en la nota, o None."""
+    for campo in CAMPO_DE_SUBTIPO.values():
+        valor = fm.get(campo) if isinstance(fm, dict) else None
+        if isinstance(valor, str) and valor.strip():
+            return campo, valor.strip()
+    return None
+
+
 #: Brechas del glosario (`docs/GLOSARIO.md` §5) que no se pueden contar
 #: sobre `SCHEMA_POR_TIPO`, con su motivo: un hueco con nombre, no un cero.
 BRECHAS_SIN_MEDIDA: Dict[str, str] = {
     "B2": "cerrada por lectura (ADR-0007): AP-64 acepta `owner` como alias de `responsable`; no hay campo que contar",
     "B9": "es vocabulario del manifiesto, no un campo",
-    "B10": "los hooks viven en `.githooks/`, fuera del esquema",
+    "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_registro_de_ganchos.py`",
     "B11": "no hay campo de confidencialidad ni de custodia que contar",
     "B12": "no hay modelo RACI en el repo",
-    "B13": "la excepción declarada vive en un baseline del repo, no en notas",
+    "B13": "abierta a medias (ADR-0010): `exceptions:` se lee y se valida en la nota; `vault_audit` aún no la descuenta",
 }
 
 
@@ -785,14 +807,21 @@ def medir_brechas() -> Dict[str, Optional[int]]:
     escribe = {t: set(s["escribe"]) for t, s in SCHEMA_POR_TIPO.items()}
     subtipos = {c for campos in escribe.values() for c in campos
                 if c.endswith("_type") and c != "type"}
+    from .normativa.norms_catalog import DOMAIN_STATUS_VOCABS  # perezoso: sin ciclo
+    ejes_declarados = {campo for campo, _ in DOMAIN_STATUS_VOCABS.values()}
+    estados = {c for campos in escribe.values() for c in campos if c.endswith("_state")}
     medidas: Dict[str, Optional[int]] = {
         "B1": sum("owner" not in c for c in escribe.values()),
         "B3": sum("origin" not in c for c in escribe.values()),
         "B4": sum("project" not in c for c in escribe.values()),
         "B5": sum("relations" not in c for c in escribe.values()),
-        "B6": sum(any(x.endswith("_state") for x in c) for c in escribe.values()),
+        # ADR-0008: `*_state` es el eje de dominio, no un duplicado de
+        # `status`. La brecha es un `*_state` sin vocabulario declarado en
+        # `DOMAIN_STATUS_VOCABS`: ahí nadie sabe qué `status` le corresponde.
+        "B6": len(estados - ejes_declarados),
         "B7": sum(len(prometido_sin_escritor(t)) for t in SCHEMA_POR_TIPO),
-        "B8": len(subtipos),
+        # ADR-0010: cuenta los `*_type` sin eje de subtipo declarado.
+        "B8": len(subtipos - set(CAMPO_DE_SUBTIPO.values())),
     }
     medidas.update({b: None for b in BRECHAS_SIN_MEDIDA})
     return dict(sorted(medidas.items(), key=lambda kv: int(kv[0][1:])))

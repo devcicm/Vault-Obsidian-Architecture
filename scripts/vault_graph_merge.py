@@ -298,6 +298,35 @@ class _Identidades:
             self.sugerencias.append(sugerencia)
 
 
+def _relaciones_tipadas(
+    contenidos: Dict[str, str], indice: Dict[str, List[str]]
+) -> Tuple[List[Dict], List[Dict]]:
+    """Aristas y destinos rotos de `relations:` (ADR-0009), con su único lector."""
+    from vault_lib import resolver_wikilink
+    from vault.kernel.frontmatter_parsing import FrontmatterParseError, parse_frontmatter_with_body
+    from vault.kernel.normativa.relaciones import relaciones_declaradas
+
+    aristas: List[Dict] = []
+    rotos: List[Dict] = []
+    for rel, contenido in contenidos.items():
+        if "relations" not in contenido:
+            continue
+        try:
+            datos, _ = parse_frontmatter_with_body(contenido)
+        except FrontmatterParseError:
+            continue
+        for predicado, destino in relaciones_declaradas(datos or {}):
+            ruta, _candidatos = resolver_wikilink(destino, Path(rel), indice)
+            if ruta:
+                aristas.append({"from": rel, "to": ruta, "predicate": predicado,
+                                "source": "relations"})
+            else:
+                rotos.append({"from": rel, "link": destino,
+                              "targetPath": destino.replace("\\", "/"),
+                              "source": "relations", "predicate": predicado})
+    return aristas, rotos
+
+
 def _build_wiki_link_graph() -> Tuple[Dict[str, Dict], List[Dict], List[Dict], "_Identidades"]:
     """Scan all .md notes and build wiki-link graph."""
     nodes: Dict[str, Dict] = {}
@@ -360,6 +389,12 @@ def _build_wiki_link_graph() -> Tuple[Dict[str, Dict], List[Dict], List[Dict], "
         for a in escaneo["aristas"]
     ]
     broken = escaneo["rotos"]
+    # ADR-0009: las relaciones tipadas de `relations:` son aristas con su
+    # predicado. Un destino que no resuelve es un enlace roto con
+    # `source: relations` (hallazgo de auditoría, no error de escritura).
+    aristas_tipadas, rotos_tipados = _relaciones_tipadas(contenidos, escaneo["indice"])
+    edges.extend(aristas_tipadas)
+    broken = list(broken) + rotos_tipados
     for roto in broken:
         nombre = roto["link"].split("|")[0].split("#")[0].strip()
         clave = clave_de_nombre(nombre.replace("\\", "/").rsplit("/", 1)[-1])

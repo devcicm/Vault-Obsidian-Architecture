@@ -40,6 +40,9 @@ from vault.kernel.frontmatter_parsing import FrontmatterParseError, parse_frontm
 from vault.kernel.conflictos_git import lineas_de_conflicto
 from vault.kernel.extensiones_frontmatter import ExtensionInvalida, cargar_reglas
 from vault.kernel.extensiones_frontmatter import errores as errores_de_extension
+from vault.kernel.normativa.transiciones_dominio import incoherencias_de_estado
+from vault.kernel.normativa.relaciones import errores_de_relaciones
+from vault.kernel.normativa.excepciones import errores_de_excepciones
 from vault_fundamentals_catalog import cia_valores
 from vault_contrato_nota import (VERSIONES_CON_CONTRATO, VERSIONES_SELECCIONABLES,
                                  contrato_de_version, errores_de_valor, faltantes)
@@ -221,6 +224,14 @@ def validate_frontmatter(note_path: Path, contrato: Optional[str] = None) -> Dic
         return {"valid": False, "error": f"Extension rules: {'; '.join(extra)}",
                 "extension_errors": extra, "data": data}
 
+    # ADR-0008: `status` y `*_state` son dos ejes; se avisa si divergen. Es un
+    # aviso, no un rechazo: la nota sigue siendo legible y la corrige su dueño.
+    # ADR-0009: `relations:` mal escrito también es aviso; el campo es opcional.
+    # ADR-0010: `exceptions:` mal escrito, igual.
+    avisos = (incoherencias_de_estado(data) + errores_de_relaciones(data)
+              + errores_de_excepciones(data))
+    if avisos:
+        return {"valid": True, "data": data, "warnings": avisos}
     return {"valid": True, "data": data}
 
 
@@ -237,7 +248,10 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
 
         if result["valid"]:
 
-            return {"valid": [path], "invalid": []}
+            salida = {"valid": [path], "invalid": []}
+            if result.get("warnings"):
+                salida["warnings"] = [{"path": path, "warnings": result["warnings"]}]
+            return salida
 
         return {"valid": [], "invalid": [{"path": path, "error": result["error"]}]}
 
@@ -248,6 +262,7 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
 
     invalid: List[Dict[str, str]] = []
 
+    avisos: List[Dict[str, Any]] = []
 
     for note in notes:
 
@@ -258,13 +273,18 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
         if result["valid"]:
 
             valid.append(rel)
+            if result.get("warnings"):
+                avisos.append({"path": rel, "warnings": result["warnings"]})
 
         else:
 
             invalid.append({"path": rel, "error": result["error"]})
 
 
-    return {"valid": valid, "invalid": invalid}
+    salida = {"valid": valid, "invalid": invalid}
+    if avisos:  # ADR-0008; la clave solo aparece cuando hay algo que decir
+        salida["warnings"] = avisos
+    return salida
 
 
 def check_cumplimiento(path: Optional[str], folder: Optional[str]) -> Dict[str, Any]:
