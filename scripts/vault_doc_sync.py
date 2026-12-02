@@ -137,6 +137,8 @@ DOCS_CON_COMANDOS = (
     "scripts/README.md",
     f"{rutas.SANDBOX}/00_System/vault-commands.md",
     f"{rutas.DOCS}/INSIGHTS.md",
+    f"{rutas.DOCS}/FORK.md",
+    f"{rutas.DOCS}/HOTFIX.md",
 )
 
 # `scripts/` es opcional: `scripts/README.md` publica sus ejemplos como
@@ -297,7 +299,11 @@ ZONAS_CON_ENLACES = (
     ("docs", "**/*.md"), ("agent/skills", "*/SKILL.md"), (".", "README.md"),
     (".", "AGENTS.md"), (".", "CLAUDE.md"), (rutas.SCRIPTS, "README.md"), (rutas.CLI, "*.md"),
 )
-RE_ENLACE_MD = re.compile(r"(?<!!)\[[^\]\n]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
+# Ni `[` en el texto ni `(` en el destino: así cada intento acaba en el
+# siguiente corchete y una tirada de `[` o de `](` no vuelve la búsqueda
+# cuadrática (test_filtro_de_expresiones_regulares).
+RE_ENLACE_MD = re.compile(r"(?<!!)\[[^\[\]\n]*\]\(([^()\[\s#]+)(?:#[^)]*)?\)")
+RE_ESQUEMA = re.compile(r"\A[a-zA-Z][a-zA-Z0-9+.-]*:")
 RE_BLOQUE_CODIGO = re.compile(r"```.*?```", re.DOTALL)
 RE_CODIGO_EN_LINEA = re.compile(r"`[^`\n]*`")
 
@@ -319,7 +325,7 @@ def enlaces_relativos_rotos(raiz: Path = None, zonas=None) -> List[Dict]:
             texto = RE_CODIGO_EN_LINEA.sub("", RE_BLOQUE_CODIGO.sub("", texto))
             for m in RE_ENLACE_MD.finditer(texto):
                 destino = m.group(1)
-                if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", destino) or destino.startswith("<"):
+                if RE_ESQUEMA.match(destino) or destino.startswith("<"):
                     continue
                 if not (fichero.parent / destino).exists():
                     problemas.append({

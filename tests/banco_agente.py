@@ -292,7 +292,9 @@ def cerrar(agente: Agente, repo: Path, slug: str = "banco-proyecto") -> dict:
     dar("inicio", lambda p: p.get("cuando"))
     dar("escribir", lambda p: p["tool"] == "vault_ronda")
     (repo / "nuevo.py").write_text("y = 2\n", encoding="utf-8")
-    dar("cierre", lambda p: True)
+    # El banco abrió ronda: el paso de cierre reservado a «no se abrió ronda»
+    # (SD-3, faca0f30) no le toca; `vault_ronda --cerrar` deja la nota.
+    dar("cierre", lambda p: not p.get("cuando", "").startswith("no se abrió ronda"))
     return {"ok": bool(pasos) and all(p["ok"] and p.get("cambio_visto", True) for p in pasos),
             "pasos": pasos}
 

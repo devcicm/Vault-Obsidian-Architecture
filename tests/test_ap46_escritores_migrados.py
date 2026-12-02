@@ -182,8 +182,8 @@ def test_ap46_project_status_conserva_proyecto_estado_e_id(vault):
     assert r["ok"], r
     nota = vault / "01_Projects" / proyecto / "status.md"
     fm = _frontmatter(nota)
-    # El guion largo lo normaliza el saneado de atomic_write (`—` → `--`).
-    assert fm["project"] == proyecto and fm["title"] == f"{proyecto} -- Status"
+    # Desde faca0f30 el saneado no toca el frontmatter: la raya larga se queda.
+    assert fm["project"] == proyecto and fm["title"] == f"{proyecto} — Status"
     assert fm["tags"] == ["status", proyecto] and fm["project_state"] == "en_desarrollo"
     vault_project_status.vault_project_status(proyecto, "bloqueado", "otro")
     segunda = _frontmatter(nota)

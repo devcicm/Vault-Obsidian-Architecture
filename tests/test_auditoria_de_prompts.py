@@ -81,5 +81,7 @@ def test_las_skills_del_repo_estan_limpias():
 
 def test_doc_sync_publica_los_hallazgos_de_la_auditoria():
     """La auditoría vive en la puerta `doc_sync`: si se desengancha, no mide nada."""
-    fuente = (ROOT / "scripts" / "vault_doc_sync.py").read_text(encoding="utf-8")
+    import vault_grafo_import as gi
+
+    fuente = gi.codigo_de(ROOT / "scripts" / "vault_doc_sync.py").read_text(encoding="utf-8")
     assert "auditoria_de_prompts.auditar_skills(" in fuente

@@ -77,7 +77,10 @@ def test_hay_puertos_en_los_contextos_que_publican_api():
     # `vault_tags --rename`, `vault_propagate` and `vault_standard_upgrade`
     # take the `vault_delta` baseline before a batch write; the crossing was
     # already in the code, and the register now names it.
-    assert len(PUERTOS) == 72
+    # +1 en faca0f30 (paridad de modos, SD-*): `acepta_modo_json`, en
+    # `meta_toolkit`. `cli/registry.py` y `vault_smoke` preguntan al catálogo
+    # si una tool acepta `--json` en vez de suponerlo; el cruce ya existía.
+    assert len(PUERTOS) == 73
     # `cli` queda fuera a propósito: es un adaptador de transporte y **nadie
     # importa de `cli/`**, así que no publica API. Exigirle un puerto obligaría
     # a inventar uno, que es justo lo contrario de lo que mide este fichero.

@@ -81,7 +81,7 @@ _RE_HISTORIA = re.compile(
     re.IGNORECASE,
 )
 _RE_SKILL_CITADA = re.compile(
-    r"(?:agent/skills/|\.\./)(?P<id>[a-z0-9][a-z0-9-]*)/SKILL(?:-v[\d.]+)?\.md"
+    r"(?:agent[/\\]skills[/\\]|\.\.[/\\])(?P<id>[a-z0-9][a-z0-9-]*)[/\\]SKILL(?:-v[\d.]+)?\.md"
 )
 _RE_EXCEPCION = re.compile(
     r"<!--\s*prompt-audit:\s*allow\s+(?P<regla>[a-z_]+)\s*(?:[—:-]+\s*(?P<motivo>[^>]*?))?\s*-->"

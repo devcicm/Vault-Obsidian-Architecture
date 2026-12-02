@@ -85,14 +85,14 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-06** — Templates sin instancias reales | audit | `framework` | — |
 | **AP-07** — ADRs incompletos | guard+audit | `framework` | `test_ap07_criterio_adr.py`, `test_ap64_responsable.py`, `test_parte_a_normas.py`, `test_vault_norms_audit.py` |
 | **AP-08** — Documentación anclada a versiones obsoletas | audit | — | `test_ap08_version_pinned.py`, `test_ap08_vigencia.py`, `test_parte_a_normas.py` |
-| **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_vault_norms_audit.py` |
+| **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_extensiones_normas_y_tools.py`, `test_vault_norms_audit.py` |
 | **AP-10** — Migración sin plan de rollback | audit | `framework` | `test_norms_coherence.py` |
 | **AP-11** — Skeleton files — frontmatter válido, contenido vacío | guard | `framework` | `test_envelope_forma.py`, `test_hardening_fase_h.py`, `test_voice.py`, `test_voz_solo_normas_relevantes.py` |
 | **AP-12** — Frontmatter inconsistente entre notas del mismo tipo | audit | — | `test_capa4_audit_ejercitada.py` |
 | **AP-13** — Timestamps inválidos o incompletos en frontmatter | audit | `framework` | `test_audit_missing_created.py`, `test_meta_contrato.py` |
 | **AP-14** — Wiki-links rotos o vacíos | guard+audit | — | `test_audit_acciones_de_movimiento.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_norms_coherence.py` |
 | **AP-15** — Archivos externos depositados en la raíz del vault | guard+audit | `framework` | `test_karpathy_ingest.py`, `test_normas_sin_registro_a_mano.py`, `test_vault_norms_audit.py` |
-| **AP-16** — Sin identificador de agente en frontmatter | audit | — | `test_ap16_prevencion_dice_lo_que_hace.py`, `test_ap64_responsable.py`, `test_context_memory.py` |
+| **AP-16** — Sin identificador de agente en frontmatter | audit | — | `test_ap16_prevencion_dice_lo_que_hace.py`, `test_ap64_responsable.py`, `test_context_memory.py`, `test_extensiones_normas_y_tools.py` |
 | **AP-17** — Canonical-shadow duplication | audit | — | `test_blueprint.py`, `test_normas_caras.py`, `test_normas_de_audit_ejercitadas.py` |
 | **AP-18** — Cross-folder content duplication | audit | — | `test_capa4_audit_ejercitada.py`, `test_identidad_de_indices_y_copias.py` |
 | **AP-19** — Shadow indexing | audit | `framework` | `test_errores_docs_resuelven.py` |
@@ -453,7 +453,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 |---|---|---|---|---|
 | `scripts/arch-baseline.json` | cruces entre contextos | 37 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 37 → 34 → 33 → 32 → 34 → 37 (plana, Δ+0) |
 | `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 5 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
-| `scripts/blame-baseline.json` | AP-51 | 29 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 30 → 30 → 29 → 29 (encoge, Δ-2) |
+| `scripts/blame-baseline.json` | AP-51 | 28 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 30 → 29 → 29 → 28 (encoge, Δ-2) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |
 | `scripts/smoke-baseline.json` | AP-42 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_smoke → **cumple** | 0 → 0 (plana, Δ+0) |
@@ -467,7 +467,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | `scripts/field-compat-baseline.json` | contrato de campos con los consumidores | 1537 | — *no aplica*: No es deuda: es el contrato de campos estables con los repos consumidores y crece por diseño cada vez que una tool publica un campo nuevo (1334 → 1410 entre 2026-08-30 y 2026-10-08). Lo que la puerta vigila es que ningún campo desaparezca sin `superseded_fields`, no su tamaño. Declarado el 2026-10-09 con la deuda #8. | 1489 → 1505 → 1506 → 1508 → 1527 → 1537 (crece, Δ+159) |
 | `scripts/excepcion-declarada-baseline.json` | AP-61 — la excepción declarada no es la que escapa | 0 | ≤ 0 para 2027-06-30 · cada 180 d · gobernanza → **cumple** | 0 → 0 (plana, Δ+0) |
 | `scripts/recursos-baseline.json` | AP-62 — el consumidor cruza para leer un recurso y paga el fan-out | 2 | ≤ 0 para 2027-03-31 · cada 90 d · meta_toolkit — vault_recursos → **en_plazo** | 2 → 2 (plana, Δ+0) |
-| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 19 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **cumple** | 175 → 16 → 15 → 15 → 20 → 19 (encoge, Δ-158) |
+| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 22 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **en_plazo** | 16 → 15 → 15 → 20 → 19 → 22 (encoge, Δ-155) |
 | `scripts/tests-higiene-baseline.json` | AP-69 — el test que construye a mano lo que tests/apoyo.py o el conftest ya dan | 490 | ≤ 432 para 2027-03-31 · cada 30 d · meta_toolkit — vault_tests_higiene → **en_plazo** | 501 → 500 → 495 → 494 → 491 → 490 (encoge, Δ-374) |
 | `scripts/clones-baseline.json` | CN-05 — cuerpos duplicados que no se pueden fusionar sin cruzar una frontera | 0 | ≤ 2 para 2027-03-31 · cada 90 d · meta_toolkit ? vault_clones → **cumple** | 4 → 3 → 1 → 0 (encoge, Δ-4) |
 

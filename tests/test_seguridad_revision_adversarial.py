@@ -27,7 +27,7 @@ def _enlazar_directorio(enlace, destino):
     """Junction en Windows (no necesita privilegios); symlink en el resto."""
     if os.name == "nt":
         r = subprocess.run(["cmd", "/c", "mklink", "/J", str(enlace), str(destino)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             pytest.skip(f"no se pudo crear la unión: {r.stdout}{r.stderr}")
     else:

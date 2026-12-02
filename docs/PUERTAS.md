@@ -70,7 +70,7 @@ Ninguna cifra que describa el estándar debe escribirse a mano. Cada número en 
 ## `doc_sync`
 
 - **Comando:** `python scripts/vault_doc_sync.py --check --strict`
-- **Mide:** Toda tool tiene sección en scripts/README.md y el índice una fila por grupo.
+- **Mide:** Toda tool tiene sección en scripts/README.md, el índice una fila por grupo y todo enlace relativo de la documentación llega a un fichero que existe.
 - **Nivel:** `rapida`
 - **Se arregla con:** python scripts/vault_doc_sync.py --fix  (solo el índice; las secciones se escriben a mano)
 

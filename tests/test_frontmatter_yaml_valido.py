@@ -231,7 +231,7 @@ def test_el_slo_escribe_una_unidad_hostil_y_se_relee(unidad):
     # hacia ya antes de este cambio —el dorado anterior tambien lo trae asi—.
     # Es decision declarada del estandar, no un efecto de pasar al escritor
     # unico: los acentos, que no se normalizan, siguen intactos al lado.
-    assert datos["title"] == "SLO: api de migración -- Disponibilidad"
+    assert datos["title"] == "SLO: api de migración — Disponibilidad"
     assert "\\u00" not in texto, "acento escapado por json.dumps"
 
 

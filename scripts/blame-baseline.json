@@ -40,10 +40,6 @@
       "visto_en": "vault_errors_trace.py:229"
     },
     {
-      "firma": "vault_errors_trace.py::_count_tokens::a36080b0#2",
-      "visto_en": "vault_errors_trace.py:237"
-    },
-    {
       "firma": "vault_errors_trace.py::log_token_usage::a36080b0",
       "visto_en": "vault_errors_trace.py:273"
     },

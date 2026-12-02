@@ -18,6 +18,9 @@
   "vault/kernel/baseline.py:normas",
   "vault/kernel/errores.py:audits/fase2/R04-diseno-td0008.md",
   "vault/kernel/errores.py:docs",
+  "vault/kernel/errores.py:docs/CONCURRENCIA.md §Cómo trabajar",
+  "vault/kernel/errores.py:docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
+  "vault/kernel/errores.py:docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
   "vault/kernel/normativa/audit_catalog.py:docs/sdd",
   "vault/meta_toolkit/catalogo_producto.py:cli",
   "vault/meta_toolkit/resolucion_producto.py:mcp"
@@ -48,7 +51,27 @@
   "scripts/vault_arch.py:vault/autoria/voz:speak": "Valor del registro `CONTEXTS`, que un consumidor lee como **recurso**: `vault_recursos` exige que una constante de datos no nombre imports (`test_un_dato_constante_es_recurso_y_una_clase_no`), y derivarla con `cita_repo()` la vuelve `acoplado`. Los dos guards se contradicen aquí y manda AP-62: el consumidor paga el fan-out del productor. El sitio se queda como literal y el día que `vault_recursos` no cuente los imports hoja, se migra.",
   "scripts/vault_arch.py:vault/gobernanza/auditoria_runtime:auditar_runtime": "Valor del registro `CONTEXTS`, que un consumidor lee como **recurso**: `vault_recursos` exige que una constante de datos no nombre imports (`test_un_dato_constante_es_recurso_y_una_clase_no`), y derivarla con `cita_repo()` la vuelve `acoplado`. Los dos guards se contradicen aquí y manda AP-62: el consumidor paga el fan-out del productor. El sitio se queda como literal y el día que `vault_recursos` no cuente los imports hoja, se migra.",
   "scripts/vault_arch.py:vault/gobernanza/secret_scan:vault_write_hook": "Valor del registro `CONTEXTS`, que un consumidor lee como **recurso**: `vault_recursos` exige que una constante de datos no nombre imports (`test_un_dato_constante_es_recurso_y_una_clase_no`), y derivarla con `cita_repo()` la vuelve `acoplado`. Los dos guards se contradicen aquí y manda AP-62: el consumidor paga el fan-out del productor. El sitio se queda como literal y el día que `vault_recursos` no cuente los imports hoja, se migra.",
-  "scripts/vault_arch.py:vault/gobernanza/secret_scan:has_blocking_findings": "Valor del registro `CONTEXTS`, que un consumidor lee como **recurso**: `vault_recursos` exige que una constante de datos no nombre imports (`test_un_dato_constante_es_recurso_y_una_clase_no`), y derivarla con `cita_repo()` la vuelve `acoplado`. Los dos guards se contradicen aquí y manda AP-62: el consumidor paga el fan-out del productor. El sitio se queda como literal y el día que `vault_recursos` no cuente los imports hoja, se migra."
+  "scripts/vault_arch.py:vault/gobernanza/secret_scan:has_blocking_findings": "Valor del registro `CONTEXTS`, que un consumidor lee como **recurso**: `vault_recursos` exige que una constante de datos no nombre imports (`test_un_dato_constante_es_recurso_y_una_clase_no`), y derivarla con `cita_repo()` la vuelve `acoplado`. Los dos guards se contradicen aquí y manda AP-62: el consumidor paga el fan-out del productor. El sitio se queda como literal y el día que `vault_recursos` no cuente los imports hoja, se migra.",
+  "vault/kernel/errores.py:docs/CONCURRENCIA.md §Cómo trabajar": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62).",
+  "vault/kernel/errores.py:docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62).",
+  "vault/kernel/errores.py:docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62)."
  },
- "description": "Literales del layout del repo (scripts/, docs/, normas/, vault-sandbox/…) escritos a mano fuera de su dueño (vault/kernel/rutas.py, AP-62). Clave fichero:literal — sin línea, porque la prosa se mueve. Solo encoge: un sitio nuevo se migra al dueño con ruta_repo(), no se congela. Los que quedan llevan su motivo escrito: no son rutas del repo, sino claves de contrato, nombres de sección de un vault, canales y unidades de métrica que coinciden con un nombre del layout por casualidad."
+ "description": "Literales del layout del repo (scripts/, docs/, normas/, vault-sandbox/…) escritos a mano fuera de su dueño (vault/kernel/rutas.py, AP-62). Clave fichero:literal — sin línea, porque la prosa se mueve. Solo encoge: un sitio nuevo se migra al dueño con ruta_repo(), no se congela. Los que quedan llevan su motivo escrito: no son rutas del repo, sino claves de contrato, nombres de sección de un vault, canales y unidades de métrica que coinciden con un nombre del layout por casualidad.",
+ "admitidos": [
+  {
+   "firma": "vault/kernel/errores.py:docs/CONCURRENCIA.md §Cómo trabajar",
+   "por_que": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62).",
+   "dueno": "CARLOS IVAN CM (lote de fallos preexistentes, 2026-12-02)"
+  },
+  {
+   "firma": "vault/kernel/errores.py:docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
+   "por_que": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62).",
+   "dueno": "CARLOS IVAN CM (lote de fallos preexistentes, 2026-12-02)"
+  },
+  {
+   "firma": "vault/kernel/errores.py:docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
+   "por_que": "Referencia documental del contrato de error (campo `recovery.docs`, forma `fichero §título` que resuelve test_errores_docs_resuelven): no es un fichero que el código abra. Mismo caso que `audits/fase2/R04-diseno-td0008.md`: `errores.py` es hoja del núcleo y no puede importar al dueño del layout (AP-62).",
+   "dueno": "CARLOS IVAN CM (lote de fallos preexistentes, 2026-12-02)"
+  }
+ ]
 }

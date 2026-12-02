@@ -1963,9 +1963,14 @@ def no_crecen(ref: str = "HEAD") -> Dict[str, Any]:
         salida["motivo"] = r.get("motivo")
     if r["crecidas"]:
         salida["error_code"] = "DEBT_WOULD_GROW"
-        salida["recovery"] = (
-            "Arregla el hallazgo en vez de congelarlo; si de verdad hay que admitirlo, "
-            "añade a esa baseline `admitidos: [{firma, por_que, dueno}]` por cada firma.")
+        # AP-52: `recovery` es el objeto del catálogo; la pista del sitio va en `hint`.
+        from vault.kernel.errores import ERROR_CATALOG
+
+        salida["recovery"] = {
+            **ERROR_CATALOG["DEBT_WOULD_GROW"]["recovery"],
+            "hint": ("Arregla el hallazgo en vez de congelarlo; si de verdad hay que admitirlo, "
+                     "añade a esa baseline `admitidos: [{firma, por_que, dueno}]` por cada firma."),
+        }
     return salida
 
 

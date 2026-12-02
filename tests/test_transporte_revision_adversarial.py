@@ -100,7 +100,8 @@ def _correr(ruta: Path, timeout_env: str | None) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "VAULT_TOOL_TIMEOUT"}
     if timeout_env is not None:
         env["VAULT_TOOL_TIMEOUT"] = timeout_env
-    r = subprocess.run(["node", str(ruta)], capture_output=True, text=True, env=env, timeout=60, check=True)
+    r = subprocess.run(["node", str(ruta)], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env=env, timeout=60, check=True)
     return json.loads(r.stdout)
 
 

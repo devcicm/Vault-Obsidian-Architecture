@@ -5,7 +5,7 @@ tenía registro detrás. Medido en v41.2 con `yaml.safe_load` sobre la nota que
 deja cada escritor (AP-44: el criterio del consumidor): ocho de sus campos
 obligatorios no los escribe nadie —`lifecycle_state` en Pattern, `coverage` en
 Test, `last_run` en Runbook, `date` en ADR y Session, `duration` en Session,
-`sli_type` y `status` en SLO—. Se conservan como prometidos (no-derogación) y
+`sli_type` y `status` en SLO; `status` ya lo escribe desde c37787cd—. Se conservan como prometidos (no-derogación) y
 el SDD los publica marcados como «prometido sin escritor».
 
 Lo que escribe cada `*_save` se contrasta contra sus dorados
@@ -83,7 +83,8 @@ def test_lo_que_escribe_vault_write_se_mide_ejecutandolo(vault, tipo, carpeta):
 def test_lo_prometido_sin_escritor_se_deriva_y_no_se_borra():
     sin = {t: reg.prometido_sin_escritor(t) for t in reg.SCHEMA_POR_TIPO}
     assert sin["Pattern"] == ("lifecycle_state",)
-    assert sin["SLO"] == ("sli_type", "status")
+    # `status` en SLO lo escribe vault_slo_save desde c37787cd.
+    assert sin["SLO"] == ("sli_type",)
     assert sin["Requirement"] == ()
     for tipo, s in reg.SCHEMA_POR_TIPO.items():
         assert set(sin[tipo]) == set(s["prometido"]) - set(s["escribe"]), tipo

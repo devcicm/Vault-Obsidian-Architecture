@@ -202,10 +202,20 @@ def _dependencias_runtime() -> set:
     una entrada de `optional-dependencies` o un `[tool.*]` la satisfacían y la
     puerta salía verde sin dependencia declarada. Se parsea el TOML real.
     """
-    import tomllib
+    try:
+        import tomllib  # 3.11+
+    except ImportError:
+        tomllib = None
 
-    datos = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
-    deps = (datos.get("project") or {}).get("dependencies") or []
+    texto = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    if tomllib is not None:
+        deps = (tomllib.loads(texto).get("project") or {}).get("dependencies") or []
+    else:
+        # Piso 3.9: sin tomllib se lee solo el array `dependencies` de la
+        # tabla `[project]`, que es lo único que esta puerta necesita.
+        tabla = re.search(r"^\[project\][^\n]*\n(.*?)(?=^\[|\Z)", texto, re.M | re.S)
+        array = re.search(r"^dependencies\s*=\s*\[(.*?)\]", tabla.group(1) if tabla else "", re.M | re.S)
+        deps = re.findall(r"[\"']([^\"']+)[\"']", array.group(1)) if array else []
     return {
         re.split(r"[\s<>=!~;\[(]", str(d).strip(), maxsplit=1)[0].lower().replace("_", "-")
         for d in deps if str(d).strip()

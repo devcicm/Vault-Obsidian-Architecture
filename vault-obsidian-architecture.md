@@ -1474,6 +1474,7 @@ Valida frontmatter YAML, campos requeridos, estructura de carpetas e integridad 
 - `vault_graph` — Genera grafo de relaciones entre notas. Su entrada de contrato está escrita en el Grupo 1; el registro la asigna a este.
 - `vault_graph_inspect` — Analiza el grafo del vault: broken links, orphans, duplicates, syntax errors, hubs.
 - `vault_graph_merge` — Unifica wikilinks + entity relations + code relations en graph-enriched.json con predicados semánticos.
+- `vault_infografia` — Infografía HTML autónoma (sin red ni JavaScript) del estado del vault en `02_Observability/`. Solo lee lo que el vault ya publica y nombra las fuentes ausentes; `--json` devuelve los datos sin escribir.
 
 ---
 

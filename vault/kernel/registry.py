@@ -412,6 +412,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "ENTORNO.md": ("referencia", "variables de entorno, derivado de vault_entorno"),
     "EVOLUCION-PRODUCTO-INSTALABLE.md": ("registro", "bitácora de ingeniería de la productización"),
     "FORK.md": ("guia", "adaptar el estándar: extender en el vault antes que hacer un fork"),
+    "GLOSARIO.md": ("referencia", "cada concepto del baúl y el mecanismo que lo materializa"),
     "GOBIERNO.md": ("explicacion", "qué es una norma y por qué la escalera de enforcement"),
     "GUIA-DE-PRODUCCION.md": ("referencia", "promesas a quien instala y quién las ejerce, derivado"),
     "AUDITORIA-DE-GOBIERNO.md": ("registro", "auditoría de normas, lógica de negocio, memoria y procedimientos contra lo que se hace cumplir"),
@@ -427,6 +428,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "MODO-AGENTICO-ORQUESTACION.md": ("guia", "marco transversal de ciclo de vida de ejecución durable, ACID, orquestación y patrón Dispose/RAII"),
     "MODO-AGENTICO-SANACION.md": ("guia", "adaptar un vault preexistente sin borrar nada"),
     "PUERTAS.md": ("referencia", "qué mide cada puerta y cómo se arregla, derivado"),
+    "RDD.md": ("explicacion", "requisitos de dominio en borrador; cada cambio de esquema pasa por ADR"),
     "README.md": ("indice", "índice de docs/, escrito a mano"),
     "RELEASE-EVIDENCE.md": ("referencia", "evidencia que exige el flujo de release"),
     "SKILLS.md": ("referencia", "skills que el vault ofrece a un agente"),
@@ -632,7 +634,9 @@ def conservacion_de(seccion: str) -> Optional[dict]:
 #: Session, que no tienen escritor propio, ejecutando `vault_write`. Lo
 #: prometido que nadie escribe lo deriva `prometido_sin_escritor` y el SDD lo
 #: publica marcado. `tests/test_schema_por_tipo.py` falla si `escribe` diverge
-#: de lo que el escritor deja de verdad.
+#: de lo que el escritor deja de verdad. Desde c37787cd
+#: (`escribir_nota_de_dominio` completa el contrato) los `*_save` de dominio
+#: escriben también `type`, y el de SLO además `status`.
 SCHEMA_POR_TIPO: Dict[str, dict] = {
     "Pattern": {
         "escritor": "vault_pattern_save",
@@ -648,7 +652,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "status", "priority"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "priority", "project", "req_id", "req_type",
-                    "status", "tags", "title", "updatedAt"),
+                    "status", "tags", "title", "type", "updatedAt"),
     },
     "Test": {
         "escritor": "vault_test_save",
@@ -678,7 +682,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "detected_at", "id", "incident_state", "iso_bcm",
                     "iso_standard", "mttr", "norm_refs", "project", "resolved_at",
-                    "severity", "status", "tags", "title", "updatedAt"),
+                    "severity", "status", "tags", "title", "type", "updatedAt"),
     },
     "Session": {
         "escritor": "vault_write",
@@ -692,8 +696,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "sli_type", "status"),
         "escribe": ("agent", "alert_threshold", "cia_availability", "cia_integrity",
                     "cia_sensitivity", "createdAt", "id", "iso_quality", "iso_standard",
-                    "norm_refs", "project", "service", "slo_type", "tags", "target",
-                    "title", "unit", "updatedAt", "window"),
+                    "norm_refs", "project", "service", "slo_type", "status", "tags",
+                    "target", "title", "type", "unit", "updatedAt", "window"),
     },
     "NCR": {
         "escritor": "vault_ncr_save",
@@ -702,7 +706,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
                     "corrective_actions_count", "createdAt", "detected_by", "id",
                     "iso_standard", "ncr_id", "ncr_state", "ncr_type", "norm_refs",
                     "owner", "project", "severity", "status", "tags", "target_date",
-                    "title", "updatedAt"),
+                    "title", "type", "updatedAt"),
     },
     "Risk": {
         "escritor": "vault_risk_save",
@@ -711,7 +715,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
                     "createdAt", "id", "impact", "iso_security_risk", "iso_standard",
                     "level", "likelihood", "norm_refs", "owner", "project", "risk_state",
                     "risk_type", "score", "status", "tags", "title", "treatment",
-                    "updatedAt"),
+                    "type", "updatedAt"),
     },
 }
 

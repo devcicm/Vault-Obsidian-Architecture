@@ -50,6 +50,8 @@ cada cambio.
 | [Inventario de características](INVENTARIO-DE-CARACTERISTICAS.md) | Cada característica del baúl (onboarding, generación de baúles, secciones…) con sus tools, módulos, cableado y la tabla de seguimiento de lo implementado sin cablear |
 | [Auditoría de gobierno](AUDITORIA-DE-GOBIERNO.md) | Normas, lógica de negocio, memoria del baúl y procedimientos contrastados con lo que el toolkit hace cumplir: 12 hallazgos con evidencia y plan de arreglo |
 | [Inventario de procesos](INVENTARIO-DE-PROCESOS.md) | Cada proceso con etapas (write path, curación, sanación, orquestación…) con su cableado y su veredicto: completo, parcial, corto, incompleto o roto |
+| [Glosario del baúl](GLOSARIO.md) | Cada concepto (memoria, recuerdo, dueño, origen, estado, grafo, norma, guard, hook…) uno a uno con su mecanismo, y las brechas medidas |
+| [RDD del baúl](RDD.md) | Qué es VOA, ventajas y límites, y los requisitos de dominio derivados del glosario (borrador) |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
 | [ADR](adr/) | Decisiones de arquitectura registradas |
 | [Normas](sdd/04-antipatterns.md) | Catálogo AP/PAT/SP/CN derivado de `vault_norms_catalog`; cada norma es un paquete en [`normas/`](../normas/) con su `porque.md` |
