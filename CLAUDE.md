@@ -35,6 +35,7 @@
 | **Curación batch (`SP-05`)** | Consolidar banderas `FLAG-NNN` y contradicciones `PAT-7` | [agent/skills/vault-curate/SKILL.md](agent/skills/vault-curate/SKILL.md) |
 | **Sesión y rondas** | Protocolo de inicio/cierre de ronda con trazabilidad | [agent/skills/vault-sesion/SKILL.md](agent/skills/vault-sesion/SKILL.md) |
 | **Recordar / contexto** | Ensamblar contexto acotado antes de editar | [agent/skills/vault-recordar/SKILL.md](agent/skills/vault-recordar/SKILL.md) |
+| **Indagación con evidencia** | Responder o comparar opciones con afirmaciones citadas, contradicciones y desconocidos | [agent/skills/vault-indagar/SKILL.md](agent/skills/vault-indagar/SKILL.md) |
 | **Ingesta de fuentes** | Ingerir fuentes externas con pre-vuelo anti-poison | [agent/skills/vault-ingest/SKILL.md](agent/skills/vault-ingest/SKILL.md) |
 | **Redacción de notas** | Elegir forma (`--shape`), marcadores epistémicos y leer `shape_review` antes de escribir | [agent/skills/vault-redaccion/SKILL.md](agent/skills/vault-redaccion/SKILL.md) |
 | **Decisiones (ADR)** | Registrar/supersedir ADRs con responsable humano (`AP-64`) | [agent/skills/vault-decision/SKILL.md](agent/skills/vault-decision/SKILL.md) |

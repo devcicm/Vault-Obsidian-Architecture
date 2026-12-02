@@ -3,7 +3,7 @@
   "tool": "vault_sdd_init",
   "skill_version": "1.0",
   "vault_version": "v41.27",
-  "generated_at": "2026-12-02T09:41:22.000Z",
+  "generated_at": "2026-12-02T11:29:04.000Z",
   "generated_files": [
     "README.md",
     "00-principles.md",
