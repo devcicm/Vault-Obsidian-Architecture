@@ -1033,7 +1033,7 @@ def _create_stub(
     stubs_dir.mkdir(parents=True, exist_ok=True)
     path = stubs_dir / f"{target_stem}.md"
     ahora = datetime.now(timezone.utc)
-    now = ahora.isoformat()[:19] + "Z"
+    now = _tiempo.instante(ahora)  # AP-13: createdAt/updatedAt del stub con milisegundos
     expand_by = (ahora + timedelta(days=PLAZO_DE_ENRIQUECIMIENTO_DIAS)).date().isoformat()
 
     ref_list = "\n".join(f"- `[[{p}]]`" for p in referenced_by[:20])

@@ -56,3 +56,34 @@ def test_vault_lib_delega_sin_cambiar_formas():
     assert re.fullmatch(r"\d{8}-\d{6}", vault_lib.utcnow_compact())
     assert re.fullmatch(r"\d{4}-\d\d-\d\d-\d{6}", vault_lib.utcnow_filename())
     assert re.fullmatch(r"\d{4}-\d\d-\d\d", vault_lib.utcnow_date())
+
+
+# ── Escritores de frontmatter unificados (2026-12-02) ─────────────────────────
+# Cinco campos de nota se escribían con `isoformat()` (`+00:00`, microsegundos
+# o sin milisegundos) mientras `createdAt` usaba `instante()`. Una nota guardaba
+# así dos formas del mismo instante. El guard estático impide que vuelvan.
+
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+ESCRITORES_UNIFICADOS = {
+    "scripts/vault_onboard.py": 'fm["updatedAt"] = utcnow()',
+    "vault/autoria/merge.py": '.set("mergedAt", _tiempo.instante())',
+    "vault/grafo/graph_fix.py": "now = _tiempo.instante(ahora)",
+    "scripts/vault_migrate_docs.py": "timestamp = _utcnow()",
+}
+FORMAS_RETIRADAS = ('isoformat(timespec="seconds")', "isoformat()[:19]")
+
+
+@pytest.mark.parametrize("ruta, linea", sorted(ESCRITORES_UNIFICADOS.items()))
+def test_el_escritor_usa_la_forma_ap13(ruta, linea):
+    texto = (RAIZ / ruta).read_text(encoding="utf-8")
+    assert linea in texto, f"{ruta} dejó de escribir con la forma AP-13"
+    for forma in FORMAS_RETIRADAS:
+        assert forma not in texto, f"{ruta} vuelve a escribir con {forma}"
+
+
+def test_vault_move_no_escribe_updated_at_con_desfase():
+    texto = (RAIZ / "scripts/vault_move.py").read_text(encoding="utf-8")
+    assert '["updated_at"] = datetime.now(timezone.utc).isoformat()' not in texto
+    assert texto.count('["updated_at"] = utcnow()') == 2

@@ -1661,8 +1661,7 @@ def _rellenar_frontmatter_legacy(contenido: str) -> str:
         fm["tags"] = []
         cambiado = True
     if "updatedAt" not in fm:
-        from datetime import datetime, timezone
-        fm["updatedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        fm["updatedAt"] = utcnow()  # AP-13: la forma de `instante()`, no `+00:00`
         cambiado = True
     # Si la curación vino por un `title:` roto (rescate citado), también hay
     # que re-renderizar para que el bloque en disco quede con el título citado.

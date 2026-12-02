@@ -323,7 +323,8 @@ def process_file_staging(
 
     filename = f"{safe_name}.md"
 
-    timestamp = datetime.now(timezone.utc).isoformat()
+    from vault_lib import utcnow as _utcnow
+    timestamp = _utcnow()  # AP-13: migratedAt/stagedAt con la forma de createdAt
 
     origen = origen_portable(file_path, source)
 

@@ -13,6 +13,15 @@ otros leen (cambiar una es MIGRATION, no refactor).
 | `para_fichero()`   | `2026-12-02-090229`          | nombres de fichero                   |
 | `compacto()`       | `20261202-090229`            | identificadores de instantánea       |
 
+Unificado el 2026-12-02: los campos de nota `updatedAt` (onboard), `mergedAt`,
+`createdAt`/`updatedAt` de los stubs de `vault_graph_fix`, `migratedAt`/`stagedAt`
+y el `updated_at` que `vault_move` escribe en índice y grafo pasan a `instante()`.
+Siguen con `isoformat()` a propósito, porque su fichero ya existe en disco de
+usuarios o se compara con otro instante: `historia.py` (cadena de versiones),
+`install.py`, `indices/carpetas.py`, `indices/reconstruccion.py` (mtime) y el
+`instante` del movimiento en `vault_move`. `listar.py` y `merge.py` informan la
+mtime en hora local sin zona. Cambiarlos es MIGRATION y la decide el responsable.
+
 `leer()` es el lector común: acepta cualquiera de las formas ISO anteriores
 (con `Z`, con desfase o solo fecha) y devuelve un `datetime` consciente en UTC.
 

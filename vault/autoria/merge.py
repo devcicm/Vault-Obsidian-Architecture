@@ -50,6 +50,7 @@ from vault_registry import es_artefacto_derivado
 from vault_undo import _guardar_version_actual
 
 from vault_lib import campos_de_texto, separar_frontmatter
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def _tag_frontmatter(content: str, source: str) -> str:
     fm = (
         Frontmatter.editar(bloque or "")
         .set("mergedFrom", source)
-        .set("mergedAt", f"{datetime.now(timezone.utc).isoformat()[:19]}Z")
+        .set("mergedAt", _tiempo.instante())  # AP-13 con milisegundos, como createdAt
     )
 
     if bloque is not None:

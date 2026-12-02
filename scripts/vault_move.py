@@ -328,7 +328,7 @@ def update_search_index(old_path: str, new_path: str, dry_run: bool = False) -> 
                 continue
             if note.get("path") == old_path:
                 note["path"] = new_path
-                note["updated_at"] = datetime.now(timezone.utc).isoformat()
+                note["updated_at"] = utcnow()
                 updated = True
         return updated
 
@@ -456,7 +456,7 @@ def update_graph(old_path: str, new_path: str, dry_run: bool = False) -> Dict[st
                 node["id"] = new_stem
                 node["path"] = new_path
                 node["title"] = new_stem.replace("-", " ").replace("_", " ").title()
-                node["updated_at"] = datetime.now(timezone.utc).isoformat()
+                node["updated_at"] = utcnow()
                 updated = True
         return updated
 
