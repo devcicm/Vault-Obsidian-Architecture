@@ -1042,6 +1042,11 @@ CLAVES_ESCALARES_REGLAS = {"historial": _historia.MODOS_DE_HISTORIAL}
 #: Claves opt-in de madurez XP (`SPEC-03` / `SP-06`), validadas O(1) fail-closed.
 CLAVES_XP_REGLAS = ("xp_level", "xp_prerequisites")
 
+#: Claves de texto libre de `reglas.json` (ADR-0007, ADR-0011): `responsable` es
+#: la persona dueña del vault y el `owner` por defecto de las notas de dominio.
+#: Solo la escribe esa persona; una cadena vacía o que no sea texto bloquea.
+CLAVES_TEXTO_REGLAS = ("responsable",)
+
 
 def _leer_politica(fichero: Path, claves: tuple, requeridas: tuple = ()) -> dict:
     """Una politica existente invalida detiene la operacion."""
@@ -1059,6 +1064,14 @@ def _leer_politica(fichero: Path, claves: tuple, requeridas: tuple = ()) -> dict
         if clave not in datos:
             continue
         if clave in CLAVES_XP_REGLAS:
+            continue
+        if clave in CLAVES_TEXTO_REGLAS:
+            val = datos[clave]
+            if not isinstance(val, str) or not val.strip():
+                raise PoliticaInvalidaError(
+                    f"La politica {fichero} requiere texto no vacio en `{clave}`, recibido: {val!r}"
+                )
+            datos[clave] = " ".join(val.split())
             continue
         if clave in CLAVES_ESCALARES_REGLAS:
             permitidos = CLAVES_ESCALARES_REGLAS[clave]
@@ -1120,7 +1133,8 @@ FICHERO_REGLAS = "00_System/reglas.json"
 #: base sellada y permite evolucionar sucesoras con `evolves_from:`; `historial`
 #: elige el backend (`snapshots` | `git` | `diff` | `auto`); `comandos_de_prueba`,
 #: los comandos con que el dueño dice que se prueba su proyecto, para que el
-#: adaptador de cliente los publique sin inventarlos.
+#: adaptador de cliente los publique sin inventarlos; `responsable`, el nombre
+#: que los `*_save` escriben como `owner` por defecto (ADR-0007).
 CLAVES_DE_REGLAS = (
     "inmutable",
     "secciones",
@@ -1131,6 +1145,7 @@ CLAVES_DE_REGLAS = (
     "comandos_de_prueba",
     "xp_level",
     "xp_prerequisites",
+    "responsable",
 )
 
 
@@ -1184,6 +1199,16 @@ def reglas_declaradas(raiz: Optional[Path] = None) -> Dict[str, List[str]]:
 def _lista_de_reglas(clave: str, raiz: Optional[Path] = None) -> List[str]:
     _base, datos, _inmutables = _cargar_reglas_validadas(raiz)
     return [s.strip() for s in datos.get(clave) or [] if s.strip()]
+
+
+def responsable_declarado(raiz: Optional[Path] = None) -> str:
+    """La persona dueña del vault según `reglas.json`, o `""` si no la declara.
+
+    ADR-0007: es el `owner` por defecto de las notas de dominio. ADR-0011: la
+    escribe solo esa persona; el toolkit la lee.
+    """
+    _base, datos, _inmutables = _cargar_reglas_validadas(raiz)
+    return str(datos.get("responsable") or "")
 
 
 def sustitucion_declarada(raiz: Optional[Path] = None) -> List[str]:

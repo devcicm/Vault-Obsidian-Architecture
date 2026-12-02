@@ -3,7 +3,7 @@
 - **Estado:** aceptado (2026-12-02). Aprobado por el responsable con «procede con todo».
 - **Fecha:** 2026-12-02
 - **Decisión:** `00_System/reglas.json` lo escribe solo el responsable humano de cada vault. El toolkit lo lee, lo valida (AP-70) y lo informa, pero no lo crea ni lo modifica.
-- **Alcance:** las claves `no_borrar`, `sustitucion`, `xp_level`, `historial`, `base_inmutable` y `comandos_de_prueba`, y las que se añadan después.
+- **Alcance:** las claves `no_borrar`, `sustitucion`, `xp_level`, `historial`, `base_inmutable`, `comandos_de_prueba` y `responsable` (ADR-0007), y las que se añadan después.
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). La forma concreta (guard por test, sin tool escritora) la propuso el agente.
 - **Origen:** pendiente «decidir quién es dueño de `reglas.json`» de la revisión del 2026-12-02.
 

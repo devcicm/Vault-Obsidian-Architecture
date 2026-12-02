@@ -114,7 +114,7 @@ def test_el_sdd_publica_la_tabla_derivada():
 
 #: RDD-18: techo por brecha del glosario, medido el 2026-12-02. Solo encoge:
 #: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
-TECHO_DE_BRECHAS = {"B1": 8, "B3": 10, "B4": 2, "B5": 10, "B6": 5, "B7": 0, "B8": 5}
+TECHO_DE_BRECHAS = {"B1": 2, "B3": 2, "B4": 2, "B5": 10, "B6": 5, "B7": 0, "B8": 5}
 
 
 def test_rdd18_cada_brecha_tiene_un_contador_que_solo_encoge():

@@ -345,6 +345,8 @@ _RESPONSABLES_NO_HUMANOS = frozenset({
     "auto", "system", "claude", "codex", "gpt", "gpt-4", "gpt-4o",
     "chatgpt", "gemini", "copilot", "cursor", "opencode", "deepseek",
     "anthropic", "openai", "windsurf", "antigravity",
+    # ADR-0007: el hueco nombrado que deja un escritor sin `responsable` declarado
+    "sin-asignar",
 })
 
 
@@ -356,11 +358,14 @@ def falta_de_responsable(fm, regimen: str) -> str:
     terminal ya no se consulta como vigente. Es falta no declarar
     `responsable`, declarar un marcador de relleno o un agente de IA, o
     declarar como responsable al mismo agente no humano que la escribió.
+
+    ADR-0007 (B2): `owner` se lee como alias de `responsable`. Los dos nombran
+    a la persona que responde; `responsable` manda si están los dos.
     """
     fm = fm or {}
     if regimen != "cerrado" or str(fm.get("status") or "").strip().lower() == "template":
         return ""
-    responsable = " ".join(str(fm.get("responsable") or "").split()).lower()
+    responsable = " ".join(str(fm.get("responsable") or fm.get("owner") or "").split()).lower()
     if not responsable:
         return "decisión cerrada sin `responsable`: nadie responde de su porqué"
     if responsable in _RESPONSABLES_NO_HUMANOS:

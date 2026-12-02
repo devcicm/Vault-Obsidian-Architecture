@@ -1,8 +1,8 @@
 # ADR-0007: bloque de identidad común a todo tipo (RDD-1 a RDD-4)
 
-- **Estado:** propuesto (2026-12-02). No se escribe código hasta que el responsable lo apruebe.
+- **Estado:** aceptado (2026-12-02). Aprobado por el responsable con «procede con todo»; las respuestas de detalle las propuso el agente.
 - **Fecha:** 2026-12-02
-- **Decisión propuesta:** todo tipo de nota escribe `type`, `status`, `project`, `agent`, `createdAt`, `owner` y `origin`.
+- **Decisión:** todo tipo de nota escribe `type`, `status`, `project`, `agent`, `createdAt`, `owner` y `origin`.
 - **Alcance:** bloque 7.1 del [RDD](../RDD.md) y brechas B1, B2, B3, B4, B9 y B11 del [glosario](../GLOSARIO.md).
 - **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`).
 - **Origen:** revisión del RDD del 2026-12-02.
@@ -31,3 +31,32 @@ Primero **C**, que no tiene riesgo y cierra B2. Después **B** tipo por tipo, co
 1. Si `owner` por defecto es el dueño del vault o queda vacío y se reporta.
 2. El vocabulario cerrado de `origin`.
 3. Quién edita `00_System/reglas.json`, que es donde viviría el dueño del vault.
+
+## Decisión (2026-12-02)
+
+Se aplican **C** y **B**:
+
+- **C (B2 cerrada):** AP-64 (`falta_de_responsable` en `vault/kernel/contenido.py`) acepta `owner` como alias de `responsable`. El valor `sin-asignar` cuenta como relleno, no como persona.
+- **B, para los `*_save` que pasan por `escribir_nota_de_dominio`:** `completar_identidad` añade `owner` y `origin` cuando la tool no los da. Al re-guardar se conservan los valores que ya había en disco.
+
+Respuestas a las tres preguntas:
+
+1. **`owner` por defecto:** la clave `responsable` de `00_System/reglas.json` (`responsable_declarado()` en `scripts/vault_io.py`). Si el vault no la declara, se escribe el hueco `sin-asignar`, que la auditoría puede contar.
+2. **Vocabulario de `origin`:** `session`, `ingest`, `onboard`, `migration` y `manual`. Un `*_save` escribe `session`.
+3. **`reglas.json`:** lo edita solo el responsable ([ADR-0011](0011-reglas-json-es-del-responsable.md)).
+
+## Resultado medido (`medir_brechas()`, 2026-12-02)
+
+| Brecha | Antes | Después |
+|---|---|---|
+| B1 `owner` | 8 | 2 |
+| B3 `origin` | 10 | 2 |
+| B4 `project` | 2 | 2 |
+
+`TECHO_DE_BRECHAS` en `tests/test_schema_por_tipo.py` baja en el mismo commit. Se regeneraron 16 golden masters de `tests/dorados/saves/`.
+
+## Fuera de esta pasada
+
+- **ADR y Session (los 2 que quedan en B1, B3 y B4):** los escribe `vault_write`, el escritor general de todas las secciones. Además, un `owner` por defecto en un ADR contaría como responsable por el alias de AP-64, y un agente podría cerrar un ADR sin persona. Se tratará en su propio cambio, con el carril `merge`.
+- **B9:** es un cambio de norma del manifiesto y necesita aprobación propia.
+- **B11:** queda fuera de este ADR.

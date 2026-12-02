@@ -644,28 +644,29 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         # `tags` since QA-FL-09 (2026-11-17): AP-26 asks every content note for
         # one, and the product's own audit penalized every pattern note.
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "pattern_state", "project", "status", "tags",
-                    "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "pattern_state", "project",
+                    "status", "tags", "title", "type", "updatedAt"),
     },
     "Requirement": {
         "escritor": "vault_requirement_save",
         "prometido": ("id", "title", "status", "priority"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "priority", "project", "req_id", "req_type",
-                    "status", "tags", "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "priority", "project",
+                    "req_id", "req_type", "status", "tags", "title", "type",
+                    "updatedAt"),
     },
     "Test": {
         "escritor": "vault_test_save",
         "prometido": ("id", "title", "status", "coverage"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "project", "status", "tags", "test_id",
-                    "test_result", "test_type", "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "project", "status", "tags",
+                    "test_id", "test_result", "test_type", "title", "type", "updatedAt"),
     },
     "Runbook": {
         "escritor": "vault_runbook_save",
         "prometido": ("id", "title", "status", "last_run"),
-        "escribe": ("agent", "category", "cia_availability", "cia_integrity",
-                    "cia_sensitivity", "createdAt", "executions", "id", "project",
+        "escribe": ("agent", "category", "cia_availability", "cia_integrity", "cia_sensitivity",
+                    "createdAt", "executions", "id", "origin", "owner", "project",
                     "runbook_state", "status", "tags", "title", "trigger", "type",
                     "updatedAt"),
     },
@@ -681,8 +682,9 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "severity", "status"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "detected_at", "id", "incident_state", "iso_bcm",
-                    "iso_standard", "mttr", "norm_refs", "project", "resolved_at",
-                    "severity", "status", "tags", "title", "type", "updatedAt"),
+                    "iso_standard", "mttr", "norm_refs", "origin", "owner", "project",
+                    "resolved_at", "severity", "status", "tags", "title", "type",
+                    "updatedAt"),
     },
     "Session": {
         "escritor": "vault_write",
@@ -696,8 +698,9 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "sli_type", "status"),
         "escribe": ("agent", "alert_threshold", "cia_availability", "cia_integrity",
                     "cia_sensitivity", "createdAt", "id", "iso_quality", "iso_standard",
-                    "norm_refs", "project", "service", "slo_type", "status", "tags",
-                    "target", "title", "type", "unit", "updatedAt", "window"),
+                    "norm_refs", "origin", "owner", "project", "service", "slo_type",
+                    "status", "tags", "target", "title", "type", "unit", "updatedAt",
+                    "window"),
     },
     "NCR": {
         "escritor": "vault_ncr_save",
@@ -705,17 +708,17 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "corrective_actions_count", "createdAt", "detected_by", "id",
                     "iso_standard", "ncr_id", "ncr_state", "ncr_type", "norm_refs",
-                    "owner", "project", "severity", "status", "tags", "target_date",
-                    "title", "type", "updatedAt"),
+                    "origin", "owner", "project", "severity", "status", "tags",
+                    "target_date", "title", "type", "updatedAt"),
     },
     "Risk": {
         "escritor": "vault_risk_save",
         "prometido": ("id", "title", "level", "treatment"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "impact", "iso_security_risk", "iso_standard",
-                    "level", "likelihood", "norm_refs", "owner", "project", "risk_state",
-                    "risk_type", "score", "status", "tags", "title", "treatment",
-                    "type", "updatedAt"),
+                    "level", "likelihood", "norm_refs", "origin", "owner", "project",
+                    "risk_state", "risk_type", "score", "status", "tags", "title",
+                    "treatment", "type", "updatedAt"),
     },
 }
 
@@ -763,7 +766,7 @@ def prometido_sin_escritor(tipo: str) -> tuple:
 #: Brechas del glosario (`docs/GLOSARIO.md` §5) que no se pueden contar
 #: sobre `SCHEMA_POR_TIPO`, con su motivo: un hueco con nombre, no un cero.
 BRECHAS_SIN_MEDIDA: Dict[str, str] = {
-    "B2": "el segundo nombre (`responsable`) vive en el cuerpo del ADR, no en su frontmatter",
+    "B2": "cerrada por lectura (ADR-0007): AP-64 acepta `owner` como alias de `responsable`; no hay campo que contar",
     "B9": "es vocabulario del manifiesto, no un campo",
     "B10": "los hooks viven en `.githooks/`, fuera del esquema",
     "B11": "no hay campo de confidencialidad ni de custodia que contar",

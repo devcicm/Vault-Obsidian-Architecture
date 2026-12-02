@@ -31,9 +31,15 @@ from vault_io import (
     file_lock,
     get_vault_root,
     guardar_version_actual,
+    responsable_declarado,
 )
 
-from ..kernel.frontmatter_escritura import conservar_nota_generada
+from ..kernel.frontmatter_escritura import Frontmatter, conservar_nota_generada
+from ..kernel.frontmatter_parsing import (
+    FrontmatterParseError,
+    parse_frontmatter_with_body,
+    separar_frontmatter,
+)
 from .ronda import round_id_activo
 
 _RE_LINEA_ROUND_ID = re.compile(r"(?m)^round_id:[^\n]*\n?")
@@ -217,6 +223,63 @@ def completar_contrato(path: Path, texto: str) -> str:
     return nuevo if campos and nuevo is not None else texto
 
 
+#: ADR-0007 (B3): vocabulario cerrado de `origin`, el modo en que nació la nota.
+#: Un `*_save` lo llama un agente o una persona dentro de una sesión de trabajo:
+#: por eso su valor es `session`. Los otros cuatro los ponen las tools que los
+#: conocen (`vault_ingest`, `vault_onboard`, `vault_migrate_docs`) o la persona.
+ORIGENES = ("session", "ingest", "onboard", "migration", "manual")
+ORIGEN_DE_UN_SAVE = "session"
+
+#: ADR-0007 (B1): `owner` cuando el vault no declara `responsable` en
+#: `00_System/reglas.json`. Es un hueco nombrado (AP-45), no una persona: la
+#: auditoría lo puede contar y AP-64 lo trata como relleno.
+OWNER_SIN_ASIGNAR = "sin-asignar"
+
+
+def _identidad_previa(previo: Optional[str]) -> dict:
+    if not previo:
+        return {}
+    try:
+        datos, _ = parse_frontmatter_with_body(previo)
+    except FrontmatterParseError:
+        return {}
+    return datos or {}
+
+
+def completar_identidad(texto: str, previo: Optional[str] = None) -> str:
+    """`texto` con `owner` y `origin` si la tool no los puso (ADR-0007).
+
+    Lo que la nota ya tenía en disco se conserva: re-guardar no cambia el dueño
+    ni el origen. Si es nueva, `owner` es el `responsable` del vault o el hueco
+    `sin-asignar`, y `origin` es `session`. Una nota sin bloque o con bloque
+    ilegible se devuelve igual (AP-56).
+    """
+    bloque, cuerpo = separar_frontmatter(texto)
+    if bloque is None:
+        return texto
+    try:
+        datos, _ = parse_frontmatter_with_body(texto)
+    except FrontmatterParseError:
+        return texto
+    antes = _identidad_previa(previo)
+    fm = Frontmatter.editar(bloque)
+    cambio = False
+    for campo in ("owner", "origin"):
+        if str(datos.get(campo) or "").strip():
+            continue
+        valor = str(antes.get(campo) or "").strip()
+        if not valor and campo == "owner":
+            try:
+                valor = responsable_declarado(get_vault_root()) or OWNER_SIN_ASIGNAR
+            except ValueError:
+                valor = OWNER_SIN_ASIGNAR  # AP-70 bloquea la escritura después, no aquí
+        if not valor:
+            valor = ORIGEN_DE_UN_SAVE
+        fm.set(campo, valor, texto=True)
+        cambio = True
+    return fm.render() + "\n" + cuerpo if cambio else texto
+
+
 def escribir_nota_de_dominio(
     path: Path,
     texto: str,
@@ -245,6 +308,7 @@ def escribir_nota_de_dominio(
     except OSError:
         previo = None
     texto = completar_contrato(path, texto)
+    texto = completar_identidad(texto, previo)
     texto = conservar_nota_generada(path, texto, tuple(campos), tuple(patrones_cuerpo))
     if previo is not None and texto == previo:
         # Sin cambio: se pasa lo que ya hay para que el canal lo registre como
