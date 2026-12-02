@@ -40,6 +40,7 @@
 | `brecha_B5` | Brecha B5 del glosario (sin relaciones tipadas): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 | `brecha_B7` | Brecha B7 del glosario (prometido sin escritor): campos prometidos que aún no la cumplen. | calculada | baja | ≤ 0 campos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
 | `identidad_escrita` | Escritores cuya nota dorada sale sin `owner` o sin `origin` (B1 y B3 sobre lo escrito). | calculada | baja | ≤ 0 escritores para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.escritores_sin_identidad sobre tests/dorados/saves/ |
+| `huerfanos` | Notas sin enlaces de salida ni de entrada en un vault medido (RDD-17). | observada | baja | ≤ 0 notas para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `summary.orphans` de `vault_graph_inspect --root VAULT` (--registrar-huerfanos) |
 
 ## Histórico de observaciones
 
@@ -144,3 +145,4 @@
 | 2026-11-03 | `ad66a3d` | `suite_tests` | 6773 | pytest sobre pytest_suite_v41_26.log |
 | 2026-11-03 | `ad66a3d` | `suite_duracion_s` | 1142.91 | pytest sobre pytest_suite_v41_26.log |
 | 2026-11-03 | `ad66a3d` | `puertas_rapidas_duracion_s` | 71.12 | vault_gate sobre 26 puertas |
+| 2026-12-02 | `a0e753af` | `huerfanos` | 0 | vault_graph_inspect sobre el vault vault-dev-codex |

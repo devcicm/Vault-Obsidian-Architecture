@@ -232,6 +232,14 @@ METRICAS: List[Dict[str, Any]] = [
      "que": "Escritores cuya nota dorada sale sin `owner` o sin `origin` (B1 y B3 sobre lo escrito).",
      "fuente": "vault_registry.escritores_sin_identidad sobre tests/dorados/saves/",
      "objetivo": _plazo(0)},
+    # RDD-17 (2026-12-02): el cuarto contador. Los otros tres se calculan desde
+    # el registro; éste solo existe sobre un vault en disco, así que es
+    # observado y su fuente dice qué vault se midió.
+    {"id": "huerfanos", "tipo": "producto", "origen": "observada", "sentido": "menor",
+     "unidad": "notas",
+     "que": "Notas sin enlaces de salida ni de entrada en un vault medido (RDD-17).",
+     "fuente": "`summary.orphans` de `vault_graph_inspect --root VAULT` (--registrar-huerfanos)",
+     "objetivo": _plazo(0)},
 ]
 
 
@@ -803,6 +811,39 @@ def registrar_contexto(commit: Optional[str] = None, dry_run: bool = False) -> D
     return {**r, "parse_s": parse, "pack_s": pack, "total_s": total}
 
 
+def registrar_huerfanos(vault: str, commit: Optional[str] = None,
+                        dry_run: bool = False) -> Dict[str, Any]:
+    """Mide los huérfanos de un vault en disco y los registra en `huerfanos`.
+
+    Corre `vault_graph_inspect --root VAULT` como subproceso: la métrica es la
+    del inspector, no una cuenta propia (AP-52, una sola definición de
+    huérfano). Solo lee el vault. `dry_run=True` mide sin tocar el registro.
+    """
+    raiz = Path(vault).resolve()
+    if not raiz.is_dir():
+        return emit_error("vault_metricas", "VAULT_NOT_FOUND", f"no existe el vault: {raiz}",
+                          pista="pasa la raíz de un vault en disco",
+                          args={"action": "registrar_huerfanos", "vault": str(raiz)})
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run(
+        [sys.executable, str(RAIZ / "scripts" / "vault_graph_inspect.py"), "--root", str(raiz)],
+        capture_output=True, text=True, encoding="utf-8", env=env, timeout=600)
+    try:
+        huerfanos = int(json.loads(proc.stdout)["summary"]["orphans"])
+    except (ValueError, KeyError, TypeError):
+        return emit_error("vault_metricas", "TOOL_EXECUTION_FAILED",
+                          "vault_graph_inspect no devolvió summary.orphans",
+                          pista="una métrica de producto que no se puede medir no se registra",
+                          args={"action": "registrar_huerfanos", "exit": proc.returncode})
+    if dry_run:
+        return {"ok": True, "tool": "vault_metricas", "action": "registrar_huerfanos",
+                "dry_run": True, "huerfanos": huerfanos, "vault": raiz.name,
+                "hint": "dry_run: la medición es real y no toca el registro"}
+    r = registrar([{"metrica": "huerfanos", "valor": huerfanos}], commit=commit,
+                  fuente=f"vault_graph_inspect sobre el vault {raiz.name}")
+    return {**r, "huerfanos": huerfanos}
+
+
 def registrar_skip_path(commit: Optional[str] = None, dry_run: bool = False) -> Dict[str, Any]:
     """Mide la corrida de onboarding que no escribe nada, sobre un proyecto real
     de verdad (con git), y registra el resultado en `skip_path_escritura_s`.
@@ -929,6 +970,8 @@ def main() -> int:
                     help="Mide la cadena de contexto que paga el agente y la registra")
     ap.add_argument("--registrar-skip", action="store_true",
                     help="Mide el skip-path del onboarding (2.ª pasada, no escribe) y lo registra")
+    ap.add_argument("--registrar-huerfanos", metavar="VAULT",
+                    help="Mide los huérfanos de un vault en disco (solo lee) y los registra")
     ap.add_argument("--registrar", metavar="ID", help="Registra una métrica observada")
     ap.add_argument("--valor", type=float, help="Valor para --registrar")
     ap.add_argument("--fuente", help="De dónde sale la observación")
@@ -937,7 +980,7 @@ def main() -> int:
 
     acciones = [a for a in ("check", "doc", "registrar_suite", "registrar_smoke",
                             "registrar_puertas", "registrar_banco", "registrar",
-                            "registrar_contexto", "registrar_skip") if getattr(args, a)]
+                            "registrar_contexto", "registrar_skip", "registrar_huerfanos") if getattr(args, a)]
     if len(acciones) > 1:
         print(json.dumps(emit_error(tool, "CONFLICTING_ARGS",
                                     f"acciones incompatibles: {', '.join(acciones)}",
@@ -972,6 +1015,8 @@ def main() -> int:
             r = registrar_contexto(commit=args.commit)
         elif args.registrar_skip:
             r = registrar_skip_path(commit=args.commit)
+        elif args.registrar_huerfanos:
+            r = registrar_huerfanos(args.registrar_huerfanos, commit=args.commit)
         elif args.registrar:
             if args.valor is None:
                 r = emit_error(tool, "MISSING_REQUIRED_ARG", "--registrar necesita --valor")

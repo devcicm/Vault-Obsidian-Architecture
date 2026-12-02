@@ -212,3 +212,22 @@ def test_las_brechas_del_glosario_se_miden_desde_el_registro():
         assert any(m["id"] == mid for m in vm.METRICAS), mid
         assert vm.CALCULOS[mid]() == medidas[b]
         assert vm.CALCULOS[mid]() <= TECHO_DE_BRECHAS[b]
+
+
+def test_los_huerfanos_se_miden_sobre_un_vault_en_disco(tmp_path):
+    """RDD-17: el cuarto contador. Una nota sin enlaces es huérfana; dos que se
+    enlazan no. `dry_run` mide de verdad y no toca el registro."""
+    vault = tmp_path / "vault"
+    (vault / "07_Knowledge").mkdir(parents=True)
+    (vault / "07_Knowledge" / "sola.md").write_text("# Sola\n\nSin enlaces.\n", encoding="utf-8")
+    (vault / "07_Knowledge" / "a.md").write_text("# A\n\nVer [[b]].\n", encoding="utf-8")
+    (vault / "07_Knowledge" / "b.md").write_text("# B\n\nCuerpo.\n", encoding="utf-8")
+    r = vm.registrar_huerfanos(str(vault), dry_run=True)
+    assert r["ok"] and r["dry_run"], r
+    assert r["huerfanos"] == 1
+    assert any(m["id"] == "huerfanos" and m["origen"] == "observada" for m in vm.METRICAS)
+
+
+def test_los_huerfanos_de_un_vault_inexistente_son_error(tmp_path):
+    r = vm.registrar_huerfanos(str(tmp_path / "no-esta"), dry_run=True)
+    assert not r["ok"] and r["error_code"] == "VAULT_NOT_FOUND"
