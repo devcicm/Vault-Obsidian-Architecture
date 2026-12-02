@@ -90,3 +90,9 @@ Se acepta la propuesta: con un solo mantenedor no se modela RACI.
 - Sigue pendiente `vault_norms_scan`, y las normas que no son por nota (huérfanas, enlaces rotos) no admiten exención todavía.
 - Errata: el gate `excepcion_declarada` y su `excepcion-declarada-baseline.json` son de AP-61 (bloques `except` de Python), no del campo `exceptions:`.
 - Lo propuso el agente bajo la aprobación «procede con todo» (2026-12-02).
+
+## Adenda 2 (2026-12-02): `vault_norms_scan` respeta la exención
+
+- `vault_norms_scan` lee `exceptions:` con el mismo lector del kernel y saca de `applicable_norms` las normas declaradas; las publica en `exempted` con su motivo y owner (FLAG-007).
+- AP-14 (enlace roto) no se exime: es un defecto del grafo, no de la nota (`NORMAS_SIN_EXENCION`). Las huérfanas tampoco, porque el escaneo por nota no las mide.
+- Lo fija `tests/test_adr0010_subtipo_ganchos_excepciones.py::test_vault_norms_scan_saca_la_norma_exenta_y_la_publica`.

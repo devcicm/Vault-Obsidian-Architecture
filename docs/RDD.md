@@ -182,9 +182,10 @@ constan en cada ADR. ADR-0012 queda propuesto.
 Los enunciados de §7 no se reescriben (no-derogación). Donde la decisión
 tomada se aparta del enunciado, la columna «Nota» dice cómo y por qué.
 
-**Brechas tras los ADR** (`medir_brechas()`): B1 = 2, B3 = 2, B4 = 2, B5 = 10,
-B6 = 0, B7 = 0, B8 = 0. `TECHO_DE_BRECHAS` en `tests/test_schema_por_tipo.py`
-fija esas cifras como techo.
+**Brechas tras los ADR** (`medir_brechas()`, al día el 2026-12-02): B1 = 0, B3 = 0,
+B4 = 2 (espera la decisión D8), B5 = 8, B6 = 0, B7 = 0, B8 = 0. B13 cerrada en
+`vault_audit` y `vault_norms_scan`. `TECHO_DE_BRECHAS` (`vault/kernel/registry.py`,
+importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 
 | ID | Estado | Dónde | Nota |
 |---|---|---|---|
@@ -195,16 +196,16 @@ fija esas cifras como techo.
 | RDD-5 | Cumplido por otro camino | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Se comprobó la premisa y era falsa: `status` y `*_state` son dos ejes distintos. Se declararon los dos y un guard avisa si no concuerdan (`incoherencias_de_estado`) |
 | RDD-6 | Cumplido por tests existentes | `cambio_de_cuerpo_exige_nota_nueva` | `test_torti_documentacion.py` (nota cerrada → `IMMUTABLE_NOTE`) y `test_flujo_supersede.py`; rige solo con `sustitucion` en `reglas.json` ([plan](PLAN-DE-CIERRE.md) P7) |
 | RDD-7 | Sin seguimiento nuevo | `BitacoraCambios` | No se midió en esta revisión |
-| RDD-8 | Parcial | [ADR-0009](adr/0009-relaciones-tipadas.md), `vault_graph_merge._relaciones_tipadas` | El grafo lee `relations:` y avisa de destinos inexistentes. La clave es `validates`, no `verifies`. Ningún escritor emite `relations` todavía (B5 = 10) |
+| RDD-8 | Parcial | [ADR-0009](adr/0009-relaciones-tipadas.md), `vault_graph_merge._relaciones_tipadas` | El grafo lee `relations:` y avisa de destinos inexistentes. La clave es `validates`, no `verifies`. Lo emiten `vault_requirement_save` y `vault_test_save`; los otros ocho tipos no (B5 = 8) |
 | RDD-9 | Cumplido | `vault/kernel/normativa/relaciones.py` | Cada destino es un nombre simple |
 | RDD-10 | Abierto | — | Depende de que los escritores emitan `relations` |
 | RDD-11 | Sin seguimiento nuevo | puerta `fuente_unica` | — |
 | RDD-12 | Cumplido por otro camino | `CAMPO_DE_SUBTIPO`, `subtipo_de(fm)` | No se añadió `subtype`: el catálogo lee los nombres que ya existen como uno solo y B8 cuenta los que falten |
-| RDD-13 | Cumplido y ratificado | `PROMETIDO_SALDADO` | Hay una cuarta forma de saldo, `si_se_da`: `coverage` se escribe solo si quien llama lo mide (`vault_test_save --coverage`). `duration` sigue `sin_fuente`, aunque `vault_ronda` ya guarda `opened_at` y escribe la Session al cerrar ([plan](PLAN-DE-CIERRE.md) P3) |
+| RDD-13 | Cumplido y ratificado | `PROMETIDO_SALDADO` | Hay una cuarta forma de saldo, `si_se_da`: `coverage` se escribe solo si quien llama lo mide (`vault_test_save --coverage`). `duration` pasó a `si_se_da`: lo escribe `vault_ronda --cerrar`, que mide desde `opened_at` ([plan](PLAN-DE-CIERRE.md) P3) |
 | RDD-14 | Sin seguimiento nuevo | `vault_blueprint` | — |
 | RDD-15 | Cumplido | `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`) | Tres puntos con su fichero, función y guards, verificados por `ast` en el test |
 | RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
-| RDD-17 | **No cumplido** | — | `vault_metricas` no expone ninguno de los cuatro contadores. Las brechas se miden en `registry.medir_brechas()`, que no publica `vault_metricas`. Ver la propuesta RDD-19 |
+| RDD-17 | Parcial | `vault_metricas` (`brecha_B1`, `brecha_B3`, `brecha_B7`, `identidad_escrita`) | Sin dueño, sin origen y prometido sin escritor se publican, y `identidad_escrita` los mide sobre lo escrito (FLAG-006). Huérfanos queda abierto: `vault_metricas` mide el repo, no un vault en disco ([plan](PLAN-DE-CIERRE.md) P5) |
 | RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2 y B9–B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA` |
 
 **Lección de método:** comprobar antes de corregir. Las premisas de RDD-5 y
@@ -224,7 +225,7 @@ reglas de medida.
 
 | Documento | Qué fija | Relación con el RDD |
 |---|---|---|
-| [METRICAS.md](METRICAS.md) | 24 métricas (13 de desarrollo, 11 de producto; cinco miden las brechas B1, B3, B4, B5 y B7 desde el registro), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí, pero ninguna de sus métricas es de dominio del baúl |
+| [METRICAS.md](METRICAS.md) | 25 métricas (13 de desarrollo, 12 de producto; cinco miden las brechas B1, B3, B4, B5 y B7 desde el registro y `identidad_escrita` mide los dorados), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí; publica tres de sus cuatro contadores |
 | [GUIA-DE-PRODUCCION.md](GUIA-DE-PRODUCCION.md) | Promesas al consumidor y quién las ejerce; métrica `promesas_descubiertas` | Directriz de producto que el RDD no recoge |
 | [PUERTAS.md](PUERTAS.md) · [CARRILES.md](CARRILES.md) | Qué se verifica, cuándo y con qué presupuesto de tiempo | Recoge las «puertas de calidad» de §2 |
 | [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | El registro canónico de cada cifra y el test que la fija | Sostiene RDD-11 (fuente única) |

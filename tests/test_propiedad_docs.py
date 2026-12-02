@@ -219,9 +219,16 @@ def test_todo_doc_de_docs_tiene_su_clase_registrada():
     from vault_registry import DOCS_DEL_REPO, DOCUMENTACION_CLASES
 
     en_disco = {p.name for p in DOCS.glob("*.md")}
+    # FLAG-005 (2026-12-02): HOTFIX.md, GLOSARIO.md y RDD.md entraron sin
+    # clase ni cabecera. El mensaje dice las dos cosas que pide un doc nuevo
+    # en el mismo cambio, no solo cuál falta.
     assert en_disco == set(DOCS_DEL_REPO), (
         f"sin clase: {sorted(en_disco - set(DOCS_DEL_REPO))}; "
-        f"registrados sin fichero: {sorted(set(DOCS_DEL_REPO) - en_disco)}")
+        f"registrados sin fichero: {sorted(set(DOCS_DEL_REPO) - en_disco)}. "
+        "Un doc nuevo de docs/ pide, en el mismo cambio: su entrada en "
+        "DOCS_DEL_REPO (vault/kernel/registry.py) con clase Diátaxis y motivo, "
+        "y la cabecera <!-- propiedad: CARLOS IVAN CM · revisión: manual --> "
+        "(o declararlo derivado o registro).")
     for rel, (clase, motivo) in DOCS_DEL_REPO.items():
         assert clase in DOCUMENTACION_CLASES and motivo.strip(), rel
 

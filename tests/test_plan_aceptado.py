@@ -138,3 +138,23 @@ def test_aceptar_y_solo_medir_se_contradicen(vault, tool, argv):
 def test_accept_plan_fuera_de_su_modo_es_un_error_de_uso(vault, tool, argv):
     r = _correr(tool, *argv, "--accept-plan", "0" * hp.LONGITUD, vault=vault, agente="pytest")
     assert r.codigo != 0
+
+
+@pytest.mark.parametrize("tool,argv", [
+    ("vault_frontmatter_heal", ()),
+    ("vault_frontmatter_completar", ()),
+    ("vault_history_compact", ()),
+    ("vault_project", ("--heal",)),
+    ("vault_propagate", ("--curate-plan",)),
+])
+def test_dos_ensayos_seguidos_publican_el_mismo_plan_id(vault, tool, argv):
+    """Paridad del `plan_id`: sin cambios en el vault, el ensayo es determinista.
+
+    Si la huella dependiera de la hora, del orden de lectura o de un contador,
+    ningún `--accept-plan` podría aceptarse nunca: el modo real repite el
+    ensayo y compara.
+    """
+    uno = _correr(tool, *argv, vault=vault, agente="pytest")
+    dos = _correr(tool, *argv, vault=vault, agente="pytest")
+    assert uno.codigo == 0 and dos.codigo == 0, (uno.envelope, dos.envelope)
+    assert uno.envelope["plan_id"] == dos.envelope["plan_id"]

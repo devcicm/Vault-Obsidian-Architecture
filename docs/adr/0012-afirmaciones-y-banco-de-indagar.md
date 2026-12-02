@@ -24,7 +24,7 @@
 ### Banco de evaluación
 
 - **B1. Cablear `evaluacion_memoria`** como `vault_search --evaluar <casos.yaml>`, con un banco pequeño (10–20 preguntas) sobre `vault-sandbox/`. Carril manual, nunca `dev`.
-- **B2. Declararlo herramienta de laboratorio**: se queda fuera de la wheel (como `meta_toolkit`) y S-02 se cierra como decisión, no como código.
+- **B2. Declararlo herramienta de laboratorio**: se queda fuera de la wheel (como `meta_toolkit.estandar`; el resto de `meta_toolkit` sí viaja, FLAG-008) y S-02 se cierra como decisión, no como código.
 
 ## Propuesta
 

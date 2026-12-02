@@ -26,7 +26,7 @@
 3. **Capa 3 — Gobernanza y Consulta (`gobernanza`, `consulta`):** auditoría normativa, `vault_context_pack` (`--max-sensitivity`, `PAT-7`), `vault_ingest` (anti-SSRF) y `vault_preferences --adapters`.
 4. **Capa 4 — Ciclo de Vida y Composición (`ciclo_de_vida`, `vault/runtime.py`):** `curacion.py` (`vault_propagate --curate-plan/--curate-apply/--mark-contradicts` vía puerto `BitacoraCambios`), `vault_onboard`, `vault_sanacion`.
 5. **Capa 5 — Transporte y RBAC (`cli/`, `mcp/nodejs/vault-mcp-server.mjs`):** servidor MCP (perfiles `lector` < `ejecutor` < `operador`, `VAULT_MCP_ROL`, `SP-04`/`SP-05`) y CLI consolidada.
-6. **Capa 6 — Meta-Gobernanza (`meta_toolkit`, fuera de la wheel):** `vault_gate`, `vault_arch`, `vault_blueprint`, `vault_servicio`, `vault_fix_all`. Nunca escribe notas de usuario.
+6. **Capa 6 — Meta-Gobernanza (tools de checkout fuera de la wheel; de `meta_toolkit` solo `meta_toolkit.estandar` queda fuera):** `vault_gate`, `vault_arch`, `vault_blueprint`, `vault_servicio`, `vault_fix_all`. Nunca escribe notas de usuario.
 
 ## 3. Índice de skills y modos agénticos (carga bajo demanda)
 
