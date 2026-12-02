@@ -72,4 +72,25 @@ J1 queda resuelto por C en el sentido acotado de «extensión sin fork». Un sis
 - **Fichero roto:** la nota sale inválida con `extension_invalid`. Un fichero que no se entiende no se ignora en silencio.
 - **Riesgo residual (ReDoS):** se rechaza un `patron` de más de 200 caracteres o con cuantificador anidado (`(a+)+`). Es una heurística; una expresión hostil más sutil podría pasar. El fichero lo escribe quien administra el vault, no el contenido que entra.
 - **Tests:** `tests/test_extensiones_frontmatter.py`.
-- **Siguen pendientes:** J3 y J2 (normas propias con guards declarativos) y J5 (grupos y alias).
+- **Siguientes lotes:** J3, J2 y J5, abajo.
+
+## Segundo lote: J3 y J2 (implementado, 2026-12-02)
+
+- **Fichero:** `00_System/extensiones/normas.yaml`, `version: 1`, listas `normas` y `endurecer`.
+- **Norma propia (J3):** `id` (`EXT-…`, único, no puede reutilizar un código del estándar), `nombre`, `porque`, `severidad` y un `guard` de la lista cerrada `GUARDS`:
+  - `campo_obligatorio` (`campo`);
+  - `encabezado_obligatorio` (`encabezado`);
+  - `nombre_fuera_de_seccion` (`palabras`, `seccion`).
+  Se acota con `tipo` y `seccion`. No hay guard en Python.
+- **Endurecimiento (J2):** `norma` (código del estándar), `severidad` y `porque`. La severidad debe ser **estrictamente mayor** que la del catálogo; igualarla o bajarla es error.
+- **Código:** `vault/kernel/extensiones_normas.py`. `vault_norms_scan` añade las normas propias que la nota incumple (`origin: extension`), da a cada norma su `severity` y, si está endurecida, `hardened_from`.
+- **Fichero roto:** el scan sigue con las normas del estándar y marca `extension_invalid` con el motivo.
+- **Alcance (Observado):** solo `vault_norms_scan`. La auditoría completa (`vault_audit`) no aplica todavía las normas propias.
+
+## Tercer lote: J5 (implementado, 2026-12-02)
+
+- **Fichero:** `00_System/extensiones/tools.yaml`, `version: 1`, listas `grupos` (`nombre`, `tools`) y `alias` (`alias`, `tool`).
+- **Reglas:** cada tool debe existir en el catálogo; un alias no puede tapar una tool, ni su forma corta sin `vault_` (la CLI resuelve `write` como `vault_write`).
+- **Código:** `vault/kernel/extensiones_tools.py`. `vault groups` muestra `vault_groups` y `aliases`; `vault run`, `--op` y `--file` resuelven alias. Un fichero roto sale como `extension_invalid` en `vault groups`.
+- **MCP (Decisión):** el servidor no expone alias. Un alias es comodidad de quien escribe en la terminal; en MCP el nombre de la tool es contrato.
+- **Tests:** `tests/test_extensiones_normas_y_tools.py`.

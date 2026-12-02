@@ -9510,7 +9510,7 @@
       "recovery": {
         "action": "fix_input",
         "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
-        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
       }
     },
     "INVALID_CATEGORY": {
@@ -9704,7 +9704,7 @@
       "recovery": {
         "action": "fix_input",
         "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
-        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
       }
     },
     "INVALID_SEVERITY": {
@@ -9834,7 +9834,7 @@
       "recovery": {
         "action": "manual",
         "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
-        "docs": "docs/CONCURRENCIA.md"
+        "docs": "docs/CONCURRENCIA.md §Cómo trabajar"
       }
     },
     "MERMAID_INVALID": {
@@ -10093,7 +10093,7 @@
       "recovery": {
         "action": "fix_input",
         "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
-        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md"
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)"
       }
     },
     "POISON_DETECTED": {
@@ -10300,7 +10300,7 @@
       "recovery": {
         "action": "manual",
         "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
-        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md"
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)"
       }
     },
     "ROUND_ALREADY_ACTIVE": {
@@ -10384,7 +10384,7 @@
       "recovery": {
         "action": "fix_input",
         "hint": "Pasar en --skill la misma skill que declara el registro.",
-        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md"
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
       }
     },
     "SNAPSHOT_EXISTE": {

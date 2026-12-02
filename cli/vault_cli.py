@@ -76,6 +76,28 @@ def _vault_root() -> Path:
     return get_vault_root()
 
 
+def _extension_tools() -> Tuple[Dict[str, Any], Optional[str]]:
+    """Grupos y alias del vault (ADR-0005, J5) y el error si el fichero es inválido.
+
+    Es presentación: un alias es otro nombre para una tool del catálogo. Solo la
+    CLI los resuelve; el servidor MCP no los expone.
+    """
+    from vault.kernel import extensiones_tools as ext
+
+    nombres = [f.name for f in registry.iter_fragments()]
+    try:
+        return ext.cargar(_vault_root(), nombres), None
+    except ext.ExtensionInvalida as e:
+        return {"grupos": {}, "alias": {}}, f"{ext.RUTA.as_posix()}: {e}"
+
+
+def _sin_alias(tool: str, alias: Dict[str, str]) -> str:
+    """El nombre de catálogo de `tool`; un alias del vault solo si no es ya una tool."""
+    if registry.resolve(tool) is not None:
+        return tool
+    return alias.get(tool, tool)
+
+
 def parse_kv(pairs: List[str]) -> Dict[str, Any]:
     """Convierte `clave=valor` en dict. `clave` sola es un booleano True."""
     args: Dict[str, Any] = {}
@@ -110,6 +132,12 @@ def cmd_groups(args: argparse.Namespace) -> int:
             for group, frags in registry.groups().items()
         },
     }
+    extension, error = _extension_tools()
+    data["vault_groups"] = extension["grupos"]
+    data["aliases"] = extension["alias"]
+    if error:
+        data["extension_invalid"] = True
+        data["extension_error"] = error
     _emit(data, args.pretty)
     return 0
 
@@ -225,6 +253,7 @@ def _load_operations(
     consumidor a leer el mensaje en prosa para decidir.
     """
     ops: List[Operation] = []
+    alias = _extension_tools()[0]["alias"]
 
     if args.file:
         raw = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(
@@ -241,7 +270,7 @@ def _load_operations(
             if not isinstance(entry, dict) or "tool" not in entry:
                 return [], "MISSING_REQUIRED_ARG", f"operación #{i} sin campo 'tool'"
             ops.append(Operation(
-                tool=entry["tool"],
+                tool=_sin_alias(entry["tool"], alias),
                 args=entry.get("args", {}) or {},
                 id=entry.get("id", f"{entry['tool']}#{i}"),
             ))
@@ -251,7 +280,8 @@ def _load_operations(
         if not parts:
             continue
         ops.append(Operation(
-            tool=parts[0], args=parse_kv(parts[1:]), id=f"{parts[0]}#{i}",
+            tool=_sin_alias(parts[0], alias), args=parse_kv(parts[1:]),
+            id=f"{parts[0]}#{i}",
         ))
 
     return ops, None, None
@@ -278,12 +308,16 @@ def _preflight_all(ops: List[Operation], root: Path,
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    op = Operation(tool=args.tool, args=parse_kv(args.arg or []), id=args.tool)
+    extension, error_extension = _extension_tools()
+    tool = _sin_alias(args.tool, extension["alias"])
+    op = Operation(tool=tool, args=parse_kv(args.arg or []), id=args.tool)
     frag = op.fragment
     if frag is None:
+        extra = {"extension_error": error_extension} if error_extension else {}
         _emit(_error("cli.run", "INVALID_VALUE",
                      f"fragmento desconocido: '{args.tool}'",
-                     did_you_mean=[f.name for f in registry.search(args.tool)][:5]),
+                     did_you_mean=[f.name for f in registry.search(args.tool)][:5],
+                     **extra),
               args.pretty)
         return 1
 

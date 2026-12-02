@@ -18,6 +18,8 @@ lo pisa.
 |---|---|---|
 | Carpetas propias dentro de una sección | `vault_folder_registry --scan` o `--add "07_Knowledge/equipo-a"` | registro de carpetas del vault |
 | Campos de frontmatter obligatorios, con patrón o con lista de valores | reglas en `00_System/extensiones/frontmatter.yaml` ([ADR-0005](adr/0005-extensiones-declarativas.md), J7) | el vault |
+| Normas propias con guards declarativos y endurecer una norma del estándar | `00_System/extensiones/normas.yaml` (ADR-0005, J3 y J2) | el vault |
+| Grupos y alias de tools en la CLI | `00_System/extensiones/tools.yaml` (ADR-0005, J5) | el vault |
 | Preferencias del agente (qué entra siempre en el contexto) | `vault_preferences` | el vault |
 | Hook que impide commitear notas rotas | el hook de [Concurrencia](CONCURRENCIA.md), paso 5 | `.git/hooks/` del vault |
 
@@ -27,10 +29,12 @@ inválida antes de que se miren.
 
 ## 2. Lo que todavía no se puede cambiar sin fork
 
-ADR-0005 los aprueba, pero no están implementados (Observado, 2026-11-30):
+Observado, 2026-12-02:
 
-- **Normas propias** (J3) y **endurecer una norma del estándar** (J2).
-- **Grupos y alias de tools** (J5).
+- **Relajar o desactivar una norma del estándar.** ADR-0005 solo permite endurecerla (no-derogación).
+- **Guards en código propio.** Una norma propia elige un guard de la lista cerrada; si necesitas otro, pídelo como cambio al estándar.
+- **Alias por MCP.** Los alias solo existen en la CLI.
+- **Normas propias en `vault_audit`.** Hoy solo las aplica `vault_norms_scan`.
 
 Si te hace falta uno de estos, pídelo como cambio al estándar antes de
 hacer un fork. Así lo reciben todos los consumidores.
