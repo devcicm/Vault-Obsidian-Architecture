@@ -274,6 +274,7 @@ def _dependencias_por_modulo(snap: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
     vivos = arch.cruces()
     pares_modulo_vivos = {(c["from"], c["to"]) for c in vivos}
+    pares_contexto_vivos = {(c["from_context"], c["to_context"]) for c in vivos}
     claves_off_port = {arch._clave_fuera_de_puerto(x)
                        for x in arch.cruces_fuera_de_puerto()}
     filas = []
@@ -293,9 +294,18 @@ def _dependencias_por_modulo(snap: Dict[str, Any]) -> List[Dict[str, Any]]:
         elif mod_hasta in arch.CONTEXTS or \
                 (mod_hasta.startswith("vault/") and
                  mod_hasta.split("/", 1)[1] in arch.CONTEXTS):
-            estado = "VIGENTE (par de contextos)"
-            nota = ("el destino es un CONTEXTO en el snapshot: el cruce vive en "
-                    "el registro por par, no por modulo")
+            # Que el destino sea un contexto no basta: el par tiene que cruzar
+            # hoy. Sin esta comprobacion, un import ya retirado
+            # (`vault_errors -> vault/autoria`) salia VIGENTE (2026-12-02).
+            ctx_hasta = mod_hasta.split("/", 1)[1] if "/" in mod_hasta else mod_hasta
+            if (_contexto_de(mod_desde), ctx_hasta) in pares_contexto_vivos:
+                estado = "VIGENTE (par de contextos)"
+                nota = ("el destino es un CONTEXTO en el snapshot: el cruce vive en "
+                        "el registro por par, no por modulo")
+            else:
+                estado = "RESUELTO (par sin cruce vivo)"
+                nota = ("el destino es un contexto, pero el codigo actual ya no "
+                        "cruza de ese contexto a el")
         else:
             clave = f"{mod_desde} -> {mod_hasta}"
             if clave in RESUELTOS_EN_RONDA_1 or clave in claves_off_port:

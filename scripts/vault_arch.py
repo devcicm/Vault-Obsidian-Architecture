@@ -961,6 +961,22 @@ def cruces() -> list[dict]:
                 "from": f"cli/{nombre}", "from_context": origen,
                 "to": destino_mod, "to_context": destino,
             })
+        # Y su `from vault.<contexto>...`: la primera pasada solo ve módulos de
+        # `scripts/`, y un adaptador de transporte puede cablear el dominio
+        # directamente (2026-12-02).
+        try:
+            arbol_c = _ast_de(ruta)
+        except SyntaxError:
+            continue
+        for nodo in _nodos(arbol_c):
+            for destino in _destino_de_import(nodo, Path("cli") / nombre):
+                if destino in CONTEXTS and destino not in (origen, KERNEL):
+                    if (nombre, f"vault/{destino}") in GANCHOS_DEL_KERNEL:
+                        continue
+                    fuera.append({
+                        "from": f"cli/{nombre}", "from_context": origen,
+                        "to": f"vault/{destino}", "to_context": destino,
+                    })
 
     # El dominio, con la misma vara. Un módulo de `vault/x/` que importe
     # `vault_norms` cruza igual que si viviera en `scripts/`.
@@ -1234,10 +1250,12 @@ _LLAMADAS_DE_ESCRITURA = frozenset({
     "write_text", "write_bytes", "mkdir", "touch", "rename", "replace",
     "unlink", "rmtree", "atomic_write_text", "atomic_write_json",
     "escribir", "escribir_json", "anexar_linea", "append_line",
+    "escritura_atomica",
 })
 
 #: Las escrituras cuyo destino es el primer argumento y no el receptor.
-_ESCRITURAS_POR_ARGUMENTO = ("atomic_write", "escribir", "anexar_linea", "append_line")
+_ESCRITURAS_POR_ARGUMENTO = ("atomic_write", "escribir", "escritura_atomica", "anexar_linea",
+                             "append_line")
 
 
 def llamada_de_escritura(nodo: ast.AST) -> str | None:
@@ -1471,7 +1489,12 @@ def _propiedades_de_sistema() -> tuple[dict[str, str], dict[str, str]]:
     """
     props: dict[str, set[str]] = {}
     duenos: dict[str, str] = {}
-    for src in sorted(DOMINIO_DIR.glob("*/*.py")):
+    # `rglob`: un repositorio en un subpaquete (`vault/<ctx>/<sub>/x.py`) también
+    # declara; con `*/*.py` quedaba fuera sin aviso (2026-12-02).
+    for src in sorted(DOMINIO_DIR.rglob("*.py")):
+        if src.parent == DOMINIO_DIR:
+            continue
+        contexto = src.relative_to(DOMINIO_DIR).parts[0]
         arbol = _ast_de(src)
         consts = {
             n.targets[0].id: n.value.value for n in arbol.body
@@ -1494,7 +1517,7 @@ def _propiedades_de_sistema() -> tuple[dict[str, str], dict[str, str]]:
                     subruta = vals[1].split("/")[0]
                     props.setdefault(fn.name, set()).add(subruta)
                     if src.name == "repositorio.py":
-                        duenos.setdefault(subruta, src.parent.name)
+                        duenos.setdefault(subruta, contexto)
     unicas = {p: next(iter(s)) for p, s in props.items() if len(s) == 1}
     return unicas, duenos
 
