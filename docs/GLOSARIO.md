@@ -39,8 +39,8 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Guard** | Código que comprueba una regla y bloquea o informa | `normas/*/guard.py`, `vault/kernel/safety.py` (anti-poison, CIA), puertas de `vault_gate` |
 | **Hook** | Punto de enganche que ejecuta un guard en un momento del ciclo | Registro único `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`): `pre-escritura` (`atomic_write_text`), `pre-borrado` (`vault_delete`) y `pre-commit` (`.githooks/pre-commit`); hook del vault en `docs/FORK.md` |
 | **Decisión** | Elección registrada con responsable humano | ADR (`03_Decisions`, `docs/adr/`), skill `vault-decision`, AP-64 (`responsable` ≠ `agent`) |
-| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) en el vocabulario `ORIGENES`; hoy `completar_identidad` solo escribe `session` en los `*_save` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)); `vault_ingest` (con `source`). ADR y Session aún no lo escriben (B3) |
-| **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los `*_save` de dominio que pasan por `completar_identidad` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). ADR y Session aún no lo escriben (B1) |
+| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) en el vocabulario `ORIGENES`; `completar_identidad` escribe `session` en los `*_save` de dominio y `vault_write` en ADR y Session ([ADR-0007](adr/0007-bloque-de-identidad-comun.md) y su adenda); `vault_ingest` escribe `ingest` (con `source`) y `vault_onboard` escribe `onboard`. `migration` y `manual` aún no los escribe ninguna tool |
+| **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los `*_save` de dominio que pasan por `completar_identidad` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). También lo escriben `vault_write` (ADR con `sin-asignar`, Session con el responsable), `vault_ingest` y `vault_onboard`; B1 está en 0 |
 | **Propiedad** | Qué contexto del código es dueño de cada operación | Contextos acotados de `docs/ARQUITECTURA.md`; puertos del kernel (`vault/kernel/puertos.py`); AP-57 (una sola implementación) |
 | **Pertenencia** | A qué proyecto y sección pertenece un recuerdo | Campo `project` + carpeta de sección |
 | **Estado** | Situación actual de un recuerdo en su ciclo de vida | Dos ejes declarados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)): `status` (vocabulario `STATUS_VOCAB`, 12 valores; transiciones en `regimen_de_estado`) y el `*_state` de dominio de `DOMAIN_STATUS_VOCABS`. `incoherencias_de_estado` avisa si no concuerdan |
@@ -85,7 +85,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 |---|---|---|---|
 | **Sanación** | Reparar un baúl sin borrar nada | `vault_sanacion`, `vault/ciclo_de_vida/sanacion.py`, skill de 12 fases | 1046 |
 | **Curación** | Consolidar banderas y contradicciones | `vault_propagate --curate-plan/--curate-apply`, `vault/ciclo_de_vida/curacion.py` | 230 |
-| **Cuarentena** | Aislar un recuerdo dudoso sin perderlo | `vault_quarantine`, `vault/durabilidad/cuarentena.py` | 431 |
+| **Cuarentena** | Aislar un recuerdo dudoso sin perderlo | `vault_quarantine`, `vault/durabilidad/cuarentena.py`; carpeta `20_Quarantine/` con su `.quarantine-ledger.json` (sección sensible por defecto) | 431 |
 | **Bandera** | Señal de algo por revisar (`FLAG-NNN`) | `.flags.jsonl` (`vault/kernel/banderas.py`, SP-05) | 272 |
 | **Contradicción** | Dos recuerdos que afirman cosas opuestas | `vault_propagate --mark-contradicts` (PAT-7) | 178 |
 | **Huérfano** | Recuerdo sin relaciones en el grafo | `vault_graph` (`orphans`) | 442 |
@@ -139,7 +139,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Forma documental** | Molde de nota: decisión, informe, referencia… | `vault_write --shape`, `vault/kernel/redaccion.py` (`shape_review`) | 22 |
 | **Marcador epistémico** | Observado, Inferencia, Propuesta, Decisión, Sin verificar | Skill `vault-redaccion` | 134 |
 | **Plantilla** | Esqueleto de un tipo de nota | Plantillas de los escritores `vault_*_save` | 255 |
-| **Ontología** | Mapa formal de tipos y relaciones | `vault-ontology.json` | 100 |
+| **Ontología** | Mapa formal de tipos y relaciones | `scripts/vault_ontology.json` | 100 |
 | **Etiqueta** | Marca libre para clasificar | `tags` + `00_System/tag-registry.json` | 1556 |
 | **Índice** | Atajo para encontrar recuerdos rápido | `vault/indices/` (BM25, índices de sección) | 3562 |
 
@@ -204,7 +204,7 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` | **Cerrada por registro:** `PUNTOS_DE_GANCHO` declara los tres puntos y sus guards |
 | B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta**, fuera de ADR-0007 |
 | B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta**, fuera de ADR-0010 |
-| B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **A medias:** `exceptions:` se lee y se valida con aviso; falta que `vault_audit` respete la exención (carril `merge`) |
+| B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **Casi cerrada:** `exceptions:` se valida con aviso y `vault_audit` descuenta AP-16/26/27/29/30 (a la vista en `issues.exempted`); falta `vault_norms_scan` |
 
 ## 6. Cierre de las brechas (decidido el 2026-12-02)
 

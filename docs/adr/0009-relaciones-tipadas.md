@@ -40,3 +40,10 @@ Además, `vault_validate` avisa (sin invalidar) si `relations:` no es un mapa, u
 B5 sigue en 10. El campo ya se lee, se valida y entra en el grafo, pero ningún escritor lo emite todavía: los `*_save` no reciben relaciones. Darles un `--relation` es el paso siguiente y entra con su propio test por escritor. RDD-10 (trazabilidad requisito → test → ADR) se mide cuando haya notas con `relations:`.
 
 Tests: `tests/test_relaciones_tipadas.py`.
+
+## Consecuencias
+
+- `relations:` es opcional: una nota sin el campo sigue siendo válida y el grafo la lee por sus wiki-links.
+- Un destino que no existe aparece en `vault_graph_merge` como enlace roto con `source: relations`; la escritura no falla.
+- Escritores que ya lo emiten: `vault_test_save` (`validates`, resuelto por proyecto desde el índice de requisitos) y `vault_requirement_save` (`--decided_by`). B5 baja a 8; el resto de escritores queda en [PLAN-DE-CIERRE](../PLAN-DE-CIERRE.md) (P2b).
+- Sección añadida el 2026-12-02 para cumplir AP-07; no cambia la decisión.

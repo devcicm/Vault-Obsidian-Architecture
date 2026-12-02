@@ -55,6 +55,14 @@ Respuestas a las tres preguntas:
 
 `TECHO_DE_BRECHAS` en `tests/test_schema_por_tipo.py` baja en el mismo commit. Se regeneraron 16 golden masters de `tests/dorados/saves/`.
 
+## Consecuencias
+
+- Toda nota escrita por un `*_save` de dominio, `vault_write` (ADR y Session), `vault_ingest` y `vault_onboard` lleva `owner` y `origin`; B1 = B3 = 0.
+- Un `owner: sin-asignar` es un hueco visible, no una persona: AP-64 lo trata como relleno y la auditoría puede contarlo.
+- Re-guardar una nota conserva `owner` y `origin` de disco; si nada más cambia, el `*_save` devuelve `unchanged`.
+- B4 (`project` en ADR y Session) sigue abierta hasta la decisión D8.
+- Sección añadida el 2026-12-02 para cumplir AP-07; resume lo ya decidido arriba y no cambia la decisión.
+
 ## Fuera de esta pasada
 
 - **ADR y Session (los 2 que quedan en B1, B3 y B4):** los escribe `vault_write`, el escritor general de todas las secciones. Además, un `owner` por defecto en un ADR contaría como responsable por el alias de AP-64, y un agente podría cerrar un ADR sin persona. Se tratará en su propio cambio, con el carril `merge`.

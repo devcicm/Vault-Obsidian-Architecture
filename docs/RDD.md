@@ -59,7 +59,7 @@ diagnóstico MCP y auditoría del toolkit.
 
 ## 4. Desventajas y debilidades
 
-- **Complejidad alta para empezar:** 106 normas, 131 tools y 728 ficheros de test; la curva de entrada es empinada.
+- **Complejidad alta para empezar:** 106 normas, 131 tools y más de 730 ficheros de test (cifra al día en §10); la curva de entrada es empinada.
 - **Lento en verificaciones completas:** la puerta estricta y la suite entera tardan decenas de minutos.
 - **Búsqueda léxica:** BM25 no entiende sinónimos; sin embeddings, la recuperación depende del vocabulario.
 - **Escala limitada por diseño:** ficheros planos y locks de proceso; no apto para miles de escritores concurrentes.

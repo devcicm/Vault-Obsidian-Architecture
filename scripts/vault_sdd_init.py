@@ -1242,7 +1242,10 @@ def generate_metrics(vault_root: Path, drift: dict) -> str:
 
 | Métrica | Rango | Fuente | Significado |
 |---|---|---|---|
-| **healthScore** | 0-100 | vault_audit | Salud agregada del vault (penalizaciones) |
+| **healthScore** | 0-100 | vault_audit | Salud agregada del vault (penalizaciones); se satura en 0 con mucha deuda |
+| **healthIndex** | 0-100 | vault_audit (`calcular_salud`) | Media de la salud de las seis familias; la lectura que no se satura |
+| **healthProfile** | por familia | vault_audit (`calcular_salud`) | Cuánto restó cada familia y si tocó su tope |
+| **exempted** | lista | vault_audit (`issues.exempted`) | Hallazgos descontados por `exceptions:` en la nota (ADR-0010) |
 | **dqHealth.overall_dq_score** | 0-1 | vault_quality_check | Calidad de datos agregada |
 | **dqHealth.notes_below_07** | int | vault_quality_check | Notas con DQ < 0.7 |
 | **tag_health_score** | 0-100 | vault_audit | Salud del tag registry |
@@ -1255,6 +1258,9 @@ def generate_metrics(vault_root: Path, drift: dict) -> str:
 | **secret_findings** | int | vault_secret_scan | Secretos detectados bloqueados |
 
 ### Umbrales recomendados
+
+Sobre `healthScore`, que con mucha deuda se satura en 0: para ver qué familia
+falla, lee `healthIndex` y `healthProfile`.
 
 - healthScore >= 80: OK
 - healthScore 50-79: warning

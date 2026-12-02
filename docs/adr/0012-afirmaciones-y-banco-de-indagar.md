@@ -34,3 +34,13 @@
 
 1. A1, A2 o A3 para las afirmaciones.
 2. B1 o B2 para el banco y, si B1, quién escribe las preguntas etiquetadas.
+
+## Decisión
+
+Pendiente del responsable. Mientras no elija opción, no hay código ni contrato nuevo.
+
+## Consecuencias
+
+- Hasta la decisión, `vault-indagar` sigue sin afirmaciones tipadas ni banco de evaluación, y no puede afirmarse que la búsqueda mejoró.
+- Con la opción propuesta, A2 crea contrato solo cuando una indagación acabe en decisión, y B1 exige un banco escrito a mano por el responsable.
+- Secciones añadidas el 2026-12-02 para cumplir AP-07; no deciden nada.
