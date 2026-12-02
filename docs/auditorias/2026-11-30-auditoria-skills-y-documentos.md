@@ -214,3 +214,7 @@ El responsable pidió aplicar todas las correcciones y dejó al agente las decis
 **Sin verificar:**
 
 - El carril `merge` (`vault_gate --strict` y la suite entera) sigue pendiente, porque el cambio toca `vault/kernel/`. Se corre solo cuando el responsable lo pida.
+
+## Ratificación (2026-12-02)
+
+**Decisión:** el responsable, CARLOS IVAN CM, ratificó SD-4 y SD-9 tal como el agente las decidió en el Cierre, con la orden «procede con todo» del 2026-12-02.

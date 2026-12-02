@@ -1,10 +1,10 @@
 # ADR-0006: saldar lo prometido sin escritor (RDD-13)
 
-- **Estado:** implementado en `collaboration-agent`, pendiente de ratificar (2026-12-02)
+- **Estado:** aceptado (2026-12-02). Ratificado por el responsable con «procede con todo».
 - **Fecha:** 2026-12-02
 - **Decisión:** cada campo que el SDD promete a un tipo y que su escritor no emite se salda con una de tres formas declaradas en `PROMETIDO_SALDADO`. La promesa no se borra.
 - **Alcance:** RDD-13 y la brecha B7 del [glosario](../GLOSARIO.md). Bloque 7.4 del [RDD](../RDD.md).
-- **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Pidió el 2026-12-02 «un ADR por bloque a partir de RDD-13» y cerrar los huecos B1–B13. La forma de saldo de cada campo la propuso el agente y queda pendiente de su ratificación.
+- **Responsable:** CARLOS IVAN CM, mantenedor del estándar (`AP-64`). Pidió el 2026-12-02 «un ADR por bloque a partir de RDD-13» y cerrar los huecos B1–B13. La forma de saldo de cada campo la propuso el agente; el responsable la ratificó el 2026-12-02 («procede con todo»).
 - **Origen:** revisión del RDD del 2026-12-02.
 
 ## Contexto
