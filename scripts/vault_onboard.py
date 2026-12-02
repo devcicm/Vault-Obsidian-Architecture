@@ -4663,7 +4663,40 @@ def vault_onboard(
         # huella no describiría el plan que se revisó.
         resultado["plan_id"] = huella_de_plan.huella_de_plan(contexto.get("plan", []))
         resultado["plan_size"] = len(contexto.get("plan", []))
+        _avisar_si_no_cabe_en_el_timeout(resultado)
     return resultado
+
+
+#: Coste medido de escribir una entrada del plan, en segundos. Calibrado el
+#: 2026-12-02 sobre una copia de BuilderX: el ensayo planificó 329 entradas
+#: (294 módulos con --max-modules 300) y la escritura real tardó 110 s, unos
+#: 0,33 s por entrada. Es una estimación de orden de magnitud, no una promesa:
+#: sirve para avisar ANTES de que la escritura muera a mitad (AP-45).
+SEGUNDOS_POR_ENTRADA_DEL_PLAN = 0.35
+
+
+def _avisar_si_no_cabe_en_el_timeout(resultado: Dict[str, Any]) -> None:
+    """El ensayo cabe en el timeout y la escritura real no: dilo en el ensayo.
+
+    El ensayo de BuilderX terminó en menos de 60 s y la escritura de su mismo
+    plan tardó 110 s, así que el ensayo daba luz verde a una corrida que el
+    timeout iba a cortar. Se estima la duración con el tamaño del plan y se
+    compara con `VAULT_TOOL_TIMEOUT`, leído al llamarse (AP-49).
+    """
+    import vault_errors
+
+    estimado = int(round(resultado.get("plan_size", 0) * SEGUNDOS_POR_ENTRADA_DEL_PLAN))
+    limite = int(vault_errors.TOOL_TIMEOUT_SECONDS)
+    resultado["estimated_write_seconds"] = estimado
+    resultado["tool_timeout_seconds"] = limite
+    if estimado > limite:
+        holgado = max(estimado * 2, limite + 60)
+        resultado["warnings"].append(
+            f"La escritura real de este plan ({resultado.get('plan_size')} entradas) "
+            f"tardaría unos {estimado} s y el timeout de la tool es {limite} s: "
+            f"la corrida se cortaría a mitad. Repite con VAULT_TOOL_TIMEOUT={holgado} "
+            "o reduce --max-modules."
+        )
 
 
 def vault_onboard_aceptando(accept_plan: str, **kwargs: Any) -> Dict[str, Any]:

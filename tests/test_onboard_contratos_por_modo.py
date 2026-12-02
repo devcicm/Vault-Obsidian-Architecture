@@ -137,6 +137,27 @@ def test_dry_run_declara_secciones_planificadas_y_excluidas(vault, proyecto):
     assert not list(vault.rglob("*.md")), "dry-run escribio notas"
 
 
+def test_dry_run_avisa_si_la_escritura_no_cabe_en_el_timeout(vault, proyecto, monkeypatch):
+    """El ensayo de BuilderX cupo en 60 s y la escritura real tardó 110 s.
+
+    El ensayo estima la duración de la escritura con el tamaño del plan y,
+    si supera `VAULT_TOOL_TIMEOUT`, lo dice antes de que la corrida muera.
+    """
+    import vault_errors
+
+    holgado = _onboard(proyecto, dry_run=True)
+    assert holgado["estimated_write_seconds"] >= 0
+    assert holgado["tool_timeout_seconds"] == vault_errors.TOOL_TIMEOUT_SECONDS
+    assert not [w for w in holgado["warnings"] if "VAULT_TOOL_TIMEOUT" in w]
+
+    monkeypatch.setattr(vault_onboard, "SEGUNDOS_POR_ENTRADA_DEL_PLAN", 1000.0)
+    monkeypatch.setattr(vault_errors, "TOOL_TIMEOUT_SECONDS", 60)
+    justo = _onboard(proyecto, dry_run=True)
+    avisos = [w for w in justo["warnings"] if "VAULT_TOOL_TIMEOUT=" in w]
+    assert justo["estimated_write_seconds"] > 60
+    assert len(avisos) == 1 and "--max-modules" in avisos[0], justo["warnings"]
+
+
 def test_fallo_de_reindex_declara_advertencia_y_conserva_notas(vault, proyecto, monkeypatch):
     import vault_reindex
     def fallo():
