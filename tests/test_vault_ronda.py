@@ -139,3 +139,31 @@ def test_cerrar_devuelve_exit_checks_con_las_banderas_abiertas_de_la_ronda(vault
     assert flag_id in salida["open_flags"] and salida["clean"] is False
     sesion = (vault / cierre.envelope["session_note"]).read_text(encoding="utf-8")
     assert "## Comprobaciones de salida" in sesion and flag_id in sesion
+
+
+def test_cerrar_la_ronda_escribe_la_duracion_de_la_sesion(vault):
+    """RDD-13 / ADR-0006: `duration` de Session se salda `si_se_da`."""
+    _abrir(vault)
+    cierre = correr_tool("vault_ronda", "--cerrar", "--resumen", "ronda medida", vault=vault)
+    assert cierre.codigo == 0, cierre.stdout[-800:] + cierre.stderr[-800:]
+    duracion = _frontmatter(vault / cierre.envelope["session_note"])["duration"]
+    assert re.fullmatch(r"\d+ min", duracion), duracion
+
+
+def test_una_session_escrita_a_mano_no_lleva_duracion(vault):
+    corrida = correr_tool("vault_write", "--folder", "04_Sessions", "--title", "Sesion a mano",
+                          "--content", CUERPO, "--tags", "ronda-prueba",
+                          "--agent", "claude", vault=vault)
+    assert corrida.codigo == 0, corrida.stdout[-800:] + corrida.stderr[-800:]
+    assert "duration" not in _frontmatter(vault / corrida.envelope["path"])
+
+
+def test_la_duracion_se_mide_en_minutos_y_sin_dato_no_se_inventa():
+    from datetime import datetime, timezone
+    from vault_ronda import duracion_de_la_ronda
+
+    cierre = datetime(2026, 12, 2, 10, 45, 30, tzinfo=timezone.utc)
+    assert duracion_de_la_ronda("2026-12-02T10:00:00Z", cierre) == "45 min"
+    assert duracion_de_la_ronda("2026-12-02T11:00:00Z", cierre) == "0 min"
+    assert duracion_de_la_ronda(None, cierre) is None
+    assert duracion_de_la_ronda("ayer", cierre) is None

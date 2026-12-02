@@ -724,7 +724,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
 
 
 #: **RDD-13 / ADR-0006 (2026-12-02).** Lo prometido que no escribe el escritor
-#: de creación se salda de una de tres formas, cada una con su motivo, y
+#: de creación se salda de una de cuatro formas, cada una con su motivo, y
 #: ninguna borra la promesa (no-derogación): `prometido` sigue igual.
 #:
 #: - `escrito_despues`: lo escribe otra tool más tarde en la vida de la nota.
@@ -739,8 +739,9 @@ PROMETIDO_SALDADO: Dict[str, Dict[str, Dict[str, str]]] = {
     "ADR": {"superseded_by": {"date": "createdAt"}},
     "Session": {
         "superseded_by": {"date": "createdAt"},
-        "sin_fuente": {"duration": "ninguna tool mide cuánto dura una sesión; "
-                                   "`vault_ronda` abre y cierra rondas, no sesiones"},
+        "si_se_da": {"duration": "vault_ronda --cerrar, que escribe la Session "
+                                 "y mide desde `opened_at`; una Session escrita "
+                                 "con `vault_write` a secas no lo lleva"},
     },
     "SLO": {"superseded_by": {"sli_type": "slo_type"}},
     "Test": {"si_se_da": {"coverage": "vault_test_save --coverage; la cobertura "
@@ -792,7 +793,7 @@ def subtipo_de(fm: Dict[str, object]) -> Optional[Tuple[str, str]]:
 BRECHAS_SIN_MEDIDA: Dict[str, str] = {
     "B2": "cerrada por lectura (ADR-0007): AP-64 acepta `owner` como alias de `responsable`; no hay campo que contar",
     "B9": "es vocabulario del manifiesto, no un campo",
-    "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_registro_de_ganchos.py`",
+    "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_adr0010_subtipo_ganchos_excepciones.py`",
     "B11": "no hay campo de confidencialidad ni de custodia que contar",
     "B12": "no hay modelo RACI en el repo",
     "B13": "abierta a medias (ADR-0010): `exceptions:` se lee y se valida en la nota; `vault_audit` aún no la descuenta",

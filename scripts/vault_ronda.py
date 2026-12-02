@@ -40,7 +40,7 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from vault_entorno import leer as _env
 from vault.kernel import tiempo as _tiempo  # noqa: E402
@@ -241,6 +241,21 @@ def _cuerpo(ronda: Dict[str, Any], resumen: str, notas: List[str], cerrada: str,
     return "\n".join(lineas) + "\n"
 
 
+def duracion_de_la_ronda(abierta: Any, momento) -> Optional[str]:
+    """Minutos entre `opened_at` y `momento`, como `"N min"` (la forma de
+    `vault_runbook_log --duration`).
+
+    Sin un `opened_at` legible no hay dato y no se inventa uno (AP-45): la
+    Session sale sin `duration`, como una escrita a mano con `vault_write`.
+    Un reloj que retrocede da 0, no una duración negativa.
+    """
+    inicio = _tiempo.leer(abierta)
+    if inicio is None:
+        return None
+    minutos = max(0, int((momento - inicio).total_seconds() // 60))
+    return f"{minutos} min"
+
+
 def cerrar(resumen: str) -> Dict[str, Any]:
     denegado = _rechazo_si_ejecutor("cerrar")
     if denegado:
@@ -264,11 +279,18 @@ def cerrar(resumen: str) -> Dict[str, Any]:
         return emit_error(TOOL, "ROUND_NOT_ACTIVE", "no hay ninguna ronda abierta")
     notas = notas_de_la_ronda(ronda["round_id"])
     salida = comprobaciones_de_salida(ronda["round_id"], notas)
+    # Un solo instante para el cuerpo y para `duration`: si se tomaran dos,
+    # la nota podría decir una hora de cierre y medir otra (RDD-13, ADR-0006).
+    momento = _tiempo.ahora()
+    meta = {"agent": ronda["agent"], "round_id": ronda["round_id"]}
+    duracion = duracion_de_la_ronda(ronda.get("opened_at"), momento)
+    if duracion is not None:
+        meta["duration"] = duracion
     escrita = vault_write(
         SECCION_SESIONES, f"Ronda {ronda['round_id']}",
-        _cuerpo(ronda, resumen, notas, _ahora(), salida),
+        _cuerpo(ronda, resumen, notas, _tiempo.instante_s(momento), salida),
         tags=["ronda", "session-log"],
-        meta={"agent": ronda["agent"], "round_id": ronda["round_id"]},
+        meta=meta,
     )
     if not escrita.get("ok"):
         # La ronda sigue abierta: cerrarla sin su nota borraría el único sitio

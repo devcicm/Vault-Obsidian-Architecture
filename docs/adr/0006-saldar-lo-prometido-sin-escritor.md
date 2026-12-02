@@ -48,3 +48,9 @@ Se adopta **C**. `vault/kernel/registry.py` declara `PROMETIDO_SALDADO` con tres
 `coverage` (Test) deja de ser `sin_fuente`. `vault_test_save --coverage` escribe el porcentaje cuando quien llama lo mide (un informe de cobertura); la tool no lo mide y sin dato no escribe el campo. Para nombrarlo se añade la forma `si_se_da` a `PROMETIDO_SALDADO`. Aprobado por el responsable con «procede con todo»; la forma la propuso el agente.
 
 `duration` (Session) sigue `sin_fuente`: la sesión la escribe `vault_write`, cuyo cambio de identidad para ADR y Session quedó fuera de ADR-0007 por el riesgo de AP-64, y ninguna tool mide cuánto dura una sesión. `vault_ronda` mide rondas, no sesiones.
+
+## Adenda (2026-12-02): `duration` pasa a `si_se_da`
+
+La adenda anterior sostenía que «`vault_ronda` mide rondas, no sesiones». El contraste del plan de cierre la refutó: `vault_ronda --cerrar` es el escritor de la Session de la ronda (la escribe por `vault_write`) y la ronda ya guarda `opened_at` al abrirse. Al cerrar, la tool toma un solo instante para el cuerpo y para `duration`, y escribe los minutos transcurridos como `"N min"`, la forma de `vault_runbook_log --duration`. Una Session escrita con `vault_write` a secas sigue sin el campo, porque nadie le da el dato: de ahí `si_se_da` y no `escrito_despues`. `date` sigue `superseded_by: createdAt` y no se escribe.
+
+Con esta adenda, `PROMETIDO_SALDADO` tiene cuatro formas, no tres. Test: `tests/test_vault_ronda.py` (casos de `duracion`). Propuesto por el agente dentro de «procede con todo» ([plan de cierre](../PLAN-DE-CIERRE.md) P3).

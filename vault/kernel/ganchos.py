@@ -6,7 +6,7 @@ guard que los cubre, para que nadie tenga que leer `vault_io.py` o
 `.githooks/` para saber qué se comprueba y dónde.
 
 El registro es declarativo y no importa nada de dominio (Capa 1).
-`tests/test_registro_de_ganchos.py` verifica que cada guard declarado se llama
+`tests/test_adr0010_subtipo_ganchos_excepciones.py` verifica que cada guard declarado se llama
 de verdad en su punto: un registro que no se contrasta con el código es una
 promesa, no un registro.
 """
