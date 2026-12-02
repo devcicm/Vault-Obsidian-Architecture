@@ -31,7 +31,7 @@ from vault_io import (
     file_lock,
     get_vault_root,
     guardar_version_actual,
-    responsable_declarado,
+    owner_por_defecto,
 )
 
 from ..kernel.frontmatter_escritura import Frontmatter, conservar_nota_generada
@@ -270,10 +270,7 @@ def completar_identidad(texto: str, previo: Optional[str] = None) -> str:
             continue
         valor = str(antes.get(campo) or "").strip()
         if not valor and campo == "owner":
-            try:
-                valor = responsable_declarado(get_vault_root()) or OWNER_SIN_ASIGNAR
-            except ValueError:
-                valor = OWNER_SIN_ASIGNAR  # AP-70 bloquea la escritura después, no aquí
+            valor = owner_por_defecto()
         if not valor:
             valor = ORIGEN_DE_UN_SAVE
         fm.set(campo, valor, texto=True)

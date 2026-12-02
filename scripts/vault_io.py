@@ -1211,6 +1211,18 @@ def responsable_declarado(raiz: Optional[Path] = None) -> str:
     return str(datos.get("responsable") or "")
 
 
+def owner_por_defecto(raiz: Optional[Path] = None) -> str:
+    """El `owner` de una nota nueva: el `responsable` del vault o el hueco
+    `sin-asignar` (ADR-0007). Un solo criterio para `completar_identidad` y
+    para los escritores que no pasan por él, como `vault_ingest` (plan P6).
+    Vive aquí, junto a su fuente, para que adoptarlo no cruce hacia Autoría."""
+    from vault.kernel.registry import OWNER_SIN_ASIGNAR
+    try:
+        return responsable_declarado(raiz if raiz is not None else get_vault_root()) or OWNER_SIN_ASIGNAR
+    except ValueError:
+        return OWNER_SIN_ASIGNAR  # AP-70 bloquea la escritura después, no aquí
+
+
 def sustitucion_declarada(raiz: Optional[Path] = None) -> List[str]:
     """Las secciones donde este vault declara que lo cerrado se sustituye."""
     return _lista_de_reglas("sustitucion", raiz)

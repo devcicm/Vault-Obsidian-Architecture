@@ -47,6 +47,7 @@ from vault_errors import emit_error, wrap_main  # noqa: E402
 from vault_io import (  # noqa: E402
     assert_within_vault,
     atomic_write_text,
+    owner_por_defecto,
     sanitize_content,  # what the write owner stores is what the hash covers (AP-73)
     tomar_lock,
     update_section_index,
@@ -444,6 +445,10 @@ def _nota_de_fuente(text: str, source: str, origin: str, agent: str) -> str:
         .set("updatedAt", utcnow(), texto=True)
         .set("source", source, texto=True)
         .set("ingest_origin", origin, texto=True)
+        # ADR-0007 (B3/B1, plan P6): `origin` es el modo en que nació la nota;
+        # `ingest_origin` sigue diciendo de qué tipo era la fuente.
+        .set("origin", "ingest")
+        .set("owner", owner_por_defecto(), texto=True)
         .set("sha256", hashlib.sha256(text.encode("utf-8")).hexdigest(), texto=True)
         # AP-73: the fingerprint of the body as the write owner stores it
         # (sanitized), recorded at archive time so the audit can tell an edit
@@ -653,6 +658,8 @@ def _build_note(
         # —vienen del invocante—, y un `agent: si: claro` rompía el YAML de la
         # nota entera.
         .set("ingest_origin", origin, texto=True)
+        .set("origin", "ingest")
+        .set("owner", owner_por_defecto(), texto=True)
     )
     if pasada:
         # AP-74: the pass that wrote this note, the same id its `ingested`
