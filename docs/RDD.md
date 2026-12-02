@@ -161,16 +161,77 @@ corrigió arriba.
 
 | Paso | Estado | Dónde |
 |---|---|---|
-| RDD-13 | Cumplido; pendiente de ratificar la forma de saldo | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) |
+| RDD-13 | Cumplido y ratificado | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) |
 | RDD-18 | Cumplido: un contador por brecha con techo que solo encoge | `vault/kernel/registry.py` (`medir_brechas`) |
-| 7.1 identidad (RDD-1 a RDD-4) | ADR propuesto | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) |
-| 7.2 estado (RDD-5) | ADR propuesto | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) |
-| 7.3 relaciones (RDD-8 a RDD-10) | ADR propuesto | [ADR-0009](adr/0009-relaciones-tipadas.md) |
-| RDD-12 y RDD-15 | ADR propuesto | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) |
+| 7.1 identidad (RDD-1 a RDD-4) | ADR aceptado; ver §11 | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) |
+| 7.2 estado (RDD-5) | ADR aceptado con la opción D; ver §11 | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) |
+| 7.3 relaciones (RDD-8 a RDD-10) | ADR aceptado; ver §11 | [ADR-0009](adr/0009-relaciones-tipadas.md) |
+| RDD-12 y RDD-15 | ADR aceptado en parte; ver §11 | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) |
 
-**Brechas medidas** (`medir_brechas()`, 2026-12-02): B1 = 8, B3 = 10, B4 = 2,
+**Brechas medidas** al abrir la revisión (`medir_brechas()`, 2026-12-02): B1 = 8, B3 = 10, B4 = 2,
 B5 = 10, B6 = 5, B7 = 0 (cerrada), B8 = 5. B2 y B9–B13 no se pueden contar
-sobre el esquema; su motivo está en `BRECHAS_SIN_MEDIDA`.
+sobre el esquema; su motivo está en `BRECHAS_SIN_MEDIDA`. Las cifras tras los
+ADR están en §11.
 
-**Decisión pendiente del responsable:** aprobar o rechazar ADR-0007 a ADR-0010.
-Ninguno cambia un esquema hasta entonces.
+**Decisión del responsable (2026-12-02):** «procede con todo». ADR-0006 a
+ADR-0011 quedan aceptados; las respuestas de detalle las propuso el agente y
+constan en cada ADR. ADR-0012 queda propuesto.
+
+## 11. Seguimiento por requisito (2026-12-02)
+
+Los enunciados de §7 no se reescriben (no-derogación). Donde la decisión
+tomada se aparta del enunciado, la columna «Nota» dice cómo y por qué.
+
+**Brechas tras los ADR** (`medir_brechas()`): B1 = 2, B3 = 2, B4 = 2, B5 = 10,
+B6 = 0, B7 = 0, B8 = 0. `TECHO_DE_BRECHAS` en `tests/test_schema_por_tipo.py`
+fija esas cifras como techo.
+
+| ID | Estado | Dónde | Nota |
+|---|---|---|---|
+| RDD-1 | Parcial | `completar_identidad` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)) | Los `*_save` escriben el bloque. ADR y Session (los escribe `vault_write`) no escriben `project`, `owner` ni `origin`. El campo es `createdAt`, no `created` |
+| RDD-2 | Parcial | AP-64 (`falta_de_responsable`) | El alias está hecho y `owner` toma el `responsable` de `reglas.json` o el hueco `sin-asignar`. Faltan ADR y Session |
+| RDD-3 | Parcial | idem | Vocabulario cerrado: `session`, `ingest`, `onboard`, `migration`, `manual`. Los `*_save` escriben `session`; `vault_ingest` y `vault_onboard` todavía no escriben `origin` |
+| RDD-4 | Cumplido | `vault_context_pack` (`history_excluded`) | Sin cambios |
+| RDD-5 | Cumplido por otro camino | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Se comprobó la premisa y era falsa: `status` y `*_state` son dos ejes distintos. Se declararon los dos y un guard avisa si no concuerdan (`incoherencias_de_estado`) |
+| RDD-6 | Sin seguimiento nuevo | `cambio_de_cuerpo_exige_nota_nueva` | No se midió en esta revisión |
+| RDD-7 | Sin seguimiento nuevo | `BitacoraCambios` | No se midió en esta revisión |
+| RDD-8 | Parcial | [ADR-0009](adr/0009-relaciones-tipadas.md), `vault_graph_merge._relaciones_tipadas` | El grafo lee `relations:` y avisa de destinos inexistentes. La clave es `validates`, no `verifies`. Ningún escritor emite `relations` todavía (B5 = 10) |
+| RDD-9 | Cumplido | `vault/kernel/normativa/relaciones.py` | Cada destino es un nombre simple |
+| RDD-10 | Abierto | — | Depende de que los escritores emitan `relations` |
+| RDD-11 | Sin seguimiento nuevo | puerta `fuente_unica` | — |
+| RDD-12 | Cumplido por otro camino | `CAMPO_DE_SUBTIPO`, `subtipo_de(fm)` | No se añadió `subtype`: el catálogo lee los nombres que ya existen como uno solo y B8 cuenta los que falten |
+| RDD-13 | Cumplido y ratificado | `PROMETIDO_SALDADO` | Hay una cuarta forma de saldo, `si_se_da`: `coverage` se escribe solo si quien llama lo mide (`vault_test_save --coverage`). `duration` sigue `sin_fuente` |
+| RDD-14 | Sin seguimiento nuevo | `vault_blueprint` | — |
+| RDD-15 | Cumplido | `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`) | Tres puntos con su fichero, función y guards, verificados por `ast` en el test |
+| RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
+| RDD-17 | **No cumplido** | — | `vault_metricas` no expone ninguno de los cuatro contadores. Las brechas se miden en `registry.medir_brechas()`, que no publica `vault_metricas`. Ver la propuesta RDD-19 |
+| RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2 y B9–B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA` |
+
+**Lección de método:** comprobar antes de corregir. Las premisas de RDD-5 y
+RDD-12 eran falsas. En los dos casos bastaron un catálogo y un guard, sin
+añadir campos duplicados.
+
+## 12. Directrices y métricas que existían fuera de este RDD (Observado)
+
+Se buscó en `docs/` y `docs/auditorias/` qué documentos fijan directrices o
+métricas sin que este RDD ni el glosario los citaran. El RDD nombraba
+`vault_metricas` y las brechas, pero no los documentos donde ya viven las
+reglas de medida.
+
+| Documento | Qué fija | Relación con el RDD |
+|---|---|---|
+| [METRICAS.md](METRICAS.md) | 19 métricas (13 de desarrollo, 6 de producto), cada una con dirección de mejora, objetivo fechado y cadencia | RDD-17 apunta aquí, pero ninguna de sus métricas es de dominio del baúl |
+| [GUIA-DE-PRODUCCION.md](GUIA-DE-PRODUCCION.md) | Promesas al consumidor y quién las ejerce; métrica `promesas_descubiertas` | Directriz de producto que el RDD no recoge |
+| [PUERTAS.md](PUERTAS.md) · [CARRILES.md](CARRILES.md) | Qué se verifica, cuándo y con qué presupuesto de tiempo | Recoge las «puertas de calidad» de §2 |
+| [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | El registro canónico de cada cifra y el test que la fija | Sostiene RDD-11 (fuente única) |
+| [INVENTARIO-DE-PROCESOS.md](INVENTARIO-DE-PROCESOS.md) | Veredicto de cierre de cada proceso con etapas | Sin requisito equivalente |
+| [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | `G-01..G-12`, todos cerrados | Antecedente de RDD-5 a RDD-7 |
+| [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias `F1..F13` y umbral de escalamiento `>= 2` | Sin requisito equivalente |
+
+**Requisitos propuestos** (Propuesta: no decididos; cada uno necesita un ADR):
+
+| ID | Prio | Requisito | Aceptación |
+|---|---|---|---|
+| RDD-19 | S | `vault_metricas` publica las brechas de `medir_brechas()` como métricas calculadas, con techo y dirección «baja» | `vault_metricas --check` incluye B1, B3, B4 y B5, y METRICAS.md las lista. Salda RDD-17 |
+| RDD-20 | C | Cada proceso con etapas tiene un veredicto medido y un test de cierre | Ningún proceso `roto` en el inventario de procesos sin entrada de deuda |
+| RDD-21 | C | Una familia de error que llega a dos casos tiene guard y test | El ranking de lecciones sin familias `>= 2` «sin guard» |

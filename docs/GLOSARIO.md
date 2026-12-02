@@ -28,7 +28,7 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Memoria** | La suma de todos los recuerdos del baúl, consultable en conjunto | `vault_search` (BM25), `vault_context_pack`, `vault/consulta/evaluacion_memoria.py` |
 | **Recuerdo** | Una unidad de memoria: una nota con frontmatter | Un `.md` escrito por `vault_write` / `vault_append` (write path único) |
 | **Nodo** | Un recuerdo visto como vértice del grafo | Cada nota; `vault/grafo/` la indexa |
-| **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo y `superseded_by:` en frontmatter; `vault/grafo/aristas.py`, `vault_graph_inspect` |
+| **Relación (grafo)** | Arista dirigida entre dos nodos | Wiki-links `[[...]]` del cuerpo, `superseded_by:` y `relations:` tipadas (`depends_on`, `implements`, `validates`, `decided_by`; [ADR-0009](adr/0009-relaciones-tipadas.md)) en frontmatter; `vault/grafo/aristas.py`, `vault_graph_inspect` |
 | **Tipo** | Qué clase de recuerdo es (ADR, Pattern, Requirement…) | Campo `type`; `SCHEMA_POR_TIPO` en `vault/kernel/registry.py` |
 | **Clasificación** | Ubicación del tipo dentro de una taxonomía | Sección (carpeta) + `tags` (`00_System/tag-registry.json`) + clase documental de la sección |
 | **Catálogo** | Lista canónica y única de algo que se puede elegir | `tools-catalog.json`, `ERROR_CATALOG` (`vault/kernel/errores.py`), catálogo de normas (`vault_norms_catalog`), `tag-registry.json` |
@@ -37,13 +37,13 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Norma** | Regla nombrada, con porqué, severidad y enforcement | Paquetes `normas/<código>/` (AP, CN, PAT, SP) con `norma.py`, `porque.md`, `guard.py`, `heal.py` y test |
 | **Regla** | Condición concreta que una norma hace cumplir | La función a la que apunta `guard.py`; reglas de frontmatter extensibles del vault (`docs/FORK.md`) |
 | **Guard** | Código que comprueba una regla y bloquea o informa | `normas/*/guard.py`, `vault/kernel/safety.py` (anti-poison, CIA), puertas de `vault_gate` |
-| **Hook** | Punto de enganche que ejecuta un guard en un momento del ciclo | `.githooks/pre-commit` (deriva de derivados), hook del vault documentado en `docs/FORK.md` |
+| **Hook** | Punto de enganche que ejecuta un guard en un momento del ciclo | Registro único `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`): `pre-escritura` (`atomic_write_text`), `pre-borrado` (`vault_delete`) y `pre-commit` (`.githooks/pre-commit`); hook del vault en `docs/FORK.md` |
 | **Decisión** | Elección registrada con responsable humano | ADR (`03_Decisions`, `docs/adr/`), skill `vault-decision`, AP-64 (`responsable` ≠ `agent`) |
-| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | `vault_ingest` (con `source`), `source_path` en el code-map; no hay campo común a todos los tipos (ver brechas) |
-| **Dueño** | Persona que responde por un recuerdo | `owner` (NCR, Risk), `responsable` (ADR, AP-64); el resto de tipos no lo declara (ver brechas) |
+| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) que `completar_identidad` añade a los `*_save` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)); `vault_ingest` (con `source`). ADR y Session aún no lo escriben (B3) |
+| **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los ocho tipos con `*_save` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). ADR y Session aún no lo escriben (B1) |
 | **Propiedad** | Qué contexto del código es dueño de cada operación | Contextos acotados de `docs/ARQUITECTURA.md`; puertos del kernel (`vault/kernel/puertos.py`); AP-57 (una sola implementación) |
 | **Pertenencia** | A qué proyecto y sección pertenece un recuerdo | Campo `project` + carpeta de sección |
-| **Estado** | Situación actual de un recuerdo en su ciclo de vida | Campo `status` (vocabulario `STATUS_VOCAB`, 12 valores) y sus transiciones (`regimen_de_estado`) |
+| **Estado** | Situación actual de un recuerdo en su ciclo de vida | Dos ejes declarados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)): `status` (vocabulario `STATUS_VOCAB`, 12 valores; transiciones en `regimen_de_estado`) y el `*_state` de dominio de `DOMAIN_STATUS_VOCABS`. `incoherencias_de_estado` avisa si no concuerdan |
 | **Historia** | Lo que un recuerdo fue antes: sus versiones | Git + cadena `supersedes` / `superseded_by` (no-derogación) + instantáneas `vault/durabilidad/snapshot.py` |
 | **Historial** | El registro cronológico de operaciones sobre el baúl | `00_System/change-log.md` vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`); `.flags.jsonl` para banderas |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
@@ -114,13 +114,19 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Deuda** | Lo que se sabe roto y está anotado | Baselines; deuda viva de [BLUEPRINT.md](BLUEPRINT.md) | 1179 |
 | **Hallazgo** | Defecto encontrado con evidencia | Sanación, revisión de código (`vault_code_review`), auditorías | 819 |
 | **Evidencia** | Prueba que sostiene una afirmación | Marcador **Observado**; evidencia en sanación y evaluación de memoria | 634 |
-| **Excepción declarada** | Regla eximida con motivo escrito | `scripts/excepcion-declarada-baseline.json` | 6 |
+| **Excepción declarada** | Regla eximida con motivo escrito | En el repo, `scripts/excepcion-declarada-baseline.json`; en una nota, el campo `exceptions:` con `norma`, `motivo` y `owner` humano (`vault/kernel/normativa/excepciones.py`, [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md)) | 6 |
 | **Aprobación** | Visto bueno humano, distinto de la autoría | `Responsable:` del ADR (AP-64) | 108 |
 | **No-derogación** | Nada se borra: se sustituye con historia | `superseded_by` en tools, normas y notas | 241 |
 | **Fuente única** | Cada dato vive en un solo sitio | `vault/gobernanza/fuente_unica.py` | 58 |
 | **Derivado** | Generado desde una fuente; no se edita a mano | `vault_fix_all`; docs derivados de `vault_arch`, `vault_blueprint`… | 837 |
-| **Métrica** | Número que resume la salud de algo | `vault_metricas`, `quality-index.json` | 526 |
-| **Familia de error** | Grupo de errores con la misma causa raíz | Familias `F1..F13` (skill `vault-mejora-continua`) | 248 |
+| **Métrica** | Número que resume la salud de algo, con dirección de mejora y objetivo fechado | `vault_metricas` ([METRICAS.md](METRICAS.md), derivado), `quality-index.json`; contadores de brecha en `registry.medir_brechas()` | 526 |
+| **Familia de error** | Grupo de errores con la misma causa raíz | Familias `F1..F13` (skill `vault-mejora-continua`); ranking y fichas en [lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | 248 |
+| **Promesa al consumidor** | Lo que se garantiza a quien instala (versión, plataforma, dependencia, red) | `vault_produccion.PREGUNTAS`; [Guía de producción](GUIA-DE-PRODUCCION.md) (derivada). Una promesa sin ejecutor se declara `descubierta` con motivo | — |
+| **Saldo de lo prometido** | Cómo se resuelve un campo que el esquema promete y nadie escribe | `PROMETIDO_SALDADO` en `vault/kernel/registry.py` con cuatro formas: `escrito_despues`, `superseded_by`, `sin_fuente` y `si_se_da` (se escribe solo si quien llama da el dato, como `coverage`) | — |
+| **Veredicto de proceso** | Si un proceso con etapas cierra de punta a punta | Completo, parcial, incompleto, corto o roto; [Inventario de procesos](INVENTARIO-DE-PROCESOS.md) | — |
+| **Hallazgo de gobierno** | Lo que el estándar declara y el vault del usuario no hace cumplir | `G-01..G-12` en la [Auditoría de gobierno](AUDITORIA-DE-GOBIERNO.md), todos cerrados | — |
+| **Registro canónico** | El único sitio que fija una cifra o una lista | [Mapa de conteos y registros](MAPA-CONTEOS-Y-REGISTROS.md): dueño, comando que regenera y tests que fijan la cifra | — |
+| **Comprobar antes de corregir** | Medir la premisa antes de cambiar el sistema; si es falsa, se corrige el observador | Lección del 2026-12-02: las premisas de ADR-0008 y de B8 resultaron falsas y se cerraron con catálogo y guard en vez de campos duplicados | — |
 
 ### 3.6 Entrada, salida y forma
 
@@ -179,37 +185,58 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 
 ## 5. Brechas: lo que hoy no sigue estos conceptos (Observado)
 
-| # | Concepto | Brecha | Evidencia |
-|---|---|---|---|
-| B1 | Dueño | Solo NCR y Risk escriben `owner`; ADR usa `responsable` y no figura en su `escribe`. Pattern, Requirement, Test, Runbook, Incident, SLO y Session no tienen dueño. `agent` es autoría, no propiedad | `SCHEMA_POR_TIPO`, `vault/kernel/registry.py` |
-| B2 | Dueño | Dos nombres para el mismo concepto (`owner` / `responsable`) | idem; AP-64 |
-| B3 | Origen | Ningún tipo declara un campo de origen común; el origen de una ingesta se pierde al reescribir la nota | `SCHEMA_POR_TIPO` |
-| B4 | Pertenencia | ADR y Session no escriben `project` | idem |
-| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` |
-| B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem |
-| B7 | Esquema/contrato | **Cerrada el 2026-12-02** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)): cada campo queda saldado con motivo. Antes, campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` |
-| B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem |
-| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 |
-| B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` |
-| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` |
-| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo |
-| B13 | Excepción declarada | Las exenciones viven en un baseline del repo, pero un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | `scripts/excepcion-declarada-baseline.json` |
+La columna «Brecha» describe lo medido al abrirla y no se reescribe
+(no-derogación). El estado de hoy está en la columna «Estado» y la cifra la da
+`registry.medir_brechas()`, con techo en `TECHO_DE_BRECHAS`
+(`tests/test_schema_por_tipo.py`), que solo encoge.
 
-## 6. Propuesta de cierre (no decidida)
+| # | Concepto | Brecha | Evidencia | Estado (2026-12-02) |
+|---|---|---|---|---|
+| B1 | Dueño | Solo NCR y Risk escriben `owner`; ADR usa `responsable` y no figura en su `escribe`. Pattern, Requirement, Test, Runbook, Incident, SLO y Session no tienen dueño. `agent` es autoría, no propiedad | `SCHEMA_POR_TIPO`, `vault/kernel/registry.py` | 8 → **2** (ADR y Session, que escribe `vault_write`; [ADR-0007](adr/0007-bloque-de-identidad-comun.md)) |
+| B2 | Dueño | Dos nombres para el mismo concepto (`owner` / `responsable`) | idem; AP-64 | **Cerrada:** AP-64 lee `owner` como alias |
+| B3 | Origen | Ningún tipo declara un campo de origen común; el origen de una ingesta se pierde al reescribir la nota | `SCHEMA_POR_TIPO` | 10 → **2** (ADR y Session) |
+| B4 | Pertenencia | ADR y Session no escriben `project` | idem | **2**, pendiente con ADR y Session |
+| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | **10**. El campo `relations:` ya existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)), pero ningún escritor lo emite todavía. La clave se llama `validates`, no `verifies` |
+| B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem | **Redefinida y en 0:** cuenta los `*_state` sin eje declarado en `DOMAIN_STATUS_VOCABS`. Los dos ejes son deliberados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)) |
+| B7 | Esquema/contrato | Campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` | **Cerrada** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)). `coverage` lo escribe `vault_test_save --coverage` (forma `si_se_da`); `duration` sigue `sin_fuente`: ninguna tool mide sesiones |
+| B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem | **0:** el catálogo `CAMPO_DE_SUBTIPO` y `subtipo_de(fm)` los leen como uno; no se añadió un campo duplicado |
+| B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 | **Abierta:** es un cambio de norma del manifiesto y necesita aprobación propia |
+| B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` | **Cerrada por registro:** `PUNTOS_DE_GANCHO` declara los tres puntos y sus guards |
+| B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Abierta**, fuera de ADR-0007 |
+| B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Abierta**, fuera de ADR-0010 |
+| B13 | Excepción declarada | Las exenciones viven en un baseline del repo, pero un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | `scripts/excepcion-declarada-baseline.json` | **A medias:** `exceptions:` se lee y se valida con aviso; falta que `vault_audit` respete la exención (carril `merge`) |
 
-Cada brecha se cierra con un ADR antes de tocar esquemas (los esquemas son
-contrato público y cambiar uno es `COMPATIBLE_EVOLUTION`, no refactor):
+## 6. Cierre de las brechas (decidido el 2026-12-02)
 
-1. **Bloque de identidad común a todo tipo:** `type`, `owner`, `origin`,
-   `project`, `status`, `created`, `agent` (B1–B4, B9).
-2. **Un solo campo de estado:** `status` con vocabulario por tipo; los `*_state`
-   pasan a alias leídos y anotados `superseded_by` (B6).
-3. **Relaciones tipadas opcionales** en frontmatter (`relations: {depends_on: [...]}`),
-   que el grafo lea además de los wiki-links (B5).
-4. **Saldar `prometido_sin_escritor`:** o el escritor emite el campo o el
-   esquema deja de prometerlo (B7, B8).
+Cada brecha se cerró o se cierra con un ADR antes de tocar esquemas (los
+esquemas son contrato público y cambiar uno es `COMPATIBLE_EVOLUTION`, no
+refactor). El responsable aprobó el bloque con «procede con todo» el
+2026-12-02; las respuestas de detalle las propuso el agente y constan en cada ADR.
 
-Cada bloque tiene ya su ADR: [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) (implementado), [ADR-0007](adr/0007-bloque-de-identidad-comun.md), [ADR-0008](adr/0008-un-solo-campo-de-estado.md), [ADR-0009](adr/0009-relaciones-tipadas.md) y [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) (propuestos). Los contadores por brecha los publica `registry.medir_brechas()` (RDD-18).
+| Bloque | ADR | Estado |
+|---|---|---|
+| Saldar `prometido_sin_escritor` (B7) | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) | Aceptado e implementado |
+| Identidad común (B1–B4) | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) | Aceptado; implementado en los `*_save`, pendiente en ADR y Session |
+| Estado (B6) | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Aceptado con la opción D (dos ejes y guard) |
+| Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector y validación hechos, falta escritor |
+| Subtipo, hooks y excepciones (B8, B10, B13) | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Aceptado en parte; B12 fuera |
+| Dueño de `reglas.json` | [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | Aceptado |
+| Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Propuesto |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
+
+## 7. Documentos de directrices y métricas que este glosario usa
+
+Estos documentos ya existían y fijan directrices o métricas con sus propios
+términos. El glosario los enlaza; no los copia.
+
+| Documento | Qué fija | Naturaleza |
+|---|---|---|
+| [METRICAS.md](METRICAS.md) | Métricas de desarrollo y de producto con dirección de mejora, objetivo fechado y cadencia | Derivado de `vault_metricas` |
+| [GUIA-DE-PRODUCCION.md](GUIA-DE-PRODUCCION.md) | Promesas al consumidor y quién las ejerce | Derivado de `vault_produccion` |
+| [PUERTAS.md](PUERTAS.md) · [CARRILES.md](CARRILES.md) | Qué se corre antes de cerrar y cuándo | Derivados de `vault_gate` |
+| [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | Dónde vive cada cifra y qué test la fija | Manual |
+| [INVENTARIO-DE-PROCESOS.md](INVENTARIO-DE-PROCESOS.md) | Veredicto de cierre de cada proceso con etapas | Manual, medido el 2026-11-29 |
+| [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | Hallazgos `G-01..G-12` entre lo declarado y lo cumplido | Manual, todos cerrados |
+| [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias de error `F1..F13`, ranking y umbral de escalamiento | Manual |
