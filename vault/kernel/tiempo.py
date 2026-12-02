@@ -16,11 +16,18 @@ otros leen (cambiar una es MIGRATION, no refactor).
 Unificado el 2026-12-02: los campos de nota `updatedAt` (onboard), `mergedAt`,
 `createdAt`/`updatedAt` de los stubs de `vault_graph_fix`, `migratedAt`/`stagedAt`
 y el `updated_at` que `vault_move` escribe en índice y grafo pasan a `instante()`.
-Siguen con `isoformat()` a propósito, porque su fichero ya existe en disco de
-usuarios o se compara con otro instante: `historia.py` (cadena de versiones),
-`install.py`, `indices/carpetas.py`, `indices/reconstruccion.py` (mtime) y el
-`instante` del movimiento en `vault_move`. `listar.py` y `merge.py` informan la
-mtime en hora local sin zona. Cambiarlos es MIGRATION y la decide el responsable.
+Migrado el 2026-12-02 (MIGRATION aprobada por el responsable con «procede con
+todo»): `historia.py` (`timestamp` de la cadena de versiones), `install.py`
+(`instalado`), `indices/carpetas.py` (`updated_at`) e `indices/reconstruccion.py`
+(`observed_mtime_utc`) escriben `instante_s()`; `listar.py` y `merge.py`, que
+antes daban la mtime en hora local sin zona, escriben `instante()` porque
+compiten con el `updatedAt` del frontmatter. Los valores viejos se siguen
+leyendo: `leer()` y los lectores de cada fichero aceptan `+00:00`.
+
+Sigue con `isoformat()` a propósito el `instante` del movimiento en
+`vault_move` (`moved_at`): `vault_audit._grafo_posterior_a` lo compara con la
+mtime de `graph.json` con `>`, y truncarlo a segundos daría por posterior un
+grafo escrito en el mismo segundo pero antes del movimiento.
 
 `leer()` es el lector común: acepta cualquiera de las formas ISO anteriores
 (con `Z`, con desfase o solo fecha) y devuelve un `datetime` consciente en UTC.

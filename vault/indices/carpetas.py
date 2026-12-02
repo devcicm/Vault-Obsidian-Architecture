@@ -18,6 +18,7 @@ from typing import Any, Dict, List
 
 from ..kernel.fallos import FalloDeDominio
 from .repositorio import RepositorioIndices
+from ..kernel import tiempo as _tiempo
 
 #: Prefijos que marcan una carpeta como no-contenido. `.` es oculta del sistema
 #: y `_` es la convención del estándar para material auxiliar (`_datasets`,
@@ -57,13 +58,13 @@ class ServicioCarpetas:
         )
 
     def _ahora(self) -> str:
-        """`isoformat()`, no `marca()`: es el formato que este fichero ya usa.
+        """`instante_s()` desde el 2026-12-02 (antes `isoformat()`).
 
-        Cambiarlo al del resto del estándar reescribiría con otra forma un
-        registro que ya existe en disco de los usuarios. La divergencia queda
-        anotada, no corregida por sorpresa.
+        El registro solo se reescribe entero al guardar y nadie compara este
+        campo con otro instante, así que un registro viejo con `+00:00` sigue
+        siendo legible y pasa a la forma nueva en su próxima escritura.
         """
-        return self._repo.ctx.reloj.ahora().isoformat()
+        return _tiempo.instante_s(self._repo.ctx.reloj.ahora())
 
     # ── Detección ────────────────────────────────────────────────────────────
 

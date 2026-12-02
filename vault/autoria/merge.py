@@ -100,7 +100,9 @@ def _note_updated_at(path: Path) -> str:
     except Exception as exc:
         emit_error("vault_merge", "UPDATED_AT_PARSE_ERROR", str(exc))
 
-    return datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+    # Misma forma que `updatedAt` (`instante()`, UTC): el orden de `_action_merge`
+    # compara cadenas, y una mtime en hora local sin zona se colaba mal.
+    return _tiempo.instante(datetime.fromtimestamp(path.stat().st_mtime, timezone.utc))
 
 
 # ── action: merge ────────────────────────────────────────────────────────────

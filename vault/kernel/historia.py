@@ -26,6 +26,8 @@ import json
 import os
 import re
 from datetime import datetime, timezone
+
+from . import tiempo as _tiempo
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -373,7 +375,10 @@ def anexar_patch(
     if previas and previas[-1]["sha256"] == digest and not cadena["rota"]:
         return f"diff:{key}#{previas[-1]['seq']}"
 
-    ts = (ahora or datetime.now(timezone.utc)).isoformat()
+    # Forma `instante_s()` desde el 2026-12-02. Las entradas viejas con
+    # `+00:00` y microsegundos se siguen leyendo (`_leer_cadena`), y el orden
+    # de `linea_temporal` ya truncaba a segundos.
+    ts = _tiempo.instante_s(ahora)
     seq = max(cadena["ultimo_seq"], previas[-1]["seq"] if previas else -1) + 1
     # D-H3: con la cadena rota, un delta contra la última versión sana no se
     # podría leer nunca; se ancla una `base` nueva y la cadena vuelve a crecer.

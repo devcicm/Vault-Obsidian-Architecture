@@ -42,7 +42,9 @@ from vault_lib import parse_frontmatter
 from vault_lib import separar_frontmatter
 from vault_norms_catalog import STATUS_VOCAB, normalize_status
 
-from datetime import datetime
+from datetime import datetime, timezone
+
+from vault.kernel import tiempo as _tiempo
 
 from pathlib import Path
 
@@ -130,7 +132,7 @@ def get_note_metadata(note_path: Path) -> Dict[str, Any]:
 
         stat = note_path.stat()
 
-        updated = datetime.fromtimestamp(stat.st_mtime).isoformat()
+        updated = _tiempo.instante(datetime.fromtimestamp(stat.st_mtime, timezone.utc))
 
     except OSError:
 
