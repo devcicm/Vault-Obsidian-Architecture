@@ -720,10 +720,79 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
 }
 
 
+#: **RDD-13 / ADR-0006 (2026-12-02).** Lo prometido que no escribe el escritor
+#: de creación se salda de una de tres formas, cada una con su motivo, y
+#: ninguna borra la promesa (no-derogación): `prometido` sigue igual.
+#:
+#: - `escrito_despues`: lo escribe otra tool más tarde en la vida de la nota.
+#: - `superseded_by`: el concepto ya se escribe con otro nombre.
+#: - `sin_fuente`: ninguna tool tiene el dato; se publica como hueco nombrado
+#:   (AP-45) en vez de inventarse un valor.
+PROMETIDO_SALDADO: Dict[str, Dict[str, Dict[str, str]]] = {
+    "Pattern": {"superseded_by": {"lifecycle_state": "pattern_state"}},
+    "Runbook": {"escrito_despues": {"last_run": "vault_runbook_log"}},
+    "ADR": {"superseded_by": {"date": "createdAt"}},
+    "Session": {
+        "superseded_by": {"date": "createdAt"},
+        "sin_fuente": {"duration": "ninguna tool mide cuánto dura una sesión; "
+                                   "`vault_ronda` abre y cierra rondas, no sesiones"},
+    },
+    "SLO": {"superseded_by": {"sli_type": "slo_type"}},
+    "Test": {"sin_fuente": {"coverage": "vault_test_save registra un resultado, "
+                                        "no mide cobertura; ninguna tool la lee"}},
+}
+
+
+def prometido_saldado(tipo: str) -> Dict[str, str]:
+    """Campo prometido → cómo se saldó (`escrito_despues: tool`, `superseded_by: campo`…)."""
+    saldado: Dict[str, str] = {}
+    for forma, campos in PROMETIDO_SALDADO.get(tipo, {}).items():
+        for campo, destino in campos.items():
+            saldado[campo] = f"{forma}: {destino}"
+    return saldado
+
+
 def prometido_sin_escritor(tipo: str) -> tuple:
-    """Los campos que el SDD exige a `tipo` y que su escritor no escribe."""
+    """Los campos que el SDD exige a `tipo`, que su escritor no escribe y que
+    nadie ha saldado en `PROMETIDO_SALDADO` (RDD-13: debe quedar vacío)."""
     s = SCHEMA_POR_TIPO[tipo]
-    return tuple(c for c in s["prometido"] if c not in s["escribe"])
+    saldado = prometido_saldado(tipo)
+    return tuple(c for c in s["prometido"] if c not in s["escribe"] and c not in saldado)
+
+
+#: Brechas del glosario (`docs/GLOSARIO.md` §5) que no se pueden contar
+#: sobre `SCHEMA_POR_TIPO`, con su motivo: un hueco con nombre, no un cero.
+BRECHAS_SIN_MEDIDA: Dict[str, str] = {
+    "B2": "el segundo nombre (`responsable`) vive en el cuerpo del ADR, no en su frontmatter",
+    "B9": "es vocabulario del manifiesto, no un campo",
+    "B10": "los hooks viven en `.githooks/`, fuera del esquema",
+    "B11": "no hay campo de confidencialidad ni de custodia que contar",
+    "B12": "no hay modelo RACI en el repo",
+    "B13": "la excepción declarada vive en un baseline del repo, no en notas",
+}
+
+
+def medir_brechas() -> Dict[str, Optional[int]]:
+    """RDD-18: un contador por brecha del glosario, medido sobre lo que se escribe.
+
+    Cada contador cuenta tipos de nota (o campos) que aún no siguen el
+    concepto; cerrar la brecha es llevarlo a 0. Las que no se pueden medir
+    sobre el esquema salen como `None` y su motivo está en `BRECHAS_SIN_MEDIDA`.
+    """
+    escribe = {t: set(s["escribe"]) for t, s in SCHEMA_POR_TIPO.items()}
+    subtipos = {c for campos in escribe.values() for c in campos
+                if c.endswith("_type") and c != "type"}
+    medidas: Dict[str, Optional[int]] = {
+        "B1": sum("owner" not in c for c in escribe.values()),
+        "B3": sum("origin" not in c for c in escribe.values()),
+        "B4": sum("project" not in c for c in escribe.values()),
+        "B5": sum("relations" not in c for c in escribe.values()),
+        "B6": sum(any(x.endswith("_state") for x in c) for c in escribe.values()),
+        "B7": sum(len(prometido_sin_escritor(t)) for t in SCHEMA_POR_TIPO),
+        "B8": len(subtipos),
+    }
+    medidas.update({b: None for b in BRECHAS_SIN_MEDIDA})
+    return dict(sorted(medidas.items(), key=lambda kv: int(kv[0][1:])))
 
 
 #: `type:` de las notas andamio que crea `vault_init`. No pertenecen a ninguna

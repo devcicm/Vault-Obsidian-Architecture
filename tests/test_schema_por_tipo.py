@@ -81,13 +81,23 @@ def test_lo_que_escribe_vault_write_se_mide_ejecutandolo(vault, tipo, carpeta):
 
 
 def test_lo_prometido_sin_escritor_se_deriva_y_no_se_borra():
+    """RDD-13 (ADR-0006): lo prometido que nadie escribe queda saldado con motivo.
+
+    La promesa no se borra (no-derogación): `prometido` sigue igual y el saldo
+    dice quién lo escribe después, qué campo lo sustituye o que no hay fuente.
+    """
     sin = {t: reg.prometido_sin_escritor(t) for t in reg.SCHEMA_POR_TIPO}
-    assert sin["Pattern"] == ("lifecycle_state",)
-    # `status` en SLO lo escribe vault_slo_save desde c37787cd.
-    assert sin["SLO"] == ("sli_type",)
-    assert sin["Requirement"] == ()
+    assert all(v == () for v in sin.values()), sin
+    assert reg.SCHEMA_POR_TIPO["Pattern"]["prometido"][-1] == "lifecycle_state"
+    assert reg.prometido_saldado("Pattern") == {"lifecycle_state": "superseded_by: pattern_state"}
+    assert reg.prometido_saldado("Runbook") == {"last_run": "escrito_despues: vault_runbook_log"}
     for tipo, s in reg.SCHEMA_POR_TIPO.items():
-        assert set(sin[tipo]) == set(s["prometido"]) - set(s["escribe"]), tipo
+        pendiente = set(s["prometido"]) - set(s["escribe"])
+        assert pendiente == set(reg.prometido_saldado(tipo)), tipo
+        for forma in reg.PROMETIDO_SALDADO.get(tipo, {}):
+            assert forma in {"escrito_despues", "superseded_by", "sin_fuente"}, forma
+        for campo, destino in reg.PROMETIDO_SALDADO.get(tipo, {}).get("superseded_by", {}).items():
+            assert destino in s["escribe"], (tipo, campo, destino)
 
 
 def test_el_sdd_publica_la_tabla_derivada():
@@ -100,3 +110,19 @@ def test_el_sdd_publica_la_tabla_derivada():
         assert s["escritor"] in fila[0], tipo
         for campo in reg.prometido_sin_escritor(tipo):
             assert f"`{campo}`" in fila[0].rsplit("|", 2)[-2], (tipo, campo)
+
+
+#: RDD-18: techo por brecha del glosario, medido el 2026-12-02. Solo encoge:
+#: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
+TECHO_DE_BRECHAS = {"B1": 8, "B3": 10, "B4": 2, "B5": 10, "B6": 5, "B7": 0, "B8": 5}
+
+
+def test_rdd18_cada_brecha_tiene_un_contador_que_solo_encoge():
+    medidas = reg.medir_brechas()
+    assert list(medidas) == [f"B{n}" for n in range(1, 14)]
+    for brecha, techo in TECHO_DE_BRECHAS.items():
+        assert medidas[brecha] is not None, brecha
+        assert medidas[brecha] <= techo, f"{brecha} creció: {medidas[brecha]} > {techo}"
+    sin_medida = {b for b, v in medidas.items() if v is None}
+    assert sin_medida == set(reg.BRECHAS_SIN_MEDIDA)
+    assert sin_medida.isdisjoint(TECHO_DE_BRECHAS)

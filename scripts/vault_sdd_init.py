@@ -926,13 +926,14 @@ def _tabla_ejes() -> str:
 
 def _tabla_schema() -> str:
     """La tabla de schema por tipo, derivada de lo que escribe cada escritor."""
-    from vault_registry import SCHEMA_POR_TIPO, prometido_sin_escritor
+    from vault_registry import SCHEMA_POR_TIPO, prometido_saldado, prometido_sin_escritor
 
-    filas = ["| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor |",
-             "|---|---|---|---|"]
+    filas = ["| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor | Saldado (ADR-0006) |",
+             "|---|---|---|---|---|"]
     for tipo, s in SCHEMA_POR_TIPO.items():
         sin = ", ".join(f"`{c}`" for c in prometido_sin_escritor(tipo)) or "ninguno"
-        filas.append(f"| {tipo} | {', '.join(s['prometido'])} | {s['escritor']} | {sin} |")
+        saldado = "; ".join(f"`{c}` → {v}" for c, v in prometido_saldado(tipo).items()) or "—"
+        filas.append(f"| {tipo} | {', '.join(s['prometido'])} | {s['escritor']} | {sin} | {saldado} |")
     return "\n".join(filas)
 
 

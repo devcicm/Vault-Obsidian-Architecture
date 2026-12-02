@@ -39,7 +39,7 @@ Se expone por tres superficies: **CLI** (`vault`), **servidor MCP** con roles
 | Seguridad | Anti-SSRF en ingesta, escaneo de secretos, triada CIA, sensibilidad máxima en el contexto |
 | RBAC por MCP | Perfiles de token y `VAULT_MCP_ROL` |
 | Rondas y banderas | `vault_ronda` abre/cierra trabajo; `.flags.jsonl` registra señales `FLAG-NNN` |
-| ~131 tools | Catalogadas en `tools-catalog.json` |
+| 131 tools | Catalogadas en `mcp/nodejs/tools-catalog.json` |
 
 **Habilidades (skills de agente, 16):** sesión y rondas, recordar contexto,
 ingesta de fuentes, redacción de notas, decisiones (ADR), curación de banderas,
@@ -59,7 +59,7 @@ diagnóstico MCP y auditoría del toolkit.
 
 ## 4. Desventajas y debilidades
 
-- **Complejidad alta para empezar:** 106 normas, ~131 tools y 734 ficheros de test; la curva de entrada es empinada.
+- **Complejidad alta para empezar:** 106 normas, 131 tools y 728 ficheros de test; la curva de entrada es empinada.
 - **Lento en verificaciones completas:** la puerta estricta y la suite entera tardan decenas de minutos.
 - **Búsqueda léxica:** BM25 no entiende sinónimos; sin embeddings, la recuperación depende del vocabulario.
 - **Escala limitada por diseño:** ficheros planos y locks de proceso; no apto para miles de escritores concurrentes.
@@ -120,7 +120,7 @@ Prioridad: **M** (debe), **S** (debería), **C** (podría).
 |---|---|---|---|---|
 | RDD-11 | M | Tipos, estados, etiquetas, errores y tools viven cada uno en **un solo catálogo** | catálogo, clasificación | Puerta `fuente_unica` sin duplicados |
 | RDD-12 | S | El subtipo se expresa con un campo común (`subtype`) en vez de `ncr_type`, `risk_type`, `slo_type` | tipo, clasificación | Alias leídos; escritores emiten `subtype` |
-| RDD-13 | M | Lo que un esquema promete, un escritor lo emite (o deja de prometerse) | esquema, contrato | `prometido_sin_escritor()` vacío |
+| RDD-13 | M | Lo que un esquema promete, un escritor lo emite (o deja de prometerse) | esquema, contrato | `prometido_sin_escritor()` vacío. **Cumplido 2026-12-02** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)) |
 
 ### 7.5 Normas, reglas, guards y hooks
 
@@ -135,7 +135,7 @@ Prioridad: **M** (debe), **S** (debería), **C** (podría).
 | ID | Prio | Requisito | Conceptos | Aceptación |
 |---|---|---|---|---|
 | RDD-17 | S | La salud del baúl (huérfanos, sin dueño, sin origen, prometidos sin escritor) se publica como métrica | observabilidad | `vault_metricas` expone los cuatro contadores |
-| RDD-18 | C | Cada brecha del glosario tiene un contador que solo encoge | observabilidad, norma | Baseline por brecha B1–B13 |
+| RDD-18 | C | Cada brecha del glosario tiene un contador que solo encoge | observabilidad, norma | Baseline por brecha B1–B13. **Cumplido 2026-12-02:** `registry.medir_brechas()` y `TECHO_DE_BRECHAS` en `tests/test_schema_por_tipo.py` |
 
 ## 8. Fuera de alcance
 
@@ -149,3 +149,28 @@ Prioridad: **M** (debe), **S** (debería), **C** (podría).
 2. Un ADR por bloque (7.1 identidad, 7.2 estado, 7.3 relaciones).
 3. Implementación por carril `dev`, con test por requisito, empezando por RDD-13
    (saldar `prometido_sin_escritor`), que es el más barato y desbloquea RDD-1.
+
+## 10. Revisión del 2026-12-02
+
+**Cifras (Observado):** 106 normas (83 AP, 5 CN, 11 PAT, 7 SP), 131 tools en
+`mcp/nodejs/tools-catalog.json`, 16 skills y 728 ficheros `tests/test_*.py`. El
+borrador decía 734 ficheros de test y situaba el catálogo en la raíz; se
+corrigió arriba.
+
+**Avance de §9:**
+
+| Paso | Estado | Dónde |
+|---|---|---|
+| RDD-13 | Cumplido; pendiente de ratificar la forma de saldo | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) |
+| RDD-18 | Cumplido: un contador por brecha con techo que solo encoge | `vault/kernel/registry.py` (`medir_brechas`) |
+| 7.1 identidad (RDD-1 a RDD-4) | ADR propuesto | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) |
+| 7.2 estado (RDD-5) | ADR propuesto | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) |
+| 7.3 relaciones (RDD-8 a RDD-10) | ADR propuesto | [ADR-0009](adr/0009-relaciones-tipadas.md) |
+| RDD-12 y RDD-15 | ADR propuesto | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) |
+
+**Brechas medidas** (`medir_brechas()`, 2026-12-02): B1 = 8, B3 = 10, B4 = 2,
+B5 = 10, B6 = 5, B7 = 0 (cerrada), B8 = 5. B2 y B9–B13 no se pueden contar
+sobre el esquema; su motivo está en `BRECHAS_SIN_MEDIDA`.
+
+**Decisión pendiente del responsable:** aprobar o rechazar ADR-0007 a ADR-0010.
+Ninguno cambia un esquema hasta entonces.

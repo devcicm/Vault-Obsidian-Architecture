@@ -187,7 +187,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | B4 | Pertenencia | ADR y Session no escriben `project` | idem |
 | B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` |
 | B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem |
-| B7 | Esquema/contrato | Campos prometidos que ningún escritor emite: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` |
+| B7 | Esquema/contrato | **Cerrada el 2026-12-02** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)): cada campo queda saldado con motivo. Antes, campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` |
 | B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem |
 | B9 | Memoria/recuerdo | El repo habla de «memoria documental» pero no define la unidad «recuerdo» ni la relación memoria = Σ recuerdos | manifiesto, línea 1 y 11 |
 | B10 | Hook | Solo existe un hook Git (`pre-commit`); no hay hook de lectura ni de borrado declarado como tal | `.githooks/` |
@@ -208,6 +208,8 @@ contrato público y cambiar uno es `COMPATIBLE_EVOLUTION`, no refactor):
    que el grafo lea además de los wiki-links (B5).
 4. **Saldar `prometido_sin_escritor`:** o el escritor emite el campo o el
    esquema deja de prometerlo (B7, B8).
+
+Cada bloque tiene ya su ADR: [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) (implementado), [ADR-0007](adr/0007-bloque-de-identidad-comun.md), [ADR-0008](adr/0008-un-solo-campo-de-estado.md), [ADR-0009](adr/0009-relaciones-tipadas.md) y [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) (propuestos). Los contadores por brecha los publica `registry.medir_brechas()` (RDD-18).
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
