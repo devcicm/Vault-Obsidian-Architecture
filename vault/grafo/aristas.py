@@ -11,6 +11,7 @@ declara una vez qué hace a dos aristas la misma, para que los dos productores
 from typing import Any, Dict, Iterable, List, Tuple
 
 from ..kernel import rutas
+from ..kernel.normativa.relaciones import RELACIONES_TIPADAS
 
 __all__ = [
     "CONFIANZA_EPISTEMICA",
@@ -42,9 +43,9 @@ _PREDICADOS_EXTRACTED = frozenset({
     "supersedes",
     "superseded_by",
     "contradicts",
-    "depends_on",
-    "implements",
-    "decided_by",
+    # Las relaciones tipadas de `relations:` (ADR-0009) se declaran en un
+    # solo sitio; copiarlas aquí dejó fuera `validates` (plan de cierre P2c).
+    *RELACIONES_TIPADAS,
     "references",
     "calls",
     "imports",

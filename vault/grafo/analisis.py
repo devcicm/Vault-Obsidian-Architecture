@@ -22,6 +22,7 @@ from collections import Counter, defaultdict, deque
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from ..kernel.normativa.relaciones import RELACIONES_TIPADAS
 from .aristas import (
     CONFIANZA_EPISTEMICA,
     clasificar_arista_epistemica,
@@ -45,9 +46,9 @@ _PESO_PREDICADO_BASE: Dict[str, float] = {
     "supersedes": 1.0,
     "superseded_by": 1.0,
     "contradicts": 1.0,
-    "depends_on": 0.9,
-    "implements": 0.9,
-    "decided_by": 0.9,
+    # Toda relación tipada de `relations:` (ADR-0009) pesa lo mismo; la
+    # lista sale de `RELACIONES_TIPADAS` para no dejar ninguna fuera (P2c).
+    **{predicado: 0.9 for predicado in RELACIONES_TIPADAS},
     "calls": 0.9,
     "imports": 0.9,
     "inherits": 0.9,
