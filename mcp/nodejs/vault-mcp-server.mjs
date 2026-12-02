@@ -697,17 +697,29 @@ function realDelAncestro(p) {
   }
 }
 
+// ¿`ruta` es `raiz` o cuelga de ella? En Windows el sistema de ficheros no
+// distingue mayúsculas (`b:\vault` es `B:\Vault`) y una raíz de unidad ya
+// termina en separador (`B:\`): con `startsWith(raiz + sep)` las dos cosas
+// bloqueaban rutas legítimas (2026-12-02).
+function dentroDe(ruta, raiz) {
+  const win = process.platform === "win32";
+  const r = win ? ruta.toLowerCase() : ruta;
+  const base = win ? raiz.toLowerCase() : raiz;
+  if (r === base) return true;
+  return r.startsWith(base.endsWith(sep) ? base : base + sep);
+}
+
 function assertWithinVault(p, vaultRoot) {
   const resolved = resolve(p);
   const normalizedRoot = resolve(vaultRoot);
-  if (!resolved.startsWith(normalizedRoot + sep) && resolved !== normalizedRoot) {
+  if (!dentroDe(resolved, normalizedRoot)) {
     throw new Error(`Path traversal blocked: "${p}" is outside vault root`);
   }
   // La comprobación léxica no ve un enlace/junction dentro del vault que
   // apunta fuera: se contrasta también la ruta real.
   const realRoot = realDelAncestro(normalizedRoot);
   const real = realDelAncestro(resolved);
-  if (real !== realRoot && !real.startsWith(realRoot + sep)) {
+  if (!dentroDe(real, realRoot)) {
     throw new Error(`Path traversal blocked: "${p}" resolves outside vault root`);
   }
   return resolved;
@@ -933,6 +945,11 @@ function heuristicTokenCount(text) {
 
 async function jsNativeBackupBase64(args, vaultRoot) {
   const label = args.label || `backup-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  // La etiqueta es un nombre de fichero, no una ruta: `../../x` sacaba el
+  // backup del vault (AP-36) por `join` (2026-12-02).
+  if (typeof label !== "string" || /[\\/]/.test(label) || label.includes("..")) {
+    throw new Error(`label inválida: "${label}" debe ser un nombre de fichero, sin separadores ni '..'`);
+  }
   // AP-36 (contención): backups DENTRO del vault; collectAllFiles ya excluye vault-backups.
   const backupDir = join(vaultRoot, "vault-backups");
   await mkdir(backupDir, { recursive: true });
@@ -1631,7 +1648,9 @@ function comprobarLlamada(name, args, session) {
   // S-P1-3 (PAT-7): el perfil `lector` lee hasta `internal`. Las tools que
   // aceptan `max-sensitivity` (búsqueda, lectura, context pack) reciben ese
   // tope si no lo dan, y no pueden subirlo: antes un `lector` leía `restricted`.
-  if (perfilActivo === "lector" && tool.inputSchema?.properties?.["max-sensitivity"]) {
+  // El perfil más bajo de la pasarela (`lector`); no se nombra aquí (AP-57).
+  if (PERFILES_DE_TOKEN.length && perfilActivo === PERFILES_DE_TOKEN[0]
+    && tool.inputSchema?.properties?.["max-sensitivity"]) {
     const pedido = String(args["max-sensitivity"] ?? "").trim().toLowerCase();
     if (!pedido) {
       args["max-sensitivity"] = "internal";
@@ -3012,7 +3031,9 @@ function buildStemPathMap(vaultRoot) {
     if (nameOnly && nameOnly !== stem) map.set(nameOnly, relPath);
     // Fase H (C6, AP-44): indexar también `aliases:` del frontmatter como hace Obsidian y Python.
     try {
-      const raw = readFileSync(join(vaultRoot, relPath), "utf-8");
+      // CRLF a LF: `.+\n?` no casa `\r\n` y, de un bloque `aliases:` escrito
+      // en Windows, solo se indexaba el primer alias (2026-12-02).
+      const raw = readFileSync(join(vaultRoot, relPath), "utf-8").replace(/\r\n?/g, "\n");
       if (raw.startsWith("---")) {
         const end = raw.indexOf("\n---", 3);
         if (end !== -1) {
