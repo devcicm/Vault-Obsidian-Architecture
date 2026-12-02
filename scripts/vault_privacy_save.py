@@ -441,6 +441,17 @@ Ejemplos:
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
         )
         return 1
+    for nombre, valor in (("pii_categories", pii), ("data_subjects", subj),
+                          ("third_parties", thirds)):
+        # FLAG-002: `[1, 2]` o `[{"a": 1}]` son JSON válido y caían en un
+        # TypeError como UNEXPECTED_ERROR; un objeto suelto se leía por sus claves.
+        if valor is not None and not (isinstance(valor, list)
+                                      and all(isinstance(v, str) for v in valor)):
+            print(json.dumps(emit_error(
+                "vault_privacy_save", "INVALID_INPUT",
+                f"--{nombre} debe ser una lista JSON de textos, p. ej. '[\"email\", \"name\"]'"),
+                ensure_ascii=False))
+            return 1
 
     result = vault_privacy_save(
         project=args.project,

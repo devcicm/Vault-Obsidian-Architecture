@@ -282,6 +282,26 @@ def save_infra_map(
     return map_path
 
 
+def normalizar_conexiones(conexiones):
+    """(lista de conexiones como objetos, motivo de rechazo o None).
+
+    Una conexión de texto es su destino (`"app"` → `{"to": "app"}`); cualquier
+    otra forma se rechaza con un motivo que el agente puede corregir (FLAG-002).
+    """
+    if not isinstance(conexiones, list):
+        return None, "--connections debe ser una lista JSON de conexiones (objetos o textos)"
+    salida = []
+    for i, c in enumerate(conexiones, start=1):
+        if isinstance(c, str):
+            salida.append({"to": c})
+        elif isinstance(c, dict):
+            salida.append(c)
+        else:
+            return None, (f"--connections: la conexión #{i} es {type(c).__name__}; cada "
+                          "conexión es un objeto {to, protocol, port} o un texto con su destino")
+    return salida, None
+
+
 def vault_infra_save(
     name: str,
     type: str,
@@ -618,6 +638,17 @@ Notas:
                 json.dumps(emit_error("vault_infra_save", "ARG_JSON_INVALID", "Invalid JSON in --connections"), ensure_ascii=False)
             )
             return 1
+
+    motivo = None
+    if not isinstance(config, dict):
+        motivo = "--config debe ser un objeto JSON ({\"clave\": valor})"
+    elif connections is not None:
+        connections, motivo = normalizar_conexiones(connections)
+    if motivo:
+        # FLAG-002: una forma JSON válida pero ajena (lista, null, números)
+        # caía en AttributeError como UNEXPECTED_ERROR.
+        print(json.dumps(emit_error("vault_infra_save", "INVALID_INPUT", motivo), ensure_ascii=False))
+        return 1
 
     result = vault_infra_save(
         args.name,

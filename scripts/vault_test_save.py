@@ -121,6 +121,26 @@ def save_index(data: Dict[str, Any]) -> None:
     atomic_write_json(_index_file(), data)
 
 
+def normalizar_pasos(pasos: Any):
+    """(lista de pasos como objetos, motivo de rechazo o None).
+
+    Un paso de texto es su acción; cualquier otra forma se rechaza con un motivo
+    que el agente puede corregir. Mismo contrato que `vault_flow_save` (FLAG-002).
+    """
+    if not isinstance(pasos, list):
+        return None, "--steps debe ser una lista JSON de pasos (objetos o textos)"
+    normalizados = []
+    for i, paso in enumerate(pasos, start=1):
+        if isinstance(paso, str):
+            normalizados.append({"step": i, "action": paso})
+        elif isinstance(paso, dict):
+            normalizados.append(paso)
+        else:
+            return None, (f"--steps: el paso #{i} es {type(paso).__name__}; cada paso es "
+                          "un objeto {step, action, expected} o un texto con su acción")
+    return normalizados, None
+
+
 def vault_test_save(
     project: str,
     title: str,
@@ -512,6 +532,11 @@ Notes:
         ]
 
     steps = parse_json_arg(args.steps, "steps")
+    if steps is not None:
+        steps, motivo = normalizar_pasos(steps)
+        if motivo:
+            print(json.dumps(emit_error("vault_test_save", "INVALID_INPUT", motivo), ensure_ascii=False))
+            return 1
 
     result = vault_test_save(
         project=args.project,
