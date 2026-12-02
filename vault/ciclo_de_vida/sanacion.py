@@ -203,6 +203,45 @@ def _medir_encoding(root):
         return -1
 
 
+def _medir_fuera_de_estructura(root):
+    """Fases 2 y 7: los `.md` que el audit no ve porque no cuelgan de una sección.
+
+    El audit, el índice y la medida de encoding enumeran con el criterio de
+    `es_nota_indexable`: solo notas dentro de una sección canónica. Sobre un
+    vault ajeno —el único sitio donde esta tool sirve— casi todo está fuera:
+    contra obsidian-help (181 notas) el inventario decía «2 notas» y seis fases
+    salían limpias sin haber comprobado nada (OPEN-07, 2026-12-02). Se cuenta
+    aquí con la población de `insights` (visibles, sin instantáneas ni
+    node_modules) y sin las carpetas de raíz que el registro declara legítimas.
+    Devuelve `{"on_disk", "outside", "sample"}` o `{"_error"}`.
+    """
+    try:
+        import vault_registry
+        from vault.kernel.enumeracion import es_nota_indexable
+
+        secciones = set(vault_registry.ORDERED_SECTIONS)
+        no_seccion = set(vault_registry.NON_SECTION_ROOT_FOLDERS)
+        en_disco, fuera = 0, []
+        for nota in sorted(root.rglob("*.md")):
+            partes = nota.relative_to(root).parts
+            if (any(p.startswith(".") for p in partes) or "node_modules" in partes
+                    or partes[0] in no_seccion
+                    or vault_io.is_snapshot_path(nota.relative_to(root).as_posix())):
+                continue
+            en_disco += 1
+            if not es_nota_indexable(nota, root, secciones):
+                fuera.append("/".join(partes))
+        return {"on_disk": en_disco, "outside": len(fuera), "sample": fuera[:10]}
+    except Exception as exc:  # noqa: BLE001 — una medida que falla no es "limpio"
+        return {"_error": f"{type(exc).__name__}: {exc}"}
+
+
+#: Fases que miden solo las notas dentro de secciones. Su `clean` es honesto
+#: únicamente si cubrió todo el vault: «limpio» sobre cero notas comprobadas, o
+#: sobre una parte, es un oráculo degradado y se publica `unknown`.
+_FASES_ACOTADAS_A_SECCIONES = (4, 5, 6, 8, 9, 10, 11)
+
+
 def _secciones_ausentes(root):
     """Fase 3: contra el registro canónico, no contra una lista propia."""
     try:
@@ -223,6 +262,8 @@ def plan_de_sanacion(root=None):
     normas = _medir_normas(root)
     indice = _medir_indice(root)
     ausentes = _secciones_ausentes(root)
+    estructura = _medir_fuera_de_estructura(root)
+    fuera = estructura.get("outside") if "_error" not in estructura else None
 
     def _stat(*claves):
         """Un contador del audit, o None si el audit no pudo medirlo.
@@ -265,13 +306,22 @@ def plan_de_sanacion(root=None):
     ))
 
     total = _stat("stats", "total")
-    fases.append(_fase(
+    fase_2 = _fase(
         2,
         "clean" if isinstance(total, int) else "unknown",
         f"inventario tomado: {total} notas" if isinstance(total, int)
         else "el audit no devolvió inventario; sin baseline no hay fase 12",
         total,
-    ))
+    )
+    if isinstance(total, int) and fuera:
+        fase_2["evidence"] = (
+            f"inventario tomado: {total} notas en secciones de "
+            f"{estructura['on_disk']} .md en disco; {fuera} fuera de estructura "
+            f"que el audit no mide"
+        )
+    if "_error" not in estructura:
+        fase_2["on_disk"] = estructura["on_disk"]
+    fases.append(fase_2)
 
     fases.append(_fase(
         3,
@@ -310,11 +360,28 @@ def plan_de_sanacion(root=None):
             len(violaciones),
         ))
 
-    fases.append(_por_contador(
-        7, _stat("issues", "orphans"),
-        "{n} nota(s) fuera de la estructura — exige mapa de rollback (AP-10)",
-        "ninguna nota fuera de estructura",
-    ))
+    huerfanas = _stat("issues", "orphans")
+    if fuera:
+        fase_7 = _fase(
+            7, "applies",
+            f"{fuera} .md fuera de las secciones (p. ej. "
+            f"{', '.join(estructura['sample'][:3])}) y {huerfanas or 0} "
+            f"huérfana(s) dentro — exige mapa de rollback (AP-10)",
+            fuera + (huerfanas or 0),
+        )
+        fase_7["outside_sample"] = estructura["sample"]
+        fases.append(fase_7)
+    elif fuera is None:
+        fases.append(_fase(
+            7, "unknown",
+            f"no se pudo contar lo que hay fuera de las secciones: "
+            f"{estructura['_error']}"))
+    else:
+        fases.append(_por_contador(
+            7, huerfanas,
+            "{n} nota(s) fuera de la estructura — exige mapa de rollback (AP-10)",
+            "ninguna nota fuera de estructura",
+        ))
     fase_8 = _por_contador(
         8, _stat("issues", "brokenLinks"),
         "{n} enlace(s) roto(s); clasifica antes de reparar, empezando por el "
@@ -349,6 +416,19 @@ def plan_de_sanacion(root=None):
                  f"{indice.get('indexed')} indexadas (AP-47)",
             indice.get("missing_count"),
         ))
+
+    # Oráculo degradado: un `clean` que no cubrió el vault entero no es limpio.
+    if fuera or total == 0:
+        motivo = (
+            f"comprobó {total} nota(s) en secciones y dejó {fuera} fuera de "
+            f"estructura sin mirar; vuelve a medir tras la fase 7"
+            if fuera else "cero notas comprobadas: «limpio» sin oráculo"
+        )
+        for fase in fases:
+            if (fase["phase"] in _FASES_ACOTADAS_A_SECCIONES
+                    and fase["verdict"] == "clean"):
+                fase["verdict"] = "unknown"
+                fase["evidence"] = f"sin verificar: {motivo} ({fase['evidence']})"
 
     # 12 — El re-audit no puede estar "limpio" antes de sanar: mide el después
     # contra el antes, y el antes es esta misma ejecución.

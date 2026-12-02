@@ -117,3 +117,19 @@ def test_audit_refresh_dq_declares_and_emits_its_work_indicator():
     assert r.get("tool_ok") is True, r
     assert "change_log" in r["returned"] and "change_log" in WORK_INDICATORS
     assert any(p.startswith("00_System/") and "change-log" in p for p in r["cambiadas"]), r["cambiadas"]
+
+
+def test_ap71_un_imperativo_o_una_sigla_generica_no_es_concepto():
+    """OPEN-07: contra obsidian-help 30 de 37 términos eran de esta forma.
+
+    «Open Obsidian», «How Obsidian» o «URL» no piden una página; «Raft
+    Consensus» y «MCP» sí, y se siguen reportando.
+    """
+    from vault.kernel.normativa.conceptos import terminos_de_concepto
+
+    terminos = terminos_de_concepto(
+        "Open Obsidian Settings. How Obsidian Stores data. Paste the URL in JSON. "
+        "La nota usa Raft Consensus; el MCP lo expone.")
+    assert "Raft Consensus" in terminos and "MCP" in terminos
+    for ruido in ("Open Obsidian Settings", "How Obsidian Stores", "URL", "JSON"):
+        assert ruido not in terminos, terminos

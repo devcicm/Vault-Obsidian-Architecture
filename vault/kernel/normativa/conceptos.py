@@ -38,6 +38,40 @@ ENTIDADES_STOPWORDS = frozenset({
 #: two notes written in the same session; it is declared, not calibrated.
 UMBRAL_CONCEPTO = 3
 
+#: AP-71 only: words that start a capitalised run because they start a
+#: sentence or an instruction, not because they name something. Against a vault
+#: foreign to the standard (obsidian-help, 181 notes, OPEN-07 2026-12-02) ten of
+#: the 37 reported terms were of this shape: «Open Obsidian», «Restart
+#: Obsidian», «How Obsidian», «Import Markdown». A run whose first word is one of
+#: these is not a concept. Ingest keeps its own rule: this set narrows the lint,
+#: not what a source is said to mention. Declared, not calibrated.
+INICIOS_NO_CONCEPTO = frozenset({
+    # instructions (imperatives a help text opens with)
+    "Open", "Close", "Restart", "Install", "Uninstall", "Contact", "Import",
+    "Export", "Use", "Click", "Select", "Enable", "Disable", "Create", "Add",
+    "Remove", "Delete", "Run", "Set", "Go", "Read", "Learn", "Try", "Check",
+    "Make", "Find", "Search", "Change", "Update", "Download", "Upload", "Move",
+    "Copy", "Paste", "Drag", "Press", "Type", "Choose", "Configure", "Start",
+    "Stop", "Save", "Load", "Edit", "Insert", "Show", "Hide", "Toggle",
+    # function words and verbs that open a sentence
+    "How", "Why", "Which", "Who", "While", "Requires", "Require", "If", "Unless",
+    "After", "Before", "Once", "Since", "Each", "Every", "Some", "Any", "All",
+    "Also", "Only", "Then", "For", "And", "But", "Our", "Your", "Its", "Their",
+    "Abrir", "Cerrar", "Instalar", "Usar", "Crear", "Ejecutar", "Configurar",
+    "Cada", "Todo", "Toda", "Todos", "Si", "Por", "Con", "Sin", "Tras", "Antes",
+})
+
+#: AP-71 only: acronyms that name a file format, a unit, a country or a generic
+#: interface part. A vault that mentions «URL» in 27 notes has no page to write
+#: about URLs; in the same contrast they were 20 of the 37 reported terms. A
+#: domain acronym (MCP, RAG, BM25) is not here and is still reported.
+SIGLAS_GENERICAS = frozenset({
+    "URL", "URI", "HTML", "CSS", "JSON", "YAML", "XML", "CSV", "PDF", "SVG",
+    "PNG", "JPG", "JPEG", "GIF", "TXT", "ID", "IDS", "OS", "UI", "UX", "API",
+    "CLI", "GUI", "KB", "MB", "GB", "TB", "US", "USA", "UK", "EU", "FAQ", "VAT",
+    "ISO", "UTC", "HTTP", "HTTPS", "PC", "AM", "PM", "IVA", "EEUU",
+})
+
 #: The entity kinds that name a concept (as opposed to a URL, a path or a tag).
 CLASES_DE_CONCEPTO = ("proper_nouns", "acronyms")
 
@@ -87,7 +121,10 @@ def terminos_de_concepto(texto: str) -> List[str]:
     # pattern and came out as the concept `AGENTS` in the rule-7 contrast
     # (scrap_* corpora, 2026-11-16). Paths are removed before extracting.
     entidades = extraer_entidades(_RE_RUTA.sub(" ", strip_code_blocks(texto)))
-    return _dedup((t for clase in CLASES_DE_CONCEPTO for t in entidades[clase]), 40)
+    nombres = [t for t in entidades["proper_nouns"]
+               if t.split()[0] not in INICIOS_NO_CONCEPTO]
+    siglas = [t for t in entidades["acronyms"] if t not in SIGLAS_GENERICAS]
+    return _dedup(nombres + siglas, 40)
 
 
 def formas_de_resolucion(termino: str) -> Tuple[str, ...]:
