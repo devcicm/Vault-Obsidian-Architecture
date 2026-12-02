@@ -208,3 +208,23 @@ def test_contexto_de_onboarding_se_restaurara_tras_error(vault, proyecto, monkey
     with pytest.raises(RuntimeError, match="simulado"):
         _onboard(proyecto, dry_run=True)
     assert vault_onboard._CONTEXTO_ONBOARD.get() is antes
+
+
+def test_flag010_un_readme_copiado_del_estandar_no_alimenta_el_vault(vault, proyecto):
+    """FLAG-010: el README del estándar en la raíz del proyecto no es su descripción."""
+    (proyecto / "README.md").write_text(
+        "# Vault Obsidian Architecture\n\nEstandar abierto de memoria.\n\n"
+        "## Capas del estandar\n\nTexto.\n", encoding="utf-8")
+    res = _onboard(proyecto)
+    assert res["ok"], res
+    assert any("copia del README del estándar" in w for w in res.get("warnings", [])), res.get("warnings")
+    knowledge = vault / "07_Knowledge"
+    escritas = [p.name for p in knowledge.rglob("*.md")] if knowledge.exists() else []
+    assert not any("capas-del-estandar" in n for n in escritas), escritas
+
+
+def test_flag010_el_propio_estandar_si_usa_su_readme():
+    assert not vault_onboard._es_readme_del_estandar(
+        "Vault Obsidian Architecture", "vault-obsidian-architecture")
+    assert vault_onboard._es_readme_del_estandar("Vault Obsidian Architecture", "builderx")
+    assert not vault_onboard._es_readme_del_estandar("BuilderX", "builderx")

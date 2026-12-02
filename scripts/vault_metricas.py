@@ -224,6 +224,14 @@ METRICAS: List[Dict[str, Any]] = [
        "objetivo": _plazo(0)}
       for b, que in (("B1", "sin dueño"), ("B3", "sin origen"), ("B4", "sin proyecto"),
                      ("B5", "sin relaciones tipadas"), ("B7", "prometido sin escritor"))],
+    # FLAG-006 (2026-12-02): lo anterior cuenta lo declarado en `SCHEMA_POR_TIPO`;
+    # esta cuenta lo escrito. Un escritor fuera de la tabla escribió sin dueño
+    # ni origen sin que ninguna medida lo viera (BUG-029).
+    {"id": "identidad_escrita", "tipo": "producto", "origen": "calculada", "sentido": "menor",
+     "unidad": "escritores",
+     "que": "Escritores cuya nota dorada sale sin `owner` o sin `origin` (B1 y B3 sobre lo escrito).",
+     "fuente": "vault_registry.escritores_sin_identidad sobre tests/dorados/saves/",
+     "objetivo": _plazo(0)},
 ]
 
 
@@ -353,6 +361,25 @@ def _brecha(brecha: str) -> int:
     return int(medir_brechas()[brecha])
 
 
+def frontmatters_dorados() -> Dict[str, dict]:
+    """`{escritor: frontmatter}` de las notas doradas de cada escritor (saves)."""
+    import yaml
+    from vault.kernel import rutas
+    from vault.kernel.frontmatter_parsing import separar_frontmatter
+    salida: Dict[str, dict] = {}
+    for ruta in sorted((rutas.ruta_repo(rutas.TESTS) / "dorados" / "saves").glob("*.json")):
+        bloque, _ = separar_frontmatter(json.loads(ruta.read_text(encoding="utf-8")).get("nota", ""))
+        if bloque is not None:
+            salida[ruta.stem] = yaml.safe_load(bloque) or {}
+    return salida
+
+
+def _identidad_escrita() -> int:
+    from vault_registry import escritores_sin_identidad
+    faltan = escritores_sin_identidad(frontmatters_dorados())
+    return len(set(faltan["B1"]) | set(faltan["B3"]))
+
+
 def _promesas_descubiertas() -> int:
     import vault_produccion
     return int(vault_produccion.check()["descubiertas"])
@@ -369,6 +396,7 @@ CALCULOS: Dict[str, Callable[[], float]] = {
     "dias_entre_versiones": _dias_entre_versiones,
     "promesas_descubiertas": _promesas_descubiertas,
     **{f"brecha_{b}": (lambda b=b: _brecha(b)) for b in ("B1", "B3", "B4", "B5", "B7")},
+    "identidad_escrita": _identidad_escrita,
 }
 
 

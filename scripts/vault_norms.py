@@ -372,12 +372,27 @@ def vault_norms_scan(path: str) -> Dict[str, Any]:
             entrada["severity"] = endurecidas[entrada["code"]]
     applicable.extend(_ext.incumplimientos(extension["normas"], rel, fm, body))
 
+    # B13 / ADR-0010: lo que la nota declara exento sale de `applicable_norms`
+    # y queda a la vista en `exempted`. El lector es el del kernel (AP-57): una
+    # entrada mal escrita no exime.
+    from vault.kernel.normativa.excepciones import (NORMAS_SIN_EXENCION,
+                                                    excepciones_declaradas)
+
+    declaradas = {e["norma"]: e for e in excepciones_declaradas(fm)
+                  if e["norma"] not in NORMAS_SIN_EXENCION}
+    exentas = [dict(a, motivo=declaradas[a["code"]]["motivo"],
+                    owner=declaradas[a["code"]]["owner"])
+               for a in applicable if a.get("code") in declaradas]
+    applicable = [a for a in applicable if a.get("code") not in declaradas]
+
     salida: Dict[str, Any] = {
         "ok": True,
         "path": rel,
         "applicable_norms": applicable,
         "total": len(applicable),
     }
+    if exentas:
+        salida["exempted"] = exentas
     if error_extension:
         salida["extension_invalid"] = True
         salida["extension_error"] = f"{_ext.RUTA.as_posix()}: {error_extension}"

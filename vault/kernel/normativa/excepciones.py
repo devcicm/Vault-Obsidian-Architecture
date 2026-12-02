@@ -14,7 +14,9 @@ Cada entrada necesita las tres claves. `owner` tiene que ser una persona: el
 hueco `sin-asignar` (ADR-0007) no responde de nada. Este módulo es el único
 lector (AP-57). `vault_validate` avisa si está mal escrita y `vault_audit`
 descuenta de la salud las normas por nota que declara (AP-16/26/27/29/30), y
-las deja a la vista en `issues.exempted`. `vault_norms_scan` aún no la lee.
+las deja a la vista en `issues.exempted`. `vault_norms_scan` saca de
+`applicable_norms` las normas declaradas y las publica en `exempted`, salvo las
+de `NORMAS_SIN_EXENCION`, que no son de la nota sino del grafo.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ from typing import Any, Dict, List, Mapping
 CAMPO = "exceptions"
 _NORMA = re.compile(r"^[A-Z]{1,4}-\d{1,3}$")
 _NO_PERSONAS = {"", "sin-asignar", "agent", "claude", "codex"}
+
+#: Normas que la nota no puede eximir: un enlace roto (AP-14) es un defecto del
+#: grafo, no una decisión de la nota (ADR-0010, adenda).
+NORMAS_SIN_EXENCION = frozenset({"AP-14"})
 
 
 def excepciones_declaradas(frontmatter: Mapping[str, Any]) -> List[Dict[str, str]]:

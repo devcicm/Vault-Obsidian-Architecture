@@ -1059,6 +1059,16 @@ def _read_csproj(project_path: Path) -> Dict[str, Any]:
 #: equivocado, que es la clase de error que nadie revisa porque parece contenido.
 _README_H1 = _ListaContextual("readme_onboard")
 
+#: H1 del README de este estándar. Un proyecto que lo lleva en su raíz tiene una
+#: copia propagada, no su descripción (FLAG-010).
+_TITULO_DEL_ESTANDAR = "Vault Obsidian Architecture"
+
+
+def _es_readme_del_estandar(h1: str, project: str) -> bool:
+    """True si el README se titula como el estándar y el proyecto no lo es."""
+    estandar = normalize_stem(_TITULO_DEL_ESTANDAR)
+    return normalize_stem(h1) == estandar and normalize_stem(project) != estandar
+
 
 def _read_readme(project_path: Path) -> Tuple[str, List[str]]:
     """Returns (excerpt, list_of_H2_headers).
@@ -4293,7 +4303,19 @@ def vault_onboard(
     # la descripción del overview y las notas de 07_Knowledge.
     if _README_H1:
         h1 = _README_H1[0]
-        if normalize_stem(project) not in normalize_stem(h1) and normalize_stem(
+        if _es_readme_del_estandar(h1, project):
+            # FLAG-010: el README de la raíz es una copia del de este estándar
+            # (el caso de BuilderX). Ese sí se sabe ajeno: no describe el
+            # proyecto, así que no se usa para la descripción ni para los
+            # conceptos de 07_Knowledge. Mejor sin conceptos que con los del
+            # estándar presentados como del proyecto.
+            meta["readme_excerpt"], meta["readme_headers"] = "", []
+            warnings.append(
+                f"El README de la raíz se titula «{h1}»: es una copia del README "
+                "del estándar, no del proyecto. No se usa para la descripción ni "
+                "para 07_Knowledge; escribe un README propio y re-ejecuta."
+            )
+        elif normalize_stem(project) not in normalize_stem(h1) and normalize_stem(
             h1
         ) not in normalize_stem(project):
             warnings.append(

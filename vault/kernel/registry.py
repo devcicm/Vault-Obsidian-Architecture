@@ -648,9 +648,14 @@ ORIGENES_DE_NOTA: tuple = ("session", "ingest", "onboard", "migration", "manual"
 OWNER_SIN_ASIGNAR = "sin-asignar"
 
 
+#: FLAG-009 (2026-12-02): la clave es el tipo del SDD, no el `type:` que
+#: escribe la nota. `type` declara ese valor, medido sobre los dorados y sobre
+#: `vault_write`; Incident, SLO, NCR y Risk comparten `observability` y los
+#: distingue su campo de estado o de subtipo, no `type:`.
 SCHEMA_POR_TIPO: Dict[str, dict] = {
     "Pattern": {
         "escritor": "vault_pattern_save",
+        "type": "architecture",
         "prometido": ("id", "title", "status", "lifecycle_state"),
         # `tags` since QA-FL-09 (2026-11-17): AP-26 asks every content note for
         # one, and the product's own audit penalized every pattern note.
@@ -660,6 +665,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Requirement": {
         "escritor": "vault_requirement_save",
+        "type": "requirement",
         "prometido": ("id", "title", "status", "priority"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "origin", "owner", "priority", "project",
@@ -668,6 +674,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Test": {
         "escritor": "vault_test_save",
+        "type": "test",
         "prometido": ("id", "title", "status", "coverage"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "origin", "owner", "project", "related_requirement",
@@ -676,6 +683,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Runbook": {
         "escritor": "vault_runbook_save",
+        "type": "runbook",
         "prometido": ("id", "title", "status", "last_run"),
         "escribe": ("agent", "category", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "executions", "id", "origin", "owner", "project",
@@ -684,6 +692,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "ADR": {
         "escritor": "vault_write",
+        "type": "decision",
         "prometido": ("id", "title", "status", "date"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "norm_refs", "origin", "owner", "status", "tags",
@@ -691,6 +700,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Incident": {
         "escritor": "vault_incident_save",
+        "type": "observability",
         "prometido": ("id", "title", "severity", "status"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "detected_at", "id", "incident_state", "iso_bcm",
@@ -700,6 +710,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Session": {
         "escritor": "vault_write",
+        "type": "session",
         "prometido": ("id", "title", "date", "duration"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "norm_refs", "origin", "owner", "status", "tags",
@@ -707,6 +718,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "SLO": {
         "escritor": "vault_slo_save",
+        "type": "observability",
         "prometido": ("id", "title", "sli_type", "status"),
         "escribe": ("agent", "alert_threshold", "cia_availability", "cia_integrity",
                     "cia_sensitivity", "createdAt", "id", "iso_quality", "iso_standard",
@@ -716,6 +728,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "NCR": {
         "escritor": "vault_ncr_save",
+        "type": "observability",
         "prometido": ("id", "title", "severity", "status"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "corrective_actions_count", "createdAt", "detected_by", "id",
@@ -725,6 +738,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
     },
     "Risk": {
         "escritor": "vault_risk_save",
+        "type": "observability",
         "prometido": ("id", "title", "level", "treatment"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "impact", "iso_security_risk", "iso_standard",
@@ -808,7 +822,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
     "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_adr0010_subtipo_ganchos_excepciones.py`",
     "B11": "no hay campo de confidencialidad ni de custodia que contar",
     "B12": "no hay modelo RACI en el repo",
-    "B13": "cerrada en `vault_audit` (ADR-0010): `exceptions:` se valida en la nota y descuenta AP-16/26/27/29/30 de la salud, a la vista en `issues.exempted`; `vault_norms_scan` aún no la lee",
+    "B13": "cerrada en `vault_audit` (ADR-0010): `exceptions:` se valida en la nota y descuenta AP-16/26/27/29/30 de la salud, a la vista en `issues.exempted`; `vault_norms_scan` la saca de `applicable_norms` y la publica en `exempted` (AP-14 no se exime)",
 }
 
 
@@ -848,6 +862,26 @@ def medir_brechas() -> Dict[str, Optional[int]]:
     }
     medidas.update({b: None for b in BRECHAS_SIN_MEDIDA})
     return dict(sorted(medidas.items(), key=lambda kv: int(kv[0][1:])))
+
+
+def escritores_sin_identidad(frontmatters: Dict[str, dict]) -> Dict[str, List[str]]:
+    """B1 y B3 medidas sobre notas escritas, no sobre lo declarado.
+
+    `medir_brechas` cuenta los diez tipos de `SCHEMA_POR_TIPO`; un escritor
+    fuera de esa tabla (conocimiento, onboarding) pudo escribir sin `owner` ni
+    `origin` sin que nada lo viera (BUG-029). `frontmatters` es
+    `{escritor: frontmatter de una nota que escribió}`, p. ej. los dorados de
+    `tests/dorados/saves/`. Devuelve los escritores a los que les falta cada campo.
+    """
+    salida: Dict[str, List[str]] = {"B1": [], "B3": []}
+    for escritor, fm in sorted(frontmatters.items()):
+        if not isinstance(fm, dict):
+            continue
+        if "owner" not in fm:
+            salida["B1"].append(escritor)
+        if "origin" not in fm:
+            salida["B3"].append(escritor)
+    return salida
 
 
 #: `type:` de las notas andamio que crea `vault_init`. No pertenecen a ninguna

@@ -109,3 +109,30 @@ def test_vault_audit_descuenta_la_excepcion_bien_escrita_y_la_deja_a_la_vista(tm
         "path": "05_Patterns/code/demo-exenta.md", "norma": "AP-26",
         "categoria": "missing_tags", "motivo": "nota externa", "owner": "Ana Pérez",
     }]
+
+
+def test_vault_norms_scan_saca_la_norma_exenta_y_la_publica(tmp_path):
+    """FLAG-007: `vault_norms_scan` respeta `exceptions:` como `vault_audit`."""
+    from apoyo import correr_tool, escribir_nota
+
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    assert correr_tool("vault_init", vault=vault).envelope["ok"]
+    base = {"type": "pattern", "status": "draft", "title": "Sin agente",
+            "createdAt": "2026-12-02T00:00:00Z", "updatedAt": "2026-12-02T00:00:00Z"}
+    cuerpo = "# Patron\n\nPrimera linea real.\nSegunda linea real.\nTercera con [[no-existe]].\n"
+    exencion = [{"norma": "AP-16", "motivo": "importada", "owner": "Ana Pérez"},
+                {"norma": "AP-14", "motivo": "no vale", "owner": "Ana Pérez"}]
+    escribir_nota(vault, "05_Patterns/code/exenta.md", {**base, "id": "x1", "exceptions": exencion}, cuerpo)
+    escribir_nota(vault, "05_Patterns/code/mal.md", {**base, "id": "x2", "exceptions": [
+        {"norma": "AP-16", "motivo": "importada", "owner": "claude"}]}, cuerpo)
+
+    sal = correr_tool("vault_norms", "--scan", "--path", "05_Patterns/code/exenta.md", vault=vault).envelope
+    codigos = {a["code"] for a in sal["applicable_norms"]}
+    assert "AP-16" not in codigos
+    assert "AP-14" in codigos  # un enlace roto no se exime
+    assert [(e["code"], e["owner"]) for e in sal["exempted"]] == [("AP-16", "Ana Pérez")]
+
+    mal = correr_tool("vault_norms", "--scan", "--path", "05_Patterns/code/mal.md", vault=vault).envelope
+    assert "AP-16" in {a["code"] for a in mal["applicable_norms"]}
+    assert "exempted" not in mal

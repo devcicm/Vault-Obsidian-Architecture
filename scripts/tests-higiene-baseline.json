@@ -312,8 +312,6 @@
     "lanzador_privado::test_requirement_save_list.py::_run::8cfc2518",
     "lanzador_privado::test_requirement_save_transiciones.py::_run::8cfc2518",
     "lanzador_privado::test_rutas_posix_publicadas.py::_ejecutar::5553b7a9",
-    "lanzador_privado::test_schema_por_tipo.py::test_lo_que_escribe_vault_write_se_mide_ejecutandolo::b413eb76",
-    "lanzador_privado::test_schema_por_tipo.py::vault::b51cb877",
     "lanzador_privado::test_search_como_consumidor.py::_cli::a650d389",
     "lanzador_privado::test_search_sin_indice.py::test_sin_indice_el_mensaje_y_la_recuperacion_nombran_la_misma_tool::85606e3e",
     "lanzador_privado::test_secreto_detectado.py::_write::466831f6",

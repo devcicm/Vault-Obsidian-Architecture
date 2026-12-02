@@ -15,10 +15,12 @@ from __future__ import annotations
 
 from typing import Dict, Tuple
 
+from vault.kernel.rutas import SCRIPTS, cita_repo
+
 #: punto → (fichero relativo al repo, función que actúa de punto, guards que llama)
 PUNTOS_DE_GANCHO: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
     "pre-escritura": (
-        "scripts/vault_io.py",
+        cita_repo(SCRIPTS, "vault_io.py"),
         "atomic_write_text",
         (
             "_exigir_politica_de_inmutabilidad",  # reglas.json / inmutable.json (AP-70)
@@ -32,7 +34,7 @@ PUNTOS_DE_GANCHO: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
         ),
     ),
     "pre-borrado": (
-        "scripts/vault_delete.py",
+        cita_repo(SCRIPTS, "vault_delete.py"),
         "vault_delete",
         ("motivo_proteccion_nota",),  # AP-73/AP-75, no_borrar, inmutable
     ),

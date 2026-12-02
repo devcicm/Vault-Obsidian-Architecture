@@ -16,17 +16,15 @@ se ejecuta aquí.
 
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = REPO_ROOT / "scripts"
 
 import vault_registry as reg  # noqa: E402
+from apoyo import correr_tool  # noqa: E402
 import vault_sdd_init  # noqa: E402
 from vault_mcp_catalog import TOOLS_CATALOG  # noqa: E402
 
@@ -44,8 +42,7 @@ def _frontmatter(nota: str) -> dict:
 def vault(tmp_path_factory):
     raiz = tmp_path_factory.mktemp("schema")
     env = dict(os.environ, VAULT_ROOT=str(raiz), PYTHONIOENCODING="utf-8")
-    r = subprocess.run([sys.executable, str(SCRIPTS / "vault_init.py")], env=env,
-                       capture_output=True, text=True, encoding="utf-8", cwd=str(REPO_ROOT))
+    r = correr_tool("vault_init", env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     return raiz, env
 
@@ -64,20 +61,20 @@ def test_lo_que_escribe_un_save_es_su_dorado(tipo):
     escritor = reg.SCHEMA_POR_TIPO[tipo]["escritor"]
     dorado = json.loads((DORADOS / f"{escritor}.json").read_text(encoding="utf-8"))
     assert tuple(sorted(_frontmatter(dorado["nota"]))) == reg.SCHEMA_POR_TIPO[tipo]["escribe"]
+    # FLAG-009: el `type:` escrito es el que declara el registro.
+    assert _frontmatter(dorado["nota"])["type"] == reg.SCHEMA_POR_TIPO[tipo]["type"]
 
 
 @pytest.mark.parametrize("tipo, carpeta", [("ADR", "03_Decisions"), ("Session", "04_Sessions")])
 def test_lo_que_escribe_vault_write_se_mide_ejecutandolo(vault, tipo, carpeta):
     raiz, env = vault
-    r = subprocess.run(
-        [sys.executable, str(SCRIPTS / "vault_write.py"), "--folder", carpeta,
-         "--title", f"Medida {tipo}", "--content", CUERPO, "--tags", "medida",
-         "--agent", "medida"],
-        env=env, capture_output=True, text=True, encoding="utf-8", cwd=str(REPO_ROOT))
+    r = correr_tool("vault_write", "--folder", carpeta, "--title", f"Medida {tipo}",
+                    "--content", CUERPO, "--tags", "medida", "--agent", "medida", env=env)
     assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
     ruta = json.loads(r.stdout.strip().splitlines()[-1])["path"]
     nota = (raiz / ruta).read_text(encoding="utf-8")
     assert tuple(sorted(_frontmatter(nota))) == reg.SCHEMA_POR_TIPO[tipo]["escribe"]
+    assert _frontmatter(nota)["type"] == reg.SCHEMA_POR_TIPO[tipo]["type"]
 
 
 def test_lo_prometido_sin_escritor_se_deriva_y_no_se_borra():
@@ -125,3 +122,21 @@ def test_rdd18_cada_brecha_tiene_un_contador_que_solo_encoge():
     sin_medida = {b for b, v in medidas.items() if v is None}
     assert sin_medida == set(reg.BRECHAS_SIN_MEDIDA)
     assert sin_medida.isdisjoint(TECHO_DE_BRECHAS)
+
+
+def test_flag009_el_type_declarado_es_de_la_seccion_de_su_escritor():
+    """La clave de `SCHEMA_POR_TIPO` no es el `type:` de la nota: `type` lo es,
+    y tiene que ser uno de los que admite alguna sección del vault."""
+    admitidos = {v for tipos in reg.SECTION_TYPES.values() for v in tipos}
+    for tipo, s in reg.SCHEMA_POR_TIPO.items():
+        assert s["type"] in admitidos, (tipo, s["type"])
+
+
+def test_flag006_ningun_escritor_dorado_sale_sin_owner_ni_origin():
+    """B1 y B3 sobre lo escrito: cada dorado de `tests/dorados/saves/`,
+    también los de escritores fuera de `SCHEMA_POR_TIPO` (BUG-029)."""
+    fms = {p.stem: _frontmatter(json.loads(p.read_text(encoding="utf-8"))["nota"])
+           for p in sorted(DORADOS.glob("*.json"))}
+    assert len(fms) >= 17
+    assert reg.escritores_sin_identidad(fms) == {"B1": [], "B3": []}
+    assert reg.escritores_sin_identidad({"x": {"title": "t"}}) == {"B1": ["x"], "B3": ["x"]}
