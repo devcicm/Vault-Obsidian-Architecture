@@ -410,8 +410,14 @@ def vault_bug_save(
                 previo = note_path.read_text(encoding="utf-8")
             except OSError:
                 previo = ""
-        sin_cambio = bool(previo) and contenido == previo
-        escribir_nota_de_dominio(note_path, contenido)
+        # Se compara lo que queda en disco, no el texto del llamador: el
+        # escritor de dominio completa contrato e identidad (`owner`,
+        # `origin`, ADR-0007) antes de comparar, y el texto sin completar
+        # nunca era igual al previo. El índice se reescribía con un
+        # `updatedAt` nuevo en cada re-guardado idéntico (toolkit_audit
+        # c3, 2026-12-02).
+        escrito = escribir_nota_de_dominio(note_path, contenido)
+        sin_cambio = bool(previo) and escrito == previo
 
         rel = str(note_path.relative_to(_raiz())).replace("\\", "/")
         # O4: identidad por ruta (proyecto+título). Antes el registro ANEXABA
