@@ -190,3 +190,15 @@ divergencias:
   ratificado_por: "propietario (devcicm)"
   ratificado_en: "2026-11-18"
   acto: "audits/handoff/ACTA-DECISIONES-PROPIETARIO-2026-11-18.md#DEC-11"
+- id: DIV-14
+  divergencia: "par solo en el registro: ['indices', 'autoria']"
+  divergencia_original: "ninguna: el par no existia ni en el snapshot ni en el registro"
+  causa: "el par indices -> autoria ENTRO al registro de cruces el 2026-11-29 (SP-03, G-09): vault_tags --rename reescribe muchas notas de una tanda y toma antes la linea base de vault_delta por el puerto instantanea_sp03, para medir lo que cambio la tanda. El snapshot .archify/ es anterior y no lo lista"
+  evidencia:
+  - "commits/c37787cd"
+  - "scripts/vault_arch.py#instantanea_sp03"
+  accion_requerida: "ratificacion del propietario"
+  ratificado: true
+  ratificado_por: "propietario (devcicm)"
+  ratificado_en: "2026-12-02"
+  acto: "chat de sesion 2026-12-02: respuesta «Ratificar» a la pregunta de ratificar la divergencia Archify indices->autoria"
