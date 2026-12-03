@@ -1928,6 +1928,8 @@ _BASELINES = [
     ("field-compat-baseline.json", "stable", "contrato de campos con los consumidores"),
     ("excepcion-declarada-baseline.json", "sitios",
      "AP-61 — la excepción declarada no es la que escapa"),
+    ("silencio-baseline.json", "sitios",
+     "AP-37 / RDD-23 — except que omite sin un campo que lo diga (ADR-0019)"),
     ("recursos-baseline.json", "sitios",
      "AP-62 — el consumidor cruza para leer un recurso y paga el fan-out"),
     ("rutas-baseline.json", "sitios",

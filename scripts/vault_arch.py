@@ -666,6 +666,9 @@ CONTEXTS: dict[str, dict] = {
             # escritura; solo el recorrido de módulos de `vault_arch` y la
             # firma de sitio que ya comparten los otros audits con baseline.
             "vault_excepcion_declarada",
+            # RDD-23 (ADR-0019). Meta-toolkit por el mismo motivo: su sujeto
+            # son los `except` de este repo, no una nota. Solo lee AST.
+            "vault_silencio",
             # AP-62 (v40.28). Mide el arrastre productor/consumidor sobre el
             # grafo de este repo, así que es meta-toolkit por el mismo motivo
             # que `vault_ciclos` y `vault_kernel`: su sujeto es el código, no

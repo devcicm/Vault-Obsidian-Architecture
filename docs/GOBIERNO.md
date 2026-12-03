@@ -27,11 +27,11 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 ## Qué es ley para quién
 
 - **Para quien usa el vault**: las 83 normas de consumidor, aplicadas por las tools de escritura y consulta — contrato de nota, vocabulario de estados, protocolo de borrado y buenas prácticas.
-- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 23 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (29), que miden este repo y no el vault de nadie, por las 30 puertas de `docs/PUERTAS.md`.
+- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 23 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (30), que miden este repo y no el vault de nadie, por las 31 puertas de `docs/PUERTAS.md`.
 
 ## La superficie que ve el agente por MCP
 
-El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 16 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
+El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 30 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 16 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
 
 ## El mapa: capacidad → grupo → tool
 
@@ -77,9 +77,9 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 - **Memoria de Contexto (34)** — vault_arquitectura_en, vault_context_pack, vault_ingest, vault_model_profile, vault_preferences, vault_query_parse, vault_subgraph
 - **Tokens (26)** — vault_token_counter, vault_token_service, vault_tokens
 
-### Gobernanza del estándar — 29 tools (`gobernanza_del_estandar`)
+### Gobernanza del estándar — 30 tools (`gobernanza_del_estandar`)
 
-- **Normas (35)** — vault_arch, vault_blame_audit, vault_blueprint, vault_changelog_check, vault_ciclos, vault_clones, vault_criterios, vault_doc_counts, vault_doc_staleness, vault_doc_sync, vault_error_contract, vault_esquema, vault_excepcion_declarada, vault_fix_all, vault_foreign_check, vault_gate, vault_kernel, vault_metricas, vault_noop_audit, vault_norms, vault_norms_coherence, vault_procesos_git, vault_produccion, vault_recursos, vault_servicio, vault_smoke, vault_tests_higiene, vault_toolkit_audit, vault_voice
+- **Normas (35)** — vault_arch, vault_blame_audit, vault_blueprint, vault_changelog_check, vault_ciclos, vault_clones, vault_criterios, vault_doc_counts, vault_doc_staleness, vault_doc_sync, vault_error_contract, vault_esquema, vault_excepcion_declarada, vault_fix_all, vault_foreign_check, vault_gate, vault_kernel, vault_metricas, vault_noop_audit, vault_norms, vault_norms_coherence, vault_procesos_git, vault_produccion, vault_recursos, vault_servicio, vault_silencio, vault_smoke, vault_tests_higiene, vault_toolkit_audit, vault_voice
 
 ## El vocabulario y su dueño
 
@@ -108,4 +108,4 @@ El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 29 tools 
 
 ## Las puertas
 
-La gobernanza se ejerce por 30 puertas de cierre, una por registro. El porqué de cada una está en [docs/PUERTAS.md](PUERTAS.md), derivado de `vault_gate.PUERTAS`.
+La gobernanza se ejerce por 31 puertas de cierre, una por registro. El porqué de cada una está en [docs/PUERTAS.md](PUERTAS.md), derivado de `vault_gate.PUERTAS`.

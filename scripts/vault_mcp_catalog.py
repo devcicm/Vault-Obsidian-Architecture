@@ -3818,6 +3818,59 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
         "related": ["vault_blame_audit", "vault_error_contract", "vault_criterios",
                     "vault_gate"],
     },
+    "vault_silencio": {
+        "name": "vault_silencio",
+        "script": "vault_silencio.py",
+        "group": "Normas",
+        "purpose": (
+            "RDD-23 (ADR-0019): un except cuyo cuerpo solo hace pass, continue "
+            "o return vacio omite algo sin decirlo. El barrido de 2026-12-03 "
+            "conto 308 y seis eran opacos de verdad: vault_move --impact "
+            "contaba de menos los enlaces entrantes al saltar una nota "
+            "ilegible. Cada except silencioso deja rastro en el sobre o "
+            "declara '# silencio: limpieza|default'; la baseline solo encoge."
+        ),
+        "params": {
+            "check": {
+                "type": "boolean",
+                "required": False,
+                "description": "Recorre los except silenciosos sin motivo declarado",
+                "validators": [],
+            },
+            "strict": {
+                "type": "boolean",
+                "required": False,
+                "description": "Exit 1 si aparece un except silencioso nuevo",
+                "validators": [],
+            },
+            "freeze": {
+                "type": "boolean",
+                "required": False,
+                "description": "Recongela la baseline; solo encoge",
+                "validators": [],
+            },
+            "admitir-nuevos": {
+                "type": "boolean",
+                "required": False,
+                "description": "Permite congelar sitios sin precedente, y los lista",
+                "validators": [],
+            },
+        },
+        "guards": [
+            "No prueba que el motivo declarado sea cierto: un '# silencio: "
+            "default' sobre un opaco real se ve en revision, no aqui",
+            "Solo ve la forma comun del hueco (cuerpo vacio); un except que "
+            "asigna un default y sigue queda fuera",
+            "Baseline que solo encoge, nacida con los 364 sitios de 2026-12-03",
+        ],
+        "side_effects": [cita_repo(rutas.SCRIPTS, "silencio-baseline.json")],
+        "example": (
+            "python vault_silencio.py --check\n"
+            "python vault_silencio.py --check --strict\n"
+            "python vault_silencio.py --freeze"
+        ),
+        "related": ["vault_excepcion_declarada", "vault_noop_audit", "vault_gate"],
+    },
     "vault_kernel": {
         "name": "vault_kernel",
         "script": "vault_kernel.py",
@@ -5178,6 +5231,7 @@ GROUPS: Dict[str, List[str]] = {
         "vault_clones",
         "vault_kernel",
         "vault_excepcion_declarada",
+        "vault_silencio",
         "vault_recursos",
         "vault_procesos_git",
         "vault_tests_higiene",

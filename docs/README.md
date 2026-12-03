@@ -87,7 +87,7 @@ cada cambio.
 | [0016](adr/0016-veredicto-medido-por-proceso.md) | Veredicto medido por proceso con etapas (RDD-20, aceptado B) |
 | [0017](adr/0017-created-como-alias-de-createdat.md) | `created` como alias de lectura de `createdAt` (RDD-1, aceptado B) |
 | [0018](adr/0018-direccion-de-memoria.md) | Dirección de memoria: zona › estante › nota › sección (RDD-22, aceptado D) |
-| [0019](adr/0019-transparencia.md) | Transparencia: nada se omite sin un campo que lo diga (RDD-23, propuesto) |
+| [0019](adr/0019-transparencia.md) | Transparencia: nada se omite sin un campo que lo diga (RDD-23, aceptado C) |
 
 ## Producto
 

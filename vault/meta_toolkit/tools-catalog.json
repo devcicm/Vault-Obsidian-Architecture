@@ -7456,6 +7456,52 @@
         "vault_gate"
       ]
     },
+    "vault_silencio": {
+      "name": "vault_silencio",
+      "description": "RDD-23 (ADR-0019): un except cuyo cuerpo solo hace pass, continue o return vacio omite algo sin decirlo. El barrido de 2026-12-03 conto 308 y seis eran opacos de verdad: vault_move --impact contaba de menos los enlaces entrantes al saltar una nota ilegible. Cada except silencioso deja rastro en el sobre o declara '# silencio: limpieza|default'; la baseline solo encoge.",
+      "group": "Normas",
+      "script": "vault_silencio.py",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "boolean",
+            "description": "Recorre los except silenciosos sin motivo declarado"
+          },
+          "strict": {
+            "type": "boolean",
+            "description": "Exit 1 si aparece un except silencioso nuevo"
+          },
+          "freeze": {
+            "type": "boolean",
+            "description": "Recongela la baseline; solo encoge"
+          },
+          "admitir-nuevos": {
+            "type": "boolean",
+            "description": "Permite congelar sitios sin precedente, y los lista"
+          }
+        },
+        "additionalProperties": false
+      },
+      "guards": [
+        "No prueba que el motivo declarado sea cierto: un '# silencio: default' sobre un opaco real se ve en revision, no aqui",
+        "Solo ve la forma comun del hueco (cuerpo vacio); un except que asigna un default y sigue queda fuera",
+        "Baseline que solo encoge, nacida con los 364 sitios de 2026-12-03"
+      ],
+      "side_effects": [
+        "scripts/silencio-baseline.json"
+      ],
+      "perfil_minimo": "operador",
+      "access_mode": "write",
+      "status": "active",
+      "exposed_via_mcp": false,
+      "execution_module": null,
+      "related": [
+        "vault_excepcion_declarada",
+        "vault_noop_audit",
+        "vault_gate"
+      ]
+    },
     "vault_slo_save": {
       "name": "vault_slo_save",
       "description": "Guarda SLO (Service Level Objective).",
@@ -8767,6 +8813,7 @@
       "vault_clones",
       "vault_kernel",
       "vault_excepcion_declarada",
+      "vault_silencio",
       "vault_recursos",
       "vault_procesos_git",
       "vault_tests_higiene",

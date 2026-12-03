@@ -1,7 +1,7 @@
 <!-- propiedad: CARLOS IVAN CM · revisión: manual -->
 # ADR-0019: Transparencia: nada se omite sin un campo que lo diga (RDD-23)
 
-- **Estado:** propuesto (2026-12-03). Falta que el responsable elija opción.
+- **Estado:** aceptado (2026-12-03), opción C.
 - **Fecha:** 2026-12-03
 - **Pregunta:** ¿qué contrato garantiza que una tool no resuelve, omite ni oculta nada en silencio, y cómo se impide que vuelva a pasar?
 - **Alcance:** los sobres JSON de las tools del catálogo (`scripts/*.py` y `vault/`) y su backend nativo MCP (`AP-48`). No toca `meta_toolkit`.
@@ -48,9 +48,17 @@
 
 ## Decisión
 
-Pendiente del responsable (`AP-64`).
+**C**, aceptada por el responsable (`AP-64`) el 2026-12-03: «Acepto C».
 
-## Consecuencias (si se elige C)
+Cómo quedó implementada:
+
+- `scripts/vault_silencio.py --check --strict` entra en la puerta rápida (puerta `silencio`, eje seguridad). Se ampara en `AP-37` («no-op silencioso»); no se creó una norma nueva.
+- Mide los árboles de `vault_arch` (`scripts/` y `vault/`) salvo `meta_toolkit`, que queda fuera por el alcance de arriba.
+- Motivos admitidos: `# silencio: limpieza` (el fallo no toca el resultado) y `# silencio: default` (la ausencia es el valor esperado). Un motivo distinto se reporta en `unknown_reasons` y no exime.
+- La línea base `scripts/silencio-baseline.json` nació con 364 sitios (el barrido del contexto contaba 308 sobre un alcance más estrecho). Objetivo: 0 antes del 2027-06-30, revisión cada 90 días. Congelar un sitio nuevo exige `--admitir-nuevos`.
+- Lo fija `tests/test_silencio.py`.
+
+## Consecuencias
 
 - Ningún sobre pierde campos. Los nuevos solo aparecen cuando hay algo que decir, así que los dorados actuales no cambian.
 - La línea base nace con los `except` silenciosos de hoy, menos los ya corregidos. Cada revisión la encoge.
