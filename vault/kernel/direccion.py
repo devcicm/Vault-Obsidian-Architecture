@@ -27,7 +27,7 @@ from pathlib import PurePosixPath
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from .frontmatter_parsing import separar_frontmatter
-from .normalizacion import fold_accents
+from .normalizacion import fold_accents, slugify_strict
 
 #: Separador visible entre niveles de una dirección.
 SEPARADOR = " › "
@@ -38,7 +38,6 @@ MAX_SALTOS = 32
 
 _RE_ENCABEZADO = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 _RE_VALLA = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_RE_NO_ALFANUM = re.compile(r"[^\w]+", re.UNICODE)
 
 
 @dataclass(frozen=True)
@@ -79,11 +78,6 @@ class Seccion:
 def _forma(texto: str) -> str:
     """Cómo se comparan dos encabezados: sin acentos, sin caja, espacios simples."""
     return " ".join(fold_accents(texto or "").casefold().split())
-
-
-def _slug(texto: str) -> str:
-    """El ancla al estilo GitHub (`#mi-encabezado`), para aceptarla también."""
-    return _RE_NO_ALFANUM.sub("-", _forma(texto)).strip("-")
 
 
 def _lineas_del_cuerpo(texto: str) -> Tuple[int, List[str]]:
@@ -161,9 +155,9 @@ def buscar_seccion(lista: Sequence[Seccion], ancla: str) -> Optional[Seccion]:
         if len(s.ruta) >= len(buscada) and [_forma(t) for t in s.ruta[-len(buscada):]] == buscada:
             return s
     if len(partes) == 1:
-        slug = _slug(partes[0])
+        slug = slugify_strict(partes[0])  # el slug canónico, no uno propio
         for s in lista:
-            if s.ruta and _slug(s.titulo) == slug:
+            if s.ruta and slugify_strict(s.titulo) == slug:
                 return s
     return None
 
