@@ -177,8 +177,15 @@ class ServicioRefrescoGrafo:
                     nodes.pop(rel, None)
             resuelto = self._resolver(nodes)
             extras = [e for e in grafo.get("edges", []) if e.get("type") != TIPO_WIKILINK]
-            repo.ctx.escritor.escribir_json(
-                destino, ensamblar_grafo(nodes, resuelto, extras, self._colisiones(list(nodes)))
-            )
-        return {"ok": True, "refreshed": True, "path": repo.relativa(rutas[0]),
+            nuevo = ensamblar_grafo(nodes, resuelto, extras, self._colisiones(list(nodes)))
+            # Una nota cuyo nodo no cambia (añadir una fila a `change-log.md`)
+            # daba el mismo grafo byte a byte, y reescribirlo se contaba como
+            # `unchanged` en el envelope del `*_save` que la disparó: trabajo
+            # inventado (AP-37). `nodes` se mutó en sitio, así que se compara
+            # contra una relectura del disco.
+            cambia = nuevo != json.loads(repo.ctx.lector.leer(destino))
+            if cambia:
+                repo.ctx.escritor.escribir_json(destino, nuevo)
+        return {"ok": True, "refreshed": True, "written": cambia,
+                "path": repo.relativa(rutas[0]),
                 "paths": [repo.relativa(r) for r in rutas]}

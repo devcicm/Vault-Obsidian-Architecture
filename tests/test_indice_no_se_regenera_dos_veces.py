@@ -130,4 +130,9 @@ def test_el_envelope_ya_no_declara_la_escritura_fantasma(vault):
     # 5 → 6: la nota entra también en `graph.json` en la misma escritura
     # (AP-47, gancho `_auto_grafo`). Sin ese sexto, `vault_subgraph` no veía
     # la nota que el `*_save` acababa de escribir hasta reconstruir el grafo.
-    assert envelope["written"] == 6, envelope
+    # 6 → 9 (BUG-041, RDD-7): la nota de dominio deja su fila en el historial
+    # en la misma escritura: `.change-log.jsonl`, la fila de `change-log.md` y
+    # la entrada de esa vista en `search-index.json`. El grafo no cuenta: el
+    # nodo de `change-log.md` no cambia al añadir una fila y `refresco.py` ya
+    # no lo reescribe igual (antes salía como `unchanged: 1`).
+    assert envelope["written"] == 9, envelope
