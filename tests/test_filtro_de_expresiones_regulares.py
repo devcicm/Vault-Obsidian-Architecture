@@ -208,8 +208,56 @@ def test_ninguna_regex_casa_la_cadena_vacia():
         "nada:\n  " + "\n  ".join(culpables))
 
 
+def _mejor_de_tres(compilada, cebo: str) -> float:
+    """Milisegundos de `search`, mínimo de tres pasadas.
+
+    En un runner cargado, una sola pasada mide el planificador más que la
+    regex. El mínimo de varias es lo que mide «cuánto tarda esto», no «cuánta
+    cola había».
+    """
+    mejor = None
+    for _ in range(3):
+        inicio = time.perf_counter()
+        try:
+            compilada.search(cebo)
+        except Exception:  # noqa: BLE001 — lo reporta el test de compilación
+            pass
+        transcurrido = (time.perf_counter() - inicio) * 1000
+        mejor = transcurrido if mejor is None else min(mejor, transcurrido)
+    return mejor or 0.0
+
+
+#: BUG-039 (2026-12-02): `_MARCADORES_PENDIENTE` tardó 51 ms contra 50 en un
+#: runner Windows de CI y pasó al relanzar. Un umbral absoluto de reloj de
+#: pared no separa «lineal y algo lento hoy» de «cuadrático»: lo que los separa
+#: es la pendiente. Con el doble de entrada, lo lineal tarda ~2×, lo cuadrático
+#: ~4× y lo exponencial no termina. Por encima del umbral se mide la pendiente
+#: y solo cuenta como lenta la que crece más que linealmente, o la que es tan
+#: lenta que ningún runner la excusa (`_TECHO_MS`).
+_PENDIENTE_MAXIMA = 3.0
+_TECHO_MS = 10 * _UMBRAL_MS
+
+
+def _escala_peor_que_lineal(ms_entero: float, ms_mitad: float) -> bool:
+    if ms_entero <= _UMBRAL_MS:
+        return False
+    if ms_entero > _TECHO_MS:
+        return True
+    return ms_entero / max(ms_mitad, 0.001) > _PENDIENTE_MAXIMA
+
+
+@pytest.mark.parametrize("entero,mitad,lenta", [
+    (10.0, 5.0, False),    # rápida: no se mira la pendiente
+    (51.0, 25.0, False),   # BUG-039: lineal rozando el umbral
+    (80.0, 20.0, True),    # cuadrática: 4× con el doble de entrada
+    (900.0, 450.0, True),  # lineal, pero por encima del techo
+])
+def test_el_oraculo_mide_la_pendiente_no_el_reloj(entero, mitad, lenta):
+    assert _escala_peor_que_lineal(entero, mitad) is lenta
+
+
 def test_ninguna_regex_escala_peor_que_lineal():
-    """La propiedad cara: entrada hostil de `_LARGO` caracteres, en milisegundos.
+    """La propiedad cara: entrada hostil de `_LARGO` caracteres.
 
     Las dos que fallaban llegaban desde material ajeno vía `vault_ingest`: una
     línea de espacios en el detector de marcadores pendientes y una tirada de
@@ -221,28 +269,19 @@ def test_ninguna_regex_escala_peor_que_lineal():
             compilada = re.compile(patron)
         except Exception:  # noqa: BLE001 — lo reporta el test de compilación
             continue
-        peor = 0.0
         for cebo in _CEBOS:
-            # Mejor de tres: en un runner cargado, una sola pasada mide el
-            # planificador más que la regex. El mínimo de varias es lo que
-            # mide «cuánto tarda esto», no «cuánta cola había»; el umbral no
-            # se toca.
-            mejor = None
-            for _ in range(3):
-                inicio = time.perf_counter()
-                try:
-                    compilada.search(cebo)
-                except Exception:  # noqa: BLE001 — idem
-                    pass
-                transcurrido = (time.perf_counter() - inicio) * 1000
-                mejor = transcurrido if mejor is None else min(mejor, transcurrido)
-            peor = max(peor, mejor or 0.0)
-        if peor > _UMBRAL_MS:
-            lentas.append(f"{ubicacion}: {peor:.0f} ms — {patron[:50]!r}")
+            entero = _mejor_de_tres(compilada, cebo)
+            if entero <= _UMBRAL_MS:
+                continue
+            mitad = _mejor_de_tres(compilada, cebo[: len(cebo) // 2])
+            if _escala_peor_que_lineal(entero, mitad):
+                lentas.append(f"{ubicacion}: {entero:.0f} ms (mitad {mitad:.0f} ms)"
+                              f" — {patron[:50]!r}")
+                break
     assert not lentas, (
-        f"regex que tardan más de {_UMBRAL_MS:.0f} ms con {_LARGO} caracteres "
-        "hostiles; a escala de una nota real eso es un cuelgue:\n  "
-        + "\n  ".join(lentas))
+        f"regex que con {_LARGO} caracteres hostiles pasan de {_UMBRAL_MS:.0f} ms "
+        f"y crecen más que linealmente (o pasan de {_TECHO_MS:.0f} ms); a escala "
+        "de una nota real eso es un cuelgue:\n  " + "\n  ".join(lentas))
 
 
 def test_ninguna_regex_se_busca_en_la_cache_dentro_de_un_bucle():

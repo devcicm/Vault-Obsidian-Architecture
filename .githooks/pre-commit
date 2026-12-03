@@ -27,6 +27,25 @@ cd "$repo_root" || {
 
 export PYTHONIOENCODING="utf-8"
 
+# Lint del CI en local (2026-12-02). Python 3.14 evalúa las anotaciones en
+# diferido (PEP 649): un nombre sin importar en una anotación no falla aquí y
+# sí en 3.10–3.12, y hasta hoy solo el job de lint del CI lo veía (aa77d0da).
+# Misma selección que `.github/workflows/vault-ci.yml`;
+# tests/test_precommit_lint.py exige que no diverjan. Solo los .py en stage.
+RUFF_SELECT="F821,F841,E722,B904,RUF034,SIM223"
+py_staged=$(git diff --cached --name-only --diff-filter=ACMR -- 'vault/*.py' 'scripts/*.py' 'cli/*.py' | grep -v '^scripts/_archived/' || true)
+if [ -n "$py_staged" ]; then
+    if python -m ruff --version >/dev/null 2>&1; then
+        # shellcheck disable=SC2086 — una ruta por palabra, sin espacios en el repo
+        if ! python -m ruff check --select "$RUFF_SELECT" $py_staged; then
+            echo "[pre-commit] ruff ($RUFF_SELECT) falla en lo que se commitea; el CI lo rechazaría." >&2
+            exit 1
+        fi
+    else
+        echo "[pre-commit] AVISO: ruff no está instalado; el lint del CI no se comprueba en local (pip install ruff)." >&2
+    fi
+fi
+
 # Foto previa: ficheros con cambios sin stagear y el hash de su contenido.
 snapshot=$(mktemp)
 trap 'rm -f "$snapshot"' EXIT
