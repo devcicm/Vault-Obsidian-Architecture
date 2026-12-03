@@ -86,6 +86,7 @@ def _notas_visibles_en_vivo(root: Path):
                               'title': titulo,
                               'preview': cuerpo.strip()[:200].replace('\n', ' '),
                               'tags': tags, 'updatedAt': meta.get('updatedAt') or meta.get('createdAt') or '',
+                              'topic': _repo(root).formas_de_topico(meta.get('topic')),
                               **_repo(root).estadisticas_bm25(str(titulo), cuerpo),
                               'lifecycle': ciclo_de_vida(meta),
                               'cia_sensitivity': sensibilidad_efectiva(text)})
@@ -132,6 +133,11 @@ RANKINGS = ("pesos", "bm25")
 #: if the agent bench recall (`recall_pack_ajeno`) does not regress. The
 #: numbers are in `scripts/README.md` (vault_search) and the feature log.
 RANKING_POR_DEFECTO = "pesos"
+
+
+def formas_de_topico(crudo: Any) -> List[str]:
+    """Tópicos en la forma del índice (ADR-0020); un solo dueño para search y context_pack."""
+    return _repo().formas_de_topico(crudo)
 
 
 def _pasa_filtros(note: Dict[str, Any], folder: Optional[str], tag: Optional[str]) -> bool:
@@ -382,7 +388,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
                  ranking: Optional[str] = None,
                  incluir_historico: bool = False,
                  max_sensitivity: Optional[str] = None,
-                 direcciones: bool = False) -> Dict[str, Any]:
+                 direcciones: bool = False,
+                 topic: Optional[str] = None) -> Dict[str, Any]:
 
     """
 
@@ -482,6 +489,11 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     # Score all notes
 
     avisos: List[str] = []
+    # ADR-0020: `--topic` filtra por el campo declarado, en la forma del índice.
+    topicos_pedidos = set(_repo().formas_de_topico(topic)) if topic else set()
+    if topicos_pedidos and notes and not any("topic" in n for n in notes):
+        avisos.append("índice sin tópicos (anterior a ADR-0020); --topic no encuentra "
+                      "nada hasta ejecutar vault_reindex")
     usado = ranking
     puntos_bm25: Dict[str, float] = {}
     if ranking == "bm25":
@@ -499,6 +511,9 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     filas = {n.get("path", ""): n for n in notes}
 
     for note in notes:
+
+        if topicos_pedidos and not topicos_pedidos & set(note.get("topic") or []):
+            continue
 
         if usado == "bm25":
             score = (puntos_bm25.get(note.get("path", ""), 0)
@@ -581,6 +596,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
 
         "tag": tag,
 
+        **({"topic": sorted(topicos_pedidos)} if topic else {}),
+
         "total": len(results),
 
         # AP-37: el recorte a 20 se declara; antes `total` era lo devuelto y
@@ -642,6 +659,7 @@ Notas:
     parser.add_argument("--folder", help="Restrict to folder")
 
     parser.add_argument("--tag", help="Filter by tag")
+    parser.add_argument("--topic", help="Filtra por el tópico declarado en `topic:` (ADR-0020)")
 
     parser.add_argument("--incluir-historico", action="store_true",
                         help=("devuelve también lo histórico (superseded_by, archived, "
@@ -666,7 +684,7 @@ Notas:
     result = vault_search(args.query, args.folder, args.tag, ranking=args.ranking,
                           incluir_historico=args.incluir_historico,
                           max_sensitivity=args.max_sensitivity,
-                          direcciones=args.direcciones)
+                          direcciones=args.direcciones, topic=args.topic)
 
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -53,10 +53,10 @@ regenera.*
 | Contexto | Puertos | Módulos | Sin hogar | Prohíbe |
 |---|---|---|---|
 | **Kernel** (`kernel`) | 4 | 24 | 1 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 9 | 47 | 0 | — |
+| **Autoría** (`autoria`) | 10 | 47 | 0 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | — |
 | **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | — |
-| **Índices** (`indices`) | 12 | 7 | 0 | — |
+| **Índices** (`indices`) | 13 | 7 | 0 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | base de datos; embeddings; servicio externo |
 | **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | escribir fuera de la raíz del vault (AP-36) |

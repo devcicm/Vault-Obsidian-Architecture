@@ -1,7 +1,7 @@
 <!-- propiedad: CARLOS IVAN CM · revisión: manual -->
 # ADR-0020: Tópico del conocimiento: de qué trata un recuerdo (RDD-24)
 
-- **Estado:** propuesto (2026-12-03).
+- **Estado:** aceptado (2026-12-03), opción B.
 - **Fecha:** 2026-12-03
 - **Pregunta:** ¿cómo declara un recuerdo de conocimiento de qué trata, y cómo se consulta y se agrupa el baúl por ese tema?
 - **Alcance:** frontmatter de `07_Knowledge` (y de `vault_write` cuando escribe ahí), `vault_tags`, `vault_search`, `vault_context_pack` y su backend nativo MCP (`AP-48`). No toca la ubicación de las notas.
@@ -44,4 +44,22 @@ F0 se puede hacer ya con cualquier opción: es un fallo, no una decisión.
 
 ## Decisión
 
-Pendiente del responsable (`AP-64`).
+**B**, aceptada por el responsable (`AP-64`) el 2026-12-03: «Aplica opción recomendada».
+
+Cómo quedó implementada:
+
+- **F0:** `vault_tags_rebuild` conserva `version`, `generated_at` y `canonical_tags` del registro previo; si el registro previo no se puede leer, lo dice en `warnings` (RDD-23). La siembra de `vault_init` declara las facetas `project`, `topic`, `type`, `quality` y `agent` sin valores de un entorno concreto.
+- **F1:** el campo lo escriben `vault_knowledge_save --topic` (script y módulo instalado) y `vault_write --topic` (o `meta.topic`). Se normaliza como `tags` (`vault.indices.vocabulario.normalizar_topicos`). Uno fuera del vocabulario se escribe y el sobre trae `topic_warning` con la sugerencia más cercana. Re-guardar conocimiento sin `--topic` conserva el que tenía. Corrección al plan: `07_Knowledge` no está en `SCHEMA_POR_TIPO`; meterlo arrastraba RACI y el recuento de tipos, así que el campo vive en el escritor de conocimiento y en el write path, no en ese esquema.
+- **Vocabulario:** la faceta `topic` de `canonical_tags`; `domain` se sigue leyendo como alias (`FACETAS_DE_TOPICO`).
+- **F2:** las filas de `search-index.json` llevan `topic`. `vault_search --topic` y `vault_context_pack --topic` filtran; el paquete cuenta lo que deja fuera en `topic_excluded`. Un índice anterior al campo lo avisa y pide `vault_reindex`. El catálogo MCP declara el parámetro en las cuatro tools.
+- **F3:** `vault_tags` (rebuild) deriva `99_Index/topic-index.md`, registrado en `DERIVED_ARTIFACTS`.
+- **F4:** `vault_tags --propose-topics` propone `topic:` para notas sin él a partir de sus tags del vocabulario. No escribe.
+- **F5:** el efecto de `vault_knowledge_save` en el catálogo dice la carpeta real (la de la categoría). RDD-24 y B14 cerradas.
+- Lo fija `tests/test_topico_conocimiento.py`.
+
+## Consecuencias
+
+- Una nota sin `topic:` no cambia: el campo es opcional y las consultas sin `--topic` devuelven lo mismo que antes.
+- Un índice de búsqueda anterior al campo no filtra por tópico hasta un `vault_reindex`; la búsqueda lo avisa en `warnings`.
+- El vocabulario de tópicos lo cura una persona en `canonical_tags`; un tópico nuevo se admite con `topic_warning`, así que el vocabulario puede crecer sin revisión si nadie lee el aviso.
+- Los cruces Autoría→Índices pasan por `RepositorioAutoria.revisar_topicos` y por los puertos `revisar_topicos` y `formas_de_topico` de `vault_arch`; la cuenta de cruces no sube.

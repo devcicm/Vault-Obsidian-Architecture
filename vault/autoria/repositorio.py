@@ -119,6 +119,25 @@ class RepositorioAutoria:
 
         return normalizar_etiqueta(crudo)
 
+    def formas_de_topico(self, crudo) -> list:
+        """Los tópicos de una nota en la forma con que Índices los guarda (ADR-0020)."""
+        from ..indices.vocabulario import normalizar_topicos
+
+        return normalizar_topicos(crudo)
+
+    def revisar_topicos(self, crudo) -> tuple:
+        """`(tópicos normalizados, aviso)` contra el vocabulario del vault (ADR-0020).
+
+        Un tópico fuera del vocabulario se admite y se avisa (AP-39).
+        """
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import normalizar_topicos, revisar_topicos, topicos_canonicos
+
+        topicos = normalizar_topicos(crudo)
+        if not topicos:
+            return topicos, None
+        return topicos, revisar_topicos(topicos, topicos_canonicos(RepositorioIndices(self._ctx)))
+
     def puntuar_bm25(self, consulta: str, filas) -> dict:
         """BM25 scores per path, with the statistics Índices stored (AP-57).
 

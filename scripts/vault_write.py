@@ -996,6 +996,16 @@ def vault_write(
 
     meta = dict(meta or {})
 
+    # ADR-0020: `topic` se normaliza como `tags`; uno fuera del vocabulario se
+    # escribe y el sobre lo dice (misma razón que AP-39).
+    topic_warning = None
+    if meta.get("topic") is not None:
+        topicos, topic_warning = vault_tags.review_topics(meta["topic"])
+        if topicos:
+            meta["topic"] = topicos
+        else:
+            meta.pop("topic")
+
     # D-07: mientras el agente tiene una ronda abierta, cada nota que escribe
     # la lleva. Un estado ilegible no se lee como «sin ronda» (AP-51): la nota
     # se escribiría sin su round_id y la nota de sesión no la vería.
@@ -1675,6 +1685,11 @@ def vault_write(
     if tag_suggestions:
         result["tag_suggestions"] = tag_suggestions
 
+    if meta.get("topic"):
+        result["topic"] = meta["topic"]
+    if topic_warning:
+        result["topic_warning"] = topic_warning
+
     if new_terms:
         result["vocabulary_introduced"] = [t["tag"] for t in new_terms]
         result["vocabulary_recorded"] = introduced
@@ -1798,6 +1813,8 @@ Notas:
     )
 
     parser.add_argument("--tags", nargs="*", help="Tags for search")
+    parser.add_argument("--topic", nargs="*",
+                        help="Tópico(s) de qué trata la nota (ADR-0020); fuera del vocabulario avisa")
 
     parser.add_argument(
         "--meta", type=json.loads,
@@ -1920,6 +1937,8 @@ Notas:
             meta = {**(meta or {}), "project": args.project}
         if pins:
             meta = {**(meta or {}), "version_pinned": pins}
+        if args.topic:
+            meta = {**(meta or {}), "topic": args.topic}
 
         for md_file in md_files:
             try:
@@ -2038,6 +2057,8 @@ Notas:
         meta = {**(meta or {}), "project": args.project}
     if pins:
         meta = {**(meta or {}), "version_pinned": pins}
+    if args.topic:
+        meta = {**(meta or {}), "topic": args.topic}
     if args.shape:
         meta = {**(meta or {}), "document_shape": args.shape}
     relaciones = _relaciones_de_cli(args)

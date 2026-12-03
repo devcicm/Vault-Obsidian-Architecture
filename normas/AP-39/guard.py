@@ -10,6 +10,7 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 GUARD = [
     'scripts/vault_write.py::_tag_suggestions',
     'scripts/vault_write.py::vault_write',
+    'scripts/vault_tags.py::vault_tags_rebuild',
     'scripts/vault_tags.py::main',
     'vault/gobernanza/auditoria_runtime.py::auditar_runtime',
 ]

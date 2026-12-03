@@ -1580,6 +1580,10 @@
               "internal",
               "restricted"
             ]
+          },
+          "topic": {
+            "type": "string",
+            "description": "Solo notas cuyo topic: declarado incluye este tópico; topic_excluded cuenta las que deja fuera (ADR-0020)"
           }
         },
         "additionalProperties": false
@@ -3969,6 +3973,13 @@
               "type": "string"
             }
           },
+          "topic": {
+            "type": "array",
+            "description": "Tópico(s) de qué trata el conocimiento (ADR-0020); fuera del vocabulario avisa en topic_warning",
+            "items": {
+              "type": "string"
+            }
+          },
           "scan-path": {
             "type": "string",
             "description": "(obligatorio uno de: title + content | scan-path)"
@@ -3981,7 +3992,7 @@
       },
       "guards": [],
       "side_effects": [
-        "Crea nota en 07_Knowledge/{topic}/"
+        "Crea nota en 07_Knowledge/<carpeta de la categoría>/ (CATEGORY_FOLDERS); el tópico no decide la carpeta (ADR-0020)"
       ],
       "perfil_minimo": "operador",
       "access_mode": "write",
@@ -7189,6 +7200,10 @@
             "type": "string",
             "description": "Filter by tag"
           },
+          "topic": {
+            "type": "string",
+            "description": "Solo notas cuyo campo topic: declarado incluye este tópico (ADR-0020)"
+          },
           "incluir-historico": {
             "type": "boolean",
             "description": "Devuelve también las notas históricas (superseded_by, archived, deprecated, obsolete, revoked, fuentes archivadas, cuarentena). Por defecto solo verdad vigente; history_excluded cuenta lo que quedó fuera."
@@ -7909,6 +7924,10 @@
             "type": "boolean",
             "description": "Bitácora de vocabulario: qué término se introdujo, quién y cuándo (AP-39)"
           },
+          "propose-topics": {
+            "type": "boolean",
+            "description": "ADR-0020 F4: tópico sugerido (en seco) para las notas sin `topic:`, desde sus tags"
+          },
           "dry-run": {
             "type": "boolean",
             "description": "Simular sin escribir archivos"
@@ -8569,6 +8588,13 @@
           "tags": {
             "type": "array",
             "description": "Etiquetas separadas por espacio",
+            "items": {
+              "type": "string"
+            }
+          },
+          "topic": {
+            "type": "array",
+            "description": "Tópico(s) de qué trata la nota (ADR-0020); uno fuera del vocabulario se escribe y avisa en topic_warning",
             "items": {
               "type": "string"
             }

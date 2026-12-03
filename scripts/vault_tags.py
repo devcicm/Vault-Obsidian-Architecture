@@ -55,6 +55,9 @@ from vault.indices.repositorio import RepositorioIndices  # noqa: E402
 from vault.indices.vocabulario import (  # noqa: E402
     cargar_bitacora as _cargar_bitacora,
     etiquetas_canonicas as _etiquetas_canonicas,
+    normalizar_topicos as _normalizar_topicos,
+    revisar_topicos as _revisar_topicos,
+    topicos_canonicos as _topicos_canonicos,
     normalizar_etiqueta as _normalizar_etiqueta,
     singularizar_etiqueta as _singularizar_etiqueta,
 )
@@ -110,6 +113,10 @@ def _tag_index_md() -> Path:
     return _repo().indice_etiquetas
 
 
+def _topic_index_md() -> Path:
+    return _repo().indice_topicos
+
+
 def _vocab_dir() -> Path:
     """Bitácora de vocabulario (AP-39). Append-only y dentro del vault (AP-36)."""
     return _repo().dir_vocabulario
@@ -138,7 +145,7 @@ def _is_vault_note(path: Path) -> bool:
     """
     # El índice de tags lo genera esta tool: escaneado, el segundo `rebuild`
     # lo listaba como nota sin tags y la cifra cambiaba sin cambiar el vault.
-    if Path(path).resolve() == _tag_index_md().resolve():
+    if Path(path).resolve() in (_tag_index_md().resolve(), _topic_index_md().resolve()):
         return False
     return es_nota_indexable(path, raiz(), secciones_del_vault(raiz()),
                              incluir_indices=False)
@@ -505,6 +512,117 @@ def _scan_all_notes() -> Tuple[Dict[str, List[str]], List[str]]:
     return dict(tag_map), untagged
 
 
+# ───────────────────────────── ADR-0020 — tópico del conocimiento ───────────
+
+def topic_vocabulary() -> List[str]:
+    """Tópicos canónicos del vault (faceta `topic`, o `domain` en registros viejos)."""
+    return _topicos_canonicos(_repo())
+
+
+def review_topics(raw: Any) -> Tuple[List[str], Optional[str]]:
+    """`(tópicos normalizados, aviso)`. Un tópico nuevo se admite y se avisa."""
+    topicos = _normalizar_topicos(raw)
+    return topicos, (_revisar_topicos(topicos, topic_vocabulary()) if topicos else None)
+
+
+def topicos_de_frontmatter(content: str) -> List[str]:
+    """El campo `topic:` de la nota, normalizado como lo escribe el write path."""
+    fm, _ = parse_frontmatter_with_body(content)
+    return _normalizar_topicos((fm or {}).get("topic"))
+
+
+def _scan_topics() -> Tuple[Dict[str, List[str]], List[str]]:
+    """({tópico: [rutas]}, ilegibles) de las notas que declaran `topic:`.
+
+    Una nota que no se pudo leer no se calla: va en la segunda lista (RDD-23).
+    """
+    mapa: Dict[str, List[str]] = defaultdict(list)
+    ilegibles: List[str] = []
+    for note_path in sorted(raiz().rglob("*.md")):
+        if not _is_vault_note(note_path):
+            continue
+        try:
+            content = note_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            ilegibles.append(note_path.relative_to(raiz()).as_posix())
+            continue
+        rel = note_path.relative_to(raiz()).as_posix()
+        for topico in topicos_de_frontmatter(content):
+            mapa[topico].append(rel)
+    return dict(mapa), ilegibles
+
+
+def _generate_topic_index_md(topic_map: Dict[str, List[str]]) -> str:
+    """Una nota hub por tópico, derivada: se regenera entera, no se edita."""
+    lines = [
+        Frontmatter()
+        .set("title", "Topic Index")
+        .set("updatedAt", utcnow())
+        .set("type", "index")
+        .set("cia_integrity", "low")
+        .set("cia_availability", "low")
+        .set("cia_sensitivity", "internal")
+        .set("agent", "system")
+        .render(),
+        "",
+        "# Topic Index",
+        "",
+        f"_{len(topic_map)} tópicos · {sum(len(v) for v in topic_map.values())} notas con tópico_",
+        "",
+    ]
+    for topico in sorted(topic_map, key=str.lower):
+        notas = sorted(topic_map[topico])
+        lines += [f"## `{topico}` ({len(notas)})", ""]
+        lines += [f"- [[{safe_wikilink(Path(n).stem)}]] — `{n}`" for n in notas]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def vault_tags_propose_topics() -> Dict[str, Any]:
+    """F4 (en seco): tópico sugerido para las notas que aún no lo declaran.
+
+    La sugerencia son los tags de la nota que ya están en el vocabulario de
+    tópicos. No escribe nada: aplicar la propuesta es una decisión de quien
+    cura el vault (`vault_write --topic` o `vault_knowledge_save --topic`).
+    """
+    fallo = _registro_ilegible()
+    if fallo:
+        return fallo
+    vocabulario = set(topic_vocabulary())
+    propuestas: List[Dict[str, Any]] = []
+    sin_propuesta = 0
+    ilegibles: List[str] = []
+    for note_path in sorted(raiz().rglob("*.md")):
+        if not _is_vault_note(note_path):
+            continue
+        try:
+            content = note_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            ilegibles.append(note_path.relative_to(raiz()).as_posix())
+            continue
+        if topicos_de_frontmatter(content):
+            continue
+        candidatos = [t for t in dict.fromkeys(normalize_tag(x) for x in tags_de_frontmatter(content))
+                      if t in vocabulario]
+        if candidatos:
+            propuestas.append({"path": note_path.relative_to(raiz()).as_posix(),
+                               "suggested_topic": candidatos})
+        else:
+            sin_propuesta += 1
+    return {
+        "ok": True,
+        "dry_run": True,
+        "topic_vocabulary": sorted(vocabulario),
+        "proposals": propuestas,
+        "total_proposals": len(propuestas),
+        "notes_without_proposal": sin_propuesta,
+        **({"unreadable_notes": ilegibles} if ilegibles else {}),
+        **({"warnings": ["el vocabulario de tópicos está vacío: no hay de dónde proponer; "
+                         "añade valores a la faceta `topic` de canonical_tags"]}
+           if not vocabulario else {}),
+    }
+
+
 def _generate_tag_index_md(tag_map: Dict[str, List[str]], untagged: List[str]) -> str:
     now = utcnow()
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
@@ -556,7 +674,12 @@ def vault_tags_rebuild(dry_run: bool = False) -> Dict[str, Any]:
     etiquetadas = len({n for notas in tag_map.values() for n in notas})
     usos = sum(len(v) for v in tag_map.values())
 
+    # ADR-0020 F0: el rebuild cuenta usos; el vocabulario canónico (facetas) lo
+    # siembra `vault_init` y lo cura una persona. Reescribir el registro sin
+    # `canonical_tags` hacía canónico todo tag usado alguna vez (AP-39 muerto).
+    conservado, aviso_vocabulario = _vocabulario_previo()
     registry = {
+        **conservado,
         "updatedAt": utcnow(),
         "total_tags": len(tag_map),
         "total_tagged_notes": etiquetadas,
@@ -570,6 +693,8 @@ def vault_tags_rebuild(dry_run: bool = False) -> Dict[str, Any]:
     }
 
     tag_index_content = _generate_tag_index_md(tag_map, untagged)
+    topic_map, topicos_ilegibles = _scan_topics()
+    topic_index_content = _generate_topic_index_md(topic_map)
 
     if not dry_run:
         raiz().joinpath("00_System").mkdir(parents=True, exist_ok=True)
@@ -579,6 +704,7 @@ def vault_tags_rebuild(dry_run: bool = False) -> Dict[str, Any]:
         with file_lock(_tag_registry()):
             atomic_write_json(_tag_registry(), registry)
             atomic_write_text(_tag_index_md(), tag_index_content)
+            atomic_write_text(_topic_index_md(), topic_index_content)
 
     return {
         "ok": True,
@@ -590,8 +716,36 @@ def vault_tags_rebuild(dry_run: bool = False) -> Dict[str, Any]:
         "total_untagged_notes": len(untagged),
         "tag_registry": str(_tag_registry().relative_to(raiz())).replace("\\", "/"),
         "tag_index": str(_tag_index_md().relative_to(raiz())).replace("\\", "/"),
+        "topic_index": _topic_index_md().relative_to(raiz()).as_posix(),
+        "total_topics": len(topic_map),
+        **({"unreadable_notes": topicos_ilegibles} if topicos_ilegibles else {}),
         "dry_run": dry_run,
+        "canonical_facets": sorted(conservado.get("canonical_tags", {})),
+        **({"warnings": [aviso_vocabulario]} if aviso_vocabulario else {}),
     }
+
+
+#: Claves del registro que no salen del escaneo y el rebuild debe conservar.
+_CLAVES_DEL_VOCABULARIO = ("version", "generated_at", "canonical_tags")
+
+
+def _vocabulario_previo() -> Tuple[Dict[str, Any], Optional[str]]:
+    """Lo que el registro guarda y el escaneo no puede reconstruir.
+
+    Un registro ilegible no se calla: se reescribe (es lo que pide el rebuild)
+    pero el sobre dice que el vocabulario canónico se perdió (RDD-23).
+    """
+    ruta = _tag_registry()
+    if not ruta.exists():
+        return {}, None
+    try:
+        previo = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return {}, (f"tag-registry.json ilegible ({type(exc).__name__}): el vocabulario "
+                    "canónico no se pudo conservar")
+    if not isinstance(previo, dict):
+        return {}, "tag-registry.json no es un objeto: el vocabulario canónico no se pudo conservar"
+    return {k: previo[k] for k in _CLAVES_DEL_VOCABULARIO if k in previo}, None
 
 
 def _sin_registro() -> Dict[str, Any]:
@@ -835,10 +989,12 @@ Ejemplos:
   python vault_tags.py --rename "api-rest" "rest-api"
   python vault_tags.py --ledger            # quien introdujo cada termino (AP-39)
   python vault_tags.py --dry-run           # simular sin escribir
+  python vault_tags.py --propose-topics    # topic: sugerido desde los tags (ADR-0020)
 
 Notas:
   - Tag registry: 00_System/tag-registry.json
   - Tag index: 99_Index/tag-index.md (con [[wiki-links]] por tag)
+  - Topic index: 99_Index/topic-index.md (una entrada por topic:, ADR-0020)
   - vault_write resuelve los tags contra el registry antes de escribir (AP-39)
   - Bitacora append-only: 19_Audits/vocabulary/tag-ledger.json
   - vault_audit incluye tag_health en su output cuando el registry existe
@@ -866,6 +1022,11 @@ Notas:
         help="Bitacora de vocabulario: que termino se introdujo, quien y cuando (AP-39)",
     )
     parser.add_argument(
+        "--propose-topics",
+        action="store_true",
+        help="ADR-0020 F4: tópico sugerido (en seco) para las notas sin `topic:`, desde sus tags",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="Simular sin escribir archivos"
     )
 
@@ -879,6 +1040,8 @@ Notas:
         result = vault_tags_audit()
     elif args.suggest:
         result = vault_tags_suggest(args.suggest)
+    elif args.propose_topics:
+        result = vault_tags_propose_topics()
     elif args.rename:
         result = vault_tags_rename(args.rename[0], args.rename[1], dry_run=args.dry_run)
     else:

@@ -110,7 +110,8 @@ def _render(category: str, title: str, content: str, project: Optional[str],
             existing_id: Optional[str] = None,
             existing_createdAt: Optional[str] = None,
             agent: Optional[str] = None,
-            tipo: Optional[str] = None) -> str:
+            tipo: Optional[str] = None,
+            topic: Optional[List[str]] = None) -> str:
     timestamp = _timestamp()
     frontmatter = Frontmatter()
     frontmatter.set("title", title)
@@ -127,6 +128,9 @@ def _render(category: str, title: str, content: str, project: Optional[str],
         frontmatter.set("project", project)
     if tags:
         frontmatter.set("tags", tags)
+    # ADR-0020: de qué trata el recuerdo; ni su categoría ni su proyecto.
+    if topic:
+        frontmatter.set("topic", list(topic))
     if related:
         frontmatter.set("related", related)
     frontmatter.set("cia_integrity", "medium")
@@ -176,6 +180,7 @@ def guardar_conocimiento(
     report: Optional[Callable[[], Mapping[str, Any]]] = None,
     agent: Optional[str] = None,
     tipo: Optional[str] = None,
+    topic: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Persiste una nota canónica; el adaptador legacy puede inyectar su I/O.
 
@@ -215,6 +220,7 @@ def guardar_conocimiento(
         existing_title = None
         existing_id = None
         existing_createdAt = None
+        existing_topic = None
         existing_legible = False
 
         if path.exists():
@@ -225,6 +231,7 @@ def guardar_conocimiento(
                 existing_title = fm.get("title")
                 existing_id = fm.get("id")
                 existing_createdAt = fm.get("createdAt")
+                existing_topic = fm.get("topic")
                 existing_legible = True
             except UnicodeDecodeError:
                 return construir_error(
@@ -275,7 +282,10 @@ def guardar_conocimiento(
 
         text = _render(category, title, content, project, tags, related,
                        existing_id=existing_id, existing_createdAt=existing_createdAt,
-                       agent=agent, tipo=tipo)
+                       agent=agent, tipo=tipo,
+                       # Re-guardar sin `topic` conserva el que ya tenía la nota.
+                       topic=topic if topic else (
+                           existing_topic if isinstance(existing_topic, list) else None))
         # ADR-0007 (P1b del plan de cierre): `owner` y `origin` como los
         # demás `*_save`; esta tool arma su propio bloque y se quedaba fuera.
         # Re-guardar conserva los que ya había en disco.

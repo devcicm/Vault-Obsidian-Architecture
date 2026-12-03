@@ -314,6 +314,8 @@ CONTEXTS: dict[str, dict] = {
             "mover": "vault_move:move_note",
             "fusionar": "vault_merge:vault_merge",
             "buscar": "vault_search:vault_search",
+            # ADR-0020: forma de tópico con que Índices guarda la fila.
+            "formas_de_topico": "vault_search:formas_de_topico",
             "hablar": "vault/autoria/voz:speak",
             "tipo_por_carpeta": "vault_write:tipo_por_carpeta",
             # QA-FL-06 (2026-11-17): quarantine add/restore re-points the
@@ -497,6 +499,8 @@ CONTEXTS: dict[str, dict] = {
             "refresco_de_busqueda": "vault_section_index:refrescar_busqueda",
             "registrar_tags": "vault_tags:registrar_tags_de_nota",
             "tags_de_frontmatter": "vault_tags:tags_de_frontmatter",
+            # ADR-0020: tópicos normalizados y aviso del vocabulario.
+            "revisar_topicos": "vault_tags:review_topics",
             "ledger_de_backfill_de_tags": "vault_tags:vault_tags_backfill_ledger",
             "coherencia_de_indices": "vault_reindex:index_coherence",
             # Cruce C de la auditoría 2026-10-24: la sanación enumera por este

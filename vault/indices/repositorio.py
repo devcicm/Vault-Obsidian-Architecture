@@ -29,6 +29,8 @@ FICHERO_BUSQUEDA = "search-index.json"
 FICHERO_HASHES = "hash-index.json"
 FICHERO_INDICE_MAESTRO = "index.md"
 FICHERO_INDICE_ETIQUETAS = "tag-index.md"
+#: ADR-0020 F3: una entrada por tópico con sus notas; derivado por `vault_tags`.
+FICHERO_INDICE_TOPICOS = "topic-index.md"
 FICHERO_REGISTRO_CARPETAS = "custom-folders.json"
 FICHERO_REGISTRO_ETIQUETAS = "tag-registry.json"
 FICHERO_BITACORA_ETIQUETAS = "tag-ledger.json"
@@ -95,6 +97,10 @@ class RepositorioIndices:
     @property
     def indice_etiquetas(self) -> Path:
         return self._ctx.ruta(CARPETA_INDICES, FICHERO_INDICE_ETIQUETAS)
+
+    @property
+    def indice_topicos(self) -> Path:
+        return self._ctx.ruta(CARPETA_INDICES, FICHERO_INDICE_TOPICOS)
 
     @property
     def registro_carpetas(self) -> Path:

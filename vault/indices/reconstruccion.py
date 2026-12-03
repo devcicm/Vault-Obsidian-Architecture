@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 from ..kernel.escritura import escribir_json_si_cambia  # noqa: E402
 from ..kernel.frontmatter_parsing import separar_frontmatter
 from ..kernel.normativa.desacuerdos import destinos_declarados
+from .vocabulario import normalizar_topicos
 from .bm25 import estadisticas
 from .enumeracion import es_nota_indexable, notas_en_disco
 from .repositorio import RepositorioIndices
@@ -89,6 +90,9 @@ class ServicioReindex:
             "title": titulo,
             "preview": _previo(contenido),
             "tags": etiquetas,
+            # ADR-0020: la fila lleva la clave aunque esté vacía; su ausencia
+            # dice que el índice es anterior al campo, no que no hay tópicos.
+            "topic": normalizar_topicos(meta.get("topic")),
             "updatedAt": meta.get("updatedAt") or meta.get("createdAt") or "",
             "content_hash": huella,
             # Declared metadata and observed filesystem time are distinct

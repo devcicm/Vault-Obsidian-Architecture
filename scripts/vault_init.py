@@ -560,13 +560,17 @@ def _vault_init_sin_clean(
         "version": "v1.0",
         "generated_at": utcnow(),
         "canonical_tags": {
-            "project": ["ans", "builderx", "homelab"],
+            # ADR-0020 F0: el estándar no siembra los proyectos, temas ni
+            # agentes de un entorno concreto; cada vault los cura en el suyo.
+            "project": [],
             "section": ["flow", "pattern", "runbook", "code", "diagram", "infrastructure", "knowledge", "decision", "test", "requirement", "alert", "metric", "slo", "incident"],
-            "domain": ["mcp", "toon", "ansible", "ssh", "proxmox", "docker", "deploy", "pipeline", "ci-cd", "mikrotik", "runner", "proxy", "vault"],
+            # Faceta del tópico (ADR-0020); `domain` es su nombre histórico y
+            # `vault.indices.vocabulario` lo sigue leyendo.
+            "topic": [],
             "type": ["dataflow", "lifecycle", "workflow", "pipeline-flow", "architecture", "concept", "api", "config", "guide", "reference"],
             "quality": ["verified", "stub", "draft", "informacion-decrepita", "deprecated"],
             "migration": ["migrated", "direct", "indirect", "excluded"],
-            "agent": ["deepseek", "mavis", "opencode", "system", "vault_init"],
+            "agent": ["system", "vault_init"],
             # QA-RC-02e (AP-39): los tags de las notas bootstrap que vault_init
             # crea son canónicos por diseño — no son vocabulario abierto.
             "bootstrap": ["command", "hub", "nav", "onboarding", "primer", "scaffold"],

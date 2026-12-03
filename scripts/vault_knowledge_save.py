@@ -21,17 +21,29 @@ from vault.autoria.conocimiento import CATEGORIES, guardar_conocimiento
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_io import atomic_write_text, get_vault_root, write_report
 from vault_registry import section_default_type
+from vault.autoria.repositorio import RepositorioAutoria
+from vault.kernel import construir
 
 
 def vault_knowledge_save(category: str, title: str, content: str,
                          project: Optional[str] = None, tags: Optional[List[str]] = None,
-                         related: Optional[List[str]] = None) -> Dict[str, Any]:
+                         related: Optional[List[str]] = None,
+                         topic: Optional[List[str]] = None) -> Dict[str, Any]:
+    # ADR-0020 F1: el tópico se normaliza como un tag y se escribe aunque sea
+    # nuevo; el sobre lo dice en `topic_warning` (AP-39: avisar, no rechazar).
+    topicos, aviso = RepositorioAutoria(construir(None)).revisar_topicos(topic)
     # CN-04: el H1 lo pone `guardar_conocimiento` al renderizar, con `con_titulo`.
-    return guardar_conocimiento(
+    result = guardar_conocimiento(
         get_vault_root(), category, title, content, project, tags, related,
         writer=atomic_write_text, report=write_report,
         tipo=section_default_type("07_Knowledge"),
+        topic=topicos or None,
     )
+    if result.get("ok") and topicos:
+        result["topic"] = topicos
+        if aviso:
+            result["topic_warning"] = aviso
+    return result
 
 
 def main() -> int:
@@ -44,6 +56,8 @@ def main() -> int:
     parser.add_argument("--tags", nargs="*")
     parser.add_argument("--related", nargs="*",
                         help="Notas relacionadas: van a related: y como wikilinks en «Relacionado»")
+    parser.add_argument("--topic", nargs="*",
+                        help="Tópico(s) de la nota: de qué trata, aparte de su categoría (ADR-0020)")
     parser.add_argument("--scan-path")
     args = parser.parse_args()
     if args.scan_path:
@@ -59,7 +73,7 @@ def main() -> int:
             try:
                 result = vault_knowledge_save(args.category, path.stem.replace("-", " ").title(),
                                                path.read_text(encoding="utf-8"), args.project,
-                                               args.tags, args.related)
+                                               args.tags, args.related, args.topic)
             except OSError as exc:
                 skipped.append({"file": str(path), "reason": str(exc)})
                 continue
@@ -73,7 +87,7 @@ def main() -> int:
     if not args.title or not args.content:
         parser.error("--title y --content son requeridos sin --scan-path")
     result = vault_knowledge_save(args.category, args.title, args.content, args.project,
-                                  args.tags, args.related)
+                                  args.tags, args.related, args.topic)
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result.get("ok") else 1
 

@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from vault_errors import emit_error, mensaje_de, wrap_main
 from vault_lib import parse_frontmatter_with_body
 from vault_query_parse import vault_query_parse
-from vault_search import vault_search
+from vault_search import formas_de_topico, vault_search
 from vault_subgraph import vault_subgraph
 from vault_token_service import estimate_tokens
 from vault.kernel.presupuesto_contexto import (  # noqa: E402
@@ -537,6 +537,7 @@ def vault_context_pack(
     intento: Optional[str] = None,
     incluir_historico: bool = False,
     max_sensitivity: Optional[str] = None,
+    topic: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
 Recupera, rerankea y empaqueta el contexto para responder `query`.
@@ -676,6 +677,10 @@ paquete de antes: compiten, penalizadas."""
 
     # ── 3. rerank ────────────────────────────────────────────────────────────
     candidates: List[Dict[str, Any]] = []
+    # ADR-0020: `topic` filtra por el campo declarado de la nota; lo que deja
+    # fuera se cuenta, no se pierde en silencio.
+    topicos_pedidos = set(formas_de_topico(topic)) if topic else set()
+    topic_excluded = 0
     caminos = set(lexical) | set(graph_rel)
     if filtro.activo:
         # S4: history leaves before scoring, so it costs neither ranking work nor
@@ -697,6 +702,9 @@ paquete de antes: compiten, penalizadas."""
         frontmatter = note.get("frontmatter", {}) if note.get("ok") else {}
         heredado = filtro.herencia.get(path)
 
+        if topicos_pedidos and not topicos_pedidos & set(formas_de_topico(frontmatter.get("topic"))):
+            topic_excluded += 1
+            continue
         if structured["status"]:
             if str(frontmatter.get("status", "")).lower() not in structured["status"]:
                 continue
@@ -878,6 +886,7 @@ paquete de antes: compiten, penalizadas."""
         },
         "included": included,
         "excluded": excluded,
+        **({"topic": sorted(topicos_pedidos), "topic_excluded": topic_excluded} if topic else {}),
         "candidates_considered": len(candidates),
         "preferences_included": len(preferences),
 
@@ -969,6 +978,9 @@ Notas:
         "--max-sensitivity", choices=list(SENSITIVITY_ORDER), default=None,
         help="Tope máximo de cia_sensitivity permitido en el paquete (public, internal, restricted)")
 
+    parser.add_argument("--topic", default=None,
+                        help="Solo notas cuyo `topic:` declarado incluye este tópico (ADR-0020)")
+
     args = parser.parse_args()
     pregunta = args.query_flag or args.query
     if not pregunta:
@@ -982,7 +994,7 @@ Notas:
         excerpt_tokens=args.excerpt_tokens, min_score=args.min_score,
         include_preferences=not args.no_preferences,
         intento=args.intento, incluir_historico=args.incluir_historico,
-        max_sensitivity=args.max_sensitivity,
+        max_sensitivity=args.max_sensitivity, topic=args.topic,
     )
 
     if args.format == "markdown" and result.get("ok"):
