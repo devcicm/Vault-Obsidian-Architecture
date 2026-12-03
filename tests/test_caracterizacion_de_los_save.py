@@ -83,6 +83,8 @@ INVOCACIONES = {
     "vault_pattern_save": [
         "--project", "demo", "--name", "Repositorio por contexto",
         "--type", "architecture", "--status", "implementado",
+        # P2b: el patrón nace de una decisión (ADR-0009, `decided_by`).
+        "--decided_by", "adr-0002-repositorios",
     ],
     "vault_requirement_save": [
         "--project", "demo", "--title", "Búsqueda por categoría",
@@ -98,6 +100,8 @@ INVOCACIONES = {
         "--steps",
         '[{"step": "Generar la credencial nueva", "command": "vault kv put"},'
         ' {"step": "Desplegarla y verificar el índice"}]',
+        # P2b: el procedimiento lo fija una decisión (ADR-0009, `decided_by`).
+        "--decided_by", "[[adr-0004-rotacion]]",
     ],
     "vault_test_save": [
         "--project", "demo", "--title", "Validación de acentos",

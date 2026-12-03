@@ -90,6 +90,7 @@ from vault.autoria.patrones_diseno import CATEGORIAS, detectar_patrones  # noqa:
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
+from vault.kernel.normativa.relaciones import decidida_por  # noqa: E402
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio  # noqa: E402
 
@@ -173,6 +174,7 @@ def vault_pattern_save(
     files: Optional[List[str]] = None,
     related_patterns: Optional[List[str]] = None,
     notes: Optional[str] = None,
+    decided_by: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     pattern_type = pattern_type.lower()
 
@@ -314,6 +316,12 @@ def vault_pattern_save(
     frontmatter.set("cia_sensitivity", "internal")
 
     frontmatter.set("agent", "system")
+
+    # RDD-8 / plan P2b: la decisión de la que nace esta nota, como relación
+    # tipada. Un destino que no existe es hallazgo de auditoría (ADR-0009).
+    relaciones = decidida_por(decided_by)
+    if relaciones:
+        frontmatter.set("relations", relaciones)
 
 
     body_sections = []
@@ -637,6 +645,9 @@ Notas:
 
     parser.add_argument("--notes", help="Additional notes")
 
+    parser.add_argument("--decided_by", default=None,
+                        help="Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by")
+
     parser.add_argument(
         "--scan-path",
         help="Scan an internal or external repository or file and register detected patterns into 05_Patterns/",
@@ -677,6 +688,7 @@ Notas:
         args.files,
         args.related,
         args.notes,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()],
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -5171,6 +5171,10 @@
             "type": "string",
             "description": "Additional notes"
           },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
+          },
           "scan-path": {
             "type": "string",
             "description": "Scan an internal or external repository or file and register detected patterns into 05_Patterns/",
@@ -7031,6 +7035,10 @@
           "bia": {
             "type": "string",
             "description": "Análisis de impacto (ISO 22301 §8.2.2) en JSON: critical_function, impact, rto, rpo, mtpd"
+          },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
           }
         },
         "required": [

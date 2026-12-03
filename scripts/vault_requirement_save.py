@@ -73,7 +73,7 @@ from vault.autoria.frontmatter import Frontmatter, firmante  # noqa: E402
 from vault_encoding import sanitize_content  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_with_body  # noqa: E402
-from vault.kernel.normativa.relaciones import como_enlace  # noqa: E402
+from vault.kernel.normativa.relaciones import decidida_por  # noqa: E402
 from vault.kernel.normativa import calidad_iso  # noqa: E402
 from vault.kernel.normativa.xp import XP_BUFFERS  # noqa: E402
 
@@ -587,9 +587,9 @@ def vault_requirement_save(
 
         # RDD-8 / plan P2b: la decisión que fija este requisito, como relación
         # tipada. Un destino que no existe es hallazgo de auditoría (ADR-0009).
-        decisiones = [e for e in (como_enlace(d) for d in (decided_by or [])) if e]
-        if decisiones:
-            frontmatter.set("relations", {"decided_by": list(dict.fromkeys(decisiones))})
+        relaciones = decidida_por(decided_by)
+        if relaciones:
+            frontmatter.set("relations", relaciones)
 
 
         body_sections = []

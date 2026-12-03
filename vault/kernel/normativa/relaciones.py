@@ -60,6 +60,17 @@ def como_enlace(destino: str) -> str:
     return f"[[{stem}]]" if stem else ""
 
 
+def decidida_por(decisiones: Iterable[str]) -> dict:
+    """El bloque `relations:` de una nota que fija una o más decisiones (P2b).
+
+    Cada destino pasa por `como_enlace`, sin repetidos y en orden; vacío si no
+    queda ninguno, y entonces quien escribe no pone el campo. Lo comparten los
+    escritores que aceptan `--decided_by`, para que el bloque sea uno solo.
+    """
+    enlaces = [e for e in (como_enlace(d) for d in (decisiones or [])) if e]
+    return {"decided_by": list(dict.fromkeys(enlaces))} if enlaces else {}
+
+
 def relaciones_declaradas(frontmatter: Mapping[str, Any]) -> List[Tuple[str, str]]:
     """Los pares `(predicado, destino)` válidos que declara la nota."""
     bloque = frontmatter.get(CAMPO) if isinstance(frontmatter, Mapping) else None

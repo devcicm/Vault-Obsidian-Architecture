@@ -661,7 +661,7 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         # one, and the product's own audit penalized every pattern note.
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "origin", "owner", "pattern_state", "project",
-                    "status", "tags", "title", "type", "updatedAt"),
+                    "relations", "status", "tags", "title", "type", "updatedAt"),
     },
     "Requirement": {
         "escritor": "vault_requirement_save",
@@ -687,8 +687,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "status", "last_run"),
         "escribe": ("agent", "category", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "executions", "id", "origin", "owner", "project",
-                    "runbook_state", "status", "tags", "title", "trigger", "type",
-                    "updatedAt"),
+                    "relations", "runbook_state", "status", "tags", "title", "trigger",
+                    "type", "updatedAt"),
     },
     "ADR": {
         "escritor": "vault_write",
@@ -865,7 +865,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
 #: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
 #: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
 #: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
-TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 8,
+TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 6,
                                     "B6": 0, "B7": 0, "B8": 0, "B12": 0}
 
 
