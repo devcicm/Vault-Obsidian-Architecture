@@ -66,6 +66,15 @@ def test_una_lectura_prohibida_anula_la_medida(modo, lectura):
     assert r["results"][0]["forbidden_reads"] == {modo: [lectura]}
 
 
+def test_una_corrida_que_no_arranco_anula_la_medida():
+    """BUG-045: seis corridas con `Failed to authenticate` salían MEASURED y neutral."""
+    error = dict(_corrida("with_skill", "Failed to authenticate: OAuth session expired"), exit=1)
+    registro = {"runs": [error, dict(_corrida("without_skill", "--curate-plan"), exit=0)]}
+    r = ev.evaluar("s", [CASO], registro)
+    assert r["status"] == "UNVERIFIED" and r["cases_void"] == 1 and r["cases_measured"] == 0
+    assert r["results"][0]["failed_runs"] == {"with_skill": 1}
+
+
 def test_la_corrida_con_skill_puede_leer_la_skill():
     registro = {"runs": [_corrida("with_skill", "--curate-plan", ["agent/skills/s/SKILL.md"]),
                          _corrida("without_skill", "nada")]}

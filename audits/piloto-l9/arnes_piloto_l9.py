@@ -138,11 +138,13 @@ def _lecturas(eventos: List[Dict[str, Any]], copia: Path) -> List[str]:
 def _correr_modelo(copia: Path, vault: Path, prompt: str, modelo: str) -> Dict[str, Any]:
     env = {**os.environ, "VAULT_ROOT": str(vault), "VAULT_STRICT_ROOT": "1",
            "VAULT_AGENT": "arnes-l9"}
-    cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
-           "--model", modelo]
-    proc = subprocess.run(cmd, cwd=copia, env=env, capture_output=True, text=True,
-                          encoding="utf-8", timeout=900)
-    eventos = [json.loads(l) for l in proc.stdout.splitlines() if l.strip().startswith("{")]
+    # En Windows `claude` es un shim `.cmd` que CreateProcess no resuelve solo, y
+    # cmd.exe estropea un prompt multilínea pasado como argumento: va por stdin.
+    cmd = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json",
+           "--verbose", "--model", modelo]
+    proc = subprocess.run(cmd, cwd=copia, env=env, input=prompt, capture_output=True,
+                          text=True, encoding="utf-8", timeout=900)
+    eventos = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
     salida = next((ev.get("result", "") for ev in reversed(eventos) if ev.get("type") == "result"), "")
     return {"reads": _lecturas(eventos, copia), "output": salida, "exit": proc.returncode}
 
@@ -172,6 +174,11 @@ def main() -> int:
                                      ensure_ascii=False))
                     continue
                 corrida = _correr_modelo(copia, vault, caso["prompt"], args.model)
+                if corrida["exit"] != 0:  # BUG-045: sin sesión no hay medida; no gastar el resto
+                    print(json.dumps({"ok": False, "error_code": "ORACLE_UNAVAILABLE",
+                                      "case": caso["id"], "mode": modo,
+                                      "message": corrida["output"][:300]}, ensure_ascii=False))
+                    return 2
                 registro["runs"].append({"case": caso["id"], "mode": modo, **corrida})
     if args.ensayo:
         return 0
