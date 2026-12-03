@@ -29,6 +29,16 @@ import vault_ciclos as C  # noqa: E402
 import vault_grafo_import as G  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _puente_limpio():
+    """`_puente` cachea lo que vio con el `DIRECTORIO` del momento. Un test que
+    parchea `DIRECTORIO` a un `tmp_path` dejaba un puente vacío en el caché, y
+    en el orden de xdist los tests de alias leían ese puente (intermitente)."""
+    G._puente.cache_clear()
+    yield
+    G._puente.cache_clear()
+
+
 # ── Equivalencia viva con los dos llamadores ─────────────────────────────────
 
 def test_la_proyeccion_prefijo_vault_es_la_de_vault_arch():
