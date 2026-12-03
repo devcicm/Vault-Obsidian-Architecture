@@ -13,7 +13,7 @@
     "status": "detected",
     "timestamp": "<FECHA>",
     "tool": "vault_incident_save",
-    "touched": 10,
+    "touched": 9,
     "unchanged": "<BEST-EFFORT>",
     "updated": "<BEST-EFFORT>",
     "vault_says": {

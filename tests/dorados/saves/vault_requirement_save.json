@@ -7,7 +7,7 @@
     "req_id": "REQ-001",
     "timestamp": "<FECHA>",
     "tool": "vault_requirement_save",
-    "touched": 15,
+    "touched": 13,
     "transition_logged": true,
     "unchanged": "<BEST-EFFORT>",
     "updated": "<BEST-EFFORT>",
