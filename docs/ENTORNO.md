@@ -6,7 +6,7 @@
 > una en tu shell lo da `python scripts/vault_entorno.py --filtro <nombre>`:
 > se resuelve al llamarse, no al documentarse (AP-49).
 
-Variables: 40.
+Variables: 41.
 
 | Variable | Tipo | Default | Quién la lee | Qué gobierna |
 |---|---|---|---|---|
@@ -21,6 +21,7 @@ Variables: 40.
 | `VAULT_COUNT_TOKENS` | bandera | `False` | kernel | Añade el conteo de tokens al envelope de error. Apagado por defecto: contar cuesta más que el propio error. |
 | `VAULT_DEBUG` | bandera | `False` | kernel | Adjunta el traceback a los envelopes de error. Apagada por defecto: el traceback lleva rutas absolutas del intérprete y del usuario, y por MCP llega al agente y a sus logs. |
 | `VAULT_DQ_CACHE_MINUTES` | entero | `30` | gobernanza | Cuánto vale el índice de calidad cacheado antes de recalcularlo. |
+| `VAULT_ESCALA_NOTAS` | entero | `5000` | kernel | Tamaño de vault, en notas, para el que se garantiza que un `vault_write` cabe en `VAULT_TOOL_TIMEOUT`. Lo comprueba `test_escala_escritura.py` extrapolando en lineal lo medido en serie con vaults pequeños, junto con el techo de la cascada (lecturas de frontmatter y reescrituras de índices por nota). Subirlo es una promesa nueva: pide medirla. |
 | `VAULT_FSYNC` | bandera | `False` | kernel | Fuerza `fsync()` tras cada escritura atómica. Cuesta latencia; se activa cuando la durabilidad importa más que la velocidad. |
 | `VAULT_LATENCY_MAX_MS` | entero | `5` | kernel | Techo duro de la misma medida, en milisegundos: una primitiva que tarde más que esto aun con la mejor de N llamadas es un fallo de latencia, no ruido — una primitiva genuinamente lenta no pasa igual porque su mínimo tampoco pasa (COST-a). |
 | `VAULT_LATENCY_NOMINAL_MS` | entero | `2` | kernel | Latencia NOMINAL, en milisegundos, de una llamada a una primitiva caliente del kernel (parse de frontmatter, filtro de regex, resolución de wikilinks, estimación de tokens). Es el objetivo de regresión que mide `test_latencia_primitivas.py` en serie, no el techo: lo que se aleje de aquí sin que nadie lo declare es deuda de latencia silenciosa. Excluidas con motivo declarado las tools gruesas —auditoría, gates, consultas sobre el vault entero—: su presupuesto es `VAULT_TOOL_TIMEOUT`. |

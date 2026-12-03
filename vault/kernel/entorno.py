@@ -188,6 +188,18 @@ VARIABLES: Dict[str, Variable] = {
             "por separado con el mismo número.",
             _entero,
         ),
+        # ESC-12 (auditoría del 2026-12-03): el tamaño de vault que el
+        # estándar declara servir. Los tests de escala lo leen de aquí.
+        Variable(
+            "VAULT_ESCALA_NOTAS", "entero", 5000, "kernel",
+            "Tamaño de vault, en notas, para el que se garantiza que un "
+            "`vault_write` cabe en `VAULT_TOOL_TIMEOUT`. Lo comprueba "
+            "`test_escala_escritura.py` extrapolando en lineal lo medido en "
+            "serie con vaults pequeños, junto con el techo de la cascada "
+            "(lecturas de frontmatter y reescrituras de índices por nota). "
+            "Subirlo es una promesa nueva: pide medirla.",
+            _entero,
+        ),
         Variable(
             "VAULT_CONCURRENCY", "entero", 4, "meta_toolkit",
             "Cuántas tools audita a la vez el banco de `vault_toolkit_audit` y "
