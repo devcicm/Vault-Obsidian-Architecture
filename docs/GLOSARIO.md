@@ -45,7 +45,7 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Pertenencia** | A qué proyecto y sección pertenece un recuerdo | Campo `project` + carpeta de sección |
 | **Estado** | Situación actual de un recuerdo en su ciclo de vida | Dos ejes declarados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)): `status` (vocabulario `STATUS_VOCAB`, 12 valores; transiciones en `regimen_de_estado`) y el `*_state` de dominio de `DOMAIN_STATUS_VOCABS`. `incoherencias_de_estado` avisa si no concuerdan |
 | **Historia** | Lo que un recuerdo fue antes: sus versiones | Git + cadena `supersedes` / `superseded_by` (no-derogación) + instantáneas `vault/durabilidad/snapshot.py` |
-| **Historial** | El registro cronológico de operaciones sobre el baúl | `00_System/change-log.md` vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`); `.flags.jsonl` para banderas |
+| **Historial** | El registro cronológico de operaciones sobre el baúl | Fuente: `00_System/.change-log.jsonl` (una fila por operación: `action`, `path`, `reason`, `agent`, `timestamp`), escrita vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`) y, desde BUG-041, por `escribir_nota_de_dominio`. `00_System/change-log.md` es su vista legible, derivada. Es un **registro de operaciones** (§3.8). Antes decía solo `change-log.md` y `.flags.jsonl`; el `.md` no es la fuente |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
 | **Observabilidad** | Ver desde fuera la salud del baúl sin leer cada nota | `02_Observability`, `vault_metricas`, `quality-index.json`, `vault_audit`, puertas de `vault_gate` |
 
@@ -133,7 +133,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Ingesta** | Traer una fuente externa al baúl | `vault_ingest` (anti-SSRF) | 288 |
-| **Contexto (pack)** | Recuerdos elegidos para una tarea | `vault_context_pack` | 218 |
+| **Contexto (pack)** | Recuerdos elegidos para una tarea; es el **contexto de tarea** de §3.8 | `vault_context_pack` | 218 |
 | **Presupuesto** | Límite de tokens o de tiempo | `vault/kernel/presupuesto_contexto.py`, `presupuesto_de_vault()` | 419 |
 | **Envelope** | Respuesta estándar de toda tool | `{ok, error_code, recovery, nextActions}` (`vault/kernel/errores.py`) | 807 |
 | **Forma documental** | Molde de nota: decisión, informe, referencia… | `vault_write --shape`, `vault/kernel/redaccion.py` (`shape_review`) | 22 |
@@ -148,17 +148,40 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Agente** | Quien lee o escribe: un LLM o una persona | Campo `agent`; `VAULT_AGENT` | 971 |
-| **Identidad** | Quién es cada agente o recuerdo, sin ambigüedad | `agent`, ruta de la nota, `round_id` | 528 |
+| **Identidad** | Quién es cada agente o recuerdo, sin ambigüedad | Del agente: `agent`, `round_id`. Del recuerdo: su **identificador** `id` (§3.8). La ruta es **ubicación**, no identidad: cambia al mover la nota de fase. Antes decía «ruta de la nota» | 528 |
 | **Firma** | Marca de quién hizo o aprobó algo | `agent` + `Responsable:`; marcas `@vault` en código | 362 |
 | **Preferencia** | Regla del usuario que el agente respeta | `vault_preferences` (`--adapters`) | 449 |
 | **Voz** | Lo que el baúl le dice al agente tras cada acción | `vault_voice`, `vault/autoria/voz.py` | 219 |
 | **Puerto / adaptador** | Enchufe entre contextos sin cruzar fronteras | `vault/kernel/puertos.py`, `vault/kernel/adaptadores.py` | 514 |
-| **Contexto acotado** | Zona del código con un solo dueño | [ARQUITECTURA.md](ARQUITECTURA.md) (`vault_arch`) | 56 |
+| **Contexto acotado** | Zona del código con un solo dueño (sentido de arquitectura; ver «Contexto» en §3.8) | [ARQUITECTURA.md](ARQUITECTURA.md) (`vault_arch`) | 56 |
 | **Alcance** | Hasta dónde llega una regla o tarea | Alcance de normas y de `vault_test_scope` | 331 |
 | **Conflicto** | Dos escrituras que chocan | `vault/kernel/conflictos_git.py`; `vault merge --dry-run` | 279 |
 | **Custodia** | Quién guarda y responde por algo | Del recuerdo: `owner`; del vault: clave opcional `custodio` de `00_System/reglas.json` (ADR-0014). En el meta-toolkit, naturaleza de custodia (`vault/meta_toolkit/naturalezas.py`) | 22 |
 | **Consenso** | Acuerdo entre varios agentes o personas | Fuera de alcance por ADR-0015: ningún escenario del RDD lo pide | 0 |
 | **RACI** | Quién hace, aprueba, es consultado y es informado | `RACI_POR_TIPO` en `vault/kernel/registry.py` (ADR-0015) | 0 |
+
+### 3.8 Datos, ubicación y consulta (añadido el 2026-12-02)
+
+El responsable pidió analizar estos términos el 2026-12-02 y autorizó cerrarlos
+con «Procede en concluir pendiente». El análisis está en las notas
+`ubicacion-identificacion-y-formas-normales-en-notas-markdown` y
+`auditoria-de-deuda-vibe-coding-y-glosario-2026-12-02` (`19_Audits` del
+vault-dev-codex). Las definiciones son decisión; los mecanismos, Observado.
+
+| Concepto | Definición en el baúl | Mecanismo (Observado) |
+|---|---|---|
+| **Archivo** | El fichero en disco; un `.md` es una nota, un `.json`/`.jsonl` es estado o registro | El sistema de ficheros bajo `VAULT_ROOT`; escritura atómica por fichero (`vault/kernel/escritura.py`) |
+| **Nota** | Un archivo `.md` con frontmatter; es el soporte de un **recuerdo** | Ver «Recuerdo» (§2) |
+| **Identificador** | Lo que nombra a un recuerdo sin ambigüedad. Hay dos claves: la **estable** (`id`, UUID, nunca cambia) y la **de negocio** (`bug_id`, `adr_id`, `req_id`…, legible y única en su tipo). El slug y la ruta no son identificadores | `id` y `createdAt` los fija el primer guardado; re-guardar o mover de fase los conserva (`tests/test_identidad_estable_al_reguardar.py`, RDD-19) |
+| **Ubicación** | Dónde vive un recuerdo: sección (carpeta) y, si el tipo lo declara, subcarpeta por fase. Se deriva del tipo y la fase; mover no cambia la identidad | `vault/kernel/registry.py` (secciones); `vault_bug_save` mueve la nota entre `open/`, `root-causes/` y `fixed/` con `os.replace` |
+| **Agrupación** | Reunir recuerdos por algo que comparten. Solo por campos declarados (`type`, `project`, `status`, `tags`) o por relaciones del grafo, nunca por texto repetido | Índices de sección, `tags` + `tag-registry.json`, `relations:` ([ADR-0009](adr/0009-relaciones-tipadas.md)) |
+| **Consulta** | Pedir recuerdos al baúl por un criterio. Toda consulta lee la fuente o un índice derivado de ella | `vault_search` (BM25), `vault_read`, `vault_context_pack`, índices de `vault/indices/` |
+| **Registro** (homónimo) | Tres sentidos distintos: **registro único** (la lista en código que declara algo una sola vez: `PUNTOS_DE_GANCHO`, `SCHEMA_POR_TIPO`); **registro canónico** (el sitio que fija una cifra, §3.5); **registro de operaciones** (fila siguiente) | — |
+| **Registro de operaciones** | Fichero de solo añadir: cada fila es una operación con clave, fecha, agente y acción. Nunca se reescribe una fila | `00_System/.change-log.jsonl` (historial), `.flags.jsonl` (banderas), `.review-ledger.jsonl` (revisiones), `.checkpoints.jsonl` (efímero, `ciclo_ejecucion.py`), `.tool-trace.json`, `move-log.json`, `*.patches.jsonl` de `.history/` (`vault/kernel/historia.py`) y `.quarantine-ledger.json` (`vault/durabilidad/cuarentena.py`) |
+| **Transacción** | Una operación con varios efectos que ocurre entera o no ocurre. En el baúl solo la escritura de **un** fichero es atómica; entre ficheros (nota, índice, búsqueda, historial) no hay transacción: si un paso falla, se compensa (Saga) o se avisa | Atomicidad por fichero (`vault/kernel/escritura.py`); Saga y `Dispose` en `vault/kernel/ciclo_ejecucion.py`; el historial que falla no tumba la escritura y lo dice (`change_log_error`, BUG-041) |
+| **Conocimiento** | Lo que el baúl sabe y se puede reutilizar: los recuerdos **vigentes y enlazados**. Memoria es la suma de recuerdos; conocimiento es su parte vigente | `vault_knowledge_save`; RDD-4 (lo `superseded_by` no cuenta); grafo de `vault/grafo/` |
+| **Contexto** (homónimo) | Tres sentidos: **contexto de tarea** (recorte del conocimiento elegido para una tarea, §3.6); **ventana de contexto** (límite de tokens del modelo, ligado a Presupuesto); **contexto acotado** (zona del código con un solo dueño, §3.7). El estado durable que `estado_del_vault` llama «memoria» (p. ej. `reglas.json`) no es un recuerdo | `vault_context_pack`; `vault/kernel/presupuesto_contexto.py`; [ARQUITECTURA.md](ARQUITECTURA.md) |
+| **Formas normales** | Las tres primeras formas normales leídas sobre notas: **1FN** — cada campo del frontmatter tiene un valor de un tipo, las listas solo en campos declarados lista, y hay una clave (`id`). **2FN** — lo que describe a otra entidad se enlaza, no se copia (el proyecto vive en `01_Projects/<p>/`). **3FN** — no se guarda lo que se calcula de otro campo; la carpeta por fase es una dependencia transitiva declarada. La desnormalización solo se permite en derivados que regenera `vault_fix_all` | Guía de diseño; sin guard todavía. Desvío Observado: `vault_bug_save` copia `project` y `severity` en `tags` (3FN) |
 
 ## 4. Cómo encajan (vista de grafo)
 

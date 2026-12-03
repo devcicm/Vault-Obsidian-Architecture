@@ -110,10 +110,21 @@ con su dueño:
 | P11 | En parte | Cifras restantes con su fuente | agente |
 | D5 (piloto L9) | Preparado | Correr el arnés: gasta tokens | responsable |
 | RDD-1 | Parcial | Nombre del campo: `createdAt` frente a `created` | responsable (ADR) |
-| RDD-7, RDD-11, RDD-14 (P7b) | Sin seguimiento | Registrar la medida en el RDD §11 y cubrir AP-06, AP-23, AP-66 y CN-05 con test o declaración | agente |
+| RDD-7 | Parcial (2026-12-02) | Los escritores de dominio ya dejan fila (BUG-041, ecab60f0). Falta la ronda en la fila y los escritores de P1b | agente |
+| RDD-11, RDD-14 (P7b) | Sin seguimiento | Registrar la medida en el RDD §11 y cubrir AP-06, AP-23, AP-66 y CN-05 con test o declaración | agente |
 | B2, B9–B11, B13 | Sin contador | Cerradas por texto o lectura; el motivo vive en `BRECHAS_SIN_MEDIDA` | — |
 | ADR-0015 | Trabajo futuro | Que la auditoría y `vault_context_pack` lean `RACI_POR_TIPO` (ningún requisito lo pide aún) | — |
 | Escritores sin identidad (P1b) | Deuda | `vault_relation_add`, `vault_code_module`, `vault_migrate_docs`, `curacion.py` | agente |
+
+**Cerrados en el lote del 2026-12-02 (`trabajo/siguiente`):**
+
+| Bug | Qué era | Commit |
+|---|---|---|
+| BUG-041 | RDD-7: los 18 escritores de `escribir_nota_de_dominio` no dejaban fila en el historial | ecab60f0 |
+| BUG-040 / BUG-004 | Cada tool truncaba el slug con su propio número y `code_review` dejaba un guion colgando; ahora `LIMITE_SLUG` y `slug_acotado` en `vault/kernel/normalizacion.py` | c268b743 |
+| BUG-039 | El test de regex medía el reloj absoluto; ahora mide la pendiente | fff13fe0 |
+| — | ruff F821 solo en el CI (PEP 649 lo oculta en 3.14): el pre-commit corre la misma selección | fff13fe0 |
+| — | Glosario §3.8 (identificador, ubicación, agrupación, consulta, registro, transacción, conocimiento, contexto, formas normales) y RDD-19 | este lote |
 
 ## 4. Orden propuesto
 

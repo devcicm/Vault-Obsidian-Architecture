@@ -97,6 +97,7 @@ Prioridad: **M** (debe), **S** (debería), **C** (podría).
 | RDD-2 | M | Todo recuerdo declara un **dueño** humano en un único campo `owner`; `responsable` del ADR se lee como alias | dueño, propiedad | Test: cada tipo escribe `owner`; AP-64 acepta ambos nombres |
 | RDD-3 | S | Todo recuerdo declara su **origen** (`origin`: `session`, `ingest:<url>`, `onboard`, `manual`) | origen, trazabilidad | `vault_ingest` y `vault_onboard` lo escriben; test por escritor |
 | RDD-4 | M | La **memoria** es la suma de recuerdos vigentes: lo `superseded_by` no cuenta salvo pedido explícito | memoria, historia | `vault_context_pack` excluye sustituidos por defecto (ya `history_excluded`) |
+| RDD-19 | M | Todo recuerdo tiene un **identificador** estable (`id`) que no cambia al re-guardarlo ni al moverlo de ubicación; la ruta es ubicación, no identidad (añadido el 2026-12-02) | identificador, ubicación | Test: mover un bug de `open/` a `root-causes/` y a `fixed/` conserva `id`, `bug_id` y `createdAt` y no deja copias |
 
 ### 7.2 Estado e historia
 
@@ -195,7 +196,7 @@ importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 | RDD-4 | Cumplido | `vault_context_pack` (`history_excluded`) | Sin cambios |
 | RDD-5 | Cumplido por otro camino | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Se comprobó la premisa y era falsa: `status` y `*_state` son dos ejes distintos. Se declararon los dos y un guard avisa si no concuerdan (`incoherencias_de_estado`) |
 | RDD-6 | Cumplido por tests existentes | `cambio_de_cuerpo_exige_nota_nueva` | `test_torti_documentacion.py` (nota cerrada → `IMMUTABLE_NOTE`) y `test_flujo_supersede.py`; rige solo con `sustitucion` en `reglas.json` ([plan](PLAN-DE-CIERRE.md) P7) |
-| RDD-7 | Sin seguimiento nuevo | `BitacoraCambios` | No se midió en esta revisión |
+| RDD-7 | Parcial | `BitacoraCambios`; `escribir_nota_de_dominio` (BUG-041) | Medido el 2026-12-02: los escritores de dominio no dejaban fila. Desde ecab60f0 los 18 que pasan por `escribir_nota_de_dominio` dejan una fila `created` o `updated` y ninguna al re-guardar lo mismo (`tests/test_historial_de_escritores_de_dominio.py`). Sigue parcial por dos motivos: la fila guarda agente y motivo, pero no la **ronda** (el `round_id` va en la nota, no en la fila), y quedan escritores sin pasar por ese camino ([plan](PLAN-DE-CIERRE.md) P1b). Un historial que falla no bloquea la escritura: avisa con `change_log_error`. Antes: «No se midió en esta revisión» |
 | RDD-8 | Parcial | [ADR-0009](adr/0009-relaciones-tipadas.md), `vault_graph_merge._relaciones_tipadas` | El grafo lee `relations:` y avisa de destinos inexistentes. La clave es `validates`, no `verifies`. Lo emiten `vault_requirement_save` y `vault_test_save`; los otros ocho tipos no (B5 = 8) |
 | RDD-9 | Cumplido | `vault/kernel/normativa/relaciones.py` | Cada destino es un nombre simple |
 | RDD-10 | Abierto | — | Depende de que los escritores emitan `relations` |
@@ -207,6 +208,7 @@ importado por `tests/test_schema_por_tipo.py`) fija esas cifras como techo.
 | RDD-16 | Cumplido | AP-64; [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` lo edita solo el responsable |
 | RDD-17 | Cumplido | `vault_metricas` (`brecha_B1`, `brecha_B3`, `brecha_B7`, `identidad_escrita`, `huerfanos`) | Sin dueño, sin origen y prometido sin escritor se calculan desde el registro, y `identidad_escrita` los mide sobre lo escrito (FLAG-006). **Cerrado 2026-12-02:** `huerfanos` es observada: `vault_metricas --registrar-huerfanos VAULT` corre `vault_graph_inspect` sobre un vault en disco (primera observación: 0 en vault-dev-codex). Antes: «Huérfanos queda abierto: `vault_metricas` mide el repo, no un vault en disco» |
 | RDD-18 | Cumplido | `medir_brechas()`, `TECHO_DE_BRECHAS` | B2, B9–B11 y B13 no tienen contador numérico; su motivo está en `BRECHAS_SIN_MEDIDA`. B12 cuenta tipos sin RACI (ADR-0015), techo 0 |
+| RDD-19 | Cumplido | `vault_bug_save` (conserva `id` al mover); `tests/test_identidad_estable_al_reguardar.py` | Medido el 2026-12-02 en el tipo que se mueve de carpeta (bug). Los demás tipos no cambian de ubicación tras crearse. Definiciones en [GLOSARIO.md](GLOSARIO.md) §3.8 |
 
 **Lección de método:** comprobar antes de corregir. Las premisas de RDD-5 y
 RDD-12 eran falsas. En los dos casos bastaron un catálogo y un guard, sin

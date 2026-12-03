@@ -92,3 +92,26 @@ def test_test_nuevo_no_repite_id_tras_quitar_uno_del_registro(vault):
     c = vault_test_save(project="mi-api", title="Caso C", test_type="unit",
                         description="c")
     assert c["test_id"] == "TEST-003"
+
+
+def test_mover_de_fase_cambia_la_ruta_y_no_el_id(vault):
+    """RDD-19: la ruta es ubicación, el `id` es identidad (2026-12-02).
+
+    `vault_bug_save` mueve la nota de carpeta al cambiar de fase (`os.replace`).
+    La ruta cambia; el `id`, el `bug_id` y `createdAt` no.
+    """
+    abierto = vault_bug_save(project="mi-api", title="Uno", symptom="falla")
+    antes = _fm(vault / abierto["path"])
+    rutas = {abierto["path"]}
+    for fase, extra in (("root-cause", {"root_cause": "causa"}),
+                        ("fixed", {"root_cause": "causa", "fix": "arreglo"})):
+        movido = vault_bug_save(project="mi-api", title="Uno", phase=fase,
+                                status="fixed" if fase == "fixed" else "confirmed", **extra)
+        assert movido["ok"], movido
+        rutas.add(movido["path"])
+        despues = _fm(vault / movido["path"])
+        assert (despues["id"], despues["bug_id"], despues["createdAt"]) == (
+            antes["id"], antes["bug_id"], antes["createdAt"])
+    assert len(rutas) == 3, f"se esperaba una ruta por fase: {rutas}"
+    vivas = [r for r in rutas if (vault / r).exists()]
+    assert vivas == [movido["path"]], f"la nota se copió en vez de moverse: {vivas}"
