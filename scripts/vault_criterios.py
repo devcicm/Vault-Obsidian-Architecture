@@ -392,7 +392,7 @@ def _yaml_de_datos(ruta: Path) -> bool:
         return False
     try:
         texto = ruta.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    except OSError:  # silencio: default
         # No poder leerlo no lo convierte en dato: se mide como ejecutable.
         return False
     rel = str(ruta.relative_to(REPO)).replace("\\", "/")
@@ -566,7 +566,7 @@ def medir_definiciones(raiz: Path = None) -> List[Dict[str, str]]:
             rel = p.relative_to(raiz).as_posix()
             try:
                 arbol = ast.parse(p.read_text(encoding="utf-8"))
-            except (OSError, SyntaxError, UnicodeDecodeError):
+            except (OSError, SyntaxError, UnicodeDecodeError):  # silencio: default
                 continue  # `medir` ya lo reporta como `_no_parsea`
             for n in arbol.body:
                 if (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -614,7 +614,7 @@ def medir_particiones(raiz: Path = None) -> List[Dict[str, str]]:
                 continue
             try:
                 arbol = ast.parse(p.read_text(encoding="utf-8"))
-            except (OSError, SyntaxError, UnicodeDecodeError):
+            except (OSError, SyntaxError, UnicodeDecodeError):  # silencio: default
                 continue  # `medir` ya lo reporta como `_no_parsea`
             for n in ast.walk(arbol):
                 if (isinstance(n, ast.Call)
@@ -716,7 +716,7 @@ def medir_montajes(raiz: Path = None) -> List[Dict[str, str]]:
                 continue
             try:
                 arbol = ast.parse(p.read_text(encoding="utf-8"))
-            except (OSError, SyntaxError, UnicodeDecodeError):
+            except (OSError, SyntaxError, UnicodeDecodeError):  # silencio: default
                 continue  # `medir` ya lo reporta como `_no_parsea`
             for f in ast.walk(arbol):
                 if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -803,7 +803,7 @@ def medir_lecturas(raiz: Path = None) -> List[Dict[str, str]]:
                 continue
             try:
                 arbol = ast.parse(p.read_text(encoding="utf-8"))
-            except (OSError, SyntaxError, UnicodeDecodeError):
+            except (OSError, SyntaxError, UnicodeDecodeError):  # silencio: default
                 continue  # `medir` ya lo reporta como `_no_parsea`
             for f in ast.walk(arbol):
                 if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):

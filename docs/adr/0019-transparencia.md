@@ -55,7 +55,7 @@ Cómo quedó implementada:
 - `scripts/vault_silencio.py --check --strict` entra en la puerta rápida (puerta `silencio`, eje seguridad). Se ampara en `AP-37` («no-op silencioso»); no se creó una norma nueva.
 - Mide los árboles de `vault_arch` (`scripts/` y `vault/`) salvo `meta_toolkit`, que queda fuera por el alcance de arriba.
 - Motivos admitidos: `# silencio: limpieza` (el fallo no toca el resultado) y `# silencio: default` (la ausencia es el valor esperado). Un motivo distinto se reporta en `unknown_reasons` y no exime.
-- La línea base `scripts/silencio-baseline.json` nació con 364 sitios (el barrido del contexto contaba 308 sobre un alcance más estrecho). Objetivo: 0 antes del 2027-06-30, revisión cada 90 días. Congelar un sitio nuevo exige `--admitir-nuevos`. Primera revisión (2026-12-03): 312 tras el lote del núcleo.
+- La línea base `scripts/silencio-baseline.json` nació con 364 sitios (el barrido del contexto contaba 308 sobre un alcance más estrecho). Objetivo: 0 antes del 2027-06-30, revisión cada 90 días. Congelar un sitio nuevo exige `--admitir-nuevos`. Primera revisión (2026-12-03): 312 tras el lote del núcleo; 267 tras el de auditoría y deriva.
 - Lo fija `tests/test_silencio.py`.
 
 ## Consecuencias

@@ -119,6 +119,21 @@ def test_matriz_rdd_sin_ilegibles_no_cambia(vault, tmp_path):
     assert "unreadable_notes" not in m and "unreadable_sources" not in m
 
 
+def test_drift_sin_git_dice_que_la_lista_puede_estar_corta(tmp_path, monkeypatch):
+    import subprocess
+
+    import vault_drift_detect
+
+    def cuelga(*a, **k):
+        raise subprocess.TimeoutExpired("git", 10)
+
+    monkeypatch.setattr(vault_drift_detect.procesos_git, "ejecutar_git", cuelga)
+    r = vault_drift_detect._git_changed_since(tmp_path, None)
+
+    assert r["incomplete"] and "TimeoutExpired" in r["incomplete_reason"]
+    assert r["added"] == r["modified"] == r["deleted"] == []
+
+
 def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
     import vault_write
 

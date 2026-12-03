@@ -141,7 +141,7 @@ def _git(*args: str) -> Optional[str]:
             REPO_ROOT, list(args),
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return None
     if r.returncode != 0:
         return None
@@ -160,7 +160,7 @@ def _hashes_validos(hashes: List[str]) -> List[str]:
     for h in hashes:
         try:
             validos.append(procesos_git.asegurar_hash(h, campo="changelog.hash"))
-        except procesos_git.RefInvalida:
+        except procesos_git.RefInvalida:  # silencio: default
             continue
     return validos
 
@@ -189,7 +189,7 @@ def _tipos_de_hashes(hashes: List[str]) -> Dict[str, str]:
             input="\n".join(validos) + "\n",
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return {}
     if r.returncode != 0:
         return {}
@@ -227,7 +227,7 @@ def _autores_de_hashes(hashes: List[str]) -> Dict[str, str]:
             REPO_ROOT, ["show", "-s", "--format=%H %an", *validos],
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return {}
     if r.returncode != 0:
         return {}
@@ -261,7 +261,7 @@ def _fechas_de_hashes(hashes: List[str]) -> Dict[str, str]:
             REPO_ROOT, ["show", "-s", "--format=%H %as", *validos],
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return {}
     if r.returncode != 0:
         return {}

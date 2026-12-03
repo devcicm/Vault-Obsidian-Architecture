@@ -275,7 +275,7 @@ def _has_git(path: Path) -> bool:
 
         return result.returncode == 0
 
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+    except (FileNotFoundError, subprocess.TimeoutExpired):  # silencio: default
         return False
 
 
@@ -290,7 +290,7 @@ def _git_head_commit(path: Path) -> Optional[str]:
 
         return result.stdout.strip() if result.returncode == 0 else None
 
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+    except (FileNotFoundError, subprocess.TimeoutExpired):  # silencio: default
         return None
 
 
@@ -308,7 +308,7 @@ def _ref_del_snapshot(valor: Optional[str]) -> Optional[str]:
         return None
     try:
         return procesos_git.asegurar_hash(valor, campo="snapshot.since_commit")
-    except procesos_git.RefInvalida:
+    except procesos_git.RefInvalida:  # silencio: default
         return None
 
 
@@ -416,8 +416,12 @@ def _git_changed_since(path: Path, since_commit: Optional[str]) -> Dict[str, Lis
             elif status == "D":
                 deleted.append(filepath)
 
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        pass
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        # RDD-23: sin git la lista sale corta; decir "sin cambios" seria mentir.
+        return {"added": added, "modified": modified, "deleted": deleted,
+                "incomplete": True,
+                "incomplete_reason": f"git no respondió ({type(exc).__name__}): "
+                                     "la lista de cambios puede estar corta"}
 
     return {"added": added, "modified": modified, "deleted": deleted}
 
@@ -433,7 +437,7 @@ def _file_md5(path: Path) -> str:
             for chunk in iter(lambda: f.read(65536), b""):
                 h.update(chunk)
 
-    except OSError:
+    except OSError:  # silencio: default
         return ""
 
     return h.hexdigest()
@@ -507,7 +511,7 @@ def _load_snapshot(project: str) -> Optional[Dict[str, Any]]:
 
         return None
 
-    except (FileNotFoundError, json.JSONDecodeError, KeyError):
+    except (FileNotFoundError, json.JSONDecodeError, KeyError):  # silencio: default
         return None
 
 
@@ -546,7 +550,7 @@ def _load_code_index() -> List[Dict]:
 
         return data.get("modules", [])
 
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, json.JSONDecodeError):  # silencio: default
         return []
 
 
@@ -559,7 +563,7 @@ def _load_search_index() -> List[Dict]:
 
         return data.get("notes", [])
 
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, json.JSONDecodeError):  # silencio: default
         return []
 
 
@@ -580,7 +584,7 @@ def _parse_iso(ts: str) -> Optional[datetime]:
                 tzinfo=timezone.utc
             )
 
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
 
 
@@ -813,7 +817,7 @@ def _ultimo_cambio(repo: Path, ficheros: List[str]) -> Optional[Dict[str, str]]:
             repo, ["log", "-1", "--format=%H%x09%cI", "--", *ficheros],
             capture_output=True, timeout=30,
         )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+    except (FileNotFoundError, subprocess.TimeoutExpired):  # silencio: default
         return None
     linea = (r.stdout or "").strip() if r.returncode == 0 else ""
     if not linea:
@@ -836,7 +840,7 @@ def _codigo_inexistente(repo: Path, ficheros: List[str]) -> List[str]:
         destino = (repo / f).resolve()
         try:
             destino.relative_to(repo)
-        except ValueError:
+        except ValueError:  # silencio: default
             # Fuera del repo no es una afirmación sobre su código.
             continue
         if not destino.exists():
@@ -1114,7 +1118,7 @@ def _fecha_de_campo(valor: Any):
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto):
         try:
             return _date.fromisoformat(texto)
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
     instante = _parse_iso(texto)
     return instante.date() if instante else None
@@ -1544,6 +1548,11 @@ def vault_drift_detect(
 
     total_changed = len(all_changed) + len(changes["deleted"])
 
+    incompleto = (
+        {"incomplete": True, "incomplete_reason": changes["incomplete_reason"]}
+        if changes.get("incomplete") else {}
+    )
+
     if mode == "status":
         return {
             "ok": True,
@@ -1555,6 +1564,7 @@ def vault_drift_detect(
             "modified": changes["modified"],
             "deleted": changes["deleted"],
             "total_changed": total_changed,
+            **incompleto,
         }
 
     # mode == "report"
@@ -1608,6 +1618,7 @@ def vault_drift_detect(
             f"All {len(documented)} changed file(s) are documented. Coverage: 100%."
         )
 
+    result.update(incompleto)
     return result
 
 
