@@ -197,6 +197,27 @@ class Frontmatter:
                 self.set(campo, valor)
         return self
 
+    def identidad(self, origin: str, owner: str,
+                  previo: "dict | None" = None) -> "Frontmatter":
+        """Pone `owner` y `origin` (ADR-0007) en un escritor que no pasa por
+        `completar_identidad` (plan P1b, 2026-12-02).
+
+        Lo que la nota previa ya tenía se conserva: reescribirla no cambia su
+        dueño ni su origen. `owner` lo calcula quien llama (en general
+        `vault_io.owner_por_defecto()`), porque su fuente es `reglas.json` y el
+        núcleo no la lee. `origin` debe estar en `ORIGENES_DE_NOTA`.
+        """
+        from .registry import ORIGENES_DE_NOTA
+
+        if origin not in ORIGENES_DE_NOTA:
+            raise ValueError(f"origin {origin!r} fuera de ORIGENES_DE_NOTA")
+        previo = previo or {}
+        for campo, valor in (("owner", owner), ("origin", origin)):
+            if self.tiene(campo):
+                continue
+            self.set(campo, str(previo.get(campo) or "").strip() or valor, texto=True)
+        return self
+
     # ── Salida ───────────────────────────────────────────────────────────────
 
     def campos(self) -> Tuple[str, ...]:

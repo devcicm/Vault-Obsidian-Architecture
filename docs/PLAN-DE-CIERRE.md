@@ -114,7 +114,7 @@ con su dueño:
 | RDD-11, RDD-14 (P7b) | Sin seguimiento | Registrar la medida en el RDD §11 y cubrir AP-06, AP-23, AP-66 y CN-05 con test o declaración | agente |
 | B2, B9–B11, B13 | Sin contador | Cerradas por texto o lectura; el motivo vive en `BRECHAS_SIN_MEDIDA` | — |
 | ADR-0015 | Trabajo futuro | Que la auditoría y `vault_context_pack` lean `RACI_POR_TIPO` (ningún requisito lo pide aún) | — |
-| Escritores sin identidad (P1b) | Deuda | `vault_relation_add`, `vault_code_module`, `vault_migrate_docs`, `curacion.py` | agente |
+| Escritores sin identidad (P1b) | **Cerrado (2026-12-02)** | `vault_relation_add` (ERD), `vault_code_module` y el reporte de `curacion.py` escriben `origin: session`; `vault_migrate_docs` escribe `origin: migration`, el primer escritor de ese valor. Los cuatro llaman a `Frontmatter.identidad`, que conserva lo previo; `tests/test_identidad_escritores_p1b.py`. Antes: «Deuda» | agente |
 
 **Cerrados en el lote del 2026-12-02 (`trabajo/siguiente`):**
 

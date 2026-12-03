@@ -17,7 +17,7 @@ from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from vault_io import assert_within_vault, atomic_write_text, tomar_lock
+from vault_io import assert_within_vault, atomic_write_text, owner_por_defecto, tomar_lock
 
 from ..kernel.banderas import FICHERO_FLAGS, actualizar_estado_bandera, listar_banderas
 from ..kernel.ciclo_ejecucion import SagaPreSha
@@ -518,6 +518,7 @@ def aplicar_curacion(
             .set("cia_availability", "medium")
             .set("cia_sensitivity", "internal")
             .set("agent", agent, texto=True)
+            .identidad("session", owner_por_defecto())
         )
         cuerpo_rep = [
             f"# Reporte de curación batch ({fecha} · {corto})",

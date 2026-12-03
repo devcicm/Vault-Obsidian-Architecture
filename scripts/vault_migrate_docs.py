@@ -41,6 +41,7 @@ from vault_lib import slugify, parse_frontmatter
 from vault_io import (
     assert_within_vault,
     atomic_write_text,
+    owner_por_defecto,
     safe_wikilink,
     write_report,
 )
@@ -351,6 +352,7 @@ def process_file_staging(
         .set("cia_sensitivity", "internal")
         .set("status", "migrated")
         .set("agent", "vault_migrate_docs")
+        .identidad("migration", owner_por_defecto())
         .render()
     ]
 
