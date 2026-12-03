@@ -84,6 +84,8 @@ cada cambio.
 | [0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Memoria y recuerdo en el manifiesto (B9, aceptado) |
 | [0014](adr/0014-custodia-y-confidencialidad.md) | Custodia y confidencialidad (B11, aceptado) |
 | [0015](adr/0015-raci-por-tipo-de-nota.md) | RACI por tipo de nota (B12, aceptado) |
+| [0016](adr/0016-veredicto-medido-por-proceso.md) | Veredicto medido por proceso con etapas (RDD-20, aceptado B) |
+| [0017](adr/0017-created-como-alias-de-createdat.md) | `created` como alias de lectura de `createdAt` (RDD-1, aceptado B) |
 
 ## Producto
 

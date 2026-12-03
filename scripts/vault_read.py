@@ -121,7 +121,7 @@ def _resolver_por_nombre(nombre: str):
     `title:`— (AP-44). El dueño del criterio es `vault_lib`, el mismo que usan
     el write path y los índices: aquí no se reimplementa (AP-57).
     """
-    from vault_lib import indice_de_nombres, inventario_de_nombres, resolver_wikilink, slugify_strict
+    from vault_lib import indice_de_nombres, inventario_de_nombres, resolver_wikilink, slug_acotado
 
     relativas, aliases = inventario_de_nombres(_raiz(), is_snapshot_path)
     indice = indice_de_nombres(relativas, aliases)
@@ -131,7 +131,7 @@ def _resolver_por_nombre(nombre: str):
         # `vault_write --title "Nota Alfa"` acababa de crear `nota-alfa.md`.
         # Sin leer `title:` (AP-44), el título se prueba con el mismo slug con
         # el que el write path nombra el fichero.
-        slug = slugify_strict(nombre)[:200].strip("-")
+        slug = slug_acotado(nombre, "nota")
         if slug and slug != nombre:
             ruta, candidatos = resolver_wikilink(slug, None, indice)
     return (_raiz() / ruta if ruta else None), candidatos

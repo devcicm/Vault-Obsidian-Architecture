@@ -193,3 +193,7 @@ def test_el_conjunto_reporta_todos_los_pasos(repo_temporal):
     assert r["steps_failed"] == 0
     assert r["failed"] == []
     assert len(r["results"]) == total
+
+
+#: Test de cierre del proceso P-13 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-13",)

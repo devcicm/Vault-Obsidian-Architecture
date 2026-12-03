@@ -122,3 +122,7 @@ def test_editar_a_mano_los_carriles_los_pone_en_rojo(tmp_path, monkeypatch):
     assert r["ok"] is False and r["lanes_drift"] == "carriles_desactualizados"
     assert vault_gate.fix_doc()["lanes_changed"] is True
     assert vault_gate.check_doc()["ok"] is True
+
+
+#: Test de cierre del proceso P-15 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-15",)

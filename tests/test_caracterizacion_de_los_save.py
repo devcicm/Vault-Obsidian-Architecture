@@ -34,13 +34,18 @@ DORADOS = Path(__file__).parent / "dorados" / "saves"
 #: Argv mínimo de cada tool para producir una nota. Los siete primeros salen de
 #: `test_indice_no_se_regenera_dos_veces`, que ya los tenía medidos.
 INVOCACIONES = {
-    "vault_risk_save": ["--project", "demo", "--title", "Un riesgo de migración"],
-    "vault_ncr_save": ["--project", "demo", "--title", "Una no conformidad"],
+    "vault_risk_save": ["--project", "demo", "--title", "Un riesgo de migración",
+                        # P2b: el tratamiento lo fija una decisión (`decided_by`).
+                        "--decided_by", "adr-0005-migracion"],
+    "vault_ncr_save": ["--project", "demo", "--title", "Una no conformidad",
+                       "--decided_by", "adr-0006-calidad"],
     "vault_slo_save": [
         "--project", "demo", "--service", "api",
         "--slo_type", "availability", "--target", "99.9",
+        "--decided_by", "adr-0008-disponibilidad",
     ],
-    "vault_incident_save": ["--project", "demo", "--title", "Caída del índice"],
+    "vault_incident_save": ["--project", "demo", "--title", "Caída del índice",
+                            "--decided_by", "adr-0007-indices"],
     "vault_privacy_save": [
         "--project", "demo", "--title", "Un tratamiento",
         "--purpose", "Analítica interna", "--legal_basis", "consent",
@@ -83,6 +88,8 @@ INVOCACIONES = {
     "vault_pattern_save": [
         "--project", "demo", "--name", "Repositorio por contexto",
         "--type", "architecture", "--status", "implementado",
+        # P2b: el patrón nace de una decisión (ADR-0009, `decided_by`).
+        "--decided_by", "adr-0002-repositorios",
     ],
     "vault_requirement_save": [
         "--project", "demo", "--title", "Búsqueda por categoría",
@@ -98,6 +105,8 @@ INVOCACIONES = {
         "--steps",
         '[{"step": "Generar la credencial nueva", "command": "vault kv put"},'
         ' {"step": "Desplegarla y verificar el índice"}]',
+        # P2b: el procedimiento lo fija una decisión (ADR-0009, `decided_by`).
+        "--decided_by", "[[adr-0004-rotacion]]",
     ],
     "vault_test_save": [
         "--project", "demo", "--title", "Validación de acentos",

@@ -29,7 +29,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
-from vault_lib import yaml_scalar, slugify_strict, utcnow
+from vault_lib import yaml_scalar, slug_acotado, utcnow
 from vault_io import assert_within_vault, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 from vault_registry import section_default_type
@@ -116,7 +116,7 @@ def vault_bibliography_save(
 
     folder_path.mkdir(parents=True, exist_ok=True)
 
-    safe_slug = slugify_strict(title)[:60].strip("-")
+    safe_slug = slug_acotado(title, "dominio")
 
     filename = f"{safe_slug}.md"
 

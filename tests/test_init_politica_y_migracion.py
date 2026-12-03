@@ -117,3 +117,7 @@ def test_migracion_planifica_copia_verifica_y_registra_sin_borrar(tmp_path):
     # Un destino ya poblado se rechaza.
     otra = _init(tmp_path, v, "--migrate-to", str(nuevo), codigo=1)
     assert otra["error_code"] == "VAULT_EXISTS", otra
+
+
+#: Test de cierre del proceso P-16 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-16",)

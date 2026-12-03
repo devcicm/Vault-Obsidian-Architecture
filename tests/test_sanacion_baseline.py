@@ -38,3 +38,7 @@ def test_lo_que_no_se_midio_no_cuenta_como_avance():
     f12 = _f12(san.contrastar_con_baseline(despues, antes))
     assert f12["baseline_deltas"] == [
         {"phase": 8, "before": None, "after": 0, "change": "sin_medida"}]
+
+
+#: Test de cierre del proceso P-10 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-10",)

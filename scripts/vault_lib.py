@@ -72,6 +72,7 @@ def slugify_strict(text: str) -> str:
     return re.sub(r"-{2,}", "-", slugify(text)).strip("-")
 
 
+
 def clave_de_nombre(nombre: Any) -> str:
     """Clave de identidad por nombre de nota (respaldo de vault.kernel.normalizacion)."""
     texto = fold_accents(str(nombre)).lower().strip().removesuffix(".md")
@@ -90,6 +91,11 @@ try:
     )
 except ImportError:
     pass
+
+# BUG-040: el límite de longitud del slug no tiene respaldo aquí a propósito:
+# una segunda copia de la tabla sería otra vez dos fuentes. Quien trunca un
+# slug ya depende del paquete `vault`.
+from vault.kernel.normalizacion import LIMITE_SLUG, slug_acotado  # noqa: E402,F401
 
 
 # ============================================================

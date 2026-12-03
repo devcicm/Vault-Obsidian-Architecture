@@ -140,3 +140,7 @@ def test_un_plan_que_falla_va_a_degraded_y_no_se_traga(vault, tmp_path, monkeypa
     r = _onboard(repo)
     assert r["sanacion_plan"]["ran"] is False and "medida rota" in r["sanacion_plan"]["error"]
     assert any(d["step"] == "sanacion_plan" for d in r["degraded"]), r["degraded"]
+
+
+#: Test de cierre del proceso P-09 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-09",)

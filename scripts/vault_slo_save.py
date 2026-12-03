@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional
 
 from vault_errors import wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
-from vault_lib import yaml_scalar, slugify_strict, utcnow
+from vault_lib import yaml_scalar, slug_acotado, utcnow
 from vault_encoding import sanitize_content
 from vault_io import assert_within_vault, get_vault_root, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
@@ -42,6 +42,7 @@ from vault_norms_catalog import compute_norm_refs
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
+from vault.kernel.normativa.relaciones import decidida_por  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
 from vault.kernel.proyectos import enlace_a_ficha  # noqa: E402
 
@@ -137,7 +138,7 @@ def _slug(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
     # aquí divergía del resto: unas borraban los acentos, otras los dejaban
     # en el nombre de fichero. Una sola fuente, un solo nombre de nota.
-    return slugify_strict(text)
+    return slug_acotado(text, "registro")
 
 
 def _calc_error_budget(
@@ -181,6 +182,7 @@ def vault_slo_save(
     data_source: str = "",
     consequence: str = "",
     agent: str = "claude",
+    decided_by: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     if slo_type not in SLO_TYPES:
         return {
@@ -310,6 +312,12 @@ def vault_slo_save(
     fm_lines.set("cia_availability", "high")
     fm_lines.set("cia_sensitivity", "internal")
     fm_lines.set("agent", agent)
+    # P2b (RDD-8): la decisión de la que nace la nota, como relación
+    # tipada `decided_by` (ADR-0009). Sin --decided_by, un re-guardado
+    # conserva la de la nota previa.
+    relaciones = decidida_por(decided_by) if decided_by else None
+    if relaciones:
+        fm_lines.set("relations", relaciones)
     full = fm_lines.render() + "\n\n" + body
 
     filename = f"{_slug(project)}-{_slug(service)}-{slo_type}.md"
@@ -377,6 +385,8 @@ Ejemplos:
                         help="Fuente del SLI: URL de dashboard o consulta de métrica")
     parser.add_argument("--consequence", default="",
                         help="Consecuencias contractuales si se incumple (SLA)")
+    parser.add_argument("--decided_by", default=None,
+                        help="Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
 
@@ -394,6 +404,7 @@ Ejemplos:
         data_source=args.data_source,
         consequence=args.consequence,
         agent=args.agent,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()] or None,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

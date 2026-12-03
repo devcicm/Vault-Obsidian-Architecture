@@ -10,7 +10,9 @@ Esta hoja hace dos cosas:
 - `cargar_casos` valida `agent/skills/<id>/evals/cases.yaml`. Cada caso lleva
   `id`, `prompt`, `expect` (lista), `forbid` (lista) y `fixture`.
 - `evaluar` lee el registro y dice, caso a caso, si la medida vale. La anula
-  (`MEASURE_VOID`) en dos situaciones:
+  (`MEASURE_VOID`) en tres situaciones:
+  - una corrida no llegó a correr: `exit` distinto de 0 (BUG-045: un CLI sin
+    sesión devuelve un error que no es la respuesta del modelo);
   - la corrida sin skill leyó algo de `agent/skills/<id>/`;
   - cualquiera de las dos corridas leyó `evals/`, donde viven las respuestas
     esperadas.
@@ -142,6 +144,12 @@ def evaluar(skill: str, casos: List[Dict[str, Any]], registro: Dict[str, Any]) -
         faltan_modos = [m for m in MODOS if (caso["id"], m) not in corridas]
         if faltan_modos:
             fila.update(status="MISSING_RUN", missing_modes=faltan_modos)
+            resultados.append(fila)
+            continue
+        fallidas = {m: corridas[(caso["id"], m)].get("exit") for m in MODOS
+                    if corridas[(caso["id"], m)].get("exit") not in (None, 0)}
+        if fallidas:
+            fila.update(status="MEASURE_VOID", failed_runs=fallidas)
             resultados.append(fila)
             continue
         motivos = {}

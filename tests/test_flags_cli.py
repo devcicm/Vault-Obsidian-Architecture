@@ -86,3 +86,7 @@ def test_el_false_de_un_negable_llega_a_la_cli(tmp_path):
     assert env["ok"] is True, env
     texto = (vault / env["path"]).read_text(encoding="utf-8")
     assert yaml.safe_load(texto.split("---", 2)[1])["reversible"] is False, texto
+
+
+#: Test de cierre del proceso P-03 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-03",)

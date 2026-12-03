@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
-from vault_io import atomic_write_text, atomic_write_json, tomar_lock, write_report
+from vault_io import atomic_write_text, atomic_write_json, owner_por_defecto, tomar_lock, write_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -283,6 +283,7 @@ def _anadir_bajo_lock(
         .set("project", project, texto=True)
         .base("06_Diagrams", utcnow(), tags=(slugify_strict(project), "erd", "diagram"),
               previo=previo)
+        .identidad("session", owner_por_defecto(), previo=previo)
     )
     erd_frontmatter = [fm.render()]
 

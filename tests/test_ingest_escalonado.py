@@ -42,3 +42,7 @@ def test_una_fuente_con_lead_propio_no_recibe_otro(tmp_path):
     cuerpo = _ingerir(tmp_path, "Pasarela de pagos", CON_LEAD)
     assert lead_de(cuerpo).startswith("La pasarela de pagos"), lead_de(cuerpo)
     assert "ingerida" not in cuerpo.split("## Puertos")[0]
+
+
+#: Test de cierre del proceso P-05 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-05",)

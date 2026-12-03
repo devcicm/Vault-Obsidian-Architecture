@@ -22,8 +22,10 @@ de dominio que lo usan son de este mismo contexto.
 from __future__ import annotations
 
 import re
+import sys
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Iterable, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 from vault_io import (
     atomic_write_text,
@@ -42,6 +44,7 @@ from ..kernel.frontmatter_parsing import (
 )
 from .ronda import round_id_activo
 from ..kernel.registry import ORIGENES_DE_NOTA, OWNER_SIN_ASIGNAR
+from ..kernel.entorno import agente_por_defecto
 
 _RE_LINEA_ROUND_ID = re.compile(r"(?m)^round_id:[^\n]*\n?")
 _RE_SECCION = re.compile(r"(?m)^## (?P<titulo>[^\n]+)\n")
@@ -278,6 +281,56 @@ def completar_identidad(texto: str, previo: Optional[str] = None) -> str:
     return fm.render() + "\n" + cuerpo if cambio else texto
 
 
+#: La fila de historial de la última escritura de dominio de este contexto:
+#: `{"change_log": {...}}` o `{"change_log_error": motivo}`; vacía si la nota
+#: no cambió. Un `*_save` que quiera publicarla en su envelope la lee con
+#: `constancia_de_la_ultima_escritura()` (BUG-041, RDD-7).
+_CONSTANCIA: ContextVar[Dict[str, Any]] = ContextVar("constancia_de_dominio", default={})
+
+
+def constancia_de_la_ultima_escritura() -> Dict[str, Any]:
+    """La fila de historial que dejó la última `escribir_nota_de_dominio`."""
+    return dict(_CONSTANCIA.get())
+
+
+def _anotar_en_historial(path: Path, accion: str, texto: str) -> Dict[str, Any]:
+    """Deja la fila de RDD-7 (agente, ruta y motivo) tras escribir.
+
+    Va después de escribir, como en `vault_write`: anotar antes dejaría
+    constancia de escrituras que fallaron. No tumba la escritura; si falla, el
+    motivo queda en la constancia y se avisa por stderr (nunca en silencio, F2).
+    """
+    datos: Dict[str, Any] = {}
+    try:
+        datos, _ = parse_frontmatter_with_body(texto)
+    except FrontmatterParseError:
+        pass
+    agente = str(datos.get("agent") or "").strip() or agente_por_defecto()
+    tipo = str(datos.get("type") or "nota").strip()
+    try:
+        rel = path.resolve().relative_to(get_vault_root().resolve()).as_posix()
+    except ValueError:
+        rel = path.name
+    motivo = f"{tipo}: nota de dominio {'creada' if accion == 'created' else 'actualizada'}"
+    try:
+        from vault_change_log import vault_change_log_add
+
+        fila = vault_change_log_add(accion, rel, motivo, agent=agente)
+    except Exception as exc:  # la nota ya está en disco: se informa, no se tumba
+        constancia: Dict[str, Any] = {"change_log_error": f"bitacora_cambios: {type(exc).__name__}"}
+    else:
+        if isinstance(fila, dict) and fila.get("ok") and fila.get("id"):
+            constancia = {"change_log": {"id": fila["id"], "action": accion}}
+        else:
+            codigo = fila.get("error_code") if isinstance(fila, dict) else None
+            constancia = {"change_log_error": f"bitacora_cambios: {codigo or 'fila rechazada'}"}
+    if "change_log_error" in constancia:
+        print(f"[aviso] {rel}: sin fila en el historial ({constancia['change_log_error']})",
+              file=sys.stderr)
+    _CONSTANCIA.set(constancia)
+    return constancia
+
+
 def escribir_nota_de_dominio(
     path: Path,
     texto: str,
@@ -299,6 +352,8 @@ def escribir_nota_de_dominio(
        guarda lo que se va a tapar, bajo el lock de la nota.
     4. **Escritura** por `atomic_write_text`, que aplica secretos, veneno e
        inmutabilidad como a todo escritor.
+    5. **Historial** (RDD-7, BUG-041): una fila `created`/`updated` con agente,
+       ruta y motivo en `.change-log.jsonl`; ninguna si no cambió.
     """
     path = Path(path)
     try:
@@ -310,8 +365,10 @@ def escribir_nota_de_dominio(
     texto = conservar_nota_generada(path, texto, tuple(campos), tuple(patrones_cuerpo))
     if previo is not None and texto == previo:
         # Sin cambio: se pasa lo que ya hay para que el canal lo registre como
-        # siempre (byte a byte idéntico, no toca el disco).
+        # siempre (byte a byte idéntico, no toca el disco). Tampoco el
+        # historial: re-guardar lo mismo no es una operación (BUG-037).
         atomic_write_text(path, previo)
+        _CONSTANCIA.set({})
         return previo
 
     activa = round_id_activo(get_vault_root())
@@ -319,6 +376,7 @@ def escribir_nota_de_dominio(
 
     if previo is None:
         atomic_write_text(path, final)
+        _anotar_en_historial(path, "created", final)
         return final
     # La guarda de veneno corre antes de versionar: una escritura que se va a
     # rechazar no debe dejar una versión que no tapó nada.
@@ -326,4 +384,5 @@ def escribir_nota_de_dominio(
     with file_lock(path, timeout=10.0):
         guardar_version_actual(path)
         atomic_write_text(path, final)
+    _anotar_en_historial(path, "updated", final)
     return final

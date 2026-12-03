@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional
 from vault_encoding import sanitize_content
 from vault_io import (
     atomic_write_text,
+    owner_por_defecto,
     atomic_write_json,
     cargar_indice,
     guardar_indice,
@@ -224,6 +225,7 @@ def vault_code_module(
     now = utcnow()
     created_at = now
     existing_id = None
+    previos: dict = {}
 
     if note_path.exists():
         with open(note_path, "r", encoding="utf-8") as f:
@@ -264,6 +266,7 @@ def vault_code_module(
         .set("cia_sensitivity", "internal")
         .set("status", "draft")
         .set("agent", "system")
+        .identidad("session", owner_por_defecto(), previo=previos)
         .render()
     ]
 

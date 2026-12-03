@@ -39,13 +39,13 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Guard** | Código que comprueba una regla y bloquea o informa | `normas/*/guard.py`, `vault/kernel/safety.py` (anti-poison, CIA), puertas de `vault_gate` |
 | **Hook** | Punto de enganche que ejecuta un guard en un momento del ciclo | Registro único `PUNTOS_DE_GANCHO` (`vault/kernel/ganchos.py`): `pre-escritura` (`atomic_write_text`), `pre-borrado` (`vault_delete`) y `pre-commit` (`.githooks/pre-commit`); hook del vault en `docs/FORK.md` |
 | **Decisión** | Elección registrada con responsable humano | ADR (`03_Decisions`, `docs/adr/`), skill `vault-decision`, AP-64 (`responsable` ≠ `agent`) |
-| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) en el vocabulario `ORIGENES`; `completar_identidad` escribe `session` en los `*_save` de dominio y `vault_write` en ADR y Session ([ADR-0007](adr/0007-bloque-de-identidad-comun.md) y su adenda); `vault_ingest` escribe `ingest` (con `source`) y `vault_onboard` escribe `onboard`. `migration` y `manual` aún no los escribe ninguna tool |
+| **Origen** | De dónde vino un recuerdo (fuente externa, sesión, ingesta) | Campo `origin` (`session`, `ingest`, `onboard`, `migration`, `manual`) en el vocabulario `ORIGENES`; `completar_identidad` escribe `session` en los `*_save` de dominio y `vault_write` en ADR y Session ([ADR-0007](adr/0007-bloque-de-identidad-comun.md) y su adenda); `vault_ingest` escribe `ingest` (con `source`) y `vault_onboard` escribe `onboard`. Desde P1b (2026-12-02) `vault_migrate_docs` escribe `migration`, y el ERD, `vault_code_module` y el reporte de curación escriben `session` vía `Frontmatter.identidad`. `manual` aún no lo escribe ninguna tool |
 | **Dueño** | Persona que responde por un recuerdo | Campo `owner` en los `*_save` de dominio que pasan por `completar_identidad` (por defecto, el `responsable` de `00_System/reglas.json` o el hueco `sin-asignar`); AP-64 lee `owner` como alias de `Responsable:` ([ADR-0007](adr/0007-bloque-de-identidad-comun.md)). También lo escriben `vault_write` (ADR con `sin-asignar`, Session con el responsable), `vault_ingest` y `vault_onboard`; B1 está en 0 |
 | **Propiedad** | Qué contexto del código es dueño de cada operación | Contextos acotados de `docs/ARQUITECTURA.md`; puertos del kernel (`vault/kernel/puertos.py`); AP-57 (una sola implementación) |
 | **Pertenencia** | A qué proyecto y sección pertenece un recuerdo | Campo `project` + carpeta de sección |
 | **Estado** | Situación actual de un recuerdo en su ciclo de vida | Dos ejes declarados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)): `status` (vocabulario `STATUS_VOCAB`, 12 valores; transiciones en `regimen_de_estado`) y el `*_state` de dominio de `DOMAIN_STATUS_VOCABS`. `incoherencias_de_estado` avisa si no concuerdan |
 | **Historia** | Lo que un recuerdo fue antes: sus versiones | Git + cadena `supersedes` / `superseded_by` (no-derogación) + instantáneas `vault/durabilidad/snapshot.py` |
-| **Historial** | El registro cronológico de operaciones sobre el baúl | `00_System/change-log.md` vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`); `.flags.jsonl` para banderas |
+| **Historial** | El registro cronológico de operaciones sobre el baúl | Fuente: `00_System/.change-log.jsonl` (una fila por operación: `action`, `path`, `reason`, `agent`, `timestamp`), escrita vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`) y, desde BUG-041, por `escribir_nota_de_dominio`. `00_System/change-log.md` es su vista legible, derivada. Es un **registro de operaciones** (§3.8). Antes decía solo `change-log.md` y `.flags.jsonl`; el `.md` no es la fuente |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
 | **Observabilidad** | Ver desde fuera la salud del baúl sin leer cada nota | `02_Observability`, `vault_metricas`, `quality-index.json`, `vault_audit`, puertas de `vault_gate` |
 
@@ -87,6 +87,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Curación** | Consolidar banderas y contradicciones | `vault_propagate --curate-plan/--curate-apply`, `vault/ciclo_de_vida/curacion.py` | 230 |
 | **Cuarentena** | Aislar un recuerdo dudoso sin perderlo | `vault_quarantine`, `vault/durabilidad/cuarentena.py`; carpeta `20_Quarantine/` con su `.quarantine-ledger.json` (sección sensible por defecto) | 431 |
 | **Bandera** | Señal de algo por revisar (`FLAG-NNN`) | `.flags.jsonl` (`vault/kernel/banderas.py`, SP-05) | 272 |
+| **Candidato a automatizar (RSC-6)** | Procedimiento repetido a mano tres veces sobre un mismo destino | Bandera `procedimiento` (`TIPOS_BANDERA`); con 3 o más sin contar las `dismissed`, `vault_propagate --curate-plan` lo lista en `automation_candidates` | 16 |
 | **Contradicción** | Dos recuerdos que afirman cosas opuestas | `vault_propagate --mark-contradicts` (PAT-7) | 178 |
 | **Huérfano** | Recuerdo sin relaciones en el grafo | `vault_graph` (`orphans`) | 442 |
 | **Enlace roto** | Relación que apunta a un nodo inexistente | `vault_graph` (`brokenLinks`, AP-14), auditoría de enlaces | 146 |
@@ -133,7 +134,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Ingesta** | Traer una fuente externa al baúl | `vault_ingest` (anti-SSRF) | 288 |
-| **Contexto (pack)** | Recuerdos elegidos para una tarea | `vault_context_pack` | 218 |
+| **Contexto (pack)** | Recuerdos elegidos para una tarea; es el **contexto de tarea** de §3.8 | `vault_context_pack` | 218 |
 | **Presupuesto** | Límite de tokens o de tiempo | `vault/kernel/presupuesto_contexto.py`, `presupuesto_de_vault()` | 419 |
 | **Envelope** | Respuesta estándar de toda tool | `{ok, error_code, recovery, nextActions}` (`vault/kernel/errores.py`) | 807 |
 | **Forma documental** | Molde de nota: decisión, informe, referencia… | `vault_write --shape`, `vault/kernel/redaccion.py` (`shape_review`) | 22 |
@@ -148,17 +149,40 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | Concepto | Definición en el baúl | Mecanismo (Observado) | Usos |
 |---|---|---|---|
 | **Agente** | Quien lee o escribe: un LLM o una persona | Campo `agent`; `VAULT_AGENT` | 971 |
-| **Identidad** | Quién es cada agente o recuerdo, sin ambigüedad | `agent`, ruta de la nota, `round_id` | 528 |
+| **Identidad** | Quién es cada agente o recuerdo, sin ambigüedad | Del agente: `agent`, `round_id`. Del recuerdo: su **identificador** `id` (§3.8). La ruta es **ubicación**, no identidad: cambia al mover la nota de fase. Antes decía «ruta de la nota» | 528 |
 | **Firma** | Marca de quién hizo o aprobó algo | `agent` + `Responsable:`; marcas `@vault` en código | 362 |
 | **Preferencia** | Regla del usuario que el agente respeta | `vault_preferences` (`--adapters`) | 449 |
 | **Voz** | Lo que el baúl le dice al agente tras cada acción | `vault_voice`, `vault/autoria/voz.py` | 219 |
 | **Puerto / adaptador** | Enchufe entre contextos sin cruzar fronteras | `vault/kernel/puertos.py`, `vault/kernel/adaptadores.py` | 514 |
-| **Contexto acotado** | Zona del código con un solo dueño | [ARQUITECTURA.md](ARQUITECTURA.md) (`vault_arch`) | 56 |
+| **Contexto acotado** | Zona del código con un solo dueño (sentido de arquitectura; ver «Contexto» en §3.8) | [ARQUITECTURA.md](ARQUITECTURA.md) (`vault_arch`) | 56 |
 | **Alcance** | Hasta dónde llega una regla o tarea | Alcance de normas y de `vault_test_scope` | 331 |
 | **Conflicto** | Dos escrituras que chocan | `vault/kernel/conflictos_git.py`; `vault merge --dry-run` | 279 |
 | **Custodia** | Quién guarda y responde por algo | Del recuerdo: `owner`; del vault: clave opcional `custodio` de `00_System/reglas.json` (ADR-0014). En el meta-toolkit, naturaleza de custodia (`vault/meta_toolkit/naturalezas.py`) | 22 |
 | **Consenso** | Acuerdo entre varios agentes o personas | Fuera de alcance por ADR-0015: ningún escenario del RDD lo pide | 0 |
 | **RACI** | Quién hace, aprueba, es consultado y es informado | `RACI_POR_TIPO` en `vault/kernel/registry.py` (ADR-0015) | 0 |
+
+### 3.8 Datos, ubicación y consulta (añadido el 2026-12-02)
+
+El responsable pidió analizar estos términos el 2026-12-02 y autorizó cerrarlos
+con «Procede en concluir pendiente». El análisis está en las notas
+`ubicacion-identificacion-y-formas-normales-en-notas-markdown` y
+`auditoria-de-deuda-vibe-coding-y-glosario-2026-12-02` (`19_Audits` del
+vault-dev-codex). Las definiciones son decisión; los mecanismos, Observado.
+
+| Concepto | Definición en el baúl | Mecanismo (Observado) |
+|---|---|---|
+| **Archivo** | El fichero en disco; un `.md` es una nota, un `.json`/`.jsonl` es estado o registro | El sistema de ficheros bajo `VAULT_ROOT`; escritura atómica por fichero (`vault/kernel/escritura.py`) |
+| **Nota** | Un archivo `.md` con frontmatter; es el soporte de un **recuerdo** | Ver «Recuerdo» (§2) |
+| **Identificador** | Lo que nombra a un recuerdo sin ambigüedad. Hay dos claves: la **estable** (`id`, UUID, nunca cambia) y la **de negocio** (`bug_id`, `adr_id`, `req_id`…, legible y única en su tipo). El slug y la ruta no son identificadores | `id` y `createdAt` los fija el primer guardado; re-guardar o mover de fase los conserva (`tests/test_identidad_estable_al_reguardar.py`, RDD-19) |
+| **Ubicación** | Dónde vive un recuerdo: sección (carpeta) y, si el tipo lo declara, subcarpeta por fase. Se deriva del tipo y la fase; mover no cambia la identidad | `vault/kernel/registry.py` (secciones); `vault_bug_save` mueve la nota entre `open/`, `root-causes/` y `fixed/` con `os.replace` |
+| **Agrupación** | Reunir recuerdos por algo que comparten. Solo por campos declarados (`type`, `project`, `status`, `tags`) o por relaciones del grafo, nunca por texto repetido | Índices de sección, `tags` + `tag-registry.json`, `relations:` ([ADR-0009](adr/0009-relaciones-tipadas.md)) |
+| **Consulta** | Pedir recuerdos al baúl por un criterio. Toda consulta lee la fuente o un índice derivado de ella | `vault_search` (BM25), `vault_read`, `vault_context_pack`, índices de `vault/indices/` |
+| **Registro** (homónimo) | Tres sentidos distintos: **registro único** (la lista en código que declara algo una sola vez: `PUNTOS_DE_GANCHO`, `SCHEMA_POR_TIPO`); **registro canónico** (el sitio que fija una cifra, §3.5); **registro de operaciones** (fila siguiente) | — |
+| **Registro de operaciones** | Fichero de solo añadir: cada fila es una operación con clave, fecha, agente y acción. Nunca se reescribe una fila | `00_System/.change-log.jsonl` (historial), `.flags.jsonl` (banderas), `.review-ledger.jsonl` (revisiones), `.checkpoints.jsonl` (efímero, `ciclo_ejecucion.py`), `.tool-trace.json`, `move-log.json`, `*.patches.jsonl` de `.history/` (`vault/kernel/historia.py`) y `.quarantine-ledger.json` (`vault/durabilidad/cuarentena.py`) |
+| **Transacción** | Una operación con varios efectos que ocurre entera o no ocurre. En el baúl solo la escritura de **un** fichero es atómica; entre ficheros (nota, índice, búsqueda, historial) no hay transacción: si un paso falla, se compensa (Saga) o se avisa | Atomicidad por fichero (`vault/kernel/escritura.py`); Saga y `Dispose` en `vault/kernel/ciclo_ejecucion.py`; el historial que falla no tumba la escritura y lo dice (`change_log_error`, BUG-041) |
+| **Conocimiento** | Lo que el baúl sabe y se puede reutilizar: los recuerdos **vigentes y enlazados**. Memoria es la suma de recuerdos; conocimiento es su parte vigente | `vault_knowledge_save`; RDD-4 (lo `superseded_by` no cuenta); grafo de `vault/grafo/` |
+| **Contexto** (homónimo) | Tres sentidos: **contexto de tarea** (recorte del conocimiento elegido para una tarea, §3.6); **ventana de contexto** (límite de tokens del modelo, ligado a Presupuesto); **contexto acotado** (zona del código con un solo dueño, §3.7). El estado durable que `estado_del_vault` llama «memoria» (p. ej. `reglas.json`) no es un recuerdo | `vault_context_pack`; `vault/kernel/presupuesto_contexto.py`; [ARQUITECTURA.md](ARQUITECTURA.md) |
+| **Formas normales** | Las tres primeras formas normales leídas sobre notas: **1FN** — cada campo del frontmatter tiene un valor de un tipo, las listas solo en campos declarados lista, y hay una clave (`id`). **2FN** — lo que describe a otra entidad se enlaza, no se copia (el proyecto vive en `01_Projects/<p>/`). **3FN** — no se guarda lo que se calcula de otro campo; la carpeta por fase es una dependencia transitiva declarada. La desnormalización solo se permite en derivados que regenera `vault_fix_all` | Guía de diseño; sin guard todavía. Desvío Observado: `vault_bug_save` copia `project` y `severity` en `tags` (3FN) |
 
 ## 4. Cómo encajan (vista de grafo)
 
@@ -196,7 +220,7 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B2 | Dueño | Dos nombres para el mismo concepto (`owner` / `responsable`) | idem; AP-64 | **Cerrada:** AP-64 lee `owner` como alias |
 | B3 | Origen | Ningún tipo declara un campo de origen común; el origen de una ingesta se pierde al reescribir la nota | `SCHEMA_POR_TIPO` | 10 → **0** (`origin: session` en ADR y Session desde `vault_write`) |
 | B4 | Pertenencia | ADR y Session no escriben `project` | idem | **0** (cerrada por D8, 2026-12-02): `vault_write --project` validado o derivado del único proyecto registrado ([ADR-0007](adr/0007-bloque-de-identidad-comun.md), adenda 2) |
-| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | 10 → **8**. El campo `relations:` existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)); lo emiten `vault_requirement_save` y `vault_test_save`, los otros ocho tipos no. La clave se llama `validates`, no `verifies` |
+| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | 10 → 6 → **0** (2026-12-03). El campo `relations:` existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)). Lo emiten los diez tipos: requirement, test, pattern y runbook (desde el 2026-12-02), y desde el 2026-12-03 `--decided_by` en incident, SLO, NCR y risk (un re-guardado sin él conserva la previa), y en `vault_write`, `--depends_on` (ADR) y `--decided_by` (Session). Escribe solo lo que quien llama da: no se rellena ninguna relación. La clave se llama `validates`, no `verifies` |
 | B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem | **Redefinida y en 0:** cuenta los `*_state` sin eje declarado en `DOMAIN_STATUS_VOCABS`. Los dos ejes son deliberados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)) |
 | B7 | Esquema/contrato | Campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` | **Cerrada** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)). `coverage` lo escribe `vault_test_save --coverage` (forma `si_se_da`); `duration` es `si_se_da`: lo escribe `vault_ronda --cerrar`, que mide desde `opened_at` |
 | B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem | **0:** el catálogo `CAMPO_DE_SUBTIPO` y `subtipo_de(fm)` los leen como uno; no se añadió un campo duplicado |
@@ -218,13 +242,15 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | Saldar `prometido_sin_escritor` (B7) | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) | Aceptado e implementado |
 | Identidad común (B1–B4) | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) | Aceptado; implementado en los `*_save` y en `vault_write` para ADR y Session (`project` por D8, adenda 2) |
 | Estado (B6) | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Aceptado con la opción D (dos ejes y guard) |
-| Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector y validación hechos, falta escritor |
+| Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector, validación y escritor en los diez tipos |
 | Subtipo, hooks y excepciones (B8, B10, B13) | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Aceptado en parte; B12 fuera |
 | Dueño de `reglas.json` | [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | Aceptado |
 | Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Aceptado (A2 + B2) |
 | Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Aceptado (A) |
 | Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Aceptado (A + C) |
 | RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
+| Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Aceptado (B) |
+| `created` como alias de `createdAt` (RDD-1) | [ADR-0017](adr/0017-created-como-alias-de-createdat.md) | Aceptado (B) |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
@@ -244,3 +270,9 @@ términos. El glosario los enlaza; no los copia.
 | [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | Hallazgos `G-01..G-12` entre lo declarado y lo cumplido | Manual, todos cerrados |
 | [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias de error `F1..F13`, ranking y umbral de escalamiento | Manual |
 | [PLAN-DE-CIERRE.md](PLAN-DE-CIERRE.md) | Solución, test, carril y dependencias de cada pendiente del RDD | Manual, propuesto el 2026-12-02 |
+| [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de capas y dependencias | Manual, ratificada el 2026-10-28 |
+| [Catálogo de quality gates](../audits/fase2/catalogo-qg.yaml) · [Política de certificación](../audits/fase2/POLITICA-CERTIFICACION-PRODUCTO.md) | Puertas de decisión `QG-NN` y cómo se certifica el producto | Manual, ratificada el 2026-10-30 |
+| [Pirámide de validación](../audits/architecture/PIRAMIDE-VALIDACION.md) | Niveles L0–L3 por tiempo por caso | Derivado de `piramide_validacion.py` sobre un JUnit real |
+| [Contrato de context-pack](CONTRATO-CONTEXT-PACK.md) · [Contrato de descubrimiento](CONTRATO-DESCUBRIMIENTO.md) | Presupuesto de contexto; descubrimiento de tools por MCP | Manual |
+| [HOTFIX.md](HOTFIX.md) · [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) · [CONCURRENCIA.md](CONCURRENCIA.md) · [FORK.md](FORK.md) | Corrección de una versión publicada, evidencia de release, varios agentes, extensión sin fork | Manual |
+| `scripts/*-baseline.json` | Deuda aceptada por puerta; solo encoge (puerta `baselines_no_crecen`) | Datos que escribe cada puerta |

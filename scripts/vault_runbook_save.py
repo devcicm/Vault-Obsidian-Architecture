@@ -58,6 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
+from vault.kernel.normativa.relaciones import decidida_por  # noqa: E402
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 from vault.autoria.frontmatter import firmante as _agente  # noqa: E402
 
@@ -88,6 +89,7 @@ def vault_runbook_save(
     estimated_time: Optional[str] = None,
     prerequisites: Optional[List[str]] = None,
     bia: Optional[Dict[str, Any]] = None,
+    decided_by: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     category = category.lower()
 
@@ -168,6 +170,12 @@ def vault_runbook_save(
         frontmatter.set("iso_bcm", "ISO 22301:2019 §8.2.2")
 
     frontmatter.set("agent", _agente())
+
+    # RDD-8 / plan P2b: la decisión de la que nace esta nota, como relación
+    # tipada. Un destino que no existe es hallazgo de auditoría (ADR-0009).
+    relaciones = decidida_por(decided_by)
+    if relaciones:
+        frontmatter.set("relations", relaciones)
 
 
     body_sections = []
@@ -289,6 +297,9 @@ Notas:
              "critical_function (required), impact, rto, rpo, mtpd (durations like 4h, 30min, 2d)",
     )
 
+    parser.add_argument("--decided_by", default=None,
+                        help="Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by")
+
     args = parser.parse_args()
 
     bia = None
@@ -337,6 +348,7 @@ Notas:
         args.estimated_time,
         args.prerequisites,
         bia=bia,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()],
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

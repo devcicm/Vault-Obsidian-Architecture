@@ -116,3 +116,7 @@ def test_el_audit_no_reporta_una_nota_bien_formada(vault):
     )
     res = vault_norms.vault_norms_audit(root=vault)
     assert not [v for v in res["violations"] if v["norm"] == "AP-46"]
+
+
+#: Test de cierre del proceso P-01 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-01",)
