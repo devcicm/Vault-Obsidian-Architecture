@@ -220,7 +220,7 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B2 | Dueño | Dos nombres para el mismo concepto (`owner` / `responsable`) | idem; AP-64 | **Cerrada:** AP-64 lee `owner` como alias |
 | B3 | Origen | Ningún tipo declara un campo de origen común; el origen de una ingesta se pierde al reescribir la nota | `SCHEMA_POR_TIPO` | 10 → **0** (`origin: session` en ADR y Session desde `vault_write`) |
 | B4 | Pertenencia | ADR y Session no escriben `project` | idem | **0** (cerrada por D8, 2026-12-02): `vault_write --project` validado o derivado del único proyecto registrado ([ADR-0007](adr/0007-bloque-de-identidad-comun.md), adenda 2) |
-| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | 10 → **6**. El campo `relations:` existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)). Lo emiten `vault_requirement_save`, `vault_test_save`, `vault_pattern_save` y `vault_runbook_save` (los dos últimos, `decided_by`, desde el 2026-12-02); los otros seis tipos no. La clave se llama `validates`, no `verifies`. Lo que queda lo decide el responsable: rellenar una relación solo para bajar la cifra no es trazabilidad |
+| B5 | Relación | Ningún esquema declara relaciones tipadas (`depends_on`, `implements`, `verifies`…); el grafo solo conoce wiki-links sin tipo y `superseded_by` | idem; `vault/grafo/aristas.py` | 10 → 6 → **0** (2026-12-03). El campo `relations:` existe y el grafo lo lee ([ADR-0009](adr/0009-relaciones-tipadas.md)). Lo emiten los diez tipos: requirement, test, pattern y runbook (desde el 2026-12-02), y desde el 2026-12-03 `--decided_by` en incident, SLO, NCR y risk (un re-guardado sin él conserva la previa), y en `vault_write`, `--depends_on` (ADR) y `--decided_by` (Session). Escribe solo lo que quien llama da: no se rellena ninguna relación. La clave se llama `validates`, no `verifies` |
 | B6 | Estado | Estado duplicado: `status` convive con `pattern_state`, `runbook_state`, `incident_state`, `ncr_state`, `risk_state` | idem | **Redefinida y en 0:** cuenta los `*_state` sin eje declarado en `DOMAIN_STATUS_VOCABS`. Los dos ejes son deliberados ([ADR-0008](adr/0008-un-solo-campo-de-estado.md)) |
 | B7 | Esquema/contrato | Campos prometidos que ningún escritor emitía: Pattern `lifecycle_state`, Test `coverage`, Runbook `last_run`, ADR `date`, Session `date` y `duration`, SLO `sli_type` (se escribe `slo_type`) | `prometido_sin_escritor()` | **Cerrada** ([ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md)). `coverage` lo escribe `vault_test_save --coverage` (forma `si_se_da`); `duration` es `si_se_da`: lo escribe `vault_ronda --cerrar`, que mide desde `opened_at` |
 | B8 | Tipo/clasificación | Subtipos con nombres dispares (`ncr_type`, `risk_type`, `slo_type`) en vez de un campo común | idem | **0:** el catálogo `CAMPO_DE_SUBTIPO` y `subtipo_de(fm)` los leen como uno; no se añadió un campo duplicado |
@@ -242,14 +242,15 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | Saldar `prometido_sin_escritor` (B7) | [ADR-0006](adr/0006-saldar-lo-prometido-sin-escritor.md) | Aceptado e implementado |
 | Identidad común (B1–B4) | [ADR-0007](adr/0007-bloque-de-identidad-comun.md) | Aceptado; implementado en los `*_save` y en `vault_write` para ADR y Session (`project` por D8, adenda 2) |
 | Estado (B6) | [ADR-0008](adr/0008-un-solo-campo-de-estado.md) | Aceptado con la opción D (dos ejes y guard) |
-| Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector y validación hechos, falta escritor |
+| Relaciones tipadas (B5) | [ADR-0009](adr/0009-relaciones-tipadas.md) | Aceptado; lector, validación y escritor en los diez tipos |
 | Subtipo, hooks y excepciones (B8, B10, B13) | [ADR-0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Aceptado en parte; B12 fuera |
 | Dueño de `reglas.json` | [ADR-0011](adr/0011-reglas-json-es-del-responsable.md) | Aceptado |
 | Afirmaciones y banco de indagar | [ADR-0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Aceptado (A2 + B2) |
 | Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Aceptado (A) |
 | Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Aceptado (A + C) |
 | RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
-| Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Propuesto, pendiente del responsable |
+| Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Aceptado (B) |
+| `created` como alias de `createdAt` (RDD-1) | [ADR-0017](adr/0017-created-como-alias-de-createdat.md) | Aceptado (B) |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
