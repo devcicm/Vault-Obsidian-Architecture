@@ -99,7 +99,7 @@ def _load_notes(
     for md in sorted(root.rglob("*.md")):
         try:
             rel = md.relative_to(root)
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         rel_str = str(rel).replace("\\", "/")
         if any(part in _SKIP_DIRS for part in rel.parts):
@@ -511,7 +511,7 @@ def generate_report(
     for md in sorted(root.rglob("*.md")):
         try:
             rel = md.relative_to(root)
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         rel_str = str(rel).replace("\\", "/")
         if rel_str in notes_for_stems:

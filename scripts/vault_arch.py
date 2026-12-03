@@ -932,7 +932,7 @@ def cruces() -> list[dict]:
         # AP-48.
         try:
             arbol_s = _ast_de(SCRIPTS_DIR / f"{nombre}.py")
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in _nodos(arbol_s):
             for destino in _destino_de_import(nodo, Path(nombre)):
@@ -969,7 +969,7 @@ def cruces() -> list[dict]:
         # directamente (2026-12-02).
         try:
             arbol_c = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in _nodos(arbol_c):
             for destino in _destino_de_import(nodo, Path("cli") / nombre):
@@ -1006,7 +1006,7 @@ def cruces() -> list[dict]:
             })
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in _nodos(arbol):
             for destino in _destino_de_import(nodo, rel):
@@ -1047,7 +1047,7 @@ def usos_del_nombre_congelado() -> list[dict]:
         ruta = vault_grafo_import.codigo_de(SCRIPTS_DIR / f"{nombre}.py")
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in _nodos(arbol):
             if not isinstance(nodo, ast.ImportFrom) or nodo.module != "vault_io":
@@ -1091,7 +1091,7 @@ def vinculos_congelados() -> list[dict]:
         ruta = vault_grafo_import.codigo_de(SCRIPTS_DIR / f"{nombre}.py")
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in arbol.body:
             if not isinstance(nodo, (ast.Assign, ast.AnnAssign)):
@@ -1167,7 +1167,7 @@ def _modulos_fuera_de_la_wheel() -> list[str]:
     cifra sale más alta, nunca más baja que la real."""
     try:
         return json.loads(FUERA_DE_LA_WHEEL.read_text(encoding="utf-8")).get("modulos", [])
-    except FileNotFoundError:
+    except FileNotFoundError:  # silencio: default
         return []
 
 
@@ -1701,7 +1701,7 @@ def funciones_de_sistema_del_repo(props: dict | None = None) -> dict[str, dict[s
     for ruta in arboles_medidos():
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         funciones: dict[str, str] = {}
         _resolver_modulo(arbol, props, funciones)
@@ -1769,7 +1769,7 @@ def escrituras_de_sistema() -> list[dict]:
                else contexto_de(Path(clave).stem))
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for linea, _llamada, s in escrituras_de_sistema_en(arbol, props, externas):
             if s != "*":
@@ -2231,7 +2231,7 @@ def escrituras_sin_lock(rutas: list[Path] | None = None) -> list[dict]:
         mod = vault_grafo_import.nombre_de(ruta)
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in _nodos(arbol):
             if not isinstance(nodo, ast.Try):
@@ -2362,7 +2362,7 @@ def _simbolos_de_nivel_superior(modulo: str) -> set[str] | None:
         return None
     try:
         arbol = _ast_de(ruta)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return None
     nombres: set[str] = set()
     for nodo in arbol.body:
@@ -2485,7 +2485,7 @@ def cruces_fuera_de_puerto() -> list[dict]:
             continue
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
 
         def _anotar(modulo: str, simbolo: str, nombre: str = nombre) -> None:
@@ -2561,7 +2561,7 @@ def lecturas_de_entorno_sin_registro() -> list[dict]:
             continue
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         constantes = _constantes_de_nombre(arbol)
         for nodo in _nodos(arbol):
@@ -2777,7 +2777,7 @@ def copias_de_vocabulario() -> list[dict]:
             continue
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         # `mapa("severidad", {...})` es la forma sancionada para los mapas cuyo
         # valor no se puede derivar —umbrales, transiciones, fichas de datos—.
@@ -2925,7 +2925,7 @@ def costes_que_crecen(rutas: list[Path] | None = None) -> list[dict]:
     for ruta in (rutas if rutas is not None else arboles_medidos()):
         try:
             arbol = _ast_de(ruta)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for h in costes_que_crecen_en(arbol):
             hallazgos.append({"module": clave_de_modulo(ruta), **h})
@@ -3321,7 +3321,7 @@ def blueprint() -> str:
                 "soporte del vault y responde del backup (ADR-0014); la escribe el "
                 "responsable, el toolkit solo la lee y la informa en `vault_preferences`.",
             ]
-    except (ImportError, AttributeError):
+    except (ImportError, AttributeError):  # silencio: default
         # Sin la clasificacion de secciones, el plano se publica sin la
         # sugerencia de politica: es una omision declarada, no un fallo.
         pass

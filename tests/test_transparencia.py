@@ -134,6 +134,29 @@ def test_drift_sin_git_dice_que_la_lista_puede_estar_corta(tmp_path, monkeypatch
     assert r["added"] == r["modified"] == r["deleted"] == []
 
 
+def test_grafo_nombra_las_notas_que_no_pudo_leer(vault, monkeypatch):
+    import vault_graph
+
+    abrir = builtins.open
+
+    def falla(ruta, *a, **k):
+        if str(ruta).endswith("bloqueada.md"):
+            raise PermissionError("bloqueada")
+        return abrir(ruta, *a, **k)
+
+    monkeypatch.setattr(builtins, "open", falla)
+    r = vault_graph.vault_graph()
+
+    assert r["ok"], r
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+
+
+def test_grafo_sin_ilegibles_no_cambia(vault):
+    import vault_graph
+
+    assert "unreadable_notes" not in vault_graph.vault_graph()
+
+
 def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
     import vault_write
 

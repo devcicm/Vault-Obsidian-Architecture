@@ -82,7 +82,7 @@ def _dueno_del_alias(ruta: Path) -> str | None:
     """
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return None
     ligados: Dict[str, str] = {}
     # `ast.walk` y no `arbol.body`: el alias de una tool con CLI va dentro de
@@ -111,7 +111,7 @@ def _ruta_de_paquete(dueno: str) -> Path | None:
 
     try:
         spec = importlib.util.find_spec(dueno)
-    except (ImportError, ValueError):
+    except (ImportError, ValueError):  # silencio: default
         return None
     return Path(spec.origin).resolve() if spec and spec.origin else None
 
@@ -130,7 +130,7 @@ def _candidato_a_alias(ruta: Path) -> bool:
     """
     try:
         return bool(_MARCA_DE_ALIAS.search(ruta.read_text(encoding="utf-8", errors="ignore")))
-    except OSError:
+    except OSError:  # silencio: default
         return False
 
 
@@ -218,7 +218,7 @@ def _contextos_importados(ruta: Path) -> List[Path]:
     """
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return []
     nombres: List[str] = []
     for nodo in arbol.body:
@@ -308,14 +308,14 @@ def funciones_que_nombran(ruta: Path, code: str) -> List[str]:
     """
     try:
         texto = Path(ruta).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # silencio: default
         return []
     patron = re.compile(rf"(?<![\w-]){re.escape(code)}(?!\d)")
     if not patron.search(texto):
         return []
     try:
         arbol = ast.parse(texto)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return []
     lineas = texto.splitlines(keepends=True)
     hit = [n for n in ast.walk(arbol)
@@ -387,7 +387,7 @@ def _arbol(ruta: Path, proyeccion: str) -> ast.AST | None:
     if proyeccion == PREFIJO_VAULT:
         try:
             return _ast_cacheado(ruta, PREFIJO_VAULT)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             return None
     try:
         return _ast_cacheado(ruta, MODULOS_LOCALES)
@@ -412,7 +412,7 @@ def _arbol_firma(ruta: str, mtime_ns: int, size: int, proyeccion: str) -> ast.AS
     if proyeccion == PREFIJO_VAULT:
         try:
             return ast.parse(Path(ruta).read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             return None
     return ast.parse(Path(ruta).read_text(encoding="utf-8"))
 

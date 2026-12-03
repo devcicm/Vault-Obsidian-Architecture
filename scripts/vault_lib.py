@@ -89,7 +89,7 @@ try:
     from vault.kernel.normalizacion import (  # noqa: F811
         fold_accents, slugify, slugify_strict, clave_de_nombre,
     )
-except ImportError:
+except ImportError:  # silencio: default
     pass
 
 # BUG-040: el límite de longitud del slug no tiene respaldo aquí a propósito:
@@ -236,9 +236,9 @@ def parse_frontmatter(content: str) -> Dict[str, Any]:
             parse_frontmatter as _parse, FrontmatterParseError,
         )
         return _parse(content)
-    except ImportError:
+    except ImportError:  # silencio: default
         pass
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return {}
     import yaml as _yaml
     content = content.lstrip("﻿")
@@ -252,7 +252,7 @@ def parse_frontmatter(content: str) -> Dict[str, Any]:
         if not isinstance(raw, dict):
             return {}
         return _coerce_dates(raw)
-    except (_yaml.YAMLError, RecursionError, ValueError):
+    except (_yaml.YAMLError, RecursionError, ValueError):  # silencio: default
         return {}
 
 
@@ -267,7 +267,7 @@ def parse_frontmatter_with_body(content: str) -> Tuple[Dict[str, Any], str]:
             parse_frontmatter_with_body as _parse, FrontmatterParseError,
         )
         return _parse(content)
-    except ImportError:
+    except ImportError:  # silencio: default
         pass
     except FrontmatterParseError:
         return {}, content
@@ -333,7 +333,7 @@ def read_frontmatter(path: Path) -> Dict[str, Any]:
     # con su propio registro de degradación (vault_audit._leer_nota).
     try:
         content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # silencio: default
         return {}
     return parse_frontmatter(content)
 
@@ -536,7 +536,7 @@ def inventario_de_nombres(
         relativas.append(rel)
         try:
             fm = read_frontmatter(p)
-        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):  # silencio: default
             # Un frontmatter que no se lee no aporta aliases, pero el fichero
             # sigue siendo un destino válido por su ruta: ya está en
             # `relativas`. Las tres concretas y no `Exception`, que convertiría

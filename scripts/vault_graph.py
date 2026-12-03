@@ -92,7 +92,7 @@ def _is_vault_note(note_path: Path) -> bool:
     try:
         parts = note_path.relative_to(_raiz()).parts
 
-    except ValueError:
+    except ValueError:  # silencio: default
         return False
 
     if len(parts) < 2:
@@ -221,6 +221,7 @@ def vault_graph() -> Dict[str, Any]:
     repo = _repo()
 
     contenidos: Dict[str, str] = {}
+    ilegibles: List[str] = []
 
     for note_path in all_files:
         try:
@@ -228,6 +229,8 @@ def vault_graph() -> Dict[str, Any]:
                 contenidos[repo.relativa(note_path)] = f.read()
 
         except (UnicodeDecodeError, PermissionError):
+            # RDD-23: queda como nodo sin enlaces; el sobre lo nombra.
+            ilegibles.append(repo.relativa(note_path))
             continue
 
     relativas = [repo.relativa(p) for p in all_files]
@@ -306,7 +309,7 @@ def vault_graph() -> Dict[str, Any]:
     # la tool devolvía `written: 0` habiendo reescrito el grafo entero.
     atomic_write_json(_graph_file(), graph_data)
 
-    return {
+    resultado = {
         "ok": True,
         **write_report(),
         "savedTo": _repo().relativa(_graph_file()),
@@ -316,6 +319,9 @@ def vault_graph() -> Dict[str, Any]:
         "ambiguousLinks": ambiguous_links[:10],  # Top 10
         "nameCollisions": name_collisions[:10],  # Top 10
     }
+    if ilegibles:
+        resultado["unreadable_notes"] = sorted(ilegibles)
+    return resultado
 
 
 def refrescar_nota_en_grafo(path) -> Dict[str, Any]:
