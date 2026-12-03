@@ -182,3 +182,7 @@ def test_busqueda_en_vivo_no_comprueba_indice(corpus_real, monkeypatch):
 
     monkeypatch.setattr(pack, "index_coherence", no_debe_llamarse)
     assert pack.vault_context_pack("zxqrescate", include_preferences=False)["ok"]
+
+
+#: Test de cierre del proceso P-17 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-17",)

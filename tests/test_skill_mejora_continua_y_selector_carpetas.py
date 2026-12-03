@@ -272,3 +272,7 @@ def test_dn09_vault_init_only_sections_fuerza_obligatorias(tmp_path):
     assert r.codigo == 0 and r.envelope["ok"] is True
     carpetas = {p.name for p in raiz.iterdir() if p.is_dir() and not p.name.startswith(".")}
     assert carpetas == {"00_System", "03_Decisions", "07_Knowledge", "99_Index"}
+
+
+#: Test de cierre del proceso P-11 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-11",)

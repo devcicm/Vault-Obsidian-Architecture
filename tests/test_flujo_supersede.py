@@ -140,3 +140,7 @@ def test_sin_politica_supersede_anota_como_siempre(vault):
     corrida = correr_en_proceso("vault_supersede", "--path", VIEJA, "--by", "adr-002-dos",
                                 "--apply", vault=vault, agente="pytest")
     assert corrida.codigo == 0 and corrida.envelope["written"] is True, corrida.envelope
+
+
+#: Test de cierre del proceso P-18 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-18",)

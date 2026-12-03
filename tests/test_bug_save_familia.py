@@ -87,3 +87,7 @@ def test_llamada_directa_con_proyecto_no_registrado_se_rechaza(vault):
     assert r["ok"] is False
     assert r["error_code"] == "PROJECT_NOT_FOUND"
     assert not list(vault.glob("18_Bugs/**/*.md"))
+
+
+#: Test de cierre del proceso P-08 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-08",)

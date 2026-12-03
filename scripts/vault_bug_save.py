@@ -476,6 +476,11 @@ def vault_bug_save(
         "action": "unchanged" if existente is not None and sin_cambio else (
             "updated" if existente is not None else "created"),
         **({"family_recurrence": recurrencia} if recurrencia else {}),
+        # FLAG-011 (F10): un arreglo sin test que lo verifique puede volver sin
+        # que nada lo detecte. Aviso, no rechazo: hay notas `fixed` anteriores.
+        **({"regression_warning": "F10: fase fixed sin verified_by; nombra el "
+            "test de regresión que falla antes del arreglo (DN-01)"}
+           if phase == "fixed" and not verified_by else {}),
     }
 
 

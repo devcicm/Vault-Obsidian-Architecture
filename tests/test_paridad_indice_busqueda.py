@@ -154,7 +154,7 @@ def _cambiar_hora_de_los_terminos(raiz: Path) -> None:
 
 
 def test_indexing_on_either_side_of_an_hour_boundary_keeps_the_fingerprint(tmp_path):
-    """The CI flaked at 06:00 UTC: BM25 keeps `03t06` (day + hour) as a term."""
+    """BUG-044: the CI flaked at 06:00 UTC; BM25 keeps `03t06` (day + hour) as a term."""
     cli = _vault_indexado(tmp_path / "cli", "2026-11-18T19:11:12+00:00")
     mcp = _vault_indexado(tmp_path / "mcp", "2026-11-18T19:11:19+00:00")
     antes = (mcp / INDICE).read_text(encoding="utf-8")

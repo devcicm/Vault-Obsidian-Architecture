@@ -192,3 +192,7 @@ def test_lost_index_with_no_remaining_notes_never_reuses_an_identifier(tmp_path)
         req_type="functional", priority="must-have")
     assert second["ok"] and second["req_id"] == "REQ-002", second
     assert requirements.reconstruir_indice_requisitos()["ok"]
+
+
+#: Test de cierre del proceso P-07 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-07",)

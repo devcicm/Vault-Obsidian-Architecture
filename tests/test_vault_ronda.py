@@ -167,3 +167,7 @@ def test_la_duracion_se_mide_en_minutos_y_sin_dato_no_se_inventa():
     assert duracion_de_la_ronda("2026-12-02T11:00:00Z", cierre) == "0 min"
     assert duracion_de_la_ronda(None, cierre) is None
     assert duracion_de_la_ronda("ayer", cierre) is None
+
+
+#: Test de cierre del proceso P-02 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-02",)

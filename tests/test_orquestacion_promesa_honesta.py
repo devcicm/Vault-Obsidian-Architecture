@@ -60,3 +60,7 @@ def test_cierre_ordenado_dispara_dispose_y_devuelve_los_previos():
     finally:
         for sig, previo in previos.items():
             signal.signal(sig, previo)
+
+
+#: Test de cierre del proceso P-12 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-12",)

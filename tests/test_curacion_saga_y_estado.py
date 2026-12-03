@@ -229,3 +229,7 @@ def test_m_p2_5_target_note_de_sistema_se_rechaza(tmp_path, monkeypatch):
             assert r["ok"] is False and r["error_code"] == "INVALID_PATH", (destino, r)
     finally:
         vault_io.set_vault_root(prev)
+
+
+#: Test de cierre del proceso P-04 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-04",)

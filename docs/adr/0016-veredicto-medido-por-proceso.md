@@ -1,7 +1,7 @@
 <!-- propiedad: CARLOS IVAN CM · revisión: manual -->
 # ADR-0016: veredicto medido y test de cierre por proceso con etapas (RDD-20)
 
-- **Estado:** propuesto (2026-12-02). Pendiente de decisión del responsable.
+- **Estado:** aceptado (2026-12-03), opción B.
 - **Fecha:** 2026-12-02
 - **Pregunta:** si el veredicto de cada proceso con etapas (completo, parcial, incompleto, corto, roto) debe salir de una medida ejecutable con test de cierre, en vez de una revisión manual fechada.
 - **Alcance:** [INVENTARIO-DE-PROCESOS.md](../INVENTARIO-DE-PROCESOS.md) (18 procesos, `P-01..P-18`), skills que ordenan etapas, puertas de `vault_gate`.
@@ -30,6 +30,10 @@
 - Con A, el inventario deja de editarse a mano (regla de derivados: solo `vault_fix_all`).
 - Con C, RDD-20 se cierra sin medida y el riesgo de veredictos viejos queda declarado.
 
-## Decisión (pendiente del responsable)
+## Decisión
 
-Sin decidir. El ADR está en estado propuesto hasta que el responsable elija A, B o C (AP-64). Mientras tanto, RDD-20 sigue abierto y el inventario de procesos se mantiene a mano.
+**B**, decidida por el responsable el 2026-12-03 («Procede con todos los puntos mencionados y aplica sus parches», sobre la propuesta B de este ADR).
+
+- Cada módulo de tests que cierra un proceso lo declara con `PROCESOS = ("P-NN",)`. Los 18 procesos del inventario tienen el suyo.
+- `tests/test_cierre_por_proceso.py` es la medida: falla si una fila `P-NN` del inventario no tiene módulo que la declare (con al menos un test), o si un módulo declara un proceso que el inventario no tiene.
+- El inventario sigue siendo manual. Un veredicto puede envejecer, pero un proceso ya no puede quedarse sin test de cierre. **A** queda como evolución si el número de procesos crece.

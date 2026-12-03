@@ -299,3 +299,7 @@ def test_el_restore_no_sale_del_vault_por_un_enlace(vault, tmp_path):
     env = _llamar(vault, "vault_restore_base64", {"path": str(ruta), "confirm": "true"})
     assert not any(fuera.iterdir()), f"el restore escribió fuera del vault: {list(fuera.iterdir())[:3]}"
     assert env.get("ok") is False or env.get("rejected"), env
+
+
+#: Test de cierre del proceso P-14 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-14",)
