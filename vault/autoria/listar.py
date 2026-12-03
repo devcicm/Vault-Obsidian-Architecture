@@ -36,7 +36,7 @@ import re
 
 import sys
 
-from vault_registry import ORDERED_SECTIONS, section_description, secciones_del_vault
+from vault_registry import ORDERED_SECTIONS, section_description, secciones_del_vault, valor_de_campo
 from vault_errors import emit_error, wrap_main
 from vault_lib import parse_frontmatter
 from vault_lib import separar_frontmatter
@@ -154,7 +154,7 @@ def get_note_metadata(note_path: Path) -> Dict[str, Any]:
 
         "updatedAt": meta.get("updatedAt", updated),
 
-        "createdAt": meta.get("createdAt", ""),
+        "createdAt": valor_de_campo(meta, "createdAt", ""),
 
     }
 

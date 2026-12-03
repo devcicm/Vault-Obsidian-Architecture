@@ -67,11 +67,17 @@ def test_lo_que_escribe_un_save_es_su_dorado(tipo):
     assert _frontmatter(dorado["nota"])["type"] == reg.SCHEMA_POR_TIPO[tipo]["type"]
 
 
-@pytest.mark.parametrize("tipo, carpeta", [("ADR", "03_Decisions"), ("Session", "04_Sessions")])
-def test_lo_que_escribe_vault_write_se_mide_ejecutandolo(vault, tipo, carpeta):
+#: P2b (RDD-8): el ADR se apoya en otro (`depends_on`) y la Session ejecuta
+#: una decisión (`decided_by`); `vault_write` las escribe desde su CLI.
+@pytest.mark.parametrize("tipo, carpeta, relacion", [
+    ("ADR", "03_Decisions", ("--depends_on", "adr-0001-base")),
+    ("Session", "04_Sessions", ("--decided_by", "adr-0001-base")),
+])
+def test_lo_que_escribe_vault_write_se_mide_ejecutandolo(vault, tipo, carpeta, relacion):
     raiz, env = vault
     r = correr_tool("vault_write", "--folder", carpeta, "--title", f"Medida {tipo}",
-                    "--content", CUERPO, "--tags", "medida", "--agent", "medida", env=env)
+                    "--content", CUERPO, "--tags", "medida", "--agent", "medida",
+                    *relacion, env=env)
     assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
     ruta = json.loads(r.stdout.strip().splitlines()[-1])["path"]
     nota = (raiz / ruta).read_text(encoding="utf-8")
@@ -175,3 +181,28 @@ def test_d8_sin_proyecto_unico_no_se_deriva(tmp_path):
     sobre, fm = _escribir(tmp_path, env, "03_Decisions", "D8 dos proyectos")
     assert sobre["ok"], sobre
     assert "project" not in fm
+
+
+def test_p2b_un_reguardado_sin_decided_by_conserva_la_relacion(vault):
+    """P2b: re-guardar un incidente sin `--decided_by` no borra la relación previa."""
+    raiz, env = vault
+    comunes = ("--project", "medida", "--title", "Caida conservada",
+               "--detected_at", "2026-12-01T10:00:00Z")
+    r = correr_tool("vault_incident_save", *comunes, "--decided_by", "adr-0007-indices", env=env)
+    assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
+    r = correr_tool("vault_incident_save", *comunes, "--status", "resolved", env=env)
+    assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
+    ruta = json.loads(r.stdout.strip().splitlines()[-1])["path"]
+    fm = _frontmatter((raiz / ruta).read_text(encoding="utf-8"))
+    assert fm["relations"] == {"decided_by": ["[[adr-0007-indices]]"]}
+
+
+def test_rdd1_created_es_alias_de_createdat_y_todo_tipo_lo_escribe(tmp_path):
+    """RDD-1 / ADR-0017: el RDD dice `created`; se escribe `createdAt` y se lee el alias."""
+    assert reg.ALIAS_DE_CAMPO == {"created": "createdAt"}
+    for tipo, s in reg.SCHEMA_POR_TIPO.items():
+        assert "createdAt" in s["escribe"] and "created" not in s["escribe"], tipo
+    from vault.autoria.listar import get_note_metadata
+    nota = tmp_path / "ajena.md"
+    nota.write_text("---\ntitle: Ajena\ncreated: 2026-01-05\n---\n\n# Ajena\n", encoding="utf-8")
+    assert str(get_note_metadata(nota)["createdAt"]) == "2026-01-05"

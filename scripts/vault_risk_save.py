@@ -53,6 +53,7 @@ from vault_norms_catalog import (
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
+from vault.kernel.normativa.relaciones import decidida_por  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
 from vault.kernel.proyectos import enlace_a_ficha  # noqa: E402
 
@@ -173,6 +174,7 @@ def vault_risk_save(
     status: Optional[str] = None,
     owner: Optional[str] = None,
     agent: str = "claude",
+    decided_by: Optional[List[str]] = None,
     review_every_days: Optional[int] = None,
     reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -416,6 +418,15 @@ def vault_risk_save(
     fm_lines.set("cia_availability", cia['availability'])
     fm_lines.set("cia_sensitivity", cia['sensitivity'])
     fm_lines.set("agent", agent)
+    # P2b (RDD-8): la decisión de la que nace la nota, como relación
+    # tipada `decided_by` (ADR-0009). Sin --decided_by, un re-guardado
+    # conserva la de la nota previa.
+    relaciones = decidida_por(decided_by) if decided_by else None
+    if relaciones is None and previa is not None:
+        previas = previa.fm.get("relations")
+        relaciones = previas if isinstance(previas, dict) and previas else None
+    if relaciones:
+        fm_lines.set("relations", relaciones)
     if revision is not None:
         # Only a risk with a review cadence declares them (AP-76's contract).
         fm_lines.set("revisado_en", revision["revisado_en"], texto=True)
@@ -509,6 +520,8 @@ Ejemplos:
                         help="Motivo obligatorio para reabrir un riesgo cerrado (AP-41)")
     parser.add_argument("--owner", default=None,
                         help="Propietario del riesgo; vacío lo deja sin asignar")
+    parser.add_argument("--decided_by", default=None,
+                        help="Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
     parser.add_argument("--review_every_days", type=int, default=None,
@@ -541,6 +554,7 @@ Ejemplos:
         status=args.status,
         owner=args.owner,
         agent=args.agent,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()] or None,
         review_every_days=args.review_every_days,
         reopen_reason=args.reopen_reason,
     )

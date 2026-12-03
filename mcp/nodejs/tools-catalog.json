@@ -3377,6 +3377,10 @@
             "type": "string",
             "description": "RPO objetivo, p. ej. '15 min'"
           },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
+          },
           "agent": {
             "type": "string",
             "description": "Agente que firma la nota (default: VAULT_AGENT o claude)"
@@ -4674,6 +4678,10 @@
           "related_requirement": {
             "type": "string",
             "description": "Requisito incumplido, p. ej. su id o nota"
+          },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
           },
           "agent": {
             "type": "string",
@@ -6804,6 +6812,10 @@
             "type": "string",
             "description": "Propietario del riesgo; vacío lo deja sin asignar"
           },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
+          },
           "agent": {
             "type": "string",
             "description": "Agente que firma la nota (default: VAULT_AGENT o claude)"
@@ -7508,6 +7520,10 @@
           "consequence": {
             "type": "string",
             "description": "Consecuencias contractuales si se incumple (SLA)"
+          },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) de las que nace la nota, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
           },
           "agent": {
             "type": "string",
@@ -8538,6 +8554,14 @@
           "project": {
             "type": "string",
             "description": "Proyecto registrado (solo 03_Decisions y 04_Sessions); sin él se deriva si el vault registra uno solo"
+          },
+          "depends_on": {
+            "type": "string",
+            "description": "Notas de las que depende, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.depends_on"
+          },
+          "decided_by": {
+            "type": "string",
+            "description": "Decisiones (ADR) que la originan, separadas por comas (stem, ruta o [[enlace]]): se escribe relations.decided_by"
           },
           "shape": {
             "type": "string",

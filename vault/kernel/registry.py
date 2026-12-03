@@ -643,6 +643,22 @@ def conservacion_de(seccion: str) -> Optional[dict]:
 #: validar: cualquier `origin` entraba por `--meta` (plan de cierre P1c).
 ORIGENES_DE_NOTA: tuple = ("session", "ingest", "onboard", "migration", "manual")
 
+#: RDD-1 / ADR-0017 (2026-12-03): nombre que pide el RDD → nombre que se
+#: escribe. El RDD dice `created` y todos los escritores escriben `createdAt`;
+#: no se migra ninguna nota. Los lectores aceptan el alias en notas ajenas o
+#: escritas a mano (`valor_de_campo`); los escritores solo escriben el canónico.
+ALIAS_DE_CAMPO: Dict[str, str] = {"created": "createdAt"}
+
+
+def valor_de_campo(fm: dict, canonico: str, defecto=None):
+    """`fm[canonico]`, o el de su alias si la nota no trae el canónico (ADR-0017)."""
+    if fm.get(canonico) not in (None, ""):
+        return fm[canonico]
+    for alias, destino in ALIAS_DE_CAMPO.items():
+        if destino == canonico and fm.get(alias) not in (None, ""):
+            return fm[alias]
+    return defecto
+
 #: ADR-0007 (B1): `owner` cuando el vault no declara `responsable`. Es un
 #: hueco nombrado (AP-45), no una persona; AP-64 lo trata como relleno.
 OWNER_SIN_ASIGNAR = "sin-asignar"
@@ -695,8 +711,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "type": "decision",
         "prometido": ("id", "title", "status", "date"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "norm_refs", "origin", "owner", "project", "status",
-                    "tags", "title", "type", "updatedAt"),
+                    "createdAt", "id", "norm_refs", "origin", "owner", "project",
+                    "relations", "status", "tags", "title", "type", "updatedAt"),
     },
     "Incident": {
         "escritor": "vault_incident_save",
@@ -705,16 +721,16 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "detected_at", "id", "incident_state", "iso_bcm",
                     "iso_standard", "mttr", "norm_refs", "origin", "owner", "project",
-                    "resolved_at", "severity", "status", "tags", "title", "type",
-                    "updatedAt"),
+                    "relations", "resolved_at", "severity", "status", "tags", "title",
+                    "type", "updatedAt"),
     },
     "Session": {
         "escritor": "vault_write",
         "type": "session",
         "prometido": ("id", "title", "date", "duration"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "norm_refs", "origin", "owner", "project", "status",
-                    "tags", "title", "type", "updatedAt"),
+                    "createdAt", "id", "norm_refs", "origin", "owner", "project",
+                    "relations", "status", "tags", "title", "type", "updatedAt"),
     },
     "SLO": {
         "escritor": "vault_slo_save",
@@ -722,9 +738,9 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "prometido": ("id", "title", "sli_type", "status"),
         "escribe": ("agent", "alert_threshold", "cia_availability", "cia_integrity",
                     "cia_sensitivity", "createdAt", "id", "iso_quality", "iso_standard",
-                    "norm_refs", "origin", "owner", "project", "service", "slo_type",
-                    "status", "tags", "target", "title", "type", "unit", "updatedAt",
-                    "window"),
+                    "norm_refs", "origin", "owner", "project", "relations", "service",
+                    "slo_type", "status", "tags", "target", "title", "type", "unit",
+                    "updatedAt", "window"),
     },
     "NCR": {
         "escritor": "vault_ncr_save",
@@ -733,8 +749,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "corrective_actions_count", "createdAt", "detected_by", "id",
                     "iso_standard", "ncr_id", "ncr_state", "ncr_type", "norm_refs",
-                    "origin", "owner", "project", "severity", "status", "tags",
-                    "target_date", "title", "type", "updatedAt"),
+                    "origin", "owner", "project", "relations", "severity", "status",
+                    "tags", "target_date", "title", "type", "updatedAt"),
     },
     "Risk": {
         "escritor": "vault_risk_save",
@@ -743,8 +759,8 @@ SCHEMA_POR_TIPO: Dict[str, dict] = {
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "impact", "iso_security_risk", "iso_standard",
                     "level", "likelihood", "norm_refs", "origin", "owner", "project",
-                    "risk_state", "risk_type", "score", "status", "tags", "title",
-                    "treatment", "type", "updatedAt"),
+                    "relations", "risk_state", "risk_type", "score", "status", "tags",
+                    "title", "treatment", "type", "updatedAt"),
     },
 }
 
@@ -865,7 +881,7 @@ BRECHAS_SIN_MEDIDA: Dict[str, str] = {
 #: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
 #: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
 #: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
-TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 6,
+TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 0,
                                     "B6": 0, "B7": 0, "B8": 0, "B12": 0}
 
 

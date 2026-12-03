@@ -143,6 +143,7 @@ from vault.kernel.frontmatter_escritura import (  # noqa: E402
 )
 from vault.kernel.indices_structural import describir_reserva, es_nombre_reservado  # noqa: E402
 from vault.kernel.redaccion import FORMAS_DE_DOCUMENTO, evaluar_forma  # noqa: E402
+from vault.kernel.normativa.relaciones import como_enlace  # noqa: E402
 
 _RE_VAULT_WRITE_2 = re.compile('^#\\s+(.+)$', re.MULTILINE)
 
@@ -1736,6 +1737,18 @@ def vault_write_adr(
     return resultado
 
 
+
+def _relaciones_de_cli(args) -> Dict[str, List[str]]:
+    """`--depends_on`/`--decided_by` (separados por comas) como `relations`."""
+    salida: Dict[str, List[str]] = {}
+    for predicado in ("depends_on", "decided_by"):
+        enlaces = [como_enlace(d) for d in (getattr(args, predicado) or "").split(",")
+                   if d.strip()]
+        enlaces = [e for e in enlaces if e]
+        if enlaces:
+            salida[predicado] = enlaces
+    return salida
+
 def main():
     parser = argparse.ArgumentParser(
         description="Vault Write Tool",
@@ -1819,6 +1832,19 @@ Notas:
         "--project", type=proyecto_registrado("vault_write"),
         help="Proyecto registrado de la nota (solo 03_Decisions y 04_Sessions; "
              "sin él se deriva si el vault registra un único proyecto)",
+    )
+    # P2b (RDD-8): ADR y Session no tienen `*_save`; sus relaciones tipadas
+    # entran por aquí. `--depends_on` para el ADR que se apoya en otro y
+    # `--decided_by` para la Session que ejecuta una decisión (ADR-0009).
+    parser.add_argument(
+        "--depends_on", default=None,
+        help="Notas de las que depende, separadas por comas (stem, ruta o [[enlace]]): "
+             "se escribe relations.depends_on",
+    )
+    parser.add_argument(
+        "--decided_by", default=None,
+        help="Decisiones (ADR) que la originan, separadas por comas (stem, ruta o "
+             "[[enlace]]): se escribe relations.decided_by",
     )
     parser.add_argument(
         "--shape",
@@ -2009,6 +2035,11 @@ Notas:
         meta = {**(meta or {}), "version_pinned": pins}
     if args.shape:
         meta = {**(meta or {}), "document_shape": args.shape}
+    relaciones = _relaciones_de_cli(args)
+    if relaciones:
+        previas = (meta or {}).get("relations")
+        meta = {**(meta or {}), "relations": {**(previas if isinstance(previas, dict) else {}),
+                                              **relaciones}}
 
     # D5: los guards de contenido devuelven el envelope a mano; sale canónico.
     escritor = vault_write_adr if args.adr else vault_write
