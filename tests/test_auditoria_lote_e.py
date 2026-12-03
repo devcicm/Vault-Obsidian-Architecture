@@ -199,3 +199,71 @@ def test_mes_de_fila():
 
     assert cl._mes_de_fila("| 2026-12-03T10:00:00 | `x` |") == "2026-12"
     assert cl._mes_de_fila("| basura | `x` |") == "sin-fecha"
+
+
+# ── ESC-7: tomas del cerrojo de `search-index.json` por escritura ────────────
+
+def _reindexar(raiz):
+    from vault.indices.reconstruccion import ServicioReindex
+    from vault.indices.repositorio import RepositorioIndices
+    from vault.kernel import construir
+    from vault_lib import parse_frontmatter
+
+    ServicioReindex(RepositorioIndices(construir(raiz)), parse_frontmatter).reconstruir()
+
+
+def _tomas_del_indice(monkeypatch):
+    import contextlib
+
+    import vault_io
+
+    tomas = []
+    original = vault_io.file_lock
+
+    @contextlib.contextmanager
+    def contada(ruta, *a, **kw):
+        if str(ruta).endswith("search-index.json"):
+            tomas.append(1)
+        with original(ruta, *a, **kw) as x:
+            yield x
+
+    monkeypatch.setattr(vault_io, "file_lock", contada)
+    return tomas
+
+
+def test_la_huella_del_change_log_viaja_con_la_seccion(bitacora, monkeypatch):
+    import hashlib
+
+    import vault_write
+
+    cuerpo = ("Cuerpo suficiente para el control de calidad de la nota.\n"
+              "Segunda línea con contenido real.\nTercera línea con detalle.\n")
+    assert vault_write.vault_write("07_Knowledge", "Primera", cuerpo, tags=["t"])["ok"]
+    _reindexar(bitacora)  # el change-log entra en el índice, como en un vault iniciado
+    tomas = _tomas_del_indice(monkeypatch)
+
+    assert vault_write.vault_write("07_Knowledge", "Segunda", cuerpo, tags=["t"])["ok"]
+
+    assert len(tomas) == 2  # la fila de la nota y el cierre; antes 3
+    indice = json.loads((bitacora / "99_Index" / "search-index.json").read_text(encoding="utf-8"))
+    log = bitacora / "00_System" / "change-log.md"
+    fila = next(n for n in indice["notes"] if n["path"] == "00_System/change-log.md")
+    assert fila["content_hash"] == hashlib.sha256(log.read_bytes()).hexdigest()
+
+
+def test_si_la_seccion_falla_el_change_log_se_refresca_aparte(bitacora, monkeypatch):
+    import vault_io
+    import vault_write
+
+    refrescos = []
+    monkeypatch.setattr(vault_io, "_refrescar_busqueda_sin_seccion",
+                        lambda rutas: refrescos.append(list(rutas)))
+    monkeypatch.setattr(vault_io, "_regenerar_seccion",
+                        lambda section, rutas, nombres=None, fallos=None, mas_existentes=():
+                        (fallos.extend(rutas) if fallos is not None else None) or [])
+    cuerpo = ("Cuerpo suficiente para el control de calidad de la nota.\n"
+              "Segunda línea con contenido real.\nTercera línea con detalle.\n")
+
+    assert vault_write.vault_write("07_Knowledge", "Sola", cuerpo, tags=["t"])["ok"]
+
+    assert any(p.name == "change-log.md" for r in refrescos for p in r)

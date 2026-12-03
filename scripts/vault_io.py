@@ -12,7 +12,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from vault_encoding import (
     normalize_to_nfc,
@@ -1885,12 +1885,23 @@ def escrituras_en_lote() -> Iterator[Optional[_Lote]]:
             # recorrer el frontmatter del vault entero, y era 21,7 de 64 s en
             # 16 secciones. Un `index.md` creado lo deja viejo: se vacía.
             nombres: Dict[str, List[str]] = {}
-            for section, rutas in lote.secciones.items():
+            # ESC-7: la huella de las notas sin sección (el change-log) viaja
+            # en el refresco de búsqueda de la última sección: una toma del
+            # cerrojo de `search-index.json` menos por escritura. Si esa
+            # sección falla, se refrescan aparte, como antes.
+            sin_seccion = list(dict.fromkeys(lote.busqueda_sin_seccion))
+            secciones = list(lote.secciones.items())
+            for k, (section, rutas) in enumerate(secciones):
+                ultima = k == len(secciones) - 1
+                fallidas = len(lote.busqueda_fallida)
                 if _regenerar_seccion(section, rutas, nombres,
-                                      fallos=lote.busqueda_fallida):
+                                      fallos=lote.busqueda_fallida,
+                                      mas_existentes=sin_seccion if ultima else ()):
                     nombres.clear()
-            if lote.busqueda_sin_seccion:
-                _refrescar_busqueda_sin_seccion(list(dict.fromkeys(lote.busqueda_sin_seccion)))
+                if ultima and len(lote.busqueda_fallida) == fallidas:
+                    sin_seccion = []
+            if sin_seccion:
+                _refrescar_busqueda_sin_seccion(sin_seccion)
             if lote.grafo:
                 _refrescar_grafo_de(lote.grafo)
 
@@ -1995,12 +2006,15 @@ def _bitacora_de_tags():
 
 def _regenerar_seccion(section: str, rutas: List[Path],
                        nombres: Optional[Dict[str, List[str]]] = None,
-                       fallos: Optional[List[Path]] = None) -> List[str]:
+                       fallos: Optional[List[Path]] = None,
+                       mas_existentes: Sequence[Path] = ()) -> List[str]:
     """Regenera el índice de `section` y pone `rutas` en la búsqueda. Nunca lanza.
 
     Devuelve los `index.md` que creó (`creados`), vacío también si falló.
     `nombres` es el índice de nombres compartido de un lote. Si falla, `rutas`
     se añaden a `fallos`: su búsqueda no se refrescó (ESC-4).
+    `mas_existentes` son notas ya indexadas de fuera de la sección cuya huella
+    va en la misma pasada (ESC-7).
     """
     try:
         regenerador = _regenerador_de_indices()
@@ -2044,6 +2058,7 @@ def _regenerar_seccion(section: str, rutas: List[Path],
                 continue
         existentes = [raiz / rel for rel in dict.fromkeys(regenerados)
                       if rel not in creados and (raiz / rel).is_file()]
+        existentes += [Path(p) for p in mas_existentes if Path(p) not in existentes]
         regenerador.refrescar_busqueda(rutas, creados, existentes=existentes)
         return creados
     except Exception as exc:
