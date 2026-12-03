@@ -101,8 +101,11 @@ def test_la_nota_acentuada_previa_y_la_nueva_son_la_misma_nota():
 _DELEGACION_JUSTIFICADA: dict = {}
 
 
-#: Las fuentes: el kernel es el dueño y `vault_lib` conserva su respaldo para
-#: cuando `vault` no es importable (ver `test_el_respaldo_de_vault_lib_no_diverge`).
+#: Las fuentes: el kernel es el dueño. `vault_lib` tuvo un respaldo para cuando
+#: `vault` no era importable; MP-1 (2026-12-03) lo quitó porque `vault_lib`
+#: importa `vault.kernel` sin condición y la rama no podía ejecutarse. Sigue en
+#: la lista por si un fuente viejo la reintroduce: `test_vault_lib_reexporta_
+#: el_slug_del_kernel` lo detectaría.
 _FUENTES = {"vault_lib.py", "normalizacion.py"}
 
 
@@ -162,30 +165,22 @@ def test_el_guard_ve_el_paquete_vault():
     assert any(py.parent.name == "autoria" for py in rutas)
 
 
-def test_el_respaldo_de_vault_lib_no_diverge_del_kernel():
-    """`vault_lib` guarda sus definiciones como respaldo; no pueden dar otra ruta.
+def test_vault_lib_reexporta_el_slug_del_kernel():
+    """superseded_by: el respaldo de `vault_lib` (MP-1, 2026-12-03).
 
-    Se ejecutan las definiciones tal como están escritas en el fuente —el import
-    del kernel las sustituye al cargar el módulo, así que llamarlas por el
-    módulo probaría al kernel contra sí mismo (AP-44).
+    `vault_lib` importa `vault.kernel` sin condición en su cabecera, así que el
+    `except ImportError` que guardaba copias locales no podía ejecutarse: era
+    código muerto que solo podía divergir. Ahora los nombres son los del kernel,
+    el mismo objeto, y no hay segunda definición que comparar.
     """
-    import re as _re
-    import unicodedata as _ud
-
+    import vault_lib
     from vault.kernel import normalizacion as kernel
 
+    for nombre in ("fold_accents", "slugify", "slugify_strict", "clave_de_nombre"):
+        assert getattr(vault_lib, nombre) is getattr(kernel, nombre), nombre
     fuente = gi.codigo_de(REPO_ROOT / "scripts" / "vault_lib.py").read_text(encoding="utf-8")
-    arbol = ast.parse(fuente)
-    nombres = {"fold_accents", "slugify", "slugify_strict"}
-    defs = [n for n in arbol.body if isinstance(n, ast.FunctionDef) and n.name in nombres]
-    assert {d.name for d in defs} == nombres
-    ns = {"re": _re, "unicodedata": _ud}
-    exec(compile(ast.Module(body=defs, type_ignores=[]), "vault_lib_respaldo", "exec"), ns)
-    muestras = ("Índice", "Über-Straße", "Café  &  Crème", "日本語 ノート", "Заметка",
-                "-- Hola --- Mundo --", "C++ / C#", "ﬁle Ｍi", "Łódź Øre")
-    for t in muestras:
-        for nombre in nombres:
-            assert ns[nombre](t) == getattr(kernel, nombre)(t), (nombre, t)
+    locales = {n.name for n in ast.parse(fuente).body if isinstance(n, ast.FunctionDef)}
+    assert not locales & {"fold_accents", "slugify", "slugify_strict", "clave_de_nombre"}
 
 
 # ── Clave de equivalencia: «el mismo título» no es «el mismo slug» ────────────

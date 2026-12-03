@@ -39,6 +39,7 @@ from vault.grafo.lectura import (  # noqa: E402
     nodos_por_ruta,
     reporte_grafo,
 )
+from vault.grafo.lectura import GrafoIlegible as _GrafoIlegible  # noqa: E402
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel import construir  # noqa: E402
@@ -181,14 +182,6 @@ def _desfase(nodes: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
                   "sample_new": nuevas[:5], "sample_gone": borradas[:5],
                   "hint": comando_de_tool("vault_graph")},
     }
-
-
-class _GrafoIlegible(Exception):
-    """El grafo existe y no se pudo leer; lleva el código del catálogo."""
-
-    def __init__(self, codigo: str, detalle: str) -> None:
-        super().__init__(detalle)
-        self.codigo = codigo
 
 
 def _load_graph() -> Optional[Dict[str, Any]]:

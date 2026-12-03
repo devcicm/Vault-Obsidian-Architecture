@@ -484,14 +484,30 @@ def _reanclar_constantes(anterior: Path, nueva: Path) -> List[str]:
     """
     import sys as _sys
 
+    # MP-6 (auditoría del 2026-12-03). Dos huecos medidos:
+    #  1. El filtro `vault_` dejaba fuera `vault.kernel.raiz`, el dueño de
+    #     `VAULT_ROOT`: se reanclaba solo si alguien había importado el alias
+    #     `vault_raiz`. En `vault.*` se toca **solo** `VAULT_ROOT`: sus demás
+    #     constantes en mayúsculas son rutas del repo (`REPO_ROOT`,
+    #     `SCRIPTS_DIR`) o relativas, y si la raíz anterior es el propio repo
+    #     (`repo_root_fallback`) reanclarlas mandaría el repo al vault nuevo.
+    #  2. Un módulo con alias tiene dos claves en `sys.modules`; recorrerlo dos
+    #     veces reanclaba dos veces cuando la raíz nueva cuelga de la anterior.
     tocados: List[str] = []
+    vistos: set = set()
     for nombre_mod, modulo in list(_sys.modules.items()):
-        if not nombre_mod.startswith("vault_") or modulo is None:
+        if modulo is None or id(modulo) in vistos:
             continue
+        de_paquete = nombre_mod.startswith("vault.")
+        if not (nombre_mod.startswith("vault_") or de_paquete):
+            continue
+        vistos.add(id(modulo))
         for nombre, valor in list(vars(modulo).items()):
             if modulo is _sys.modules[__name__] and nombre == "_ACTIVE_VAULT_ROOT":
                 continue  # estado activo, no una constante derivada del vault
             if not nombre.isupper() or not isinstance(valor, Path):
+                continue
+            if de_paquete and nombre != "VAULT_ROOT":
                 continue
             if nombre == "VAULT_ROOT":
                 setattr(modulo, nombre, nueva)

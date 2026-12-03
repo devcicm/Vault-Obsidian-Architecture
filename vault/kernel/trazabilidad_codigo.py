@@ -25,6 +25,7 @@ from urllib.parse import quote
 import yaml
 
 from .enumeracion import notas_en_disco
+from .frontmatter_parsing import separar_frontmatter
 
 # Extensiones de codigo fuente reconocidas para escaneo y etiquetado.
 CODE_EXTS = frozenset(
@@ -142,23 +143,17 @@ def _slug_anchor(text: str) -> str:
 
 
 def _parse_frontmatter_and_body(text: str) -> Tuple[Dict[str, Any], str]:
-    """Lee el frontmatter con yaml.safe_load (AP-44) y devuelve (meta, cuerpo)."""
-    if not text.startswith("---"):
+    """Lee el frontmatter con yaml.safe_load (AP-44) y devuelve (meta, cuerpo).
+
+    El bloque lo corta `separar_frontmatter`, el único criterio del paquete
+    (AP-57): el parser propio que había aquí no quitaba el BOM y una nota con
+    BOM perdía su frontmatter (MP-1 de la auditoría del 2026-12-03).
+    """
+    bloque, body = separar_frontmatter(text)
+    if bloque is None:
         return {}, text
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return {}, text
-    end_idx = None
-    for idx in range(1, len(lines)):
-        if lines[idx].strip() == "---":
-            end_idx = idx
-            break
-    if end_idx is None:
-        return {}, text
-    raw_yaml = "".join(lines[1:end_idx])
-    body = "".join(lines[end_idx + 1 :])
     try:
-        parsed = yaml.safe_load(raw_yaml)
+        parsed = yaml.safe_load(bloque)
     except (yaml.YAMLError, RecursionError):  # AP-61: mismo criterio que vault_lib.parse_frontmatter
         return {}, body
     return (parsed if isinstance(parsed, dict) else {}), body

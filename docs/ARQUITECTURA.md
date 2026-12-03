@@ -136,7 +136,7 @@ Fronteras que hoy cruza (3), deuda declarada:
 |---|---|---|
 | `vault_context_pack` | `vault_search` | Autoría |
 | `vault/consulta/repositorio.py` | `vault/ciclo_de_vida` | Ciclo de vida |
-| `vault_subgraph` | `vault/grafo` (3 imports) | Grafo |
+| `vault_subgraph` | `vault/grafo` (4 imports) | Grafo |
 
 ## Ciclo de vida
 

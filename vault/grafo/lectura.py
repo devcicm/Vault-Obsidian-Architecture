@@ -53,6 +53,18 @@ __all__ = [
 ]
 
 
+class GrafoIlegible(Exception):
+    """El grafo existe y no se pudo leer; lleva el código del catálogo.
+
+    Un solo dueño (CN-05, MP-4 del 2026-12-03): `vault_impact` y
+    `vault_subgraph` tenían la misma clase copiada, cada uno la suya.
+    """
+
+    def __init__(self, codigo: str, detalle: str) -> None:
+        super().__init__(detalle)
+        self.codigo = codigo
+
+
 def nodos_por_ruta(grafo: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     """`nodes` como dict ruta → nodo: el grafo lo emite así, versiones viejas como lista."""
     nodes = grafo.get("nodes", {})

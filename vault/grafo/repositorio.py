@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from ..kernel.contexto import VaultContext
+from ..kernel.escritura import leer_json_dict
 
 #: Nombres en disco. Son contrato con quien los lee desde fuera —Obsidian, el
 #: servidor MCP, otro vault—, así que se declaran, no se derivan.
@@ -162,8 +163,4 @@ class RepositorioGrafo:
     def leer_json(self, ruta: Path) -> dict:
         """`{}` si falta o está corrupto. Quien necesite distinguir los dos
         casos mira `ruta.exists()`: aquí degradar en silencio sería AP-37."""
-        try:
-            datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
-            return {}
-        return datos if isinstance(datos, dict) else {}
+        return leer_json_dict(ruta)

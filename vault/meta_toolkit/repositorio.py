@@ -10,10 +10,10 @@ multiplicado, no un atajo.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from ..kernel.contexto import VaultContext
+from ..kernel.escritura import leer_json_dict
 
 CARPETA_SISTEMA = "00_System"
 
@@ -53,8 +53,4 @@ class RepositorioMetaToolkit:
         return str(Path(ruta).relative_to(self.raiz)).replace("\\", "/")
 
     def leer_json(self, ruta: Path) -> dict:
-        try:
-            datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
-            return {}
-        return datos if isinstance(datos, dict) else {}
+        return leer_json_dict(ruta)

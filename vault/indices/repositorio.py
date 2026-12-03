@@ -13,10 +13,10 @@ sitio hubo que acordarse de los cuatro.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from ..kernel.contexto import VaultContext
+from ..kernel.escritura import leer_json_dict
 
 #: Nombres de fichero del contexto. Se declaran aquí y no en cada servicio
 #: porque son contrato con quien los lee desde fuera (Obsidian, el MCP, otro
@@ -147,8 +147,4 @@ class RepositorioIndices:
         silenciar el desfase: `coherencia_indice()` distingue `index_missing` de
         `index_corrupt` precisamente para que la degradación se vea (AP-37).
         """
-        try:
-            datos = json.loads(ruta.read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):  # silencio: default
-            return {}
-        return datos if isinstance(datos, dict) else {}
+        return leer_json_dict(ruta)

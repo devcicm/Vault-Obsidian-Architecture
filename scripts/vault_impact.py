@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.grafo.aristas import predicado_de  # noqa: E402
 from vault.grafo.lectura import grafo_para_consulta  # noqa: E402
+from vault.grafo.lectura import GrafoIlegible as _GrafoIlegible  # noqa: E402
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 
@@ -75,14 +76,6 @@ from vault_lib import read_frontmatter
 from vault_vocabulario import opciones as _opciones, rango as _rango
 
 CIA_WEIGHT: Dict[str, int] = _rango("severidad")
-
-
-class _GrafoIlegible(Exception):
-    """El grafo existe y no se pudo leer; lleva el código del catálogo."""
-
-    def __init__(self, codigo: str, detalle: str) -> None:
-        super().__init__(detalle)
-        self.codigo = codigo
 
 
 def _load_graph(predicate_filter: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
