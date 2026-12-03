@@ -113,6 +113,25 @@ def test_search_con_direcciones_senala_la_seccion_y_sin_bandera_no_cambia(vault)
     assert "secciones" not in sin["results"][0] and "direccion" not in sin["results"][0]
 
 
+def test_search_dice_por_que_no_localizo_una_nota(vault, monkeypatch):
+    """RDD-23: una nota que no se pudo partir en secciones no se omite en silencio."""
+    import vault_search
+    from pathlib import Path
+
+    leer = Path.read_text
+
+    def falla(self, *a, **k):
+        if self.name == "nota.md":
+            raise PermissionError("bloqueada")
+        return leer(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", falla)
+    res = [{"path": "07_Knowledge/almacen/nota.md"}]
+    vault_search._localizar("quetzal", res)
+    assert res[0]["secciones_error"] == "nota ilegible: PermissionError"
+    assert "secciones" not in res[0]
+
+
 def test_read_con_ancla_devuelve_solo_esa_seccion(vault):
     import vault_read
 

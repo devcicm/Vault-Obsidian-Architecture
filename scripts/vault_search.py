@@ -239,7 +239,11 @@ def _localizar(query: str, resultados: List[Dict[str, Any]]) -> None:
         try:
             nota = assert_within_vault(repo.raiz / ruta, repo.raiz)
             texto = nota.read_text(encoding="utf-8", errors="replace")
-        except (OSError, ValueError):
+        except ValueError:
+            resultado["secciones_error"] = "ruta fuera de la raíz: no se lee"  # RDD-23
+            continue
+        except OSError as exc:
+            resultado["secciones_error"] = f"nota ilegible: {type(exc).__name__}"  # RDD-23
             continue
         lista = secciones(texto)
         filas = [{"path": str(k), **repo.estadisticas_bm25(" ".join(s.ruta), s.cuerpo)}
