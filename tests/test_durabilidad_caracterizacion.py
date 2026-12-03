@@ -336,3 +336,7 @@ def test_los_cuatro_envelopes_cubren_su_contrato():
         assert tool in spec, tool
         assert spec[tool]["declared_returns"], f"{tool} sin contrato declarado"
         assert spec[tool].get("status", "active") == "active", tool
+
+
+#: Test de cierre del proceso P-06 del inventario de procesos (ADR-0016, B).
+PROCESOS = ("P-06",)
