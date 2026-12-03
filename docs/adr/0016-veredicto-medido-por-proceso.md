@@ -29,3 +29,7 @@
 - Con B, un proceso sin test de cierre rompe la puerta; un veredicto sigue pudiendo envejecer, pero su test no.
 - Con A, el inventario deja de editarse a mano (regla de derivados: solo `vault_fix_all`).
 - Con C, RDD-20 se cierra sin medida y el riesgo de veredictos viejos queda declarado.
+
+## Decisión (pendiente del responsable)
+
+Sin decidir. El ADR está en estado propuesto hasta que el responsable elija A, B o C (AP-64). Mientras tanto, RDD-20 sigue abierto y el inventario de procesos se mantiene a mano.
