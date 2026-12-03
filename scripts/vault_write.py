@@ -54,6 +54,7 @@ from vault_io import (
     _rechazar_raiz_insegura,  # AP-36: antes del mkdir de la carpeta destino
     write_report,
     atomic_write_text,
+    escrituras_en_lote,  # ESC-4: una cascada por escritura, no tres
     atomic_write_json,
     atomic_update_json,
     assert_within_vault,
@@ -523,7 +524,12 @@ def _collect_ghost_links(wiki_links: List[str], desde: Optional[Path] = None) ->
 
     Los dos errores se sostienen mutuamente: el ruido enseña a ignorar el aviso
     justo cuando el aviso deja escapar lo que importa.
+
+    ESC-3 (auditoría del 2026-12-03): sin enlaces no hay nada que resolver, y
+    el inventario recorre y parsea el vault entero. Se corta antes.
     """
+    if not wiki_links:
+        return []
     relativas, alias_por_ruta = _inventario()
     alias = [a for lista in alias_por_ruta.values() for a in lista]
     destinos = indice_de_destinos(relativas, alias)
@@ -857,7 +863,8 @@ def extract_wiki_links(content: str) -> List[str]:
 
 
 def update_search_index(
-    vault_path: str, title: str, content: str, tags: List[str], is_new: bool = True
+    vault_path: str, title: str, content: str, tags: List[str], is_new: bool = True,
+    diferir: bool = False,
 ) -> str:
     """AP-47: la proyección se actualiza en la misma escritura que la nota.
 
@@ -865,6 +872,11 @@ def update_search_index(
     impide en vez de detectarse: una escritura que llegue hasta la nota y no
     hasta aquí deja el índice atrás, y a partir de ahí el agente busca sobre un
     mapa viejo. Lock-protected read-modify-write.
+
+    `diferir=True` (ESC-4): quien llama tiene abierto un lote cuyo cierre
+    refresca esta nota con su sección; refrescarla aquí también era una
+    tercera escritura de `search-index.json`. Devuelve `index_deferred` y
+    quien difirió comprueba el cierre.
     """
 
     # AP-47: la proyección se escribe en la misma operación que la nota.
@@ -898,6 +910,8 @@ def update_search_index(
         return index
 
     atomic_update_json(_index_file(), {"notes": []}, _update)
+    if diferir:
+        return "index_deferred"
 
     # The legacy row above does not carry the canonical content fingerprint.
     # Reuse the existing incremental-index producer rather than duplicating
@@ -1537,103 +1551,116 @@ def vault_write(
     # (AP-57): antes la valla vivia en esta tool y la esquivaba el
     # onboarding, que escribe por el dueno (medido el 2026-11-09).
 
-    with file_lock(vault_path, timeout=10.0):
-        en_disco = vault_path.read_text(encoding="utf-8") if vault_path.exists() else None
-        if en_disco != contenido_leido:
-            return emit_error(
-                "vault_write", "CONCURRENT_MODIFICATION",
-                f"D-H2: '{rel_path}' cambió en disco mientras se preparaba esta "
-                "escritura; se rechaza para no pisar el otro cambio (lost update).",
-                pista="Volver a leer la nota y repetir la escritura sobre su estado actual.",
+    # ESC-4/11 (auditoría del 2026-12-03): la nota, el índice de búsqueda y la
+    # constancia del change-log disparaban cada uno la cascada de sección y
+    # grafo —medido: `search-index.json` 3 veces y `graph.json` 2 por nota—.
+    # En lote se apuntan y el cierre las regenera una vez (AP-47), también si
+    # una rama devuelve error a mitad.
+    with escrituras_en_lote() as lote:
+        with file_lock(vault_path, timeout=10.0):
+            en_disco = vault_path.read_text(encoding="utf-8") if vault_path.exists() else None
+            if en_disco != contenido_leido:
+                return emit_error(
+                    "vault_write", "CONCURRENT_MODIFICATION",
+                    f"D-H2: '{rel_path}' cambió en disco mientras se preparaba esta "
+                    "escritura; se rechaza para no pisar el otro cambio (lost update).",
+                    pista="Volver a leer la nota y repetir la escritura sobre su estado actual.",
+                )
+            try:
+                if vault_path.exists():
+                    # El nombre sale del fichero, no de `slugify(title)`: una nota
+                    # heredada (`_nota_heredada`) tiene otro stem, y su versión quedaba
+                    # donde ni `vault_undo` ni `vault_diff` la buscan. Y dos escrituras
+                    # en el mismo segundo ya no se pisan (v41.3, `vault.kernel.historia`).
+                    # El dueño de "versionar antes de sobrescribir" es `vault_io`
+                    # (v41.26): lo usan también `vault_undo` y `vault_merge`.
+                    guardar_version_actual(vault_path)
+
+                # AP-70: la escritura común rechaza una política existente inválida.
+                atomic_write_text(vault_path, final_content)
+            except NotaInmutableError as exc:
+                # El veto lo pone el dueno de la escritura; aqui solo se traduce
+                # a envelope (el criterio vive en `vault_io`).
+                return emit_error("vault_write", "IMMUTABLE_NOTE", str(exc))
+            except DecisionCerradaInvalidaError as exc:
+                # AP-07/AP-64: el criterio es del dueño de la escritura; aquí se
+                # traduce con su pista (la plantilla del ADR, o quién responde).
+                return emit_error("vault_write", exc.codigo, str(exc), pista=exc.pista)
+            except PoliticaInvalidaError as exc:
+                # AP-70 / AP-52: política corrupta sale como envelope del catálogo.
+                return emit_error("vault_write", exc.codigo, str(exc))
+            except FrontmatterIlegible as exc:
+                return emit_error("vault_write", "FRONTMATTER_PARSE_ERROR", str(exc))
+
+            # Update search index (inside lock for consistency)
+
+            index_status = update_search_index(
+                rel_path,
+                title,
+                content,
+                tags,
+                is_new=(existing_id is None),
+                diferir=lote is not None and lote.refresca_busqueda_de(vault_path),
             )
+
+        # El índice de sección ya se regeneró **dentro** de la escritura:
+        # `atomic_write_text` llama a `vault_io._auto_section_index(path)` en este
+        # mismo proceso y con la raíz activa.
+        #
+        # Aquí vivía además un `subprocess.Popen` que lanzaba
+        # `vault_section_index.py` con la ruta derivada de `__file__` (AP-36) y sin
+        # pasarle `VAULT_ROOT` ni `--root`: el hijo **volvía a autodetectar** el
+        # vault. Si el padre había fijado el destino con `set_vault_root()` —tools
+        # con `--root`, la CLI, los tests con `tmp_path`—, la nota se escribía en un
+        # vault y el `index.md`, el `vault-hub.md` y el `vault-commands.md` se
+        # generaban en otro; si en el hijo la detección caía en
+        # `repo_root_fallback`, ese otro era la raíz de este repo. Con los dos
+        # `DEVNULL` y el `except Exception: pass` alrededor, era inobservable por
+        # construcción: ninguna prueba podía verlo desde dentro.
+        #
+        # No se sustituye por una versión con el entorno propagado porque no había
+        # nada que propagar: el trabajo ya estaba hecho, y lo único que el
+        # subproceso podía aportar era hacerlo en el vault equivocado.
+
+        # AP-39: la nota ya está en disco, así que el término existe de verdad.
+        # Anotarlo antes habría dejado en la bitácora palabras de escrituras que
+        # fallaron — memoria de algo que nunca se escribió.
+        introduced = 0
+        if new_terms:
+            for t in new_terms:
+                t["note"] = rel_path
+                t["agent"] = meta.get("agent", "") or _env("VAULT_AGENT")
+            try:
+                introduced = vault_tags.record_new_tags(new_terms)
+            except OSError:
+                # La bitácora no puede tumbar una escritura válida: se registra el
+                # fallo en el resultado y el audit de AP-39 lo recoge después.
+                introduced = -1
+
+        # F8 (no repudio): la constancia de quién creó o cambió la nota, en la
+        # bitácora que el registro de F8 lee. Hasta 2026-10-15 solo la dejaban los
+        # borrados (SP-01) y un vault recién poblado puntuaba 0 en `non_repudiation`
+        # en todas sus notas. Como la de AP-39, va después de escribir —anotar antes
+        # dejaría constancia de escrituras que fallaron— y no tumba la escritura: si
+        # falla, la nota ya está en disco y el fallo se publica.
+        accion = "created" if existing_id is None else "updated"
+        constancia_id: Optional[str] = None
         try:
-            if vault_path.exists():
-                # El nombre sale del fichero, no de `slugify(title)`: una nota
-                # heredada (`_nota_heredada`) tiene otro stem, y su versión quedaba
-                # donde ni `vault_undo` ni `vault_diff` la buscan. Y dos escrituras
-                # en el mismo segundo ya no se pisan (v41.3, `vault.kernel.historia`).
-                # El dueño de "versionar antes de sobrescribir" es `vault_io`
-                # (v41.26): lo usan también `vault_undo` y `vault_merge`.
-                guardar_version_actual(vault_path)
+            constancia = vault_change_log_add(
+                accion, rel_path, f"vault_write: nota {'creada' if accion == 'created' else 'actualizada'}",
+                agent=meta.get("agent", "") or agente_por_defecto(),
+            )
+            constancia_id = constancia.get("id") if constancia.get("ok") else None
+            constancia_fallo = None if constancia_id else (
+                mensaje_de(constancia) or "la bitácora de cambios rechazó la entrada")
+        except OSError as exc:
+            constancia_fallo = f"la bitácora de cambios no se pudo escribir: {exc}"
 
-            # AP-70: la escritura común rechaza una política existente inválida.
-            atomic_write_text(vault_path, final_content)
-        except NotaInmutableError as exc:
-            # El veto lo pone el dueno de la escritura; aqui solo se traduce
-            # a envelope (el criterio vive en `vault_io`).
-            return emit_error("vault_write", "IMMUTABLE_NOTE", str(exc))
-        except DecisionCerradaInvalidaError as exc:
-            # AP-07/AP-64: el criterio es del dueño de la escritura; aquí se
-            # traduce con su pista (la plantilla del ADR, o quién responde).
-            return emit_error("vault_write", exc.codigo, str(exc), pista=exc.pista)
-        except PoliticaInvalidaError as exc:
-            # AP-70 / AP-52: política corrupta sale como envelope del catálogo.
-            return emit_error("vault_write", exc.codigo, str(exc))
-        except FrontmatterIlegible as exc:
-            return emit_error("vault_write", "FRONTMATTER_PARSE_ERROR", str(exc))
-
-        # Update search index (inside lock for consistency)
-
-        index_status = update_search_index(
-            rel_path,
-            title,
-        content,
-        tags,
-        is_new=(existing_id is None),
-    )
-
-    # El índice de sección ya se regeneró **dentro** de la escritura:
-    # `atomic_write_text` llama a `vault_io._auto_section_index(path)` en este
-    # mismo proceso y con la raíz activa.
-    #
-    # Aquí vivía además un `subprocess.Popen` que lanzaba
-    # `vault_section_index.py` con la ruta derivada de `__file__` (AP-36) y sin
-    # pasarle `VAULT_ROOT` ni `--root`: el hijo **volvía a autodetectar** el
-    # vault. Si el padre había fijado el destino con `set_vault_root()` —tools
-    # con `--root`, la CLI, los tests con `tmp_path`—, la nota se escribía en un
-    # vault y el `index.md`, el `vault-hub.md` y el `vault-commands.md` se
-    # generaban en otro; si en el hijo la detección caía en
-    # `repo_root_fallback`, ese otro era la raíz de este repo. Con los dos
-    # `DEVNULL` y el `except Exception: pass` alrededor, era inobservable por
-    # construcción: ninguna prueba podía verlo desde dentro.
-    #
-    # No se sustituye por una versión con el entorno propagado porque no había
-    # nada que propagar: el trabajo ya estaba hecho, y lo único que el
-    # subproceso podía aportar era hacerlo en el vault equivocado.
-
-    # AP-39: la nota ya está en disco, así que el término existe de verdad.
-    # Anotarlo antes habría dejado en la bitácora palabras de escrituras que
-    # fallaron — memoria de algo que nunca se escribió.
-    introduced = 0
-    if new_terms:
-        for t in new_terms:
-            t["note"] = rel_path
-            t["agent"] = meta.get("agent", "") or _env("VAULT_AGENT")
-        try:
-            introduced = vault_tags.record_new_tags(new_terms)
-        except OSError:
-            # La bitácora no puede tumbar una escritura válida: se registra el
-            # fallo en el resultado y el audit de AP-39 lo recoge después.
-            introduced = -1
-
-    # F8 (no repudio): la constancia de quién creó o cambió la nota, en la
-    # bitácora que el registro de F8 lee. Hasta 2026-10-15 solo la dejaban los
-    # borrados (SP-01) y un vault recién poblado puntuaba 0 en `non_repudiation`
-    # en todas sus notas. Como la de AP-39, va después de escribir —anotar antes
-    # dejaría constancia de escrituras que fallaron— y no tumba la escritura: si
-    # falla, la nota ya está en disco y el fallo se publica.
-    accion = "created" if existing_id is None else "updated"
-    constancia_id: Optional[str] = None
-    try:
-        constancia = vault_change_log_add(
-            accion, rel_path, f"vault_write: nota {'creada' if accion == 'created' else 'actualizada'}",
-            agent=meta.get("agent", "") or agente_por_defecto(),
-        )
-        constancia_id = constancia.get("id") if constancia.get("ok") else None
-        constancia_fallo = None if constancia_id else (
-            mensaje_de(constancia) or "la bitácora de cambios rechazó la entrada")
-    except OSError as exc:
-        constancia_fallo = f"la bitácora de cambios no se pudo escribir: {exc}"
+    if index_status == "index_deferred":
+        # ESC-4: el cierre del lote ya corrió; si no pudo con la sección, la
+        # fila de búsqueda de la nota no lleva su huella y se dice.
+        index_status = ("index_unavailable" if vault_path in lote.busqueda_fallida
+                        else "index_refreshed")
 
     tag_suggestions = _tag_suggestions(tags)
 

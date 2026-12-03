@@ -1828,6 +1828,16 @@ class _Lote:
         self.secciones: Dict[str, List[Path]] = {}
         #: Notas escritas, para refrescarlas en el grafo en una sola pasada.
         self.grafo: List[Path] = []
+        #: Rutas cuya sección no se pudo regenerar al cierre: su fila de
+        #: búsqueda no se refrescó. Quien difirió la búsqueda lo lee (ESC-4).
+        self.busqueda_fallida: List[Path] = []
+        #: Notas sin sección (la bitácora de cambios) cuya fila de búsqueda se
+        #: refresca una vez al cierre y no en cada apunte (ESC-5).
+        self.busqueda_sin_seccion: List[Path] = []
+
+    def refresca_busqueda_de(self, path: Path) -> bool:
+        """El cierre refrescará la búsqueda de `path`: su sección está apuntada."""
+        return any(path in rutas for rutas in self.secciones.values())
 
 
 #: El lote en curso; `None` fuera de un lote.
@@ -1836,7 +1846,7 @@ _LOTE: "contextvars.ContextVar[Optional[_Lote]]" = contextvars.ContextVar(
 
 
 @contextmanager
-def escrituras_en_lote() -> Iterator[None]:
+def escrituras_en_lote() -> Iterator[Optional[_Lote]]:
     """Difiere el índice de sección y el grafo de cada escritura al cierre (AP-47).
 
     Medido el 2026-10-14 con cProfile en una copia de /ans: el 95 % de los
@@ -1857,15 +1867,18 @@ def escrituras_en_lote() -> Iterator[None]:
     así que las entradas que dejen el lote y su cierre se escriben juntas al
     final. Un lote anidado no cierra nada: lo cierra el de fuera. La bitácora
     de tags sigue por nota —no llegaba al 10 % medido—.
+
+    Entrega el lote a quien lo abre (`None` si es anidado): ESC-4, quien
+    difiere la búsqueda de una nota comprueba tras el cierre que se hizo.
     """
     if _LOTE.get() is not None:
-        yield
+        yield None
         return
     lote = _Lote()
     with trazas_en_lote():
         token = _LOTE.set(lote)
         try:
-            yield
+            yield lote
         finally:
             _LOTE.reset(token)
             # Un inventario de nombres para todas las secciones: leerlo es
@@ -1873,10 +1886,44 @@ def escrituras_en_lote() -> Iterator[None]:
             # 16 secciones. Un `index.md` creado lo deja viejo: se vacía.
             nombres: Dict[str, List[str]] = {}
             for section, rutas in lote.secciones.items():
-                if _regenerar_seccion(section, rutas, nombres):
+                if _regenerar_seccion(section, rutas, nombres,
+                                      fallos=lote.busqueda_fallida):
                     nombres.clear()
+            if lote.busqueda_sin_seccion:
+                _refrescar_busqueda_sin_seccion(list(dict.fromkeys(lote.busqueda_sin_seccion)))
             if lote.grafo:
                 _refrescar_grafo_de(lote.grafo)
+
+
+def diferir_busqueda_sin_seccion(path: Path) -> bool:
+    """Dentro de un lote, apunta `path` para refrescar su búsqueda al cierre.
+
+    ESC-5 (auditoría del 2026-12-03): la bitácora de cambios rehacía la huella
+    de `change-log.md` entero en cada apunte; en un lote de N escrituras eran
+    N lecturas del fichero completo. Fuera de un lote devuelve False y quien
+    llama refresca en el acto, como siempre.
+    """
+    lote = _LOTE.get()
+    if lote is None:
+        return False
+    lote.busqueda_sin_seccion.append(path)
+    return True
+
+
+def _refrescar_busqueda_sin_seccion(rutas: List[Path]) -> None:
+    """Refresca la fila de búsqueda de notas que ninguna sección regenera. Nunca lanza."""
+    from vault_errors import emit_error  # lazy, como en _auto_section_index
+
+    try:
+        regenerador = _regenerador_de_indices()
+        if regenerador is None:
+            emit_error("vault_change_log", "AUTO_INDEX_ERROR",
+                       "Search index refresh unavailable for the change log.")
+            return
+        regenerador.refrescar_busqueda([], existentes=rutas)
+    except Exception as exc:
+        # AP-51: el motivo queda en la traza; lo apuntado ya está en disco.
+        emit_error("vault_change_log", "AUTO_INDEX_ERROR", f"{type(exc).__name__}")
 
 
 def _auto_section_index(path: Path) -> None:
@@ -1947,11 +1994,13 @@ def _bitacora_de_tags():
 
 
 def _regenerar_seccion(section: str, rutas: List[Path],
-                       nombres: Optional[Dict[str, List[str]]] = None) -> List[str]:
+                       nombres: Optional[Dict[str, List[str]]] = None,
+                       fallos: Optional[List[Path]] = None) -> List[str]:
     """Regenera el índice de `section` y pone `rutas` en la búsqueda. Nunca lanza.
 
     Devuelve los `index.md` que creó (`creados`), vacío también si falló.
-    `nombres` es el índice de nombres compartido de un lote.
+    `nombres` es el índice de nombres compartido de un lote. Si falla, `rutas`
+    se añaden a `fallos`: su búsqueda no se refrescó (ESC-4).
     """
     try:
         regenerador = _regenerador_de_indices()
@@ -1966,6 +2015,8 @@ def _regenerar_seccion(section: str, rutas: List[Path],
                 "nadie atiende el puerto `indices`: el índice de la sección no "
                 "se regeneró. La raíz de composición no pudo ofrecerlo.",
             )
+            if fallos is not None:
+                fallos.extend(rutas)
             return []
 
         # Self-healing: si lo escrito ES un index.md (un agente lo generó a
@@ -2001,6 +2052,8 @@ def _regenerar_seccion(section: str, rutas: List[Path],
         # no lanza, así que aquel solo podía callar un fallo de programación.
         from vault_errors import emit_error  # lazy, como el resto del gancho
         emit_error("_auto_section_index", "AUTO_INDEX_ERROR", str(exc))
+        if fallos is not None:
+            fallos.extend(rutas)
         return []
 
 
