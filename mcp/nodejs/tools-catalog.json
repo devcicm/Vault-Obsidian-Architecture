@@ -4291,6 +4291,10 @@
             "type": "string",
             "description": "Mide los huérfanos de un vault en disco (solo lee) y los registra"
           },
+          "trazabilidad": {
+            "type": "string",
+            "description": "Matriz requisito → test → ADR desde relations: (solo lee, no registra)"
+          },
           "registrar": {
             "type": "string",
             "description": "Registra una metrica observada"

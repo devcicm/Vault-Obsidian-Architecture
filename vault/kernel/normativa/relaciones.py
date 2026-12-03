@@ -19,7 +19,7 @@ auditoría que publica `vault_graph_merge` en sus enlaces rotos.
 
 from __future__ import annotations
 
-from typing import Any, List, Mapping, Tuple
+from typing import Any, Iterable, List, Mapping, Tuple
 
 CAMPO = "relations"
 
@@ -91,3 +91,59 @@ def errores_de_relaciones(frontmatter: Mapping[str, Any]) -> List[str]:
         elif not _destinos(valor):
             errores.append(f"{CAMPO}.{clave}: sin destinos legibles")
     return errores
+
+
+def matriz_de_trazabilidad(notas: Iterable[Tuple[str, Mapping[str, Any]]]) -> dict:
+    """La cadena requisito → test → decisión que declaran las notas (RDD-10, P8).
+
+    `notas` son pares `(stem, frontmatter)`. Un requisito es `type: requirement`;
+    un test, `type: test`. Un test cubre el requisito al que apunta su
+    `relations.validates` (por stem o por `req_id`); las decisiones de un
+    requisito son su `relations.decided_by`. La matriz se deriva solo de
+    `relations:`: un wiki-link suelto no dice «valida» (ADR-0009).
+
+    Devuelve las filas por requisito, los requisitos sin test y los tests que
+    no validan ningún requisito conocido (ni por stem ni por `req_id`).
+    """
+    requisitos: dict = {}
+    por_id: dict = {}
+    tests: List[Tuple[str, List[str]]] = []
+    for stem, fm in notas:
+        if not isinstance(fm, Mapping):
+            continue
+        tipo = str(fm.get("type") or "").strip().lower()
+        pares = relaciones_declaradas(fm)
+        if tipo == "requirement":
+            requisitos[stem] = {
+                "requisito": stem,
+                "req_id": str(fm.get("req_id") or "") or None,
+                "tests": [],
+                "decisiones": sorted({d for p, d in pares if p == "decided_by"}),
+            }
+            if fm.get("req_id"):
+                por_id.setdefault(str(fm["req_id"]), []).append(stem)
+        elif tipo == "test":
+            tests.append((stem, [d for p, d in pares if p == "validates"]))
+    sin_requisito = []
+    for stem, destinos in tests:
+        cubiertos = set()
+        for destino in destinos:
+            if destino in requisitos:
+                cubiertos.add(destino)
+            elif len(por_id.get(destino, [])) == 1:  # REQ-NNN es por proyecto
+                cubiertos.add(por_id[destino][0])
+        for req in cubiertos:
+            requisitos[req]["tests"].append(stem)
+        if not cubiertos:
+            sin_requisito.append(stem)
+    filas = []
+    for stem in sorted(requisitos):
+        fila = requisitos[stem]
+        fila["tests"] = sorted(set(fila["tests"]))
+        filas.append(fila)
+    return {
+        "requisitos": filas,
+        "requisitos_sin_test": [f["requisito"] for f in filas if not f["tests"]],
+        "requisitos_sin_decision": [f["requisito"] for f in filas if not f["decisiones"]],
+        "tests_sin_requisito": sorted(sin_requisito),
+    }

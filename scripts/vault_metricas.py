@@ -956,6 +956,40 @@ def registrar_skip_path(commit: Optional[str] = None, dry_run: bool = False) -> 
     return {**r, "merge_stats": stats, "skip_s": skip_s}
 
 
+def trazabilidad(vault: str) -> Dict[str, Any]:
+    """La matriz requisito → test → ADR de un vault en disco (RDD-10, P8). Solo lee.
+
+    La cadena la decide `relaciones.matriz_de_trazabilidad`; aquí solo se
+    recorren las notas. `00_System` y las carpetas ocultas no son contenido.
+    """
+    from vault.kernel.frontmatter_parsing import parse_frontmatter
+    from vault.kernel.normativa.relaciones import matriz_de_trazabilidad
+
+    raiz = Path(vault).resolve()
+    if not raiz.is_dir():
+        return emit_error("vault_metricas", "VAULT_NOT_FOUND", f"no existe el vault: {raiz}",
+                          pista="pasa la raíz de un vault en disco",
+                          args={"action": "trazabilidad", "vault": str(raiz)})
+    notas = []
+    for md in sorted(raiz.rglob("*.md")):
+        partes = md.relative_to(raiz).parts
+        if partes[0] == "00_System" or any(x.startswith(".") for x in partes):
+            continue
+        try:
+            fm = parse_frontmatter(md.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            continue
+        notas.append((md.stem, fm))
+    m = matriz_de_trazabilidad(notas)
+    tests = sum(1 for _, fm in notas
+                if isinstance(fm, dict) and str(fm.get("type") or "").lower() == "test")
+    return {"ok": True, "tool": "vault_metricas", "action": "trazabilidad", "vault": raiz.name,
+            "resumen": {"requisitos": len(m["requisitos"]),
+                        "con_test": len(m["requisitos"]) - len(m["requisitos_sin_test"]),
+                        "tests": tests, "tests_sin_requisito": len(m["tests_sin_requisito"])},
+            **m}
+
+
 def main() -> int:
     tool = "vault_metricas"
     ap = argparse.ArgumentParser(
@@ -973,6 +1007,8 @@ def main() -> int:
                     help="Mide el skip-path del onboarding (2.ª pasada, no escribe) y lo registra")
     ap.add_argument("--registrar-huerfanos", metavar="VAULT",
                     help="Mide los huérfanos de un vault en disco (solo lee) y los registra")
+    ap.add_argument("--trazabilidad", metavar="VAULT",
+                    help="Matriz requisito → test → ADR desde relations: (solo lee, no registra)")
     ap.add_argument("--registrar", metavar="ID", help="Registra una métrica observada")
     ap.add_argument("--valor", type=float, help="Valor para --registrar")
     ap.add_argument("--fuente", help="De dónde sale la observación")
@@ -981,7 +1017,8 @@ def main() -> int:
 
     acciones = [a for a in ("check", "doc", "registrar_suite", "registrar_smoke",
                             "registrar_puertas", "registrar_banco", "registrar",
-                            "registrar_contexto", "registrar_skip", "registrar_huerfanos") if getattr(args, a)]
+                            "registrar_contexto", "registrar_skip", "registrar_huerfanos",
+                            "trazabilidad") if getattr(args, a)]
     if len(acciones) > 1:
         print(json.dumps(emit_error(tool, "CONFLICTING_ARGS",
                                     f"acciones incompatibles: {', '.join(acciones)}",
@@ -1016,6 +1053,8 @@ def main() -> int:
             r = registrar_contexto(commit=args.commit)
         elif args.registrar_skip:
             r = registrar_skip_path(commit=args.commit)
+        elif args.trazabilidad:
+            r = trazabilidad(args.trazabilidad)
         elif args.registrar_huerfanos:
             r = registrar_huerfanos(args.registrar_huerfanos, commit=args.commit)
         elif args.registrar:
