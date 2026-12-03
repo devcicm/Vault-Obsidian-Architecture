@@ -30,6 +30,7 @@ unificación cosmética, y por eso va con test propio.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Iterable, List
 
@@ -42,6 +43,23 @@ from .indices_structural import RESERVED_INDEX_NAMES
 NOMBRES_DE_INDICE = RESERVED_INDEX_NAMES
 
 
+def dentro_de_la_raiz(ruta: Path, raiz: Path) -> bool:
+    """True si la ruta **real** de `ruta` queda dentro de la ruta real de `raiz`.
+
+    `relative_to` mide la ruta tal como se escribió: un symlink o una unión de
+    Windows (que `is_symlink()` no reconoce) dentro del vault hacia
+    `C:/Users/...` pasaba por nota y su texto salía en `vault_search` y
+    `vault_context_pack` (S-P1-1, revisión adversarial 2026-11-30). Se
+    compara con `realpath`, que atraviesa ambas.
+    """
+    try:
+        real = os.path.normcase(os.path.realpath(ruta))
+        base = os.path.normcase(os.path.realpath(raiz))
+    except (OSError, ValueError):
+        return False
+    return real == base or real.startswith(base.rstrip(os.sep) + os.sep)
+
+
 def es_nota_indexable(
     ruta: Path,
     raiz: Path,
@@ -52,7 +70,9 @@ def es_nota_indexable(
 
     Las tres condiciones son las que ya estaban, en el mismo orden:
     dentro de la raíz, colgando de una sección canónica (nunca suelta en la
-    raíz — eso es AP-15) y sin ningún tramo oculto.
+    raíz — eso es AP-15) y sin ningún tramo oculto. La cuarta, la más cara,
+    va al final: la ruta real (tras symlinks y uniones) sigue dentro de la
+    raíz (S-P1-1).
     """
     try:
         partes = Path(ruta).relative_to(raiz).parts
@@ -66,7 +86,7 @@ def es_nota_indexable(
         return False
     if not incluir_indices and Path(ruta).name.lower() in NOMBRES_DE_INDICE:
         return False
-    return True
+    return dentro_de_la_raiz(ruta, raiz)
 
 
 def notas_en_disco(

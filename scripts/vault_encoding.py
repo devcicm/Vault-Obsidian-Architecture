@@ -328,8 +328,89 @@ def strip_bom(text: str) -> Tuple[str, bool]:
     return text, False
 
 
+#: Apertura o cierre de un bloque de código cercado (CommonMark: hasta 3 espacios).
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+#: Código inline: una racha de backticks cerrada por otra igual, sin cruzar una línea en blanco.
+_INLINE = re.compile(r"(?<!`)(`+)(?!`)((?:[^\n]|\n(?!\s*\n))+?)(?<!`)\1(?!`)")
+#: Frontmatter YAML al inicio del fichero (con BOM opcional), hasta su `---` de cierre.
+_FRONTMATTER = re.compile(r"\A﻿?---\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+
+
+def tramos_de_codigo(text: str) -> List[Tuple[bool, str]]:
+    """Parte `text` en tramos `(es_codigo, trozo)`; unidos vuelven a dar `text` exacto.
+
+    M-P1-2: el código (bloques cercados y código inline) es literal. Cambiar
+    `“”` por `"` o `—` por `--` dentro de un fence rompe cadenas y operadores.
+    Un fence sin cerrar llega hasta el final, como lo pinta Markdown.
+    """
+    tramos: List[Tuple[bool, str]] = []
+    prosa: List[str] = []
+    codigo: List[str] = []
+    cierre = None
+
+    def _prosa_con_inline(trozo: str) -> None:
+        pos = 0
+        for m in _INLINE.finditer(trozo):
+            if m.start() > pos:
+                tramos.append((False, trozo[pos:m.start()]))
+            tramos.append((True, m.group(0)))
+            pos = m.end()
+        if pos < len(trozo):
+            tramos.append((False, trozo[pos:]))
+
+    for linea in text.splitlines(keepends=True):
+        m = _FENCE.match(linea)
+        if cierre is None:
+            if m:
+                _prosa_con_inline("".join(prosa))
+                prosa = []
+                cierre = m.group(1)
+                codigo = [linea]
+            else:
+                prosa.append(linea)
+        else:
+            codigo.append(linea)
+            if m and m.group(1)[0] == cierre[0] and len(m.group(1)) >= len(cierre) \
+                    and not linea.strip()[len(m.group(1)):].strip():
+                tramos.append((True, "".join(codigo)))
+                codigo, cierre = [], None
+    if cierre is not None:
+        tramos.append((True, "".join(codigo)))
+    _prosa_con_inline("".join(prosa))
+    return [t for t in tramos if t[1]]
+
+
+def _solo_en_prosa(text: str, funcion) -> Tuple[str, List[Dict[str, Any]]]:
+    """Aplica `funcion` a la prosa y deja el código intacto; suma los fixes por tipo.
+
+    M-P2-3 (revisión adversarial 2026-11-30): el frontmatter YAML del inicio
+    también es literal. La escritura atómica sanitiza el fichero completo, y
+    convertir `“Cita” y ‘otra’` en `"Cita" y 'otra'` dentro de `title:`
+    producía YAML inválido; `—` pasaba a `--` y el título cambiaba.
+    """
+    partes: List[str] = []
+    sumados: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
+    m = _FRONTMATTER.match(text)
+    if m:
+        partes.append(m.group(0))
+        text = text[m.end():]
+    for es_codigo, trozo in tramos_de_codigo(text):
+        if es_codigo:
+            partes.append(trozo)
+            continue
+        nuevo, fixes = funcion(trozo)
+        partes.append(nuevo)
+        for f in fixes:
+            k = (f.get("type"), f.get("from"), f.get("name"))
+            if k in sumados and "count" in f:
+                sumados[k]["count"] = sumados[k].get("count", 0) + f["count"]
+            else:
+                sumados[k] = dict(f)
+    return "".join(partes), list(sumados.values())
+
+
 def sanitize_content(
-    text: str, dry_run: bool = False
+    text: str, dry_run: bool = False, preserve_code: bool = True
 ) -> Tuple[str, List[Dict[str, Any]]]:
     """Pipeline completo de sanitización de contenido.
 
@@ -364,16 +445,22 @@ def sanitize_content(
             {"step": "normalize_nfc", "description": "Normalización Unicode a NFC"}
         )
 
+    # 2-4 tocan caracteres que en código son literales (M-P1-2): con
+    # `preserve_code` solo se aplican a la prosa. NFC, saltos de línea y
+    # caracteres de control siguen valiendo para todo el texto.
+    def _aplicar(funcion):
+        return _solo_en_prosa(text, funcion) if preserve_code else funcion(text)
+
     # 2. Normalizar comillas
-    text, quote_fixes = normalize_quotes(text)
+    text, quote_fixes = _aplicar(normalize_quotes)
     fixes.extend([{**f, "step": "normalize_quotes"} for f in quote_fixes])
 
     # 3. Normalizar guiones
-    text, dash_fixes = normalize_dashes(text)
+    text, dash_fixes = _aplicar(normalize_dashes)
     fixes.extend([{**f, "step": "normalize_dashes"} for f in dash_fixes])
 
     # 4. Eliminar caracteres invisibles
-    text, invisible_fixes = remove_invisible_chars(text)
+    text, invisible_fixes = _aplicar(remove_invisible_chars)
     fixes.extend([{**f, "step": "remove_invisible"} for f in invisible_fixes])
 
     # 5. Normalizar newlines

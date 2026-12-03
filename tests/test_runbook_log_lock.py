@@ -79,3 +79,19 @@ def test_con_la_nota_tomada_no_escribe_y_lo_dice(tmp_path):
     assert r["ok"] is False and r["error_code"] == "NOTE_LOCKED", r
     assert problemas_de_forma(r) == [], r
     assert nota.read_text(encoding="utf-8") == RUNBOOK
+
+
+def test_registrar_una_ejecucion_escribe_last_run(tmp_path):
+    """RDD-13 (ADR-0006): el SDD prometía `last_run` y nadie lo escribía.
+
+    Lo escribe quien registra la ejecución, en UTC con `Z` (AP-13).
+    """
+    import re
+
+    _raiz, nota, env = _vault(tmp_path)
+    r = _leer(subprocess.Popen(
+        _argv("--path", "08_Runbooks/deploy.md", "--outcome", "success"),
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+    assert r["ok"], r
+    texto = nota.read_text(encoding="utf-8")
+    assert re.search(r"^last_run: '?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z'?$", texto, re.M), texto

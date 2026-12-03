@@ -190,12 +190,16 @@ def _pid_vivo(pid: int) -> bool:
             import ctypes
 
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-            handle = ctypes.windll.kernel32.OpenProcess(
+            ERROR_ACCESS_DENIED = 5
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(
                 PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
             if handle:
-                ctypes.windll.kernel32.CloseHandle(handle)
+                kernel32.CloseHandle(handle)
                 return True
-            return False
+            # D-H8: un proceso protegido o de otro usuario niega el acceso,
+            # pero existe. Solo «parámetro inválido» significa que no hay pid.
+            return ctypes.get_last_error() == ERROR_ACCESS_DENIED
         except (ImportError, AttributeError, OSError):
             # Ante la duda, el proceso se considera vivo: borrar el temporal
             # de alguien que quizá sigue escribiendo es peor que dejar basura.

@@ -926,13 +926,14 @@ def _tabla_ejes() -> str:
 
 def _tabla_schema() -> str:
     """La tabla de schema por tipo, derivada de lo que escribe cada escritor."""
-    from vault_registry import SCHEMA_POR_TIPO, prometido_sin_escritor
+    from vault_registry import SCHEMA_POR_TIPO, prometido_saldado, prometido_sin_escritor
 
-    filas = ["| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor |",
-             "|---|---|---|---|"]
+    filas = ["| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor | Saldado (ADR-0006) |",
+             "|---|---|---|---|---|"]
     for tipo, s in SCHEMA_POR_TIPO.items():
         sin = ", ".join(f"`{c}`" for c in prometido_sin_escritor(tipo)) or "ninguno"
-        filas.append(f"| {tipo} | {', '.join(s['prometido'])} | {s['escritor']} | {sin} |")
+        saldado = "; ".join(f"`{c}` → {v}" for c, v in prometido_saldado(tipo).items()) or "—"
+        filas.append(f"| {tipo} | {', '.join(s['prometido'])} | {s['escritor']} | {sin} | {saldado} |")
     return "\n".join(filas)
 
 
@@ -1198,16 +1199,16 @@ Total de hallazgos documentados en auditoría 2026-06-28: 85+
 
 | ID | Severidad | Descripción |
 |---|---|---|
-| D2 | HIGH | Hotfix path undocumented |
-| D3 | HIGH | vault_init --clean no backup before wipe |
+| D2 | HIGH | ~~Hotfix path undocumented~~ -- saldada; 2026-11-30 (`docs/HOTFIX.md`) |
+| D3 | HIGH | ~~vault_init --clean no backup before wipe~~ -- saldada; verificado 2026-11-30 (cuarentena verificada, `scripts/vault_init.py:26`) |
 | D4 | MEDIUM | Version detection by folder heuristic is fragile |
 | G1 | HIGH | No guidance for concurrent users |
 | G2 | HIGH | No fork-and-modify scenario guidance |
-| H1 | HIGH | No vault_undo tool |
+| H1 | HIGH | ~~No vault_undo tool~~ -- saldada; verificado 2026-11-30 (`scripts/vault_undo.py`) |
 | H2 | HIGH | --dry-run only on 12 of 94 scripts |
-| H6 | MEDIUM | Missing common commands (vault_delete, vault_rename, etc.) |
-| J1 | HIGH | No plugin/extension system |
-| J3 | HIGH | NORM_CATALOG not externally extendable |
+| H6 | MEDIUM | ~~Missing common commands (vault_delete, vault_rename, etc.)~~ -- saldada; verificado 2026-11-30 (`vault_delete`, `vault_move`) |
+| J1 | HIGH | ~~No plugin/extension system~~ -- saldada; 2026-12-02 (ADR-0005, extensiones declarativas) |
+| J3 | HIGH | ~~NORM_CATALOG not externally extendable~~ -- saldada; 2026-12-02 (`00_System/extensiones/normas.yaml`) |
 | K3 | HIGH | ~~Two slugify implementations (25+ duplicates)~~ — SALDADA en v41.25 (CN-05: 15 sombras borradas, un dueño) |
 | K4 | HIGH | ~~utcnow duplicated in 15+ scripts~~ — SALDADA en v41.25 (CN-05: 9 sombras borradas, un dueño) |
 
@@ -1241,7 +1242,10 @@ def generate_metrics(vault_root: Path, drift: dict) -> str:
 
 | Métrica | Rango | Fuente | Significado |
 |---|---|---|---|
-| **healthScore** | 0-100 | vault_audit | Salud agregada del vault (penalizaciones) |
+| **healthScore** | 0-100 | vault_audit | Salud agregada del vault (penalizaciones); se satura en 0 con mucha deuda |
+| **healthIndex** | 0-100 | vault_audit (`calcular_salud`) | Media de la salud de las seis familias; la lectura que no se satura |
+| **healthProfile** | por familia | vault_audit (`calcular_salud`) | Cuánto restó cada familia y si tocó su tope |
+| **exempted** | lista | vault_audit (`issues.exempted`) | Hallazgos descontados por `exceptions:` en la nota (ADR-0010) |
 | **dqHealth.overall_dq_score** | 0-1 | vault_quality_check | Calidad de datos agregada |
 | **dqHealth.notes_below_07** | int | vault_quality_check | Notas con DQ < 0.7 |
 | **tag_health_score** | 0-100 | vault_audit | Salud del tag registry |
@@ -1254,6 +1258,9 @@ def generate_metrics(vault_root: Path, drift: dict) -> str:
 | **secret_findings** | int | vault_secret_scan | Secretos detectados bloqueados |
 
 ### Umbrales recomendados
+
+Sobre `healthScore`, que con mucha deuda se satura en 0: para ver qué familia
+falla, lee `healthIndex` y `healthProfile`.
 
 - healthScore >= 80: OK
 - healthScore 50-79: warning
@@ -1466,6 +1473,12 @@ def main() -> int:
         help="Compara el rango del disco contra NORM_CATALOG; 1 si desfasado (AP-47)",
     )
     parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="Reescribe solo los documentos con desfase de contenido (FLAG-004): "
+             "lo que corre vault_fix_all; los demás conservan su marca temporal",
+    )
+    parser.add_argument(
         "--vault-root",
         default=str(_raiz()),
         help="Vault root path (default: auto-detect)",
@@ -1484,6 +1497,31 @@ def main() -> int:
             envelope["ok"] = False
         print(json.dumps(envelope, ensure_ascii=False, indent=2))
         return 0 if envelope["ok"] else 1
+
+    if args.sync:
+        # FLAG-004 (2026-12-02): `docs/sdd/` es derivado y el pre-commit no lo
+        # regeneraba —`vault_fix_all` no tenía paso suyo—, así que 09-metrics y
+        # 08-roadmap quedaban atrás hasta que `test_ap47` lo decía en la
+        # batería. Regenerar los catorce en cada commit reescribiría la marca
+        # temporal de todos; aquí se reescribe solo lo que difiere en contenido,
+        # con el mismo criterio que `--check`. `gaps.md` no está en GENERATORS:
+        # nunca se toca.
+        desfasados = sdd_desfase_de_contenido(vault_root)
+        drift = detect_drift(vault_root)
+        if not args.dry_run:
+            for fname in desfasados:
+                atomic_write_text(sdd_dir / fname, GENERATORS[fname](vault_root, drift))
+        print(json.dumps({
+            "ok": True,
+            "tool": "vault_sdd_init",
+            "sync": True,
+            "dry_run": bool(args.dry_run),
+            "written": [] if args.dry_run else desfasados,
+            "written_count": 0 if args.dry_run else len(desfasados),
+            "would_write": desfasados,
+            "path": str(sdd_dir),
+        }, ensure_ascii=False, indent=2))
+        return 0
 
     # El informe de progreso va a stderr y el envelope a stdout, que son dos
     # lectores distintos. Estaban mezclados en el mismo canal, así que la salida

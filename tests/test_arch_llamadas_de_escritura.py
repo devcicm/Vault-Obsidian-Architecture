@@ -45,7 +45,39 @@ def test_lo_que_escribe_sigue_contando():
         assert _llamada(codigo) == nombre
 
 
+def test_la_escritura_atomica_del_kernel_cuenta():
+    """`vault.kernel.escritura.escritura_atomica` escribe; sin ella en la lista,
+    `.review-ledger.jsonl` y `.tool-trace.json` no se veían (2026-12-02)."""
+    assert _llamada("escritura_atomica(p, t)") == "escritura_atomica"
+    assert _llamada("_escritura.escritura_atomica(p, t)") == "escritura_atomica"
+    assert "escritura_atomica" in vault_arch._ESCRITURAS_POR_ARGUMENTO
+
+
 def test_las_guardas_usan_el_predicado():
     """Una sola definición: las dos guardas no comparan nombres por su cuenta."""
     fuente = Path(vault_arch.__file__).read_text(encoding="utf-8")
     assert fuente.count("in _LLAMADAS_DE_ESCRITURA") == 1
+
+
+def test_cli_que_importa_un_contexto_cruza(tmp_path, monkeypatch):
+    """`cruces()` mira también el `from vault.<contexto>` de `cli/` (2026-12-02)."""
+    falso = tmp_path / "registry.py"
+    falso.write_text("from vault.indices import bm25  # noqa\n", encoding="utf-8")
+    monkeypatch.setattr(vault_arch, "_modulos_cli", lambda: {"registry": falso})
+    encontrados = [c for c in vault_arch.cruces() if c["from"] == "cli/registry"]
+    assert {"from": "cli/registry", "from_context": "cli",
+            "to": "vault/indices", "to_context": "indices"} in encontrados
+
+
+def test_propiedades_de_sistema_entra_en_subpaquetes(tmp_path, monkeypatch):
+    """Un repositorio en `vault/<ctx>/<sub>/` declara igual que uno de primer nivel."""
+    sub = tmp_path / "grafo" / "interno"
+    sub.mkdir(parents=True)
+    (sub / "repositorio.py").write_text(
+        f"CARPETA = {vault_arch.CARPETA_SISTEMA!r}\nFICHERO = 'algo-nuevo.json'\n"
+        "class R:\n    def algo_nuevo(self):\n        return self.ctx.ruta(CARPETA, FICHERO)\n",
+        encoding="utf-8")
+    monkeypatch.setattr(vault_arch, "DOMINIO_DIR", tmp_path)
+    props, duenos = vault_arch._propiedades_de_sistema()
+    assert props == {"algo_nuevo": "algo-nuevo.json"}
+    assert duenos == {"algo-nuevo.json": "grafo"}

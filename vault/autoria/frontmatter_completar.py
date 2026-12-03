@@ -24,7 +24,8 @@ por quien hizo la nota y quien revise tiene que poder distinguirlos:
 | `updatedAt` | el `createdAt` declarado, o el mtime | `createdAt` / `mtime` |
 | `cia_*` | `cia_por_defecto()` (dueño: `CIA_TRIAD`) | `CIA_TRIAD.default` |
 | `agent` | `--agent`, `VAULT_AGENT` o `POR_DEFECTO` | `--agent` / `VAULT_AGENT` / `por_defecto` |
-| `tags`, `status` | `POR_DEFECTO` del contrato | `por_defecto` |
+| `tags` | el `type` y el `project` de la nota, en slug; sin ninguno, `POR_DEFECTO` | `tipo_y_proyecto` / `por_defecto` |
+| `status` | `POR_DEFECTO` del contrato | `por_defecto` |
 | `type` | el tipo por defecto de la sección (`SECTION_TYPES`) | `seccion` |
 
 Los valores por defecto son los de `vault_write`, leídos de sus dueños: poner
@@ -63,11 +64,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from vault_contrato_nota import POR_DEFECTO, campos_recomendados, clase_de_nota, faltantes
 from vault_entorno import leer as _env
-from vault_errors import emit_error, fuera_de_sesion, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, fuera_de_sesion, wrap_main
 from vault_fundamentals_catalog import cia_por_defecto
 from vault_io import (assert_within_vault, atomic_write_text, escrituras_en_lote, get_vault_root,
                       is_snapshot_path, tomar_lock)
-from vault_lib import canonical_utc
+from vault_lib import canonical_utc, slugify_strict
 from vault_registry import comando_de_tool, secciones_del_vault, section_default_type
 from vault.kernel.frontmatter_escritura import Frontmatter
 from vault.kernel.frontmatter_parsing import (
@@ -88,7 +89,14 @@ def _notas(raiz: Path, secciones: List[str]) -> List[Path]:
 
 
 def _mtime(nota: Path) -> str:
-    return canonical_utc(datetime.fromtimestamp(nota.stat().st_mtime, timezone.utc).isoformat())
+    # Una nota que aún no está en disco nace ahora: `completar_contrato` se
+    # llama antes de la primera escritura y, con `stat()` fallando, devolvía el
+    # texto sin bloque base (changelog de `vault_release_save`, 2026-11-30).
+    try:
+        instante = datetime.fromtimestamp(nota.stat().st_mtime, timezone.utc)
+    except FileNotFoundError:
+        instante = datetime.now(timezone.utc)
+    return canonical_utc(instante.isoformat())
 
 
 def _valor(campo: str, datos: Dict[str, Any], nota: Path, rel: str, cuerpo: str,
@@ -117,7 +125,16 @@ def _valor(campo: str, datos: Dict[str, Any], nota: Path, rel: str, cuerpo: str,
         return POR_DEFECTO["agent"], "por_defecto"
     if campo == "type":  # AP-27; con la raíz, una sección propia aporta sus `tipos`
         return section_default_type(rel.split("/", 1)[0], get_vault_root()), "seccion"
-    # AP-26 (tags), AP-29 (status)
+    if campo == "tags":  # AP-26
+        # `tags: []` cumplía el contrato y el auditor lo penalizaba igual: en la
+        # copia de SMART POS CR (2026-11-30) `envs.md` y `changelog.md` salían
+        # así de sus tools. El tipo y el proyecto que la nota ya declara son
+        # etiquetas que no se inventan; sin ninguno de los dos, el por defecto.
+        tipo = datos.get("type") or section_default_type(rel.split("/", 1)[0], get_vault_root())
+        tags = sorted({slugify_strict(str(t)) for t in (tipo, datos.get("project")) if t} - {""})
+        if tags:
+            return tags, "tipo_y_proyecto"
+    # AP-26 (tags sin tipo ni proyecto), AP-29 (status)
     return POR_DEFECTO[campo], "por_defecto"
 
 
@@ -275,16 +292,26 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true", help="exit 1 si queda algo por completar")
     ap.add_argument("--path", help="una sola nota, ruta relativa al vault")
     ap.add_argument("--agent", help="valor de agent para las notas que no lo llevan")
+    ap.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                    help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
     args = ap.parse_args()
 
-    if args.apply and args.check:
+    if (args.apply or args.accept_plan) and args.check:
         env = emit_error(TOOL, "CONFLICTING_ARGS",
                          "--apply y --check piden cosas distintas: o mide o escribe",
                          pista="elige uno")
         print(json.dumps(env, ensure_ascii=False))
         return 1
 
-    r = completar(path=args.path, apply=args.apply, agent=args.agent)
+    if args.accept_plan:
+        r = con_plan_aceptado(
+            TOOL, args.accept_plan,
+            lambda: completar(path=args.path, apply=False, agent=args.agent),
+            lambda: completar(path=args.path, apply=True, agent=args.agent))
+    elif args.apply:
+        r = completar(path=args.path, apply=True, agent=args.agent)
+    else:
+        r = con_huella(completar(path=args.path, apply=False, agent=args.agent))
     print(json.dumps(r, ensure_ascii=False))
     return 1 if (args.strict or "error_code" in r) and not r["ok"] else 0
 

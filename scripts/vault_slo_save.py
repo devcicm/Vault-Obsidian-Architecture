@@ -35,7 +35,8 @@ from vault_errors import wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
 from vault_encoding import sanitize_content
-from vault_io import assert_within_vault, atomic_write_text, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, write_report
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 from vault_norms_catalog import compute_norm_refs
 # Los `*_save` viven en `scripts/`; el paquete se importa desde la raiz.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -131,7 +132,6 @@ VALID_WINDOWS = {"7d": 7, "14d": 14, "30d": 30, "60d": 60, "90d": 90, "1y": 365}
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 def _slug(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
@@ -316,7 +316,7 @@ def vault_slo_save(
     path = get_vault_root() / FOLDER / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0]))
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0])
 
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La

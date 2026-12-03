@@ -1,7 +1,12 @@
-"""vault.consulta.evaluacion_memoria — banco reproducible de evaluación IR, calibración de pesos y CRUD.
+"""vault.meta_toolkit.estandar.evaluacion_memoria — banco reproducible de evaluación IR, calibración de pesos y CRUD.
 
-Hoja pura del contexto `consulta` (solo stdlib; recibe lectores/buscadores por inyección
+Hoja pura (solo stdlib; recibe lectores/buscadores por inyección
 para evitar cualquier cruce hacia otros contextos o hacia `scripts/`).
+
+superseded_by de la ruta vieja: `vault.consulta.evaluacion_memoria` vivió en Consulta hasta
+el 2026-12-02. ADR-0012 (opción B2) lo declara herramienta de laboratorio del estándar: vive
+en el subpaquete que no viaja en la wheel. Sin alias en Consulta: el alias tampoco viajaría y
+sería un cruce `consulta → meta_toolkit` sin consumidor de producción (S-02).
 
 Cubre el plan de evaluación de `compact-agent-memory-weights` y Fase K:
 - Métricas de recuperación (`recall_at_k`, `mrr`, `first_hit_rate`,

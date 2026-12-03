@@ -2,7 +2,8 @@
 """vault.kernel.vcs — la memoria del vault versionada en git. Nadie más lo sabe.
 
 Módulo hoja del núcleo: **no importa ningún `vault_*`** salvo el dueño de git
-(`vault.kernel.procesos_git`, su hermano de paquete) y `pathlib`. La raíz del
+(`vault.kernel.procesos_git`, su hermano de paquete), el catálogo hoja
+`vault.kernel.estado_del_vault` y `pathlib`. La raíz del
 vault la recibe como argumento: resolverla aquí cerraría el ciclo
 `kernel -> scripts` (AP-62).
 
@@ -40,6 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from vault.kernel import procesos_git
 from vault.kernel.procesos_git import es_hash
+from vault.kernel.estado_del_vault import negaciones_de_git
 
 #: **El repo del vault versiona notas: markdown y nada más.** Lo decide el
 #: dueño del versionado, no cada vault.
@@ -69,18 +71,21 @@ from vault.kernel.procesos_git import es_hash
 #:    acaba en `.md`), `vault-backups/` son copias del vault entero y
 #:    `.trash/` es lo borrado. Sin estas líneas, `!*.md` las metería.
 #:
-#: Lo que esto deja fuera del repo, además del ruido: los JSON de estado del
-#: sistema (`graph.json`, `hash-index.json`, `tool-spec.json`,
-#: `standard-version.json`…) y los `.gitkeep` de las carpetas vacías. Son
-#: derivados o andamiaje: se regeneran, no son memoria. La memoria son las
-#: notas y la bitácora que dice quién las escribió.
+#: Hasta 2026-11-29 este comentario decía que el resto de JSON eran *«derivados
+#: o andamiaje: se regeneran, no son memoria»*. No era verdad para todos
+#: (G-07): `.flags.jsonl`, `inmutable.json`, `reglas.json`, la cola de
+#: propagación o el ledger de cuarentena no salen de ninguna nota, y un clon
+#: los perdía. Las negaciones del paso 5 ya no se escriben a mano: salen de
+#: `estado_del_vault.ESTADO_DEL_VAULT` (G-08), donde cada fichero declara su
+#: naturaleza. Va la `memoria` sin rutas locales ni secretos; lo `derivado`
+#: (`graph.json`, `tool-spec.json`…), lo `efimero` (`ronda-activa.json`, la
+#: traza) y lo `local` (`.local/`, `token-usage/`) siguen fuera.
 IGNORADOS_EN_GIT = (
     "*",
     "!*/",
     "!*.md",
     "!.gitignore",
-    "!00_System/.change-log.json",
-    "!00_System/.change-log.jsonl",
+    *negaciones_de_git(),
     ".history/",
     "vault-backups/",
     ".locks/",

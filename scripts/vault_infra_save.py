@@ -35,10 +35,10 @@ from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -264,19 +264,42 @@ def save_infra_map(
     if location:
         frontmatter.set("location", location)
 
+    frontmatter.set("tags", sorted({"infra", "infra-map", *([slugify_strict(project)] if project else [])}))
+
 
     cuerpo = "\n## Network Map\n\n```mermaid\n" + mermaid_content + "\n```\n"
 
     # Mismo cuerpo ⇒ mismo documento (v41.12): el mapa derivado de los mismos
-    # componentes no mueve el fichero por mover su `updatedAt`.
-    texto_mapa = conservar_nota_generada(
+    # componentes no mueve el fichero por mover su `updatedAt`. Por el escritor
+    # de dominio, que además completa el contrato (id, cia_*, agent, tags,
+    # type, status) que el mapa no llevaba y `vault_validate` daba por inválido.
+    escribir_nota_de_dominio(
         map_path,
         frontmatter.render() + "\n\n" + con_titulo("Infrastructure Map", cuerpo),
         campos=("createdAt",),
     )
-    atomic_write_text(map_path, texto_mapa)
 
     return map_path
+
+
+def normalizar_conexiones(conexiones):
+    """(lista de conexiones como objetos, motivo de rechazo o None).
+
+    Una conexión de texto es su destino (`"app"` → `{"to": "app"}`); cualquier
+    otra forma se rechaza con un motivo que el agente puede corregir (FLAG-002).
+    """
+    if not isinstance(conexiones, list):
+        return None, "--connections debe ser una lista JSON de conexiones (objetos o textos)"
+    salida = []
+    for i, c in enumerate(conexiones, start=1):
+        if isinstance(c, str):
+            salida.append({"to": c})
+        elif isinstance(c, dict):
+            salida.append(c)
+        else:
+            return None, (f"--connections: la conexión #{i} es {type(c).__name__}; cada "
+                          "conexión es un objeto {to, protocol, port} o un texto con su destino")
+    return salida, None
 
 
 def vault_infra_save(
@@ -362,8 +385,11 @@ def vault_infra_save(
     if status:
         frontmatter.lineas(status_frontmatter_lines("vault_infra_save", status))
 
-    if tags:
-        frontmatter.set("tags", tags)
+    # Sin `--tags` la nota salía con `tags: []` —válida para `vault_validate`,
+    # penalizada por `vault_audit` (AP-26)—, medido en la copia de SMART POS CR
+    # el 2026-11-30. El tipo y el proyecto son las etiquetas que ya se conocen.
+    frontmatter.set("tags", tags or sorted({"infra", slugify_strict(component_type),
+                                            *([slugify_strict(project)] if project else [])}))
 
     frontmatter.set("cia_integrity", cia_integrity)
 
@@ -481,7 +507,7 @@ def vault_infra_save(
     final_content = conservar_nota_generada(note_path, final_content,
                                             campos=("createdAt",))
 
-    atomic_write_text(note_path, final_content)
+    escribir_nota_de_dominio(note_path, final_content)
 
     # El lock abarca desde la lectura hasta la escritura, no solo la
     # escritura: este indice es tambien el contador del correlativo, y
@@ -527,7 +553,7 @@ def vault_infra_save(
             index["locations"][location].append(name)
 
 
-    map_path = save_infra_map(index["components"], project, location)
+    save_infra_map(index["components"], project, location)
 
     return {
         "ok": True,
@@ -612,6 +638,17 @@ Notas:
                 json.dumps(emit_error("vault_infra_save", "ARG_JSON_INVALID", "Invalid JSON in --connections"), ensure_ascii=False)
             )
             return 1
+
+    motivo = None
+    if not isinstance(config, dict):
+        motivo = "--config debe ser un objeto JSON ({\"clave\": valor})"
+    elif connections is not None:
+        connections, motivo = normalizar_conexiones(connections)
+    if motivo:
+        # FLAG-002: una forma JSON válida pero ajena (lista, null, números)
+        # caía en AttributeError como UNEXPECTED_ERROR.
+        print(json.dumps(emit_error("vault_infra_save", "INVALID_INPUT", motivo), ensure_ascii=False))
+        return 1
 
     result = vault_infra_save(
         args.name,

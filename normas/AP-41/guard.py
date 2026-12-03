@@ -9,5 +9,11 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 
 GUARD = [
     'scripts/vault_write.py::vault_write',
+    'scripts/vault_incident_save.py::main',
+    'scripts/vault_ncr_save.py::main',
+    'scripts/vault_bug_save.py::main',
+    'scripts/vault_risk_save.py::main',
+    'scripts/vault_release_save.py::main',
+    'scripts/vault_privacy_save.py::main',
     'vault/gobernanza/auditoria_runtime.py::auditar_runtime',
 ]

@@ -22,6 +22,9 @@ cada cambio.
 | [Guía de construcción](GUIA-DE-PRODUCCION.md) | Las promesas hechas a quien instala, y quién las ejerce |
 | [Disponibilidad de tools](DISPONIBILIDAD-DE-TOOLS.md) | Qué tools están activas en runtime instalado, MCP o checkout (derivado) |
 | [Contrato del presupuesto de contexto](CONTRATO-CONTEXT-PACK.md) | Garantías de `vault_context_pack`, preferencias `must`, `history_excluded` y frescura del índice |
+| [Contrato de descubrimiento](CONTRATO-DESCUBRIMIENTO.md) | Cómo el MCP descubre los vaults y qué garantiza al hacerlo |
+| [Evidencia de release](RELEASE-EVIDENCE.md) | La evidencia ligada al candidato que exige el flujo de release |
+| [Métricas](METRICAS.md) | Métricas de desarrollo y de producto — derivado: se regenera con `vault_metricas --doc` |
 | [Evolución hacia un toolkit instalable](EVOLUCION-PRODUCTO-INSTALABLE.md) | De la copia de carpetas a la wheel |
 | [Skills](SKILLS.md) | Capacidades del vault expuestas a un agente |
 
@@ -32,6 +35,10 @@ cada cambio.
 | [Onboarding](MODO-AGENTICO-ONBOARDING.md) | Poblar un vault desde un proyecto que no tenía |
 | [Orquestación y ciclo de vida](MODO-AGENTICO-ORQUESTACION.md) | Marco transversal de ejecución durable, DAG, ACID, resiliencia y patrón `Dispose`/RAII |
 | [Sanación](MODO-AGENTICO-SANACION.md) | Adaptar un vault preexistente sin borrar nada |
+| [Concurrencia](CONCURRENCIA.md) | Varios agentes o personas sobre un mismo vault: qué garantiza el lock y qué no |
+| [Adaptar sin fork](FORK.md) | Extender el estándar desde el vault (carpetas, reglas de frontmatter, hook) y qué hacer si aun así se hace un fork |
+| [Hotfix](HOTFIX.md) | Corregir una versión ya publicada sin saltarse puertas ni la autorización |
+| [Inventarios con vault_insights](INSIGHTS.md) | Inventariar y comparar vaults de forma portable |
 
 ## Arquitectura
 
@@ -44,10 +51,39 @@ cada cambio.
 | [Carriles de verificación](CARRILES.md) | Qué exige cada carril (`dev`, `merge`, `release`) y qué bloquea — derivado de `carriles.py` con `vault_gate --fix-doc` |
 | [Plano de construcción](BLUEPRINT.md) | Derivado de los registros: se regenera con `vault_blueprint --blueprint`, no se edita |
 | [Mapa de conteos y registros](MAPA-CONTEOS-Y-REGISTROS.md) | Inventario vivo de archivos que fijan cifras, registros, baselines, aserciones y sus regeneradores |
+| [Inventario de características](INVENTARIO-DE-CARACTERISTICAS.md) | Cada característica del baúl (onboarding, generación de baúles, secciones…) con sus tools, módulos, cableado y la tabla de seguimiento de lo implementado sin cablear |
+| [Auditoría de gobierno](AUDITORIA-DE-GOBIERNO.md) | Normas, lógica de negocio, memoria del baúl y procedimientos contrastados con lo que el toolkit hace cumplir: 12 hallazgos con evidencia y plan de arreglo |
+| [Inventario de procesos](INVENTARIO-DE-PROCESOS.md) | Cada proceso con etapas (write path, curación, sanación, orquestación…) con su cableado y su veredicto: completo, parcial, corto, incompleto o roto |
+| [Glosario del baúl](GLOSARIO.md) | Cada concepto (memoria, recuerdo, dueño, origen, estado, grafo, norma, guard, hook…) uno a uno con su mecanismo, y las brechas medidas |
+| [RDD del baúl](RDD.md) | Qué es VOA, ventajas y límites, y los requisitos de dominio derivados del glosario (borrador) |
+| [Plan de cierre](PLAN-DE-CIERRE.md) | Cada brecha del glosario y requisito del RDD con su cambio, su prueba, su carril y su estado |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
+| [Mapa de capas](architecture/MAPA-CAPAS.md) | Inventario y control por capas (1–6) y dónde se edita cada pieza |
+| [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de arquitectura que no se negocian |
 | [ADR](adr/) | Decisiones de arquitectura registradas |
 | [Normas](sdd/04-antipatterns.md) | Catálogo AP/PAT/SP/CN derivado de `vault_norms_catalog`; cada norma es un paquete en [`normas/`](../normas/) con su `porque.md` |
 | [SDD](sdd/) | Principios, máquinas de estado, implementación, uso y antipatrones |
+| [Esquemas de nota por versión](../schemas/README.md) | JSON Schema del frontmatter por versión mayor — derivado: se regenera con `vault_esquema --sync` |
+
+## Decisiones (ADR)
+
+| ADR | Decisión |
+|---|---|
+| [0001](adr/0001-hybrid-toolkit-runtime-distribution.md) | Distribución híbrida de toolkit y runtime documental |
+| [0002](adr/0002-puente-scripts-impl.md) | Puente `scripts` → `_impl` en la wheel instalada |
+| [0003](adr/0003-campos-conservados-al-re-guardar.md) | Un campo no pasado conserva su valor al re-guardar |
+| [0004](adr/0004-evaluacion-de-skills-con-y-sin-skill.md) | Evaluar una skill con y sin ella |
+| [0005](adr/0005-extensiones-declarativas.md) | Extender el estándar sin cargar código ajeno |
+| [0006](adr/0006-saldar-lo-prometido-sin-escritor.md) | Saldar lo prometido sin escritor (RDD-13) |
+| [0007](adr/0007-bloque-de-identidad-comun.md) | Bloque de identidad común (RDD-1 a RDD-4) |
+| [0008](adr/0008-un-solo-campo-de-estado.md) | Un solo campo de estado (RDD-5) |
+| [0009](adr/0009-relaciones-tipadas.md) | Relaciones tipadas opcionales (RDD-8 a RDD-10) |
+| [0010](adr/0010-subtipo-y-gobierno-del-ciclo.md) | Subtipo, hooks, RACI y excepción declarada |
+| [0011](adr/0011-reglas-json-es-del-responsable.md) | `reglas.json` es del responsable humano |
+| [0012](adr/0012-afirmaciones-y-banco-de-indagar.md) | Afirmaciones con evidencia y banco de `vault-indagar` |
+| [0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Memoria y recuerdo en el manifiesto (B9, aceptado) |
+| [0014](adr/0014-custodia-y-confidencialidad.md) | Custodia y confidencialidad (B11, aceptado) |
+| [0015](adr/0015-raci-por-tipo-de-nota.md) | RACI por tipo de nota (B12, aceptado) |
 
 ## Producto
 
@@ -65,8 +101,16 @@ Informes fechados. No se reescriben: un hallazgo posterior va en un informe nuev
 
 | Fecha | Documento |
 |---|---|
+| 2026-11-30 | [Auditoría de skills y documentos](auditorias/2026-11-30-auditoria-skills-y-documentos.md) |
+| 2026-11-30 | [Copias en `%TEMP%` y onboarding de BuilderX](auditorias/2026-11-30-auditoria-copias-temp-y-builderx.md) |
+| 2026-11-30 | [Plan: ideas de rsc-harness](auditorias/2026-11-30-plan-ideas-rsc-harness.md) |
+| 2026-11-29 | [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) |
+| 2026-11-29 | [Registro de errores y patrones de la rama](auditorias/2026-11-29-registro-de-errores-y-patrones.md) |
 | 2026-10-01 | [Comparativa de comportamiento v34.1 / v40.34](auditorias/2026-10-01-comparativa-v34-v40.md) |
 | 2026-09-25 | [Análisis y hallazgos del repositorio](auditorias/2026-09-25-analisis-del-repositorio.md) |
+| sin fecha | [Estado de entrega de la ronda workspace-miniserver](auditorias/workspace-miniserver-delivery-status.md) |
+| sin fecha | [Plan de referencia de contención en macOS](auditorias/macos-containment-reference-plan.md) (no implementado) |
+| derivado | [Auditoría funcional del toolkit](auditorias/auditoria-toolkit.md) — se regenera con `vault_toolkit_audit` |
 
 ## Archivo
 

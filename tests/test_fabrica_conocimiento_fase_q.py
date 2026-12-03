@@ -35,7 +35,7 @@ def test_q_perfiles_de_token_incluyen_ejecutor_con_cero_tools_nuevas():
     assert vault_norms_catalog.norma_por_codigo("SP-05") is not None
     assert vault_mcp_catalog.PERFILES_DE_TOKEN == ("lector", "ejecutor", "operador")
     # Catálogo sin inflación (Opción A)
-    assert len(vault_mcp_catalog.TOOLS_CATALOG) == 130
+    assert len(vault_mcp_catalog.TOOLS_CATALOG) == 131  # +vault_infografia
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_ronda"]) == "ejecutor"
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_log_error"]) == "ejecutor"
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_write"]) == "operador"
@@ -135,7 +135,8 @@ def test_q_circuito_cerrado_completo_ejecutor_bandera_curador_contexto(
         assert plan["summary"]["open_or_triaged_flags"] == 1
         assert plan["groups"][0]["target_note"] == target
 
-        # 3. Curador ejecuta --curate-apply
+        # 3. Curador tria (M-P2-5: solo se aplica lo triado) y ejecuta --curate-apply
+        assert curacion.actualizar_estado_bandera(raiz, "FLAG-001", "triaged", agent="curator-bot")["ok"]
         app = curacion.aplicar_curacion(raiz, agent="curator-bot")
         assert app["ok"] is True and app["applied_count"] == 1, app
         assert app["report_path"] and (raiz / app["report_path"]).is_file()

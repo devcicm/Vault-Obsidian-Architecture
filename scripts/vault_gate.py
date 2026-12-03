@@ -50,6 +50,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).parent))
+# E-09 (2026-11-29): la raíz del checkout va antes que site-packages. Con la
+# wheel instalada (no editable), `import vault` resolvía al paquete instalado,
+# que no trae `meta_toolkit` (exclusión de la wheel), y la puerta no arrancaba.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.kernel import rutas
 from vault.meta_toolkit.estandar.carriles import CARRILES
@@ -120,8 +124,9 @@ PUERTAS: List[Dict[str, Any]] = [
         "nivel": "rapida",
         "eje": "documentacion",
         "cmd": ["vault_doc_sync.py", "--check", "--strict"],
-        "mide": "Toda tool tiene sección en scripts/README.md y el índice una fila "
-                "por grupo",
+        "mide": "Toda tool tiene sección en scripts/README.md, el índice una fila "
+                "por grupo y todo enlace relativo de la documentación llega a un "
+                "fichero que existe",
         "fix": "python scripts/vault_doc_sync.py --fix  (solo el índice; las "
                "secciones se escriben a mano)",
     },
@@ -152,6 +157,7 @@ PUERTAS: List[Dict[str, Any]] = [
         # El barrido copia el sandbox por cada línea de ejemplo de las 125
         # tools: medido en 850 s, muy por encima del presupuesto genérico.
         "timeout": 2400,
+        "requiere_sandbox": True,
     },
     {
         "id": "noop",
@@ -162,6 +168,7 @@ PUERTAS: List[Dict[str, Any]] = [
                 "indicador de trabajo, en lo declarado y en lo que el ejemplo "
                 "emite al ejecutarse",
         "fix": "saldar la deuda y luego --freeze",
+        "requiere_sandbox": True,
     },
     {
         "id": "blame",
@@ -190,6 +197,16 @@ PUERTAS: List[Dict[str, Any]] = [
                 "estable desaparece sin quedar anotado en superseded_fields",
         "fix": "anotar el campo en superseded_fields (superseded_by + why) o "
                "volver a emitirlo; --freeze-fields solo tras revisar",
+    },
+    {
+        "id": "baselines_no_crecen",
+        "nivel": "rapida",
+        "eje": "contratos",
+        "cmd": ["vault_blueprint.py", "--check-no-crecen", "--strict"],
+        "mide": "Ninguna baseline de deuda trae a mano firmas que HEAD no tenía "
+                "sin una admisión escrita (admitidos: firma, por_que, dueno)",
+        "fix": "arreglar el hallazgo; si se admite, anotarlo en `admitidos` de "
+               "esa baseline con motivo y dueño",
     },
     {
         "id": "changelog",
@@ -392,6 +409,7 @@ PUERTAS: List[Dict[str, Any]] = [
                 "norm-registry.json, quality-index.json, etc.) existen y contienen JSON válido",
         "fix": "Regenerar con: vault_fundamentals --framework && vault_norms --rebuild && "
                "vault_compact_contracts && vault_quality_check && vault_tags",
+        "requiere_sandbox": True,
     },
 ]
 
@@ -553,16 +571,26 @@ def preparar_entorno() -> Dict[str, Any]:
     midiendo sin escribir: esto corre antes, solo si la comprobación falla, y su
     resultado viaja en el envelope para que no sea un efecto escondido.
     """
-    medida = subprocess.run(
-        [sys.executable, str(SCRIPTS_DIR / "vault_doc_staleness.py"), "--check", "--strict"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    try:
+        medida = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "vault_doc_staleness.py"), "--check", "--strict"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=LIMITE_POR_PUERTA,
+        )
+    except subprocess.TimeoutExpired:
+        return {"necesaria": None, "ok": False,
+                "reason": f"doc_staleness --check: timeout tras {LIMITE_POR_PUERTA:.0f}s"}
     if medida.returncode == 0:
         return {"necesaria": False, "ok": True}
-    proceso = subprocess.run(
-        BOOTSTRAP_SANDBOX, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", cwd=str(REPO_ROOT),
-    )
+    try:
+        proceso = subprocess.run(
+            BOOTSTRAP_SANDBOX, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", cwd=str(REPO_ROOT), timeout=LIMITE_POR_PUERTA,
+        )
+    except subprocess.TimeoutExpired:
+        return {"necesaria": True, "ok": False,
+                "comando": "python tests/sandbox_fixture.py --bootstrap",
+                "reason": f"bootstrap: timeout tras {LIMITE_POR_PUERTA:.0f}s"}
     resultado: Dict[str, Any] = {
         "necesaria": True,
         "ok": proceso.returncode == 0,
@@ -580,9 +608,24 @@ def correr_todas(
     eje: Optional[str] = None,
     gates: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    preparacion = preparar_entorno()
     elegidas = seleccion(nivel, eje=eje, gates=gates)
+    # G-3 (revisión adversarial 2026-11-30): la preparación corría siempre,
+    # antes de medir, y reparaba el sandbox: `doc_staleness` no podía salir
+    # roja y cualquier `--gate X` reconstruía el sandbox aunque X no lo mirase.
+    # Ahora solo prepara si alguna puerta elegida declara `requiere_sandbox`, y
+    # las que pasan tras una reparación salen `reparada`, no verdes a secas.
+    if any(p.get("requiere_sandbox") for p in elegidas):
+        preparacion = preparar_entorno()
+    else:
+        preparacion = {"necesaria": False, "ok": True,
+                       "omitida": "ninguna puerta elegida mide el sandbox"}
     resultados = [_correr(p) for p in elegidas]
+    reparadas: List[str] = []
+    if preparacion.get("necesaria"):
+        for puerta, r in zip(elegidas, resultados):
+            if puerta.get("requiere_sandbox") and r["ok"]:
+                r["reparada"] = True
+                reparadas.append(r["gate"])
     fallidas = [r["gate"] for r in resultados if not r["ok"]]
     salida: Dict[str, Any] = {
         "ok": not fallidas,
@@ -595,6 +638,8 @@ def correr_todas(
         "passing": len(resultados) - len(fallidas),
         "failing": len(fallidas),
         "failed_gates": fallidas,
+        # Verdes solo porque la preparación reparó antes el sandbox.
+        "repaired_gates": reparadas,
         "seconds": round(sum(r["seconds"] for r in resultados), 2),
         "gates": resultados,
         "hint": (

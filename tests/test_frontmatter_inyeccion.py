@@ -77,14 +77,15 @@ def raiz(tmp_path):
 def test_vault_write_conserva_el_valor_sin_inyectar_claves(raiz, carga):
     # CN-01 (2026-10-10): un título con salto de línea no nombra ninguna nota
     # visible y se rechaza antes de escribir; la carga sigue viajando por
-    # `extra` y `aliases`, que es donde se mide la inyección.
+    # `extra` y `aliases`, que es donde se mide la inyección. Desde M-P2-3
+    # (2026-11-30) el control dentro del título se rechaza con ENCODING_ERROR.
     multilinea = "\n" in carga
     if multilinea:
         rechazo = _ejecutar(
             raiz, "vault_write.py", "--folder", "07_Knowledge", "--title", carga,
             "--content", CUERPO, "--tags", "t1",
         )
-        assert rechazo["ok"] is False and rechazo["error_code"] == "INVALID_INPUT", rechazo
+        assert rechazo["ok"] is False and rechazo["error_code"] == "ENCODING_ERROR", rechazo
         assert not list((raiz / "07_Knowledge").glob("*.md"))
     titulo = "Carga multilinea" if multilinea else carga
     env = _ejecutar(

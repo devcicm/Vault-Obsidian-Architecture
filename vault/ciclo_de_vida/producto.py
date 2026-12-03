@@ -13,6 +13,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
@@ -91,7 +92,7 @@ def _write_hub_minimo(root: Path) -> None:
     # wheel— lo daba por inválido: ningún vault recién creado validaba limpio.
     # Lleva los campos que exige el validador; `vault_section_index` ya no lo
     # reescribe porque solo crea el hub si falta.
-    ahora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ahora = _tiempo.instante_s()
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     frontmatter = (
         Frontmatter()
@@ -217,10 +218,13 @@ def diagnosticar_runtime(target: str | Path) -> dict[str, Any]:
                 "expected_version": seed.standard_version}
     try:
         version_data = json.loads(version_path.read_text(encoding="utf-8"))
-        version = version_data["applied_version"]
+        # Sello legacy (<= v27) usa `version`; mismo criterio que
+        # vault_standard_upgrade._read_version_file. Antes el KeyError
+        # salía como mensaje "'applied_version'" (2026-11-29).
+        version = version_data.get("applied_version") or version_data.get("version")
         if not isinstance(version, str):
             raise ValueError("applied_version inválida")
-    except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except (OSError, json.JSONDecodeError, KeyError, ValueError, AttributeError) as exc:
         return {"ok": False, "state": "STANDARD_VERSION_INVALID", "runtime": str(root), "detail": str(exc),
                 "expected_version": seed.standard_version}
     missing = [section for section in seed.sections if not (root / section).is_dir()]

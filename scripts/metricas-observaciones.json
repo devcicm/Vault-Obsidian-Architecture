@@ -693,6 +693,13 @@
       "commit": "ad66a3d",
       "fecha": "2026-11-03",
       "fuente": "vault_gate sobre 26 puertas"
+    },
+    {
+      "metrica": "huerfanos",
+      "valor": 0,
+      "commit": "a0e753af",
+      "fecha": "2026-12-02",
+      "fuente": "vault_graph_inspect sobre el vault vault-dev-codex"
     }
   ]
 }

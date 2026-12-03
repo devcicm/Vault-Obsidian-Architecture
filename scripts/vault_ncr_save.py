@@ -37,10 +37,15 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import wrap_main, proyecto_registrado
+from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
-from vault_io import assert_within_vault, atomic_write_text, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
+from vault.kernel.registry import OWNER_SIN_ASIGNAR
+from vault.autoria.nota_de_dominio import (
+    conservar_secciones, escribir_nota_de_dominio, leer_previa, reemplazar_seccion,
+)
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault_norms_catalog import compute_norm_refs, status_frontmatter_lines
 # Los `*_save` viven en `scripts/`; el paquete se importa desde la raiz.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -78,7 +83,6 @@ VALID_STATUS = ["open", "in_progress", "pending_verification", "closed", "cancel
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 from vault_encoding import sanitize_content  # noqa: E402
 
@@ -112,22 +116,77 @@ def _cia_from_severity(severity: str, ncr_type: str) -> Dict[str, str]:
     return {"integrity": "medium", "availability": "medium", "sensitivity": "internal"}
 
 
+def _ruta_de_la_nota(project: str, title: str) -> Path:
+    """La NCR del título: la previa (de cualquier mes) si hay una, o la de este mes."""
+    carpeta = get_vault_root() / FOLDER
+    base, slug = _slug(project), _slug(title)
+    mes = "[0-9]" * 4 + "-" + "[0-9]" * 2
+    previas = sorted(carpeta.glob(f"{base}-{mes}-{slug}.md"))
+    if len(previas) == 1:
+        return previas[0]
+    return carpeta / f"{base}-{utcnow()[:7]}-{slug}.md"
+
+
 def vault_ncr_save(
     project: str,
     title: str,
-    ncr_type: str = "process",
-    severity: str = "major",
-    detected_by: str = "internal",
-    description: str = "",
-    root_cause: str = "",
-    immediate_action: str = "",
+    ncr_type: Optional[str] = None,
+    severity: Optional[str] = None,
+    detected_by: Optional[str] = None,
+    description: Optional[str] = None,
+    root_cause: Optional[str] = None,
+    immediate_action: Optional[str] = None,
     corrective_actions: Optional[List[str]] = None,
-    target_date: str = "",
-    status: str = "open",
-    owner: str = "",
-    related_requirement: str = "",
+    target_date: Optional[str] = None,
+    status: Optional[str] = None,
+    owner: Optional[str] = None,
+    related_requirement: Optional[str] = None,
     agent: str = "claude",
+    reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Re-guardar es actualizar (ADR de campos conservados): lo no pasado
+    # (None) conserva el valor previo; pasarlo vacío lo borra.
+    path = _ruta_de_la_nota(project, title)
+    previa = leer_previa(path)
+    estado_previo = previa.estado_de_dominio("vault_ncr_save") if previa else None
+    if previa is not None:
+        ncr_type = ncr_type or previa.campo("ncr_type")
+        severity = severity or previa.campo("severity")
+        detected_by = detected_by or previa.campo("detected_by")
+        if owner is None:
+            owner = previa.campo("owner")
+        if target_date is None:
+            target_date = previa.campo("target_date")
+        if related_requirement is None:
+            fila = previa.fila("Requisito relacionado")
+            related_requirement = None if (fila or "").startswith("—") else fila
+    motivo_nuevo = reopen_reason
+    if previa is not None and reopen_reason is None:
+        reopen_reason = previa.campo("reopen_reason")
+    ncr_type = ncr_type or "process"
+    severity = severity or "major"
+    detected_by = detected_by or "internal"
+    status = status or estado_previo or "open"
+    # ADR-0007: el dueño por defecto es el del vault, y el que se escribe en
+    # el cuerpo es el mismo que acaba en el frontmatter. `sin-asignar` es un
+    # hueco, no una persona: se pinta como «Sin asignar». Sin esto, la nota
+    # nacía con «— Sin asignar» y la segunda guarda leía `sin-asignar` del
+    # disco y cambiaba el cuerpo (test_saves_escalonados, 2026-12-02).
+    if owner is None:
+        owner = owner_por_defecto()
+    if owner == OWNER_SIN_ASIGNAR:
+        owner = ""
+    owner = owner or ""
+    target_date = target_date or ""
+    related_requirement = related_requirement or ""
+    secciones_previas = [t for t, v in (
+        ("Descripción (ISO 9001 §10.2.1.a)", description),
+        ("Acción inmediata / Contención (ISO 9001 §10.2.1.b)", immediate_action),
+        ("Análisis de causa raíz (ISO 9001 §10.2.1.c)", root_cause),
+        ("Acciones correctivas (ISO 9001 §10.2.1.d)", corrective_actions)) if v is None]
+    # Lo que ninguna llamada escribe lo escribe una persona: se conserva siempre.
+    secciones_previas += ["Verificación de eficacia (ISO 9001 §10.2.1.f)",
+                          "Lecciones aprendidas"]
     if ncr_type not in NCR_TYPES:
         return {
             "ok": False,
@@ -153,9 +212,19 @@ def vault_ncr_save(
             "message": f"status debe ser: {', '.join(VALID_STATUS)}",
         }
 
+    rechazo = rechazo_de_transicion("vault_ncr_save", estado_previo, status, motivo_nuevo)
+    if rechazo:
+        return {**emit_error("vault_ncr_save", "illegal_status_transition",
+                             rechazo["message"]), **rechazo["datos"]}
+
     now = utcnow()
-    ncr_id = _ncr_id(now)
+    ncr_id = (previa.campo("ncr_id") if previa else None) or _ncr_id(now)
+    acciones_previas = None
+    if corrective_actions is None and previa is not None:
+        seccion = previa.seccion("Acciones correctivas (ISO 9001 §10.2.1.d)") or ""
+        acciones_previas = sum(1 for linea in seccion.splitlines() if linea.startswith("- ["))
     corrective_actions = corrective_actions or []
+    n_acciones = len(corrective_actions) if acciones_previas is None else acciones_previas
     cia = _cia_from_severity(severity, ncr_type)
 
     actions_md = (
@@ -231,7 +300,6 @@ _¿Qué cambio sistémico previene esta categoría de no conformidad en el futur
 """
 
     norm_refs = compute_norm_refs(FOLDER, body, [])
-    date_prefix = now[:7]  # YYYY-MM
     fm_lines = Frontmatter()
     fm_lines.set("title", f'NCR: {title}')
     fm_lines.set("id", uuid.uuid4())
@@ -247,24 +315,35 @@ _¿Qué cambio sistémico previene esta categoría de no conformidad en el futur
     fm_lines.lineas(status_frontmatter_lines("vault_ncr_save", status))
     fm_lines.set("owner", owner, vacio_citado=True)
     fm_lines.set("target_date", target_date, vacio_citado=True)
-    fm_lines.set("corrective_actions_count", len(corrective_actions))
+    fm_lines.set("corrective_actions_count", n_acciones)
+    if reopen_reason:
+        fm_lines.set("reopen_reason", reopen_reason, texto=True)
     fm_lines.set("iso_standard", "ISO 9001:2015 §10.2")
     fm_lines.set("cia_integrity", cia['integrity'])
     fm_lines.set("cia_availability", cia['availability'])
     fm_lines.set("cia_sensitivity", cia['sensitivity'])
     fm_lines.set("agent", agent)
-    full = fm_lines.render() + "\n\n" + body
-
-    filename = f"{_slug(project)}-{date_prefix}-{_slug(title)}.md"
-    path = get_vault_root() / FOLDER / filename
+    full = conservar_secciones(fm_lines.render() + "\n\n" + body, previa,
+                               secciones_previas)
+    if previa is not None:
+        # El historial es la memoria del ciclo: se conserva y crece una fila
+        # por cada cambio de estado.
+        historial = previa.seccion("Historial")
+        if historial is not None:
+            if estado_previo and estado_previo != status:
+                cambio = f"{estado_previo} → {status}"
+                if motivo_nuevo:
+                    cambio += f" ({motivo_nuevo})"
+                historial = historial.rstrip("\n") + f"\n| {now[:10]} | {owner or agent} | {cambio} |"
+            full = reemplazar_seccion(full, "Historial", historial)
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0],
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0],
                                          campos=("ncr_id",),
                                          patrones_cuerpo=(
                                              r"^No conformidad NCR-\d{4}-\d+ .*$",
                                              r"^> \*\*NCR-.*$",
-                                             r"^\| \*\*ID\*\* \| .*$",)))
+                                             r"^\| \*\*ID\*\* \| .*$",))
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La
     # llamada explicita que habia aqui lo regeneraba una segunda vez con
@@ -280,7 +359,8 @@ _¿Qué cambio sistémico previene esta categoría de no conformidad en el futur
         "ncr_type": ncr_type,
         "severity": severity,
         "status": status,
-        "corrective_actions_count": len(corrective_actions),
+        "previous_status": estado_previo,
+        "corrective_actions_count": n_acciones,
         "iso_standard": "ISO 9001:2015 §10.2",
     }
 
@@ -307,32 +387,42 @@ Ejemplos:
     )
     parser.add_argument("--project", type=proyecto_registrado("vault_ncr_save"), required=True)
     parser.add_argument("--title", required=True)
-    parser.add_argument("--ncr_type", default="process", choices=list(NCR_TYPES.keys()),
-                        help="Clase de no conformidad (default: process)")
+    parser.add_argument("--ncr_type", default=None, choices=list(NCR_TYPES.keys()),
+                        help="Clase de no conformidad (default: la previa, o process)")
     parser.add_argument(
-        "--severity", default="major", choices=list(SEVERITY_LEVELS.keys())
+        "--severity", default=None, choices=list(SEVERITY_LEVELS.keys()),
+        help="Severidad (default: la previa, o major)",
     )
-    parser.add_argument("--detected_by", default="internal", choices=DETECTED_BY)
-    parser.add_argument("--description", default="")
-    parser.add_argument("--root_cause", default="")
-    parser.add_argument("--immediate_action", default="",
-                        help="Acción inmediata de contención (markdown); vacío queda pendiente")
-    parser.add_argument("--corrective_actions", default="[]",
-                        help="Array JSON de acciones correctivas sobre la causa raíz; cada una sale como casilla por marcar")
-    parser.add_argument("--target_date", default="",
+    parser.add_argument("--detected_by", default=None, choices=DETECTED_BY,
+                        help="Origen de la detección (default: el previo, o internal)")
+    parser.add_argument("--description", default=None,
+                        help="Qué se encontró (markdown); sin pasar conserva la previa, vacío queda pendiente")
+    parser.add_argument("--root_cause", default=None,
+                        help="Causa raíz (markdown); sin pasar conserva la previa")
+    parser.add_argument("--immediate_action", default=None,
+                        help="Acción inmediata de contención (markdown); sin pasar conserva la previa, "
+                             "vacío queda pendiente")
+    parser.add_argument("--corrective_actions", default=None,
+                        help="Array JSON de acciones correctivas sobre la causa raíz; cada una sale como "
+                             "casilla por marcar. Sin pasar conserva las previas")
+    parser.add_argument("--target_date", default=None,
                         help="Fecha límite para cerrar la NCR, p. ej. 2026-07-15")
-    parser.add_argument("--status", default="open", choices=VALID_STATUS,
-                        help="Estado de la NCR (default: open)")
-    parser.add_argument("--owner", default="",
+    parser.add_argument("--status", default=None, choices=VALID_STATUS,
+                        help="Estado de la NCR (default: el previo, o open). La transición se valida "
+                             "contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir una NCR cerrada o cancelada (AP-41)")
+    parser.add_argument("--owner", default=None,
                         help="Responsable de la NCR; vacío la deja sin asignar")
-    parser.add_argument("--related_requirement", default="",
+    parser.add_argument("--related_requirement", default=None,
                         help="Requisito incumplido, p. ej. su id o nota")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
 
     args = parser.parse_args()
     try:
-        corrective_actions = json.loads(args.corrective_actions)
+        corrective_actions = (None if args.corrective_actions is None
+                              else json.loads(args.corrective_actions))
     except json.JSONDecodeError as e:
         print(
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
@@ -354,6 +444,7 @@ Ejemplos:
         owner=args.owner,
         related_requirement=args.related_requirement,
         agent=args.agent,
+        reopen_reason=args.reopen_reason,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

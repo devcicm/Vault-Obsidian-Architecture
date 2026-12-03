@@ -34,6 +34,14 @@
 | `smoke_fallos` | Tools del catálogo que fallan el smoke. | observada | baja | ≤ 0 tools para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `failing` de `python scripts/vault_smoke.py` (--registrar-smoke) |
 | `banco_tareas_fallidas` | Tareas del banco del agente (orientar, escribir, recuperarse…) que no salen ok. | observada | baja | ≤ 0 tareas para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | informe JSON de `tests/banco_agente.py` (--registrar-banco) |
 | `recall_pack_ajeno` | Recall del paquete de contexto sobre la copia de un vault ajeno (regla 7). | observada | sube | ≥ 1.0 fracción para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `recuerdo_preexistente.recall_pack` de `banco_agente.py --copiar-de` (--registrar-banco) |
+| `brecha_B1` | Brecha B1 del glosario (sin dueño): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B3` | Brecha B3 del glosario (sin origen): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B4` | Brecha B4 del glosario (sin proyecto): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B5` | Brecha B5 del glosario (sin relaciones tipadas): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B7` | Brecha B7 del glosario (prometido sin escritor): campos prometidos que aún no la cumplen. | calculada | baja | ≤ 0 campos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `brecha_B12` | Brecha B12 del glosario (sin RACI declarado): tipos de nota que aún no la cumplen. | calculada | baja | ≤ 0 tipos para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.medir_brechas (techo en TECHO_DE_BRECHAS) |
+| `identidad_escrita` | Escritores cuya nota dorada sale sin `owner` o sin `origin` (B1 y B3 sobre lo escrito). | calculada | baja | ≤ 0 escritores para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | vault_registry.escritores_sin_identidad sobre tests/dorados/saves/ |
+| `huerfanos` | Notas sin enlaces de salida ni de entrada en un vault medido (RDD-17). | observada | baja | ≤ 0 notas para 2027-01-14 · cada 30 d · meta_toolkit — vault_metricas | `summary.orphans` de `vault_graph_inspect --root VAULT` (--registrar-huerfanos) |
 
 ## Histórico de observaciones
 
@@ -138,3 +146,4 @@
 | 2026-11-03 | `ad66a3d` | `suite_tests` | 6773 | pytest sobre pytest_suite_v41_26.log |
 | 2026-11-03 | `ad66a3d` | `suite_duracion_s` | 1142.91 | pytest sobre pytest_suite_v41_26.log |
 | 2026-11-03 | `ad66a3d` | `puertas_rapidas_duracion_s` | 71.12 | vault_gate sobre 26 puertas |
+| 2026-12-02 | `a0e753af` | `huerfanos` | 0 | vault_graph_inspect sobre el vault vault-dev-codex |

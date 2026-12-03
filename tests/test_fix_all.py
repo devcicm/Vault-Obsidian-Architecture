@@ -137,6 +137,8 @@ def test_los_pasos_en_el_orden_canonico():
         "blueprint",
         "doc_counts",
         "doc_sync",
+        # FLAG-004: docs/sdd/ es derivado y el pre-commit no lo regeneraba.
+        "sdd",
         # v41.21: las caras de norma son derivadas y el fixer no las regeneraba,
         # así que cambiar una tool que nombra su norma dejaba `guard.py`
         # desfasado hasta que la suite lo decía. Va al final: depende de que

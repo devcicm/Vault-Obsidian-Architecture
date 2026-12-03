@@ -50,6 +50,7 @@ from vault_registry import es_artefacto_derivado
 from vault_undo import _guardar_version_actual
 
 from vault_lib import campos_de_texto, separar_frontmatter
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def _tag_frontmatter(content: str, source: str) -> str:
     fm = (
         Frontmatter.editar(bloque or "")
         .set("mergedFrom", source)
-        .set("mergedAt", f"{datetime.now(timezone.utc).isoformat()[:19]}Z")
+        .set("mergedAt", _tiempo.instante())  # AP-13 con milisegundos, como createdAt
     )
 
     if bloque is not None:
@@ -99,13 +100,15 @@ def _note_updated_at(path: Path) -> str:
     except Exception as exc:
         emit_error("vault_merge", "UPDATED_AT_PARSE_ERROR", str(exc))
 
-    return datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+    # Misma forma que `updatedAt` (`instante()`, UTC): el orden de `_action_merge`
+    # compara cadenas, y una mtime en hora local sin zona se colaba mal.
+    return _tiempo.instante(datetime.fromtimestamp(path.stat().st_mtime, timezone.utc))
 
 
 # ── action: merge ────────────────────────────────────────────────────────────
 
 
-def _action_merge(source_dir: Path, conflict: str) -> Dict[str, Any]:
+def _action_merge(source_dir: Path, conflict: str, dry_run: bool = False) -> Dict[str, Any]:
     notes = [
         n
         for n in source_dir.rglob("*.md")
@@ -118,6 +121,11 @@ def _action_merge(source_dir: Path, conflict: str) -> Dict[str, Any]:
     merged = skipped = conflicts = 0
 
     locked: List[str] = []
+
+    # H2: el ensayo decide lo mismo que la ejecución, sin lock ni escritura.
+    # Lo que cambie entre el ensayo y la ejecución (otro escritor) lo vuelve a
+    # decidir la ejecución dentro del lock.
+    plan: List[Dict[str, str]] = []
 
     for src in notes:
         # Preserve relative structure from source root
@@ -136,6 +144,19 @@ def _action_merge(source_dir: Path, conflict: str) -> Dict[str, Any]:
             dest = dest.with_stem(f"{dest.stem}-{stamp}")
 
             conflicts += 1
+
+        if dry_run:
+            if dest.exists():
+                accion = "skip" if conflict == "skip" else "overwrite"
+                conflicts += 1
+                skipped += accion == "skip"
+            else:
+                accion = "rename" if dest.stem != src.stem else "create"
+            plan.append({"from": rel.as_posix(),
+                         "to": dest.relative_to(get_vault_root()).as_posix(),
+                         "action": accion})
+            merged += accion != "skip"
+            continue
 
         dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -180,6 +201,10 @@ def _action_merge(source_dir: Path, conflict: str) -> Dict[str, Any]:
                 return emit_error("vault_merge", exc.codigo, str(exc), pista=exc.pista)
 
         merged += 1
+
+    if dry_run:
+        return {"ok": True, "action": "merge", "dry_run": True, "merged": merged,
+                "skipped": skipped, "conflicts": conflicts, "plan": plan}
 
     if locked:
         return emit_error(
@@ -231,7 +256,7 @@ def _action_detect() -> Dict[str, Any]:
 # ── action: dedup ─────────────────────────────────────────────────────────────
 
 
-def _action_dedup() -> Dict[str, Any]:
+def _action_dedup(dry_run: bool = False) -> Dict[str, Any]:
     buckets: Dict[str, List[Path]] = {}
 
     for note in get_vault_root().rglob("*.md"):
@@ -256,6 +281,8 @@ def _action_dedup() -> Dict[str, Any]:
 
     locked: List[str] = []
 
+    plan: List[Dict[str, Any]] = []
+
     for key, paths in buckets.items():
         if len(paths) < 2:
             continue
@@ -267,6 +294,15 @@ def _action_dedup() -> Dict[str, Any]:
         canonical = paths[0]
 
         others = paths[1:]
+
+        if dry_run:
+            # H2: qué nota queda y cuáles se borrarían tras fusionarse en ella.
+            plan.append({
+                "keep": canonical.relative_to(get_vault_root()).as_posix(),
+                "remove": [o.relative_to(get_vault_root()).as_posix() for o in others],
+            })
+            merged_count += len(others)
+            continue
 
         # Lock del canónico ANTES de borrar nada: hasta v41.12 el borrado de
         # las duplicadas y la escritura del canónico no tomaban lock, así que
@@ -306,6 +342,10 @@ def _action_dedup() -> Dict[str, Any]:
 
             atomic_write_text(canonical, canonical_content)
 
+    if dry_run:
+        return {"ok": True, "action": "dedup", "dry_run": True,
+                "merged": merged_count, "plan": plan}
+
     resultado: Dict[str, Any] = {
         "ok": True,
         **write_report(),
@@ -326,6 +366,7 @@ def vault_merge(
     source: Optional[str] = None,
     conflict: str = "skip",
     action: str = "merge",
+    dry_run: bool = False,
 ) -> Dict[str, Any]:
     """
 
@@ -340,6 +381,8 @@ def vault_merge(
         conflict: "skip" | "overwrite" | "rename"  (used by action="merge").
 
         action:   "merge" | "detect" | "dedup"
+
+        dry_run:  con merge o dedup, devuelve `plan` sin escribir nada (H2).
 
 
 
@@ -362,13 +405,13 @@ def vault_merge(
         if not source_dir.exists():
             return emit_error("vault_merge", "FOLDER_NOT_FOUND", f"Source not found: {source}")
 
-        return _action_merge(source_dir, conflict)
+        return _action_merge(source_dir, conflict, dry_run)
 
     if action == "detect":
         return _action_detect()
 
     if action == "dedup":
-        return _action_dedup()
+        return _action_dedup(dry_run)
 
     return emit_error("vault_merge", "INVALID_VALUE", f"Unknown action: {action}. Use merge | detect | dedup")
 
@@ -396,6 +439,7 @@ Notas:
   - VAULT_ROOT se detecta automaticamente desde la ubicacion del script
 
   - action=dedup es DESTRUCTIVO -- ejecutar vault_backup primero
+  - --dry-run (merge y dedup): devuelve el plan sin escribir nada
 
   - conflict=skip (default), overwrite, rename
 
@@ -421,9 +465,15 @@ Notas:
         help="merge=import external vault | detect=find duplicates | dedup=merge duplicates (default: merge)",
     )
 
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Con merge o dedup: devuelve el plan (qué se crea, sobrescribe, renombra o borra) sin escribir",
+    )
+
     args = parser.parse_args()
 
-    result = vault_merge(args.source, args.conflict, args.action)
+    result = vault_merge(args.source, args.conflict, args.action, args.dry_run)
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
 

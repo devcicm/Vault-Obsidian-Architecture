@@ -203,6 +203,45 @@ def _medir_encoding(root):
         return -1
 
 
+def _medir_fuera_de_estructura(root):
+    """Fases 2 y 7: los `.md` que el audit no ve porque no cuelgan de una sección.
+
+    El audit, el índice y la medida de encoding enumeran con el criterio de
+    `es_nota_indexable`: solo notas dentro de una sección canónica. Sobre un
+    vault ajeno —el único sitio donde esta tool sirve— casi todo está fuera:
+    contra obsidian-help (181 notas) el inventario decía «2 notas» y seis fases
+    salían limpias sin haber comprobado nada (OPEN-07, 2026-12-02). Se cuenta
+    aquí con la población de `insights` (visibles, sin instantáneas ni
+    node_modules) y sin las carpetas de raíz que el registro declara legítimas.
+    Devuelve `{"on_disk", "outside", "sample"}` o `{"_error"}`.
+    """
+    try:
+        import vault_registry
+        from vault.kernel.enumeracion import es_nota_indexable
+
+        secciones = set(vault_registry.ORDERED_SECTIONS)
+        no_seccion = set(vault_registry.NON_SECTION_ROOT_FOLDERS)
+        en_disco, fuera = 0, []
+        for nota in sorted(root.rglob("*.md")):
+            partes = nota.relative_to(root).parts
+            if (any(p.startswith(".") for p in partes) or "node_modules" in partes
+                    or partes[0] in no_seccion
+                    or vault_io.is_snapshot_path(nota.relative_to(root).as_posix())):
+                continue
+            en_disco += 1
+            if not es_nota_indexable(nota, root, secciones):
+                fuera.append("/".join(partes))
+        return {"on_disk": en_disco, "outside": len(fuera), "sample": fuera[:10]}
+    except Exception as exc:  # noqa: BLE001 — una medida que falla no es "limpio"
+        return {"_error": f"{type(exc).__name__}: {exc}"}
+
+
+#: Fases que miden solo las notas dentro de secciones. Su `clean` es honesto
+#: únicamente si cubrió todo el vault: «limpio» sobre cero notas comprobadas, o
+#: sobre una parte, es un oráculo degradado y se publica `unknown`.
+_FASES_ACOTADAS_A_SECCIONES = (4, 5, 6, 8, 9, 10, 11)
+
+
 def _secciones_ausentes(root):
     """Fase 3: contra el registro canónico, no contra una lista propia."""
     try:
@@ -223,6 +262,8 @@ def plan_de_sanacion(root=None):
     normas = _medir_normas(root)
     indice = _medir_indice(root)
     ausentes = _secciones_ausentes(root)
+    estructura = _medir_fuera_de_estructura(root)
+    fuera = estructura.get("outside") if "_error" not in estructura else None
 
     def _stat(*claves):
         """Un contador del audit, o None si el audit no pudo medirlo.
@@ -265,13 +306,22 @@ def plan_de_sanacion(root=None):
     ))
 
     total = _stat("stats", "total")
-    fases.append(_fase(
+    fase_2 = _fase(
         2,
         "clean" if isinstance(total, int) else "unknown",
         f"inventario tomado: {total} notas" if isinstance(total, int)
         else "el audit no devolvió inventario; sin baseline no hay fase 12",
         total,
-    ))
+    )
+    if isinstance(total, int) and fuera:
+        fase_2["evidence"] = (
+            f"inventario tomado: {total} notas en secciones de "
+            f"{estructura['on_disk']} .md en disco; {fuera} fuera de estructura "
+            f"que el audit no mide"
+        )
+    if "_error" not in estructura:
+        fase_2["on_disk"] = estructura["on_disk"]
+    fases.append(fase_2)
 
     fases.append(_fase(
         3,
@@ -310,11 +360,28 @@ def plan_de_sanacion(root=None):
             len(violaciones),
         ))
 
-    fases.append(_por_contador(
-        7, _stat("issues", "orphans"),
-        "{n} nota(s) fuera de la estructura — exige mapa de rollback (AP-10)",
-        "ninguna nota fuera de estructura",
-    ))
+    huerfanas = _stat("issues", "orphans")
+    if fuera:
+        fase_7 = _fase(
+            7, "applies",
+            f"{fuera} .md fuera de las secciones (p. ej. "
+            f"{', '.join(estructura['sample'][:3])}) y {huerfanas or 0} "
+            f"huérfana(s) dentro — exige mapa de rollback (AP-10)",
+            fuera + (huerfanas or 0),
+        )
+        fase_7["outside_sample"] = estructura["sample"]
+        fases.append(fase_7)
+    elif fuera is None:
+        fases.append(_fase(
+            7, "unknown",
+            f"no se pudo contar lo que hay fuera de las secciones: "
+            f"{estructura['_error']}"))
+    else:
+        fases.append(_por_contador(
+            7, huerfanas,
+            "{n} nota(s) fuera de la estructura — exige mapa de rollback (AP-10)",
+            "ninguna nota fuera de estructura",
+        ))
     fase_8 = _por_contador(
         8, _stat("issues", "brokenLinks"),
         "{n} enlace(s) roto(s); clasifica antes de reparar, empezando por el "
@@ -350,12 +417,25 @@ def plan_de_sanacion(root=None):
             indice.get("missing_count"),
         ))
 
+    # Oráculo degradado: un `clean` que no cubrió el vault entero no es limpio.
+    if fuera or total == 0:
+        motivo = (
+            f"comprobó {total} nota(s) en secciones y dejó {fuera} fuera de "
+            f"estructura sin mirar; vuelve a medir tras la fase 7"
+            if fuera else "cero notas comprobadas: «limpio» sin oráculo"
+        )
+        for fase in fases:
+            if (fase["phase"] in _FASES_ACOTADAS_A_SECCIONES
+                    and fase["verdict"] == "clean"):
+                fase["verdict"] = "unknown"
+                fase["evidence"] = f"sin verificar: {motivo} ({fase['evidence']})"
+
     # 12 — El re-audit no puede estar "limpio" antes de sanar: mide el después
     # contra el antes, y el antes es esta misma ejecución.
     fases.append(_fase(
         12, "applies",
-        "vuelve a correr esta tool al terminar y contrasta fase a fase; los "
-        "contadores discreparán, y la discrepancia informa",
+        "guarda este sobre y, al terminar, vuelve a correr la tool con "
+        "--baseline <sobre.json>: cierra esta fase con los deltas fase a fase",
     ))
 
     aplican = [f["phase"] for f in fases if f["verdict"] == "applies"]
@@ -376,6 +456,58 @@ def plan_de_sanacion(root=None):
     }
 
 
+#: Fases cuyo contador baja cuando la sanación avanza. La 2 es el inventario:
+#: no mejora ni empeora, pero si baja es que se perdieron notas, y eso la
+#: sanación —que no borra— no puede hacerlo sin que sea un artefacto.
+_FASES_CON_DEUDA = tuple(range(3, 12))
+
+
+def contrastar_con_baseline(plan, baseline):
+    """P-10: cierra la fase 12 comparando este plan con el sobre de antes.
+
+    `baseline` es el JSON que esta misma tool emitió antes de sanar. Por fase
+    medida en los dos: `avance` si el contador bajó, `regresion` si subió,
+    `igual` si no cambió. La fase 12 queda `clean` solo si no hay regresiones
+    ni notas perdidas; si no, `applies` con cuáles. Devuelve el plan nuevo; no
+    escribe nada.
+    """
+    antes = {f.get("phase"): f for f in (baseline or {}).get("phases", [])
+             if isinstance(f, dict)}
+    deltas = []
+    for fase in plan["phases"]:
+        n = fase["phase"]
+        if n not in (2, *_FASES_CON_DEUDA):
+            continue
+        a, d = antes.get(n, {}).get("measured"), fase.get("measured")
+        if not isinstance(a, int) or not isinstance(d, int):
+            deltas.append({"phase": n, "before": a, "after": d, "change": "sin_medida"})
+            continue
+        if n == 2:
+            cambio = "notas_perdidas" if d < a else ("notas_nuevas" if d > a else "igual")
+        else:
+            cambio = "avance" if d < a else ("regresion" if d > a else "igual")
+        deltas.append({"phase": n, "before": a, "after": d, "delta": d - a, "change": cambio})
+
+    malas = [x for x in deltas if x["change"] in ("regresion", "notas_perdidas")]
+    avances = [x["phase"] for x in deltas if x["change"] == "avance"]
+    if malas:
+        fase_12 = _fase(12, "applies",
+                        "contra la baseline empeoró: " + ", ".join(
+                            f"fase {x['phase']} {x['before']}→{x['after']}" for x in malas)
+                        + "; decide si es artefacto de la sanación o deuda nueva",
+                        len(malas))
+    else:
+        fase_12 = _fase(12, "clean",
+                        f"contra la baseline: {len(avances)} fase(s) mejoraron, "
+                        "ninguna empeoró y no se perdió ninguna nota", 0)
+    fase_12["baseline_deltas"] = deltas
+    fases = [fase_12 if f["phase"] == 12 else f for f in plan["phases"]]
+    aplican = [f["phase"] for f in fases if f["verdict"] == "applies"]
+    return {**plan, "phases": fases, "phases_apply": aplican,
+            "next": (f"empieza por la fase {aplican[0]}" if aplican
+                     else "ninguna fase con deuda medible; la 1 es siempre tuya")}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="vault_sanacion — plan de sanación medido; no escribe nada",
@@ -389,9 +521,47 @@ def main() -> int:
         action="store_true",
         help="Exit 1 si alguna fase aplica o no se pudo medir",
     )
+    parser.add_argument(
+        "--baseline", metavar="SOBRE_JSON",
+        help="Sobre JSON de una ejecución anterior: cierra la fase 12 con los deltas fase a fase",
+    )
     args = parser.parse_args()
 
     plan = plan_de_sanacion()
+    if args.baseline:
+        # S-P3-1: el sobre es de una corrida anterior; vive en el vault o junto
+        # a quien lanza la tool. Fuera de ahí, `--baseline` era un oráculo de
+        # lectura sobre cualquier JSON del disco (p. ej. por MCP).
+        # El CWD que cuenta es el del cliente (VAULT_CLIENT_CWD por MCP), no
+        # el del proceso, que por MCP es `scripts/`.
+        trabajo = vault_io.client_cwd().resolve()
+        destino = Path(args.baseline).expanduser()
+        destino = (destino if destino.is_absolute() else trabajo / destino).resolve()
+        anclas = (Path(vault_io.get_vault_root()).resolve(), trabajo)
+        if not any(destino.is_relative_to(a) for a in anclas):
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_PATH",
+                           "--baseline debe estar dentro del vault o del directorio de trabajo"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
+        try:
+            baseline = json.loads(destino.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_VALUE",
+                           f"--baseline ilegible ({type(exc).__name__}): {exc}"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
+        if not isinstance(baseline, dict) or not isinstance(baseline.get("phases"), list):
+            print(json.dumps(
+                emit_error("vault_sanacion", "INVALID_VALUE",
+                           "--baseline no es un sobre de vault_sanacion (falta `phases`)"),
+                indent=2, ensure_ascii=False,
+            ))
+            return 1
+        plan = contrastar_con_baseline(plan, baseline)
     if args.phase:
         elegida = [f for f in plan["phases"] if f["phase"] == args.phase]
         if not elegida:

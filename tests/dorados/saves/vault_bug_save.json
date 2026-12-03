@@ -6,12 +6,23 @@
     "ok": true,
     "path": "18_Bugs/open/demo-excepcion-al-guardar.md",
     "phase": "open",
+    "previous_status": null,
+    "status": "open",
     "timestamp": "<FECHA>",
     "tool": "vault_bug_save",
     "touched": 7,
     "unchanged": "<BEST-EFFORT>",
     "updated": "<BEST-EFFORT>",
+    "vault_says": {
+      "focus": "AP-41",
+      "message": "Acabas de cambiar lo que soy. 7 notas en disco, y eso queda en mi historial. Recuerda AP-41 — Máquina de estados declarada sin verificar: vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho. Los `*_save` con estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en disco: el salto ilegal sale como `illegal_status_transition` sin escribir y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02).",
+      "moment": "wrote",
+      "next": "python scripts/vault_norms.py --audit",
+      "norms": [
+        "AP-41 — Máquina de estados declarada sin verificar"
+      ]
+    },
     "written": "<BEST-EFFORT>"
   },
-  "nota": "---\ntitle: Excepción al guardar\nid: <UUID>\nbug_id: BUG-001\ntype: bug\nproject: demo\nphase: open\nstatus: in-progress\nbug_state: open\nseverity: medium\ncreatedAt: <FECHA>\nupdatedAt: <FECHA>\ntags: [\"demo\", \"bug\", \"medium\"]\ncia_integrity: high\ncia_availability: medium\ncia_sensitivity: internal\nagent: system\n---\n\n# Excepción al guardar\n\nDefecto del proyecto [[01_Projects/demo/project|demo]], en fase `open`.\n\n## Síntoma\n\nRevienta con acentuación en el título.\n\n## Ciclo\n\n**open** | root-cause | fixed"
+  "nota": "---\ntitle: Excepción al guardar\nid: <UUID>\nbug_id: BUG-001\ntype: bug\nproject: demo\nphase: open\nstatus: in-progress\nbug_state: open\nseverity: medium\ncreatedAt: <FECHA>\nupdatedAt: <FECHA>\ntags: [\"demo\", \"bug\", \"medium\"]\ncia_integrity: high\ncia_availability: medium\ncia_sensitivity: internal\nagent: system\nowner: sin-asignar\norigin: session\n---\n\n# Excepción al guardar\n\nDefecto del proyecto [[01_Projects/demo/project|demo]], en fase `open`.\n\n## Síntoma\n\nRevienta con acentuación en el título.\n\n## Ciclo\n\n**open** | root-cause | fixed"
 }

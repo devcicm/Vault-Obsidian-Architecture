@@ -5,7 +5,7 @@
 > falla si diverge. Lo escrito a mano aquí se pierde: el porqué se corrige
 > en el docstring de la tool.
 
-Puertas: 29. Verde en todas no es verde en la suite.
+Puertas: 30. Verde en todas no es verde en la suite.
 
 ## `framework`
 
@@ -70,7 +70,7 @@ Ninguna cifra que describa el estándar debe escribirse a mano. Cada número en 
 ## `doc_sync`
 
 - **Comando:** `python scripts/vault_doc_sync.py --check --strict`
-- **Mide:** Toda tool tiene sección en scripts/README.md y el índice una fila por grupo.
+- **Mide:** Toda tool tiene sección en scripts/README.md, el índice una fila por grupo y todo enlace relativo de la documentación llega a un fichero que existe.
 - **Nivel:** `rapida`
 - **Se arregla con:** python scripts/vault_doc_sync.py --fix  (solo el índice; las secciones se escriben a mano)
 
@@ -152,6 +152,17 @@ Detects:
 - Tools missing from either source
 - Group name mismatches
 - Status mismatches (active/deprecated)
+
+## `baselines_no_crecen`
+
+- **Comando:** `python scripts/vault_blueprint.py --check-no-crecen --strict`
+- **Mide:** Ninguna baseline de deuda trae a mano firmas que HEAD no tenía sin una admisión escrita (admitidos: firma, por_que, dueno).
+- **Nivel:** `rapida`
+- **Se arregla con:** arreglar el hallazgo; si se admite, anotarlo en `admitidos` de esa baseline con motivo y dueño
+
+**vault_blueprint — el plano de construcción: qué se construye, sobre qué, y con qué guard.**
+
+Este repo tenía once registros canónicos —`SERVICIO`, `CAPACIDADES`, `CONTEXTS`, `NORM_CATALOG`, `FUNDAMENTALS`, `GROUPS`/`TOOLS_CATALOG`, `VOCABULARIOS`, `PUERTAS`, `STATUS_VOCAB`, `LIFECYCLE_REGISTRY` y el `tool-spec.json`— repartidos en diez módulos y **sin nada que los atase**. Se podía responder cualquier pregunta dentro de un registro y ninguna que cruzara dos: «esta tool, ¿a qué servicio sirve?», «esta norma, ¿qué puerta la hace cumplir y qué test la muerde?». `docs/ARQUITECTURA.md` cubre una sola capa —contextos y puertos— y no pretende otra cosa.
 
 ## `changelog`
 

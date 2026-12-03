@@ -21,6 +21,7 @@ import os
 import signal
 import time
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
@@ -139,7 +140,7 @@ class CheckpointLog:
         payload: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         entry = {
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": _tiempo.instante_s(),
             "run_id": str(run_id),
             "step_id": str(step_id),
             "status": str(status),

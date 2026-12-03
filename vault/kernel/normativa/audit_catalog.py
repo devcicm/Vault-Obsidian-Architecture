@@ -28,7 +28,10 @@ solo está lo declarado.
 """
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Documentación del estándar embarcada dentro de un vault. Sus wikilinks son
 # **sintaxis de ejemplo** —`[[wiki-link]]`, `[[]]`, `[[nota]]`— no enlaces a
@@ -216,4 +219,19 @@ PENALIZACIONES: List[Dict[str, Any]] = [
     {"id": "ap31", "familia": "grafo", "norma": "AP-31", "por_unidad": 1, "tope": 20},
     {"id": "ap34", "familia": "grafo", "norma": "AP-34", "por_unidad": 2, "tope": 10},
     {"id": "ap35", "familia": "grafo", "norma": "AP-35", "por_unidad": 5, "tope": 5},
+    # G-09a (AUDITORIA-DE-GOBIERNO): `vault_graph_merge` ya detectaba los
+    # predicados fuera de la ontología y los sinónimos sin normalizar, pero lo
+    # dejaba en `graph-enriched.json` y el índice de salud no lo veía.
+    {"id": "ap32", "familia": "grafo", "norma": "AP-32", "por_unidad": 2, "tope": 10},
+    {"id": "ap33", "familia": "grafo", "norma": "AP-33", "por_unidad": 1, "tope": 5},
+    # G-05: una nota con contenido envenenado (critical/high) que ya está en el
+    # vault —escrita a mano, sincronizada o anterior al pre-vuelo— no restaba
+    # salud. Pesa como AP-24: rompe la confianza en lo que se lee.
+    {"id": "poison", "familia": "contenido", "norma": None, "por_unidad": 5, "tope": 20,
+     "metrica_sin_norma": (
+         "El anti-poison no es un anti-patrón del catálogo: lo aplica "
+         "`vault.kernel.safety.scan_poison` en cada frontera de escritura y de "
+         "lectura (SP-05 lo exige antes de una bandera). Esta penalización "
+         "cuenta lo que esas fronteras no vieron porque entró por fuera de "
+         "ellas; atribuirle SP-05 afirmaría que la norma lo detecta en reposo.")},
 ]

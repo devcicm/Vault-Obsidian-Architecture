@@ -26,6 +26,8 @@ la abre por él: sin `--abrir`, `vault_write` escribe igual que antes.
 - `--cerrar` escribe `04_Sessions/ronda-<round_id>.md` por `vault_write` —el
   write path único, AP-46— con las notas que llevan su `round_id`, y quita la
   ronda activa. Sin ronda abierta, `ROUND_NOT_ACTIVE`.
+- `--cerrar` devuelve además `exit_checks` (G-06): contrato, veneno y banderas
+  abiertas de lo escrito en la ronda. Por ahora informa (`blocking: false`).
 - `--activa` solo lee.
 
 No acepta `--root` (regla 1): el destino sale de `vault_io.get_vault_root()`.
@@ -38,9 +40,10 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from vault_entorno import leer as _env
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_errors import emit_error, wrap_main
 from vault_io import atomic_write_json, get_vault_root, is_snapshot_path, write_report
 from vault_lib import destino_mas_corto, indice_de_nombres, inventario_de_nombres
@@ -58,6 +61,7 @@ from vault.autoria.banderas import (  # noqa: E402
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.autoria.ronda import leer_activa, nuevo_round_id, ruta_activa  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.contrato_nota import CAMPOS  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel.frontmatter_parsing import FrontmatterParseError, parse_frontmatter  # noqa: E402
 from vault.kernel.safety import scan_poison  # noqa: E402
@@ -67,7 +71,7 @@ SECCION_SESIONES = "04_Sessions"
 
 
 def _ahora() -> str:
-    return datetime.now(timezone.utc).isoformat()[:19] + "Z"
+    return _tiempo.instante_s()
 
 
 def _activa_o_error():
@@ -151,7 +155,55 @@ def notas_de_la_ronda(round_id: str) -> List[str]:
     return sorted(encontradas)
 
 
-def _cuerpo(ronda: Dict[str, Any], resumen: str, notas: List[str], cerrada: str) -> str:
+def comprobaciones_de_salida(round_id: str, notas: List[str]) -> Dict[str, Any]:
+    """Criterio de salida de la ronda sobre lo que escribió (G-06, PR-G4).
+
+    Acotado a `notas`, así que es barato y solo usa piezas del núcleo que viajan
+    en la wheel: los campos `requerido` del contrato de nota (`contrato_nota`)
+    que le faltan a cada nota —una nota retocada a mano a media ronda los
+    pierde—, el veneno crítico o alto que quedó escrito y las banderas `open`
+    que la ronda levantó. El escaneo de normas de `vault_norms` no entra: es
+    meta-estándar y no viaja en la wheel. Por ahora **informa y no bloquea**
+    (`blocking: false`): se vuelve bloqueante tras una ronda de observación,
+    como decidió la auditoría de gobierno.
+    """
+    raiz = get_vault_root()
+    requeridos = [c for c, d in CAMPOS.items()
+                  if d["nivel"] == "requerido" and "contenido" in d["clases"]]
+    contrato: List[Dict[str, Any]] = []
+    veneno: List[Dict[str, Any]] = []
+    for rel in notas:
+        try:
+            texto = (raiz / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            contrato.append({"path": rel, "missing": ["<ilegible>"]})
+            continue
+        try:
+            fm = parse_frontmatter(texto)
+        except FrontmatterParseError:
+            fm = {}
+        faltan = [c for c in requeridos if fm.get(c) in (None, "", [])]
+        if faltan:
+            contrato.append({"path": rel, "missing": faltan})
+        graves = [f for f in scan_poison(texto, rel) if f.severity in ("critical", "high")]
+        if graves:
+            # Solo ruta y recuento: el detalle repetiría el veneno en la nota de sesión.
+            veneno.append({"path": rel, "findings": len(graves)})
+    listado = listar_banderas(RepositorioAutoria(construir(raiz)), status="open")
+    banderas = sorted(f["flag_id"] for f in listado.get("flags") or []
+                      if f.get("round_id") == round_id)
+    return {
+        "blocking": False,
+        "notes_checked": len(notas),
+        "contract_findings": contrato,
+        "poison_findings": veneno,
+        "open_flags": banderas,
+        "clean": not (contrato or veneno or banderas),
+    }
+
+
+def _cuerpo(ronda: Dict[str, Any], resumen: str, notas: List[str], cerrada: str,
+            salida: Dict[str, Any] | None = None) -> str:
     lineas = [
         f"# Ronda {ronda['round_id']}",
         "",
@@ -176,7 +228,32 @@ def _cuerpo(ronda: Dict[str, Any], resumen: str, notas: List[str], cerrada: str)
         lineas += [f"- [[{destino_mas_corto(n, indice)}]] — `{n}`" for n in notas]
     else:
         lineas.append("Ninguna nota lleva el `round_id` de esta ronda.")
+    if salida is not None:
+        lineas += ["", "## Comprobaciones de salida", ""]
+        if salida["clean"]:
+            lineas.append("Sin hallazgos: contrato completo, sin veneno ni banderas abiertas.")
+        for h in salida["contract_findings"]:
+            lineas.append(f"- Faltan campos del contrato en `{h['path']}`: {', '.join(h['missing'])}")
+        for h in salida["poison_findings"]:
+            lineas.append(f"- Veneno crítico o alto en `{h['path']}` ({h['findings']} hallazgos)")
+        if salida["open_flags"]:
+            lineas.append(f"- Banderas abiertas de la ronda: {', '.join(salida['open_flags'])}")
     return "\n".join(lineas) + "\n"
+
+
+def duracion_de_la_ronda(abierta: Any, momento) -> Optional[str]:
+    """Minutos entre `opened_at` y `momento`, como `"N min"` (la forma de
+    `vault_runbook_log --duration`).
+
+    Sin un `opened_at` legible no hay dato y no se inventa uno (AP-45): la
+    Session sale sin `duration`, como una escrita a mano con `vault_write`.
+    Un reloj que retrocede da 0, no una duración negativa.
+    """
+    inicio = _tiempo.leer(abierta)
+    if inicio is None:
+        return None
+    minutos = max(0, int((momento - inicio).total_seconds() // 60))
+    return f"{minutos} min"
 
 
 def cerrar(resumen: str) -> Dict[str, Any]:
@@ -201,11 +278,19 @@ def cerrar(resumen: str) -> Dict[str, Any]:
     if not ronda:
         return emit_error(TOOL, "ROUND_NOT_ACTIVE", "no hay ninguna ronda abierta")
     notas = notas_de_la_ronda(ronda["round_id"])
+    salida = comprobaciones_de_salida(ronda["round_id"], notas)
+    # Un solo instante para el cuerpo y para `duration`: si se tomaran dos,
+    # la nota podría decir una hora de cierre y medir otra (RDD-13, ADR-0006).
+    momento = _tiempo.ahora()
+    meta = {"agent": ronda["agent"], "round_id": ronda["round_id"]}
+    duracion = duracion_de_la_ronda(ronda.get("opened_at"), momento)
+    if duracion is not None:
+        meta["duration"] = duracion
     escrita = vault_write(
         SECCION_SESIONES, f"Ronda {ronda['round_id']}",
-        _cuerpo(ronda, resumen, notas, _ahora()),
+        _cuerpo(ronda, resumen, notas, _tiempo.instante_s(momento), salida),
         tags=["ronda", "session-log"],
-        meta={"agent": ronda["agent"], "round_id": ronda["round_id"]},
+        meta=meta,
     )
     if not escrita.get("ok"):
         # La ronda sigue abierta: cerrarla sin su nota borraría el único sitio
@@ -214,6 +299,7 @@ def cerrar(resumen: str) -> Dict[str, Any]:
     ruta_activa(get_vault_root()).unlink()
     return {"ok": True, "tool": TOOL, "action": "cerrar", "round": ronda,
             "session_note": escrita.get("path"), "notes": notas, "closed": True,
+            "exit_checks": salida,
             **write_report()}
 
 

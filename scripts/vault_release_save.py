@@ -32,6 +32,10 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
 from vault_io import assert_within_vault, atomic_write_text, file_lock, get_vault_root, write_report
+from vault.autoria.nota_de_dominio import (
+    completar_contrato, conservar_secciones, escribir_nota_de_dominio, leer_previa,
+)
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault_norms_catalog import compute_norm_refs, status_frontmatter_lines
 # Los `*_save` viven en `scripts/`; el paquete se importa desde la raiz.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -55,7 +59,6 @@ VALID_STATUS = ["planned", "in_progress", "deployed", "rolled_back", "cancelled"
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 from vault_encoding import sanitize_content  # noqa: E402
 
@@ -76,8 +79,8 @@ def _semver_parts(version: str):
 def vault_release_save(
     project: str,
     version: str,
-    release_type: str = "minor",
-    status: str = "planned",
+    release_type: Optional[str] = None,
+    status: Optional[str] = None,
     changes: Optional[List[str]] = None,
     deploy_steps: Optional[List[str]] = None,
     rollback_steps: Optional[List[str]] = None,
@@ -88,7 +91,51 @@ def vault_release_save(
     agent: str = "claude",
     change_class: Optional[str] = None,
     change_approver: Optional[str] = None,
+    reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Re-guardar es revisar (ADR de campos conservados): lo no pasado (None)
+    # conserva el valor previo; pasarlo vacío lo borra.
+    path = get_vault_root() / RELEASE_FOLDER / f"{_slug(project)}-release-{_slug(version)}.md"
+    previa = leer_previa(path)
+    estado_previo = previa.estado_de_dominio("vault_release_save") if previa else None
+    motivo_nuevo = reopen_reason
+    if previa is not None:
+        release_type = release_type or previa.campo("release_type")
+        deploy_at = deploy_at or previa.campo("deploy_at")
+        if change_class is None:
+            change_class = previa.campo("change_class")
+        if change_approver is None:
+            change_approver = previa.campo("change_approver")
+        if reopen_reason is None:
+            reopen_reason = previa.campo("reopen_reason")
+    release_type = release_type or "minor"
+    status = status or estado_previo or "planned"
+    secciones_previas = [t for t, v in (
+        ("Cambios incluidos", changes), ("Breaking changes", breaking_changes),
+        ("Migraciones requeridas", migrations), ("Procedimiento de deploy", deploy_steps),
+        ("Smoke tests post-deploy", smoke_tests),
+        ("Procedimiento de rollback", rollback_steps)) if v is None]
+    # Las casillas las marca una persona: se conservan siempre.
+    secciones_previas += ["Checklist pre-deploy", "Checklist post-deploy"]
+
+    def _previa_dice(titulo: str, vacio: str) -> bool:
+        cuerpo = previa.seccion(titulo) if previa is not None else None
+        # La nota guardada pasó por `sanitize_content`, que escribe `—` como
+        # `--`: comparar solo con el texto compuesto tomaba el marcador de
+        # vacío por contenido real y el segundo guardado cambiaba (C3, E-24).
+        return bool(cuerpo) and cuerpo.strip() not in (vacio, vacio.replace("—", "--"))
+
+    def _bandera_previa(clave: str) -> bool:
+        return previa is not None and previa.campo(clave) == "true"
+
+    hay_cambios = bool(changes) or (changes is None and _previa_dice(
+        "Cambios incluidos", "— Sin cambios documentados"))
+    hay_rollback = bool(rollback_steps) or (rollback_steps is None and _previa_dice(
+        "Procedimiento de rollback", "_Pendiente: documentar cómo revertir este release._"))
+    hay_breaking = (bool(breaking_changes) if breaking_changes is not None
+                    else _bandera_previa("breaking_changes"))
+    hay_migraciones = (bool(migrations) if migrations is not None
+                       else _bandera_previa("migrations_required"))
     # ISO/IEC 20000-1:2018 §8.5.1: the release is the change record. Both
     # fields are optional and additive: a release without them is written
     # byte for byte as before.
@@ -110,6 +157,10 @@ def vault_release_save(
             "error_code": "INVALID_STATUS",
             "message": f"status debe ser: {', '.join(VALID_STATUS)}",
         }
+    rechazo = rechazo_de_transicion("vault_release_save", estado_previo, status, motivo_nuevo)
+    if rechazo:
+        return {**emit_error("vault_release_save", "illegal_status_transition",
+                             rechazo["message"]), **rechazo["datos"]}
 
     now = utcnow()
     deploy_at = deploy_at or now
@@ -151,8 +202,8 @@ def vault_release_save(
             "procedimiento de deploy y de rollback, y las comprobaciones previas y "
             "posteriores.")
     faltan = [texto for dato, texto in (
-        (changes, "los cambios incluidos (`--changes`)"),
-        (rollback_steps, "el procedimiento de rollback (`--rollback_steps`)")) if not dato]
+        (hay_cambios, "los cambios incluidos (`--changes`)"),
+        (hay_rollback, "el procedimiento de rollback (`--rollback_steps`)")) if not dato]
     falta = ("faltan " + " y ".join(faltan)) if faltan else None
     body = nota_escalonada(f"Release {version} — {project}", lead, falta=falta) + f"""
 > **Tipo:** {release_type} — {RELEASE_TYPES[release_type]}
@@ -220,7 +271,6 @@ def vault_release_save(
 """
 
     norm_refs = compute_norm_refs(RELEASE_FOLDER, body, [])
-    version_slug = _slug(version)
     fm_lines = Frontmatter()
     fm_lines.set("title", f"Release {version} — {project}")
     fm_lines.set("id", uuid.uuid4())
@@ -233,28 +283,29 @@ def vault_release_save(
     fm_lines.set("release_type", release_type)
     fm_lines.lineas(status_frontmatter_lines("vault_release_save", status))
     fm_lines.set("deploy_at", deploy_at)
-    fm_lines.set("breaking_changes", bool(breaking_changes))
-    fm_lines.set("migrations_required", bool(migrations))
+    fm_lines.set("breaking_changes", hay_breaking)
+    fm_lines.set("migrations_required", hay_migraciones)
     if change_class:
         fm_lines.set("change_class", change_class)
     if change_approver:
         fm_lines.set("change_approver", change_approver, texto=True)
+    if reopen_reason:
+        fm_lines.set("reopen_reason", reopen_reason, texto=True)
     fm_lines.set("iso_standard", "ISO/IEC 20000-1:2018 §8.5.3")
     fm_lines.set("cia_integrity", "high")
     fm_lines.set("cia_availability", "high")
     fm_lines.set("cia_sensitivity", "internal")
     fm_lines.set("agent", agent)
-    full = fm_lines.render() + "\n\n" + body
+    full = conservar_secciones(fm_lines.render() + "\n\n" + body, previa,
+                               secciones_previas)
 
-    # Write runbook
-    filename = f"{_slug(project)}-release-{version_slug}.md"
-    path = get_vault_root() / RELEASE_FOLDER / filename
+    # Write runbook (la ruta se calculó al principio, para leer la previa)
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0],
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0],
                                          campos=("deploy_at",),
                                          patrones_cuerpo=(
-                                             r"^\| \*\*Deploy planificado\*\* \| .*$",)))
+                                             r"^\| \*\*Deploy planificado\*\* \| .*$",))
 
     # Update project changelog
     changelog_rel = CHANGELOG_PATH.format(project=project)
@@ -270,22 +321,34 @@ def vault_release_save(
         if changelog_path.exists():
             existing = changelog_path.read_text(encoding="utf-8", errors="replace")
             if version not in existing:
-                parts = existing.split("\n\n", 1)
-                updated = (
-                    parts[0]
-                    + "\n"
-                    + changelog_entry
-                    + ("\n\n" + parts[1] if len(parts) > 1 else "")
-                )
+                # La entrada nueva va delante de la primera versión, no tras el
+                # primer párrafo: con frontmatter, ese párrafo es el bloque y la
+                # versión quedaba entre `---` y el `# título` (2026-11-30).
+                primera = existing.find("\n### ")
+                if primera < 0:
+                    updated = existing.rstrip("\n") + "\n" + changelog_entry
+                else:
+                    updated = (existing[:primera] + changelog_entry.rstrip("\n") + "\n"
+                               + existing[primera:])
                 atomic_write_text(changelog_path, updated)
         else:
-            changelog_header = f"""# {project} — Changelog
+            # Nacía sin frontmatter (AP-28) y lo completaba después otra tool
+            # con `tags: []` (SMART POS CR, 2026-11-30). Nace con su bloque.
+            bloque = (Frontmatter()
+                      .set("title", f"{project} — Changelog", texto=True)
+                      .set("project", project, texto=True)
+                      .set("tags", ["changelog", slugify_strict(project)])
+                      .render())
+            changelog_header = bloque + f"""
+
+# {project} — Changelog
 
 > Historial de versiones del proyecto.
 > ISO/IEC/IEEE 12207:2017 §6.3.5 — Configuration management · §6.4.10 — Transition
 
 """
-            atomic_write_text(changelog_path, changelog_header + changelog_entry)
+            atomic_write_text(changelog_path,
+                              completar_contrato(changelog_path, changelog_header + changelog_entry))
 
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La
@@ -302,9 +365,10 @@ def vault_release_save(
         "version": version,
         "release_type": release_type,
         "status": status,
+        "previous_status": estado_previo,
         "changes_count": len(changes),
-        "breaking_changes": bool(breaking_changes),
-        "migrations_required": bool(migrations),
+        "breaking_changes": hay_breaking,
+        "migrations_required": hay_migraciones,
         "iso_standard": "ISO/IEC 20000-1:2018 §8.5.3 / ISO/IEC/IEEE 12207:2017 §6.4.10",
         **({"change_class": change_class} if change_class else {}),
         **({"change_approver": change_approver} if change_approver else {}),
@@ -331,22 +395,27 @@ Ejemplos:
     parser.add_argument(
         "--type",
         dest="release_type",
-        default="minor",
+        default=None,
         choices=list(RELEASE_TYPES.keys()),
-        help="Tipo de release (default: minor)",
+        help="Tipo de release (default: el previo, o minor)",
     )
-    parser.add_argument("--status", default="planned", choices=VALID_STATUS,
-                        help="Estado del release (default: planned)")
-    parser.add_argument("--changes", default="[]")
-    parser.add_argument("--deploy_steps", default="[]",
-                        help="Array JSON de pasos de despliegue, en orden")
-    parser.add_argument("--rollback_steps", default="[]",
-                        help="Array JSON de pasos para revertir; vacío queda pendiente")
-    parser.add_argument("--smoke_tests", default="[]",
+    parser.add_argument("--status", default=None, choices=VALID_STATUS,
+                        help="Estado del release (default: el previo, o planned). La transición "
+                             "se valida contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir un release cerrado (AP-41)")
+    parser.add_argument("--changes", default=None,
+                        help="Array JSON de cambios; sin pasar conserva los previos")
+    parser.add_argument("--deploy_steps", default=None,
+                        help="Array JSON de pasos de despliegue, en orden; sin pasar conserva los previos")
+    parser.add_argument("--rollback_steps", default=None,
+                        help="Array JSON de pasos para revertir; vacío queda pendiente, sin pasar "
+                             "conserva los previos")
+    parser.add_argument("--smoke_tests", default=None,
                         help="Array JSON de comprobaciones tras el despliegue, p. ej. '[\"GET /health → 200\"]'")
-    parser.add_argument("--breaking_changes", default="[]",
+    parser.add_argument("--breaking_changes", default=None,
                         help="Array JSON de cambios incompatibles; se marcan BREAKING en el changelog")
-    parser.add_argument("--migrations", default="[]",
+    parser.add_argument("--migrations", default=None,
                         help="Array JSON de migraciones requeridas")
     parser.add_argument("--deploy_at", default=None,
                         help="Momento del despliegue en ISO 8601; por defecto, ahora")
@@ -359,12 +428,14 @@ Ejemplos:
 
     args = parser.parse_args()
     try:
-        changes = json.loads(args.changes)
-        deploy_steps = json.loads(args.deploy_steps)
-        rollback_steps = json.loads(args.rollback_steps)
-        smoke_tests = json.loads(args.smoke_tests)
-        breaking = json.loads(args.breaking_changes)
-        migrations = json.loads(args.migrations)
+        def _lista(valor):
+            return None if valor is None else json.loads(valor)
+        changes = _lista(args.changes)
+        deploy_steps = _lista(args.deploy_steps)
+        rollback_steps = _lista(args.rollback_steps)
+        smoke_tests = _lista(args.smoke_tests)
+        breaking = _lista(args.breaking_changes)
+        migrations = _lista(args.migrations)
     except json.JSONDecodeError as e:
         print(
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
@@ -386,6 +457,7 @@ Ejemplos:
         agent=args.agent,
         change_class=args.change_class,
         change_approver=args.change_approver,
+        reopen_reason=args.reopen_reason,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

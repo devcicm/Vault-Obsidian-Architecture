@@ -26,6 +26,8 @@ import json
 import os
 import re
 from datetime import datetime, timezone
+
+from . import tiempo as _tiempo
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -43,10 +45,116 @@ _PATRON = re.compile(r"-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})(?:-(\d+))?$")
 _PRIORIDAD_ORIGEN = {"snapshots": 0, "diff": 1, "git": 2}
 
 
-def clave(rel: str) -> str:
-    """El stem con el que se guardan las versiones de la nota `rel` (POSIX)."""
+def clave_legada(rel: str) -> str:
+    """La clave anterior a D-H4: `/` → `__`. No es inyectiva.
+
+    `07_Knowledge/sub/x.md` y `07_Knowledge/sub__x.md` daban las dos
+    `07_Knowledge__sub__x`: dos notas compartían historial y `vault_undo` podía
+    restaurar en una el texto de la otra.
+    """
     p = PurePosixPath(rel.replace("\\", "/"))
     return f"{p.parent.as_posix().replace('/', '__')}__{p.stem}"
+
+
+def _componentes(rel: str) -> List[str]:
+    p = PurePosixPath(rel.replace("\\", "/"))
+    return [*p.parent.as_posix().split("/"), p.stem]
+
+
+def _ambigua(rel: str) -> bool:
+    """La clave legada de `rel` podría venir de otra ruta.
+
+    Si ningún componente contiene `__`, empieza o acaba en `_`, ni contiene
+    `~`, cada `__` de la clave es un separador y la ruta se recupera entera:
+    la clave legada ya es inyectiva para esa ruta y se conserva.
+    """
+    return any("__" in c or c.startswith("_") or c.endswith("_") or "~" in c
+               for c in _componentes(rel))
+
+
+def clave(rel: str) -> str:
+    """El stem con el que se guardan las versiones de la nota `rel` (POSIX).
+
+    D-H4: inyectiva. Las rutas sin ambigüedad (casi todas) conservan la clave
+    de siempre, así que su historial no se mueve; las ambiguas llevan
+    `~<hash de la ruta>`, y `~` nunca aparece en una clave no ambigua.
+    """
+    legada = clave_legada(rel)
+    if not _ambigua(rel):
+        return legada
+    ruta = "/".join(_componentes(rel))
+    return f"{legada}~{hashlib.sha256(ruta.encode('utf-8')).hexdigest()[:12]}"
+
+
+def _rutas_con_clave_legada(legada: str, limite: int = 12) -> List[str]:
+    """Todas las rutas `.md` cuya clave legada es `legada` (para atribuir dueño)."""
+    huecos = [i for i in range(len(legada) - 1) if legada[i:i + 2] == "__"]
+    if not huecos or len(huecos) > limite:
+        return []
+    rutas = set()
+    for mascara in range(1, 1 << len(huecos)):
+        elegidos = [huecos[k] for k in range(len(huecos)) if mascara >> k & 1]
+        if any(b - a < 2 for a, b in zip(elegidos, elegidos[1:])):
+            continue  # separadores solapados (`___`)
+        partes, desde = [], 0
+        for i in elegidos:
+            partes.append(legada[desde:i])
+            desde = i + 2
+        partes.append(legada[desde:])
+        if any(not p for p in partes):
+            continue
+        carpeta = "/".join(partes[:-1])
+        rutas.add(f"{partes[-1]}.md" if carpeta == "." else f"{carpeta}/{partes[-1]}.md")
+    return sorted(rutas)
+
+
+def clave_legada_propia(dir_historial: Path, rel: str) -> Optional[str]:
+    """La clave legada de `rel` si sus ficheros le pertenecen sin duda; si no, None.
+
+    Solo aplica a rutas ambiguas (las demás no cambiaron de clave). Los ficheros
+    con la clave vieja son de `rel` si ninguna otra ruta que produce esa misma
+    clave existe como nota. Si existe otra, no se pueden atribuir y se dejan
+    donde están: mezclarlas es justo el defecto que corrige D-H4.
+    """
+    if not _ambigua(rel):
+        return None
+    legada = clave_legada(rel)
+    raiz = Path(dir_historial).parent
+    propia = "/".join(_componentes(rel)).lstrip("./") + ".md"
+    otras = [r for r in _rutas_con_clave_legada(legada) if r != propia]
+    if any((raiz / r).is_file() for r in otras):
+        return None
+    return legada
+
+
+def migrar_clave_legada(dir_historial: Path, rel: str) -> List[str]:
+    """Renombra a la clave nueva las versiones legadas que son de `rel` (D-H4).
+
+    Se llama desde las rutas de escritura, bajo el lock de la nota. Devuelve
+    los nombres nuevos; no pisa nada que ya exista con la clave nueva.
+    """
+    dir_historial = Path(dir_historial)
+    legada = clave_legada_propia(dir_historial, rel)
+    if legada is None or not dir_historial.is_dir():
+        return []
+    nueva = clave(rel)
+    movidos: List[str] = []
+    patches = dir_historial / f"{legada}.patches.jsonl"
+    destino = dir_historial / f"{nueva}.patches.jsonl"
+    if patches.is_file() and not destino.exists():
+        os.replace(patches, destino)
+        movidos.append(destino.name)
+    for f in sorted(dir_historial.iterdir()):
+        if not f.is_file() or not f.name.endswith(".md"):
+            continue
+        meta = parsear(f.name)
+        if meta["stem"] != legada or meta["timestamp"] is None:
+            continue
+        nuevo = dir_historial / (nueva + f.name[len(legada):])
+        if not nuevo.exists():
+            os.replace(f, nuevo)
+            movidos.append(nuevo.name)
+    return movidos
 
 
 def archivo_patches(dir_historial: Path, rel: str) -> Path:
@@ -76,6 +184,7 @@ def parsear(nombre: str) -> Dict[str, Any]:
 def nombre_libre(dir_historial: Path, rel: str,
                  ahora: Optional[datetime] = None) -> Path:
     """La ruta donde guardar ahora una versión de `rel` sin pisar otra."""
+    migrar_clave_legada(dir_historial, rel)
     sello = (ahora or datetime.now(timezone.utc)).strftime(FORMATO)
     base = f"{clave(rel)}-{sello}"
     destino = dir_historial / f"{base}.md"
@@ -95,13 +204,15 @@ def versiones(dir_historial: Path, rel: str) -> List[Dict[str, Any]]:
     """
     if not dir_historial.is_dir():
         return []
-    buscada = clave(rel)
+    # D-H4: también las versiones con la clave legada si son de `rel` sin duda
+    # (aún no migradas: la migración solo ocurre al escribir).
+    buscadas = {clave(rel), clave_legada_propia(dir_historial, rel)} - {None}
     salida: List[Dict[str, Any]] = []
     for f in dir_historial.iterdir():
         if not f.is_file() or not f.name.endswith(".md"):
             continue
         meta = parsear(f.name)
-        if meta["stem"] != buscada or meta["timestamp"] is None:
+        if meta["stem"] not in buscadas or meta["timestamp"] is None:
             continue
         salida.append({"filename": f.name, "path": f, "origen": "snapshots", **meta})
     salida.sort(key=lambda v: (v["timestamp"], v["secuencia"]), reverse=True)
@@ -140,39 +251,77 @@ def _aplicar_ops(previo: str, ops: List[List[Any]]) -> str:
     return "".join(out)
 
 
-def _leer_entradas_patches(fichero: Path) -> List[Dict[str, Any]]:
-    """Reconstruye en orden cronológico (más vieja → más nueva) las versiones de `.patches.jsonl`."""
+def _leer_cadena(fichero: Path) -> Dict[str, Any]:
+    """Lee `.patches.jsonl` sin dejar que una línea mala congele la cadena (D-H3).
+
+    Una línea que no parsea, con `ops` inválidas o cuyo SHA-256 no cuadra queda
+    en cuarentena: no se usa para reconstruir y se anota en `incidencias`. Los
+    `patch` siguientes dependen de ella, así que también se apartan hasta la
+    próxima `base`, donde la cadena se reengancha. El fichero no se reescribe:
+    es append-only y la línea queda ahí como prueba.
+
+    Devuelve `{entradas, incidencias, rota, ultimo_seq}`; `rota` indica que la
+    cadena sigue rota al final, y entonces el próximo anexo debe ser una `base`.
+    """
+    vacio: Dict[str, Any] = {"entradas": [], "incidencias": [], "rota": False, "ultimo_seq": -1}
     if not fichero.is_file():
-        return []
-    reconstruidas: List[Dict[str, Any]] = []
-    texto_actual = ""
+        return vacio
     try:
         lineas = fichero.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return []
-    for linea in lineas:
+        return vacio
+    reconstruidas: List[Dict[str, Any]] = []
+    incidencias: List[Dict[str, Any]] = []
+    texto_actual = ""
+    rota = False
+    ultimo_seq = -1
+
+    def _apartar(n: int, motivo: str) -> None:
+        incidencias.append({"line": n, "reason": motivo})
+
+    for n, linea in enumerate(lineas, start=1):
         if not linea.strip():
             continue
         try:
             obj = json.loads(linea)
         except ValueError:
-            continue
+            obj = None
         if not isinstance(obj, dict):
+            _apartar(n, "no es un objeto JSON legible")
+            rota = True
             continue
+        try:
+            ultimo_seq = max(ultimo_seq, int(obj.get("seq", -1)))
+        except (TypeError, ValueError):
+            pass
         kind = obj.get("kind")
         if kind == "base":
             texto = str(obj.get("text") or "")
         elif kind == "patch":
+            if rota:
+                _apartar(n, "patch posterior a una línea en cuarentena (sin base sobre la que aplicarse)")
+                continue
             ops = obj.get("ops")
             if not isinstance(ops, list):
+                _apartar(n, "patch sin lista de ops")
+                rota = True
                 continue
-            texto = _aplicar_ops(texto_actual, ops)
+            try:
+                texto = _aplicar_ops(texto_actual, ops)
+            except (TypeError, IndexError, ValueError):
+                _apartar(n, "ops que no se pueden aplicar")
+                rota = True
+                continue
         else:
+            _apartar(n, f"kind desconocido: {kind!r}")
             continue
         esperado = obj.get("sha256")
         if isinstance(esperado, str) and esperado and _sha256(texto) != esperado:
-            # Si una línea sufrió corrupción, no inventar contenido: detener la cadena aquí.
-            break
+            # No inventar contenido: la línea queda fuera, pero la cadena sigue.
+            _apartar(n, "sha256 no coincide con el texto reconstruido")
+            rota = True
+            continue
+        rota = False
         texto_actual = texto
         ts_str = str(obj.get("timestamp") or "")
         try:
@@ -188,7 +337,18 @@ def _leer_entradas_patches(fichero: Path) -> List[Dict[str, Any]]:
             "sha256": _sha256(texto),
             "content": texto,
         })
-    return reconstruidas
+    return {"entradas": reconstruidas, "incidencias": incidencias, "rota": rota,
+            "ultimo_seq": ultimo_seq}
+
+
+def _leer_entradas_patches(fichero: Path) -> List[Dict[str, Any]]:
+    """Reconstruye en orden cronológico (más vieja → más nueva) las versiones de `.patches.jsonl`."""
+    return _leer_cadena(fichero)["entradas"]
+
+
+def incidencias_diff(dir_historial: Path, rel: str) -> List[Dict[str, Any]]:
+    """Las líneas de `.patches.jsonl` de `rel` en cuarentena (D-H3); vacío si está sana."""
+    return _leer_cadena(archivo_patches(Path(dir_historial), rel))["incidencias"]
 
 
 def anexar_patch(
@@ -205,17 +365,24 @@ def anexar_patch(
     """
     dir_historial = Path(dir_historial)
     dir_historial.mkdir(parents=True, exist_ok=True)
+    migrar_clave_legada(dir_historial, rel)
     fichero = archivo_patches(dir_historial, rel)
-    previas = _leer_entradas_patches(fichero)
+    cadena = _leer_cadena(fichero)
+    previas = cadena["entradas"]
     digest = _sha256(contenido)
     key = clave(rel)
 
-    if previas and previas[-1]["sha256"] == digest:
+    if previas and previas[-1]["sha256"] == digest and not cadena["rota"]:
         return f"diff:{key}#{previas[-1]['seq']}"
 
-    ts = (ahora or datetime.now(timezone.utc)).isoformat()
-    seq = (previas[-1]["seq"] + 1) if previas else 0
-    if not previas:
+    # Forma `instante_s()` desde el 2026-12-02. Las entradas viejas con
+    # `+00:00` y microsegundos se siguen leyendo (`_leer_cadena`), y el orden
+    # de `linea_temporal` ya truncaba a segundos.
+    ts = _tiempo.instante_s(ahora)
+    seq = max(cadena["ultimo_seq"], previas[-1]["seq"] if previas else -1) + 1
+    # D-H3: con la cadena rota, un delta contra la última versión sana no se
+    # podría leer nunca; se ancla una `base` nueva y la cadena vuelve a crecer.
+    if not previas or cadena["rota"]:
         entrada: Dict[str, Any] = {
             "seq": seq,
             "kind": "base",
@@ -245,6 +412,10 @@ def anexar_patch(
 def versiones_diff(dir_historial: Path, rel: str) -> List[Dict[str, Any]]:
     """Las versiones almacenadas en `.patches.jsonl` de `rel`, de más reciente a más vieja."""
     fichero = archivo_patches(dir_historial, rel)
+    if not fichero.is_file():
+        legada = clave_legada_propia(Path(dir_historial), rel)
+        if legada is not None:
+            fichero = Path(dir_historial) / f"{legada}.patches.jsonl"
     entradas = _leer_entradas_patches(fichero)
     key = clave(rel)
     salida: List[Dict[str, Any]] = []

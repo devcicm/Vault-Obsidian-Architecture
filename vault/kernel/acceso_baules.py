@@ -67,6 +67,29 @@ MODOS_ACCESO_CRUZADO: Tuple[str, ...] = ("read_only",)
 #: Secciones sensibles bloqueadas por defecto en acceso cruzado si el grant no
 #: las autoriza explicitamente en `allowed_sections`.
 SECCIONES_SENSIBLES_POR_DEFECTO = frozenset({"00_System", "17_Preferences", "20_Quarantine"})
+_SECCIONES_SENSIBLES_POR_DEFECTO_MIN = frozenset(s.lower() for s in SECCIONES_SENSIBLES_POR_DEFECTO)
+
+
+def _normalizar_ruta_cruzada(ruta: str) -> Optional[str]:
+    """Ruta relativa POSIX normalizada, o None si es absoluta o escapa del baul.
+
+    `./x`, `a/../b` y la barra invertida no pueden cambiar la seccion evaluada (paridad con
+    `_normalizarRutaCruzada` del servidor MCP Node).
+    """
+    import posixpath
+    import re as _re
+
+    texto = str(ruta or "").replace("\\", "/").strip()
+    if not texto or "\x00" in texto:
+        return None
+    if texto.startswith("/") or _re.match(r"^[A-Za-z]:", texto) or _re.match(r"^[a-z][a-z0-9+.-]*://", texto, _re.I):
+        return None
+    norm = posixpath.normpath(texto).rstrip("/")
+    if not norm or norm in (".", "..") or norm.startswith("../"):
+        return None
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
 
 #: Carpetas operativas efimeras excluidas al calcular manifiesto de contenido en migracion.
 _EXCLUIR_MANIFIESTO = frozenset({".git", ".locks", "__pycache__", "node_modules"})
@@ -174,9 +197,9 @@ def _bloquear_registro(ruta_reg: Path, timeout_s: float = 10.0) -> Iterator[None
                 os.close(fd)
             adquirido = True
             break
-        except FileExistsError:
+        except FileExistsError as exc:
             if time.monotonic() >= limite:
-                raise TimeoutError(f"Timeout adquiriendo lock de registro maestro: {lock_path}")
+                raise TimeoutError(f"Timeout adquiriendo lock de registro maestro: {lock_path}") from exc
             time.sleep(0.02)
     try:
         yield
@@ -608,16 +631,19 @@ def _grant_permite_recurso(
         return False, f"sensitivity_exceeds_max:{sens_ef}>{max_sens}"
 
     if ruta_nota:
-        rel = ruta_nota.replace("\\", "/").lstrip("/")
-        seccion = rel.split("/", 1)[0] if "/" in rel else ""
-        allowed_sec = list(grant.get("allowed_sections") or [])
-        denied_sec = set(grant.get("denied_sections") or [])
+        rel = _normalizar_ruta_cruzada(ruta_nota)
+        if rel is None:
+            return False, "path_escape_denied"
+        # Sin distinguir mayúsculas (NTFS/APFS): `03_decisions` == `03_Decisions`.
+        seccion = rel.split("/", 1)[0].lower()
+        allowed_sec = [str(s).strip().lower() for s in (grant.get("allowed_sections") or []) if str(s).strip()]
+        denied_sec = {str(s).strip().lower() for s in (grant.get("denied_sections") or []) if str(s).strip()}
         if seccion in denied_sec:
             return False, f"section_denied:{seccion}"
         if allowed_sec:
             if seccion not in allowed_sec:
                 return False, f"section_not_allowed:{seccion}"
-        elif seccion in SECCIONES_SENSIBLES_POR_DEFECTO:
+        elif seccion in _SECCIONES_SENSIBLES_POR_DEFECTO_MIN:
             return False, f"sensitive_section_blocked_by_default:{seccion}"
 
     allowed_tags = {str(t).strip().lower() for t in (grant.get("allowed_tags") or []) if str(t).strip()}
@@ -633,6 +659,7 @@ def evaluar_acceso_cruzado(
     principal: Principal,
     raiz_destino: "str | Path",
     *,
+    raiz_origen: "Optional[str | Path]" = None,
     ruta_nota: Optional[str] = None,
     tags_nota: Sequence[str] = (),
     sensibilidad_nota: Optional[str] = "internal",
@@ -655,7 +682,13 @@ def evaluar_acceso_cruzado(
     if principal.role not in ROLES_VALIDOS:
         return {**base, "allowed": False, "mode": "deny", "reason": "invalid_role"}
 
-    if principal.vault == target_name:
+    # T-1 (H-03): si se conoce `raiz_origen`, comparar rutas reales resueltas
+    # para que dos carpetas homónimas (ej. `a/vault` y `b/vault`) no pasen como self_vault.
+    if raiz_origen is not None:
+        es_mismo_baul = Path(raiz_origen).resolve() == destino
+    else:
+        es_mismo_baul = principal.vault == target_name
+    if es_mismo_baul:
         return {**base, "allowed": True, "mode": "read_only", "reason": "self_vault"}
 
     try:

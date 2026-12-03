@@ -33,11 +33,16 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import wrap_main, proyecto_registrado
+from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slugify_strict, utcnow
 from vault_encoding import sanitize_content
-from vault_io import assert_within_vault, atomic_write_text, get_vault_root, write_report
+from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
+from vault.kernel.registry import OWNER_SIN_ASIGNAR
+from vault.autoria.nota_de_dominio import (
+    conservar_secciones, escribir_nota_de_dominio, leer_previa,
+)
+from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault_norms_catalog import (
     CADENCIA_POR_ENFORCEMENT,
     compute_norm_refs,
@@ -98,7 +103,6 @@ TREATMENT_DESC = {
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 def _slug(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
@@ -158,19 +162,62 @@ def _historial_previo(path: Path) -> Optional[Dict[str, Any]]:
 def vault_risk_save(
     project: str,
     title: str,
-    risk_type: str = "operational",
-    likelihood: int = 3,
-    impact: int = 3,
-    threat: str = "",
-    vulnerability: str = "",
+    risk_type: Optional[str] = None,
+    likelihood: Optional[int] = None,
+    impact: Optional[int] = None,
+    threat: Optional[str] = None,
+    vulnerability: Optional[str] = None,
     affected_assets: Optional[List[str]] = None,
-    treatment: str = "mitigate",
+    treatment: Optional[str] = None,
     controls: Optional[List[str]] = None,
-    status: str = "open",
-    owner: str = "",
+    status: Optional[str] = None,
+    owner: Optional[str] = None,
     agent: str = "claude",
     review_every_days: Optional[int] = None,
+    reopen_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Re-guardar es revisar (ADR de campos conservados): lo no pasado (None)
+    # conserva el valor previo; pasarlo vacío lo borra.
+    path = get_vault_root() / FOLDER / f"{_slug(project)}-{_slug(title)}.md"
+    previa = leer_previa(path)
+    estado_previo = previa.estado_de_dominio("vault_risk_save") if previa else None
+    motivo_nuevo = reopen_reason
+    if previa is not None:
+        risk_type = risk_type or previa.campo("risk_type")
+        treatment = treatment or previa.campo("treatment")
+        if owner is None:
+            owner = previa.campo("owner")
+        if reopen_reason is None:
+            reopen_reason = previa.campo("reopen_reason")
+        if likelihood is None and (previa.campo("likelihood") or "").isdigit():
+            likelihood = int(previa.campo("likelihood"))
+        if impact is None and (previa.campo("impact") or "").isdigit():
+            impact = int(previa.campo("impact"))
+        if review_every_days is None and (previa.campo("cadencia_dias") or "").isdigit():
+            review_every_days = int(previa.campo("cadencia_dias"))
+    secciones_previas = [t for t, v in (
+        ("Amenaza", threat), ("Vulnerabilidad", vulnerability),
+        ("Activos afectados", affected_assets),
+        ("Controles de tratamiento (ISO/IEC 27005 §9)", controls)) if v is None]
+    # Lo que ninguna llamada escribe lo escribe una persona: se conserva siempre.
+    secciones_previas.append("Plan de acción")
+    risk_type = risk_type or "operational"
+    likelihood = 3 if likelihood is None else likelihood
+    impact = 3 if impact is None else impact
+    treatment = treatment or "mitigate"
+    status = status or estado_previo or "open"
+    # ADR-0007: el dueño por defecto es el del vault, y el que se escribe en
+    # el cuerpo es el mismo que acaba en el frontmatter. `sin-asignar` es un
+    # hueco, no una persona: se pinta como «Sin asignar». Sin esto, la nota
+    # nacía con «— Sin asignar» y la segunda guarda leía `sin-asignar` del
+    # disco y cambiaba el cuerpo (test_saves_escalonados, 2026-12-02).
+    if owner is None:
+        owner = owner_por_defecto()
+    if owner == OWNER_SIN_ASIGNAR:
+        owner = ""
+    owner = owner or ""
+    threat = threat or ""
+    vulnerability = vulnerability or ""
     if risk_type not in RISK_TYPES:
         return {
             "ok": False,
@@ -210,6 +257,11 @@ def vault_risk_save(
             "message": f"review_every_days debe ser un número de días positivo, no {review_every_days!r}",
         }
 
+    rechazo = rechazo_de_transicion("vault_risk_save", estado_previo, status, motivo_nuevo)
+    if rechazo:
+        return {**emit_error("vault_risk_save", "illegal_status_transition",
+                             rechazo["message"]), **rechazo["datos"]}
+
     now = utcnow()
     score = likelihood * impact
     level = _risk_level(score)
@@ -229,16 +281,15 @@ def vault_risk_save(
         revision = estado_de_revision(hoy, cadencia, date.fromisoformat(hoy))
         revision = {k: revision[k] for k in ("revisado_en", "cadencia_dias", "vence_en")}
 
-    filename = f"{_slug(project)}-{_slug(title)}.md"
-    path = get_vault_root() / FOLDER / filename
     assert_within_vault(path, get_vault_root())
 
     filas_historial = [f"| {now[:10]} | {owner or agent} | Riesgo identificado |"]
-    if revision is not None and path.exists():
-        previo = _historial_previo(path)
-        if previo and previo["filas"]:
-            filas_historial = list(previo["filas"])
-            fm_previo = previo["fm"]
+    previo = _historial_previo(path) if previa is not None else None
+    if previo and previo["filas"]:
+        # El historial es la memoria del riesgo: se conserva siempre y crece.
+        filas_historial = list(previo["filas"])
+        fm_previo = previo["fm"]
+        if revision is not None:
             sin_cambio = (previo["revisado_en"] == revision["revisado_en"]
                           and fm_previo.get("likelihood") == likelihood
                           and fm_previo.get("impact") == impact
@@ -248,6 +299,11 @@ def vault_risk_save(
                     f"| {now[:10]} | {owner or agent} | Riesgo revisado: probabilidad "
                     f"{likelihood} × impacto {impact} = {score} ({level}), "
                     f"tratamiento {treatment} |")
+        if estado_previo and estado_previo != status:
+            cambio = f"{estado_previo} → {status}"
+            if motivo_nuevo:
+                cambio += f" ({motivo_nuevo})"
+            filas_historial.append(f"| {now[:10]} | {owner or agent} | {cambio} |")
     historial_md = "\n".join(filas_historial)
     if revision is not None:
         historial_md += (
@@ -352,6 +408,8 @@ def vault_risk_save(
     fm_lines.set("treatment", treatment)
     fm_lines.lineas(status_frontmatter_lines("vault_risk_save", status))
     fm_lines.set("owner", owner, vacio_citado=True)
+    if reopen_reason:
+        fm_lines.set("reopen_reason", reopen_reason, texto=True)
     fm_lines.set("iso_standard", "ISO 31000:2018")
     fm_lines.set("iso_security_risk", "ISO/IEC 27005:2022")
     fm_lines.set("cia_integrity", cia['integrity'])
@@ -364,11 +422,12 @@ def vault_risk_save(
         fm_lines.set("cadencia_dias", revision["cadencia_dias"])
     if es_ia:
         fm_lines.set("iso_ai_risk", "ISO/IEC 23894:2023")
-    full = fm_lines.render() + "\n\n" + body
+    full = conservar_secciones(fm_lines.render() + "\n\n" + body, previa,
+                               secciones_previas)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     assert_within_vault(path, get_vault_root())
-    atomic_write_text(path, conservar_nota_generada(path, sanitize_content(full, dry_run=False)[0]))
+    escribir_nota_de_dominio(path, sanitize_content(full, dry_run=False)[0])
     # El indice de seccion lo dispara el write path del kernel
     # (`vault_io._auto_section_index`) en cuanto se escribe la nota. La
     # llamada explicita que habia aqui lo regeneraba una segunda vez con
@@ -385,6 +444,7 @@ def vault_risk_save(
         "level": level,
         "treatment": treatment,
         "status": status,
+        "previous_status": estado_previo,
         "iso_standard": "ISO 31000:2018 / ISO/IEC 27005:2022",
         **({"review": revision} if revision is not None else {}),
     }
@@ -423,25 +483,31 @@ Ejemplos:
     parser.add_argument("--project", type=proyecto_registrado("vault_risk_save"), required=True)
     parser.add_argument("--title", required=True)
     parser.add_argument(
-        "--risk_type", default="operational", choices=list(RISK_TYPES.keys())
-    ,
-                        help="Clase de riesgo (default: operational)")
-    parser.add_argument("--likelihood", type=int, default=3, choices=[1, 2, 3, 4, 5],
-                        help="Probabilidad 1–5 (default: 3); score = probabilidad × impacto")
-    parser.add_argument("--impact", type=int, default=3, choices=[1, 2, 3, 4, 5])
-    parser.add_argument("--threat", default="",
-                        help="Amenaza: evento o agente que puede explotar la vulnerabilidad")
-    parser.add_argument("--vulnerability", default="",
-                        help="Debilidad que permite que la amenaza se materialice")
-    parser.add_argument("--affected_assets", default="[]",
-                        help="Array JSON de activos afectados")
-    parser.add_argument("--treatment", default="mitigate", choices=VALID_TREATMENTS,
-                        help="Tratamiento del riesgo (default: mitigate)")
-    parser.add_argument("--controls", default="[]",
-                        help="Array JSON de controles; cada uno sale como casilla por marcar")
-    parser.add_argument("--status", default="open", choices=VALID_STATUS,
-                        help="Estado del riesgo (default: open)")
-    parser.add_argument("--owner", default="",
+        "--risk_type", default=None, choices=list(RISK_TYPES.keys()),
+        help="Clase de riesgo (default: la previa, o operational)")
+    parser.add_argument("--likelihood", type=int, default=None, choices=[1, 2, 3, 4, 5],
+                        help="Probabilidad 1–5 (default: la previa, o 3); score = probabilidad × impacto")
+    parser.add_argument("--impact", type=int, default=None, choices=[1, 2, 3, 4, 5],
+                        help="Impacto 1–5 (default: el previo, o 3)")
+    parser.add_argument("--threat", default=None,
+                        help="Amenaza: evento o agente que puede explotar la vulnerabilidad; sin pasar "
+                             "conserva la previa")
+    parser.add_argument("--vulnerability", default=None,
+                        help="Debilidad que permite que la amenaza se materialice; sin pasar conserva "
+                             "la previa")
+    parser.add_argument("--affected_assets", default=None,
+                        help="Array JSON de activos afectados; sin pasar conserva los previos")
+    parser.add_argument("--treatment", default=None, choices=VALID_TREATMENTS,
+                        help="Tratamiento del riesgo (default: el previo, o mitigate)")
+    parser.add_argument("--controls", default=None,
+                        help="Array JSON de controles; cada uno sale como casilla por marcar. Sin pasar "
+                             "conserva los previos")
+    parser.add_argument("--status", default=None, choices=VALID_STATUS,
+                        help="Estado del riesgo (default: el previo, o open). La transición se valida "
+                             "contra la tabla AP-41")
+    parser.add_argument("--reopen_reason", default=None,
+                        help="Motivo obligatorio para reabrir un riesgo cerrado (AP-41)")
+    parser.add_argument("--owner", default=None,
                         help="Propietario del riesgo; vacío lo deja sin asignar")
     parser.add_argument("--agent", default=agente_por_defecto(),
                         help="Agente que firma la nota (default: VAULT_AGENT o claude)")
@@ -452,8 +518,9 @@ Ejemplos:
 
     args = parser.parse_args()
     try:
-        affected_assets = json.loads(args.affected_assets)
-        controls = json.loads(args.controls)
+        affected_assets = (None if args.affected_assets is None
+                           else json.loads(args.affected_assets))
+        controls = None if args.controls is None else json.loads(args.controls)
     except json.JSONDecodeError as e:
         print(
             json.dumps({"ok": False, "error_code": "INVALID_JSON", "message": str(e)}, ensure_ascii=False)
@@ -475,6 +542,7 @@ Ejemplos:
         owner=args.owner,
         agent=args.agent,
         review_every_days=args.review_every_days,
+        reopen_reason=args.reopen_reason,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

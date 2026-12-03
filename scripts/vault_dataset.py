@@ -9,6 +9,7 @@ Vault Dataset - Gestión de keywords y búsqueda avanzada tipo LINQ
 import sys
 
 from vault_errors import emit_error, wrap_main
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_io import is_snapshot_path  # AP-57: dueño del criterio instantánea
 
 import json
@@ -102,17 +103,9 @@ def get_nltk_stopwords():
         return stop_words
 
     except LookupError:
-        nltk.download("stopwords", quiet=True)
-
-        try:
-            stop_words = set(stopwords.words("english"))
-
-            stop_words.update(set(stopwords.words("spanish")))
-
-            return stop_words
-
-        except LookupError:
-            return {
+        # P-2: sin el corpus local no se descarga (antes `nltk.download`, una
+        # llamada de red sin puerta). Se usa la lista mínima embebida.
+        return {
                 "the", "a", "an", "and", "or", "but", "in", "on", "at", "to",
                 "for", "of", "with", "by", "from",
                 "el", "la", "los", "las", "y", "e", "o", "que",
@@ -148,13 +141,8 @@ def extract_keywords_nltk(content: str) -> list:
         tokens = word_tokenize(content)
 
     except LookupError:
-        nltk.download("punkt", quiet=True)
-
-        try:
-            tokens = word_tokenize(content)
-
-        except LookupError:
-            tokens = content.split()
+        # P-2: sin `punkt` local, partir por espacios; nunca descargarlo.
+        tokens = content.split()
 
     except Exception:
         tokens = content.split()
@@ -235,8 +223,6 @@ def calculate_tf_idf(keywords_by_file: dict) -> dict:
 
 def extract_all(mode: str = "nltk", custom_keywords: list = None):
     """Extraer keywords de todas las notas"""
-
-    stop_words = get_nltk_stopwords() if mode == "nltk" else set()
 
     keywords_global = Counter()
 
@@ -416,7 +402,7 @@ def save_index(data: dict):
     index_data = {
         "version": "1.0",
         "mode": "nltk" if NLTK_AVAILABLE else "dictionary",
-        "updatedAt": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "updatedAt": _tiempo.instante_s(),
         "keywords": keywords_info,
     }
 
@@ -517,19 +503,11 @@ Notas:
         print(f"Extracting keywords (mode: {args.mode})...")
 
         if args.mode == "nltk" and not NLTK_AVAILABLE:
-            print("NLTK not installed. Installing...")
+            # P-2: antes intentaba `nltk.download` (red sin opt-in). Los datos
+            # de NLTK se instalan fuera de la tool, si se quieren.
+            print("NLTK not available. Using dictionary mode.")
 
-            try:
-                import nltk
-
-                nltk.download("punkt", quiet=True)
-
-                nltk.download("stopwords", quiet=True)
-
-            except Exception:
-                print("NLTK not available. Using dictionary mode.")
-
-                args.mode = "dictionary"
+            args.mode = "dictionary"
 
         custom_kw = args.keywords if args.keywords else None
 

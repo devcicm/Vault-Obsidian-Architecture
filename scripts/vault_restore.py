@@ -65,7 +65,7 @@ def _reindexar_si_procede() -> None:
         if script.exists():
             subprocess.run([sys.executable, str(script)],
                            capture_output=True, timeout=60)
-    except Exception:
+    except Exception:  # noqa: BLE001 — reintento heredado y best-effort; ver docstring
         pass
 
 

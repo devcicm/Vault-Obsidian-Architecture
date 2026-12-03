@@ -39,10 +39,10 @@ from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
 )
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -83,6 +83,27 @@ def _index_file() -> Path:
     return _repo().seccion("15_Tests") / ".tests-index.json"
 
 
+def requisito_validado(es_del, req_id: str) -> Optional[str]:
+    """El destino de `relations.validates` para `req_id` del proyecto (RDD-8).
+
+    `REQ-NNN` es correlativo por proyecto, así que el ID solo no basta: se
+    busca en el índice de `vault_requirement_save` la fila de ese proyecto
+    y se devuelve su nota como wiki-link. `None` si no resuelve; quien llama
+    avisa y escribe la nota igual, porque un destino que no existe es
+    hallazgo de auditoría y no error de escritura (ADR-0009).
+    """
+    indice = _repo().seccion("14_Requirements") / ".requirements-index.json"
+    try:
+        filas = json.loads(indice.read_text(encoding="utf-8")).get("requirements", [])
+    except (OSError, ValueError, AttributeError):
+        return None
+    for fila in filas:
+        if (isinstance(fila, dict) and fila.get("req_id") == req_id
+                and es_del(fila.get("project")) and fila.get("relPath")):
+            return f"[[{Path(fila['relPath']).stem}]]"
+    return None
+
+
 TEST_TYPES = ["unit", "integration", "e2e", "performance", "security", "acceptance"]
 
 # El vocabulario se declara una vez y se consume, no se copia. Ver
@@ -121,6 +142,26 @@ def save_index(data: Dict[str, Any]) -> None:
     atomic_write_json(_index_file(), data)
 
 
+def normalizar_pasos(pasos: Any):
+    """(lista de pasos como objetos, motivo de rechazo o None).
+
+    Un paso de texto es su acción; cualquier otra forma se rechaza con un motivo
+    que el agente puede corregir. Mismo contrato que `vault_flow_save` (FLAG-002).
+    """
+    if not isinstance(pasos, list):
+        return None, "--steps debe ser una lista JSON de pasos (objetos o textos)"
+    normalizados = []
+    for i, paso in enumerate(pasos, start=1):
+        if isinstance(paso, str):
+            normalizados.append({"step": i, "action": paso})
+        elif isinstance(paso, dict):
+            normalizados.append(paso)
+        else:
+            return None, (f"--steps: el paso #{i} es {type(paso).__name__}; cada paso es "
+                          "un objeto {step, action, expected} o un texto con su acción")
+    return normalizados, None
+
+
 def vault_test_save(
     project: str,
     title: str,
@@ -138,8 +179,19 @@ def vault_test_save(
     techniques: Optional[List[str]] = None,
     quality_characteristics: Optional[List[str]] = None,
     quality_in_use: Optional[List[str]] = None,
+    coverage: Optional[float] = None,
 ) -> Dict[str, Any]:
     es_del = _proyectos.pertenencia_en(_raiz(), project)
+    # RDD-13 / ADR-0006: `coverage` lo mide quien llama (un informe de
+    # cobertura); la tool solo lo registra. Sin dato no se escribe (AP-45).
+    if coverage is not None:
+        try:
+            coverage = float(coverage)
+        except (TypeError, ValueError):
+            return emit_error("vault_test_save", "INVALID_VALUE", f"coverage '{coverage}' no es un número")
+        if not 0 <= coverage <= 100:
+            return emit_error("vault_test_save", "INVALID_VALUE",
+                              f"coverage {coverage} fuera de rango: es un porcentaje entre 0 y 100")
     if test_type not in TEST_TYPES:
         return emit_error("vault_test_save", "INVALID_VALUE", f"test_type '{test_type}' not valid. Use: {TEST_TYPES}")
 
@@ -185,7 +237,12 @@ def vault_test_save(
             test_id = str(existente.get("test_id") or "")
             note_id = str(existente.get("docId") or "") or str(uuid.uuid4())
         else:
-            test_number = len(project_tests) + 1
+            # F3 (E-01): máx + 1, no longitud + 1. Tras quitar un caso del
+            # registro la longitud baja y el correlativo repetía un id vivo.
+            numeros = [int(m.group(1)) for t in project_tests
+                       if (m := re.fullmatch(r"TEST-(\d+)",
+                                             str(t.get("test_id") or "")))]
+            test_number = max(numeros, default=0) + 1
 
             test_id = f"TEST-{test_number:03d}"
 
@@ -228,13 +285,27 @@ def vault_test_save(
 
         frontmatter.lineas(status_frontmatter_lines("vault_test_save", status))
 
+        avisos = []
         if related_requirement:
+            # SP-06 lee `related_requirement`; se conserva y la relación
+            # tipada se añade al lado cuando el ID resuelve (plan P2).
             frontmatter.set("related_requirement", related_requirement)
+            destino = requisito_validado(es_del, related_requirement)
+            if destino:
+                frontmatter.set("relations", {"validates": [destino]})
+            else:
+                avisos.append(
+                    f"related_requirement '{related_requirement}' no está en el índice "
+                    f"de requisitos del proyecto '{project}': la nota no lleva "
+                    "relations.validates (ADR-0009: es hallazgo de auditoría, no error)")
 
         # Optional ISO/IEC/IEEE 29119 and ISO/IEC 25010/25019 declarations:
         # written only when given, so a note without them is unchanged.
         for campo, valor in declarado.items():
             frontmatter.set(campo, valor)
+
+        if coverage is not None:
+            frontmatter.set("coverage", round(coverage, 2))
 
         frontmatter.set("createdAt", now)
 
@@ -316,9 +387,14 @@ def vault_test_save(
                 previo = note_path.read_text(encoding="utf-8")
             except OSError:
                 previo = ""
-        sin_cambio = bool(previo) and contenido == previo
-
-        atomic_write_text(note_path, contenido)
+        # Se compara lo que queda en disco, no el texto del llamador: el
+        # escritor de dominio completa contrato e identidad (`owner`,
+        # `origin`, ADR-0007) antes de comparar, y el texto sin completar
+        # nunca era igual al previo. El índice se reescribía con un
+        # `updatedAt` nuevo en cada re-guardado idéntico (toolkit_audit
+        # c3, 2026-12-02).
+        escrito = escribir_nota_de_dominio(note_path, contenido)
+        sin_cambio = bool(previo) and escrito == previo
 
         entry = {
             "docId": note_id,
@@ -344,6 +420,7 @@ def vault_test_save(
         **write_report(),
         "path": str(note_path.relative_to(_raiz())).replace("\\", "/"),
         "test_id": test_id,
+        **({"warnings": avisos} if avisos else {}),
         "action": ("unchanged" if existente is not None and sin_cambio else
                    ("updated" if existente is not None else "created")),
     }
@@ -483,6 +560,9 @@ Notes:
 
     parser.add_argument("--quality_characteristics", help="Comma-separated ISO/IEC 25010:2023 characteristics or characteristic.subcharacteristic")
 
+    parser.add_argument("--coverage", type=float,
+                        help="Porcentaje de cobertura (0-100) medido fuera de la tool, p. ej. de un informe de pytest-cov")
+
     parser.add_argument("--quality_in_use", help="Comma-separated ISO/IEC 25019:2023 quality-in-use characteristics")
 
     args = parser.parse_args()
@@ -507,6 +587,11 @@ Notes:
         ]
 
     steps = parse_json_arg(args.steps, "steps")
+    if steps is not None:
+        steps, motivo = normalizar_pasos(steps)
+        if motivo:
+            print(json.dumps(emit_error("vault_test_save", "INVALID_INPUT", motivo), ensure_ascii=False))
+            return 1
 
     result = vault_test_save(
         project=args.project,
@@ -525,6 +610,7 @@ Notes:
         techniques=args.techniques,
         quality_characteristics=args.quality_characteristics,
         quality_in_use=args.quality_in_use,
+        coverage=args.coverage,
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

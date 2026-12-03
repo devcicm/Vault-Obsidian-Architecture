@@ -37,6 +37,12 @@ from vault_errors import emit_error, wrap_main
 
 from vault_io import assert_within_vault, is_snapshot_path  # AP-57: dueño del criterio instantánea
 from vault.kernel.frontmatter_parsing import FrontmatterParseError, parse_frontmatter_with_body
+from vault.kernel.conflictos_git import lineas_de_conflicto
+from vault.kernel.extensiones_frontmatter import ExtensionInvalida, cargar_reglas
+from vault.kernel.extensiones_frontmatter import errores as errores_de_extension
+from vault.kernel.normativa.transiciones_dominio import incoherencias_de_estado
+from vault.kernel.normativa.relaciones import errores_de_relaciones
+from vault.kernel.normativa.excepciones import errores_de_excepciones
 from vault_fundamentals_catalog import cia_valores
 from vault_contrato_nota import (VERSIONES_CON_CONTRATO, VERSIONES_SELECCIONABLES,
                                  contrato_de_version, errores_de_valor, faltantes)
@@ -205,7 +211,27 @@ def validate_frontmatter(note_path: Path, contrato: Optional[str] = None) -> Dic
 
         return {"valid": False, "error": f"CIA field errors: {'; '.join(cia_errors)}", "data": data}
 
+    # J7 (ADR-0005): reglas propias del vault en
+    # `00_System/extensiones/frontmatter.yaml`. Solo añaden exigencias; una nota
+    # que no cumple el contrato del estándar ya salió arriba.
+    try:
+        reglas = cargar_reglas(_raiz())
+    except ExtensionInvalida as e:
+        return {"valid": False, "error": f"Extensión de frontmatter inválida: {e}",
+                "extension_invalid": True, "data": data}
+    extra = errores_de_extension(reglas, rel_path, data)
+    if extra:
+        return {"valid": False, "error": f"Extension rules: {'; '.join(extra)}",
+                "extension_errors": extra, "data": data}
 
+    # ADR-0008: `status` y `*_state` son dos ejes; se avisa si divergen. Es un
+    # aviso, no un rechazo: la nota sigue siendo legible y la corrige su dueño.
+    # ADR-0009: `relations:` mal escrito también es aviso; el campo es opcional.
+    # ADR-0010: `exceptions:` mal escrito, igual.
+    avisos = (incoherencias_de_estado(data) + errores_de_relaciones(data)
+              + errores_de_excepciones(data))
+    if avisos:
+        return {"valid": True, "data": data, "warnings": avisos}
     return {"valid": True, "data": data}
 
 
@@ -222,7 +248,10 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
 
         if result["valid"]:
 
-            return {"valid": [path], "invalid": []}
+            salida = {"valid": [path], "invalid": []}
+            if result.get("warnings"):
+                salida["warnings"] = [{"path": path, "warnings": result["warnings"]}]
+            return salida
 
         return {"valid": [], "invalid": [{"path": path, "error": result["error"]}]}
 
@@ -233,6 +262,7 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
 
     invalid: List[Dict[str, str]] = []
 
+    avisos: List[Dict[str, Any]] = []
 
     for note in notes:
 
@@ -243,13 +273,18 @@ def check_frontmatter(path: Optional[str], folder: Optional[str],
         if result["valid"]:
 
             valid.append(rel)
+            if result.get("warnings"):
+                avisos.append({"path": rel, "warnings": result["warnings"]})
 
         else:
 
             invalid.append({"path": rel, "error": result["error"]})
 
 
-    return {"valid": valid, "invalid": invalid}
+    salida = {"valid": valid, "invalid": invalid}
+    if avisos:  # ADR-0008; la clave solo aparece cuando hay algo que decir
+        salida["warnings"] = avisos
+    return salida
 
 
 def check_cumplimiento(path: Optional[str], folder: Optional[str]) -> Dict[str, Any]:
@@ -346,6 +381,25 @@ def _notas_del_alcance(folder: Optional[str]) -> List[Path]:
         return notes
 
 
+def check_conflictos(path: Optional[str], folder: Optional[str]) -> List[Dict[str, Any]]:
+    """Notas con marcadores de conflicto de git (G3, `docs/CONCURRENCIA.md`).
+
+    Mismo alcance que el frontmatter. Solo detecta: resolver el conflicto es
+    elegir una versión, y eso lo decide una persona.
+    """
+    notas = [_raiz() / path] if path else _notas_del_alcance(folder)
+    hallados: List[Dict[str, Any]] = []
+    for nota in notas:
+        try:
+            texto = nota.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lineas = lineas_de_conflicto(texto)
+        if lineas:
+            hallados.append({"path": nota.relative_to(_raiz()).as_posix(), "lines": lineas})
+    return hallados
+
+
 def check_structure() -> Dict[str, Any]:
 
     """Verify that the active standard numbered folders exist."""
@@ -407,7 +461,7 @@ def vault_validate(
 
         folder: Relative path to a folder — validates all notes inside.
 
-        check:  "frontmatter" | "structure" | "indexes" | "all" | "cumplimiento"
+        check:  "frontmatter" | "structure" | "indexes" | "conflictos" | "all" | "cumplimiento"
                 ("cumplimiento" no entra en "all": es un informe por versión,
                 no una validación, y no cambia `ok`)
 
@@ -481,6 +535,12 @@ def vault_validate(
 
         result["cumplimiento"] = check_cumplimiento(path, folder)
 
+    if check in ("conflictos", "all"):
+        conflictos = check_conflictos(path, folder)
+        result["conflicts"] = conflictos
+        if conflictos:
+            result["ok"] = False
+
 
     if check in ("structure", "all"):
 
@@ -514,6 +574,8 @@ def vault_validate(
             partes.append(f"{len(result['structure']['missing'])} carpeta(s) ausente(s)")
         if (result.get("indexes") or {}).get("invalid"):
             partes.append(f"{len(result['indexes']['invalid'])} índice(s) inválido(s)")
+        if result.get("conflicts"):
+            partes.append(f"{len(result['conflicts'])} nota(s) con marcadores de conflicto de git")
         # Solo índices ausentes —el caso de todo runtime recién creado— tiene
         # una recuperación ejecutable: la de INDEX_NOT_FOUND. Con notas o
         # carpetas mal, reindexar no lo arregla y el código no lo promete.
@@ -527,7 +589,10 @@ def vault_validate(
         solo_carpetas_ausentes = (
             len(partes) == 1
             and bool((result.get("structure") or {}).get("missing")))
-        if solo_indices_ausentes:
+        solo_conflictos = len(partes) == 1 and bool(result.get("conflicts"))
+        if solo_conflictos:
+            result["error_code"] = "MERGE_CONFLICT_MARKERS"
+        elif solo_indices_ausentes:
             result["error_code"] = "INDEX_NOT_FOUND"
         elif solo_carpetas_ausentes:
             result["error_code"] = "FOLDER_NOT_FOUND"
@@ -561,6 +626,8 @@ Ejemplos:
 
   python vault_validate.py --check indexes
 
+  python vault_validate.py --check conflictos
+
   python vault_validate.py --check cumplimiento --folder "07_Knowledge"
 
 
@@ -590,11 +657,12 @@ Notas:
 
         "--check",
 
-        choices=["frontmatter", "structure", "indexes", "all", "cumplimiento"],
+        choices=["frontmatter", "structure", "indexes", "conflictos", "all", "cumplimiento"],
 
         default="all",
 
-        help=("What to validate (default: all). cumplimiento: informe de qué "
+        help=("What to validate (default: all). conflictos: notas con marcadores "
+              "de conflicto de git (entra en all). cumplimiento: informe de qué "
               "contrato de versión cumple cada nota y qué le falta para el vigente"),
 
     )

@@ -96,6 +96,11 @@ def test_report_and_end_without_service_name_the_service(vault):
 
 def test_stop_service_on_a_stopped_service_is_idempotent(vault):
     """Mirrors `start-service` on a running service (`alreadyRunning`)."""
+    # Without a port file `stop-service` asks the default port: someone else
+    # listening there (another local app) answers 404, which is rightly
+    # SERVICE_UNAVAILABLE and says nothing about this tool (E-23).
+    if _puerto_ocupado(PUERTO_POR_DEFECTO):
+        pytest.skip(f"port {PUERTO_POR_DEFECTO} is taken by another process")
     r = _cli(vault, "stop-service")
     assert r.codigo == 0, r.envelope
     assert r.envelope["ok"] is True
@@ -180,6 +185,8 @@ def test_flow_lifecycle_with_and_without_service(vault):
         assert r.codigo == 0 and r.envelope["ok"] is True, r.envelope
         assert esperar_condicion(
             lambda: not _repo(vault).puerto_servicio_tokens.exists(), timeout=30)
+        if _puerto_ocupado(PUERTO_POR_DEFECTO):
+            pytest.skip(f"port {PUERTO_POR_DEFECTO} is taken by another process (E-23)")
         r = _cli(vault, "stop-service")
         assert r.codigo == 0 and r.envelope["alreadyStopped"] is True, r.envelope
 

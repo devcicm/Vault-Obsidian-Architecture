@@ -316,6 +316,28 @@ def vault_delta(
     }
 
 
+def instantanea_previa(herramienta: str) -> Dict[str, Any]:
+    """SP-03: el snapshot de hashes que una operación masiva toma antes de escribir.
+
+    Lo llaman las ops en lote (`vault_tags --rename`, `vault_propagate
+    --curate-apply`, `vault_standard_upgrade`) para que después
+    `vault_delta` pueda decir qué cambió la tanda. Es evidencia, no protección
+    —la protección es el backup—, así que no bloquea la operación: si no se
+    pudo tomar, el envelope lo dice (`taken: false` + motivo) en vez de callar
+    (AP-51). Escribe `00_System/delta-snapshot.json`, que el ledger cuenta.
+    """
+    try:
+        res = vault_delta(snapshot_only=True)
+    except Exception as exc:  # noqa: BLE001 — evidencia best-effort, se informa
+        return {"norma": "SP-03", "tool": herramienta, "taken": False,
+                "reason": f"{type(exc).__name__}: {exc}"}
+    if not res.get("ok"):
+        return {"norma": "SP-03", "tool": herramienta, "taken": False,
+                "reason": str(res.get("message") or res.get("error_code") or "snapshot rechazado")}
+    return {"norma": "SP-03", "tool": herramienta, "taken": True,
+            "notes_hashed": res["notes_hashed"], "hash_index": res["hash_index"]}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Vault Delta — cambios entre sesiones via content hashes",

@@ -47,6 +47,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.normalizacion import STOPWORDS, fold_accents  # noqa: E402
+from vault.kernel.enumeracion import dentro_de_la_raiz  # noqa: E402
+from vault.kernel.safety import (  # noqa: E402
+    SENSITIVITY_ORDER, excede_sensibilidad, sensibilidad_efectiva)
 from vault_io import assert_within_vault, is_snapshot_path  # noqa: E402
 from vault_lib import parse_frontmatter, separar_frontmatter  # noqa: E402
 from vault_entorno import leer as leer_entorno  # dueño del registro (AP-49/05)
@@ -61,12 +64,14 @@ def _notas_visibles_en_vivo(root: Path):
         skipped.append(str(exc))
     for directory, dirs, files in os.walk(root, followlinks=False, onerror=onerror):
         parent = Path(directory)
-        dirs[:] = [d for d in dirs if not d.startswith('.') and not is_snapshot_path(d) and not (parent / d).is_symlink()]
+        # `is_symlink()` no ve las uniones de Windows: la ruta real manda (S-P1-1).
+        dirs[:] = [d for d in dirs if not d.startswith('.') and not is_snapshot_path(d)
+                   and not (parent / d).is_symlink() and dentro_de_la_raiz(parent / d, root)]
         for name in files:
             if name.startswith('.') or not name.lower().endswith('.md'):
                 continue
             path = parent / name
-            if path.is_symlink():
+            if path.is_symlink() or not dentro_de_la_raiz(path, root):
                 continue
             try:
                 text = path.read_text(encoding='utf-8')
@@ -81,7 +86,8 @@ def _notas_visibles_en_vivo(root: Path):
                               'preview': cuerpo.strip()[:200].replace('\n', ' '),
                               'tags': tags, 'updatedAt': meta.get('updatedAt') or meta.get('createdAt') or '',
                               **_repo(root).estadisticas_bm25(str(titulo), cuerpo),
-                              'lifecycle': ciclo_de_vida(meta)})
+                              'lifecycle': ciclo_de_vida(meta),
+                              'cia_sensitivity': sensibilidad_efectiva(text)})
             except (OSError, UnicodeError, ValueError) as exc:
                 skipped.append(f'{path.relative_to(root).as_posix()}: {type(exc).__name__}')
     return notes, skipped
@@ -225,6 +231,26 @@ def _pide_historia(folder: Optional[str]) -> bool:
 _BITACORAS_DE_SISTEMA = frozenset({"00_System/change-log.md"})
 
 
+def _sensibilidad(ruta: str, filas: Dict[str, Dict[str, Any]]) -> str:
+    """La CIA de una coincidencia: la de su fila en vivo o la de su nota en disco.
+
+    El índice no guarda `cia_sensitivity`; leer solo las coincidencias cuesta
+    lo mismo que la vigencia. Lo que no se puede leer, o sale del vault, se
+    trata como `restricted` (fallo cerrado, M-P1-1).
+    """
+    fila = filas.get(ruta) or {}
+    if fila.get("cia_sensitivity"):
+        return str(fila["cia_sensitivity"])
+    nota = _raiz() / ruta
+    try:
+        assert_within_vault(nota, _raiz())
+        if not dentro_de_la_raiz(nota, _raiz()):
+            return "restricted"
+        return sensibilidad_efectiva(nota.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return "restricted"
+
+
 class _FiltroDeHistoria:
     """Leaves history out of the matches, counting it by reason.
 
@@ -257,6 +283,13 @@ class _FiltroDeHistoria:
         norm = path.replace("\\", "/")
         if self.excluir_sistema and norm in _BITACORAS_DE_SISTEMA:
             self.excluidas[path] = "system_log"
+            return True
+        # M-P3-7: un `index.md` es estructura (lista títulos de toda su
+        # carpeta), así que casa con casi cualquier consulta y desplazaba del
+        # top-5 BM25 a las notas que responden. Se cuenta como excluido y
+        # `--incluir-historico` lo devuelve, igual que las bitácoras.
+        if self.excluir_sistema and Path(norm).name.lower() == "index.md":
+            self.excluidas[path] = "structural_index"
             return True
         if not self.activo or Path(path).name.lower() == "index.md":
             return False
@@ -306,7 +339,8 @@ def _carpeta_inexistente(folder: str) -> Dict[str, Any]:
 
 def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = None,
                  ranking: Optional[str] = None,
-                 incluir_historico: bool = False) -> Dict[str, Any]:
+                 incluir_historico: bool = False,
+                 max_sensitivity: Optional[str] = None) -> Dict[str, Any]:
 
     """
 
@@ -336,6 +370,17 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
 
     """
 
+    live = leer_entorno("VAULT_MCP_LIVE_SEARCH")
+    # S-P1-3 (PAT-7): la búsqueda entrega título y extracto, así que filtra por
+    # CIA igual que `vault_context_pack`. Por MCP (modo vivo) el tope por
+    # defecto es `internal`; por CLI, quien lo lanza es el operador del vault.
+    tope = (max_sensitivity or ("internal" if live else "")).strip().lower() or None
+    if tope is not None and tope not in SENSITIVITY_ORDER:
+        return {**emit_error("vault_search", "INVALID_INPUT",
+                             f"--max-sensitivity {max_sensitivity!r} no es uno de "
+                             f"{', '.join(SENSITIVITY_ORDER)}"),
+                "query": query, "results": []}
+
     # AP-37: una consulta vacía no es una búsqueda; devolvía el vault entero.
     if not (query or "").strip():
         return {**emit_error("vault_search", "INVALID_INPUT", "--query vacío."),
@@ -359,7 +404,6 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
         if not carpeta.is_dir():
             return {**_carpeta_inexistente(folder), "query": query, "results": []}
 
-    live = leer_entorno("VAULT_MCP_LIVE_SEARCH")
     skipped = []
     try:
 
@@ -452,6 +496,15 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
         excluir_sistema=not incluir_historico and not pide_sistema,
     )
     scored_notes = [n for n in scored_notes if not historia.excluye(n, filas)]
+    excluidas_cia = 0
+    if tope:
+        visibles = []
+        for n in scored_notes:
+            if excede_sensibilidad(_sensibilidad(n["path"], filas), tope):
+                excluidas_cia += 1
+            else:
+                visibles.append(n)
+        scored_notes = visibles
     if historia.sin_ciclo:
         avisos.append(f"vigencia: {historia.sin_ciclo} coincidencia(s) del índice sin ciclo de "
                       "vida; se leyó su nota para filtrar lo histórico. Ejecuta vault_reindex")
@@ -495,6 +548,7 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
         "results": results,
 
         **historia.informe(),
+        **({"max_sensitivity": tope, "sensitivity_excluded": excluidas_cia} if tope else {}),
 
         "hint": "Use vault_read(path) to get full note content",
 
@@ -550,6 +604,9 @@ Notas:
                               "deprecated, obsolete, revoked, fuentes archivadas, cuarentena); "
                               "por defecto solo verdad vigente"))
 
+    parser.add_argument("--max-sensitivity", choices=list(SENSITIVITY_ORDER), default=None,
+                        help=("Tope de cia_sensitivity de las notas devueltas (public, internal, "
+                              "restricted); por MCP vale internal si no se da"))
     parser.add_argument("--ranking", choices=RANKINGS, default=None,
                         help=("pesos (titulo, tags y extracto) o bm25 (nota entera); "
                               f"por defecto {RANKING_POR_DEFECTO}"))
@@ -558,7 +615,8 @@ Notas:
     args = parser.parse_args()
 
     result = vault_search(args.query, args.folder, args.tag, ranking=args.ranking,
-                          incluir_historico=args.incluir_historico)
+                          incluir_historico=args.incluir_historico,
+                          max_sensitivity=args.max_sensitivity)
 
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

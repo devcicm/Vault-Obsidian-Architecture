@@ -47,6 +47,7 @@ from vault_errors import emit_error, wrap_main  # noqa: E402
 from vault_io import (  # noqa: E402
     assert_within_vault,
     atomic_write_text,
+    owner_por_defecto,
     sanitize_content,  # what the write owner stores is what the hash covers (AP-73)
     tomar_lock,
     update_section_index,
@@ -136,6 +137,120 @@ def _repo(root=None) -> RepositorioConsulta:
     return RepositorioConsulta(construir(root))
 
 
+# --- Anti-SSRF de --url (S-P2-3) -------------------------------------------
+#
+# Antes se validaba con una lista de exclusión (`is_private`, `is_loopback`…)
+# que dejaba pasar el CGNAT `100.64.0.0/10` y otras redes no públicas, y la
+# validación resolvía el DNS por su cuenta mientras urllib volvía a resolver
+# al conectar: un DNS con TTL 0 podía contestar una IP pública a la primera y
+# `127.0.0.1` a la segunda (TOCTOU / DNS rebinding). Ahora se exige
+# `is_global` y la conexión se abre contra la IP ya validada.
+
+
+class _SsrfBloqueado(ValueError):
+    """Destino no público: se informa como INVALID_URL, no como FETCH_FAILED."""
+
+
+def _ip_no_publica(ip_str: str) -> bool:
+    import ipaddress
+
+    ip = ipaddress.ip_address(ip_str.split("%", 1)[0])
+    mapeada = getattr(ip, "ipv4_mapped", None)
+    if mapeada is not None:
+        ip = mapeada
+    return not ip.is_global or ip.is_multicast
+
+
+def _resolver_publica(host: str, port: int) -> str:
+    """Resuelve `host` y devuelve una IP pública; lanza `_SsrfBloqueado` si no.
+
+    Todas las direcciones tienen que ser públicas: si una sola no lo es, el
+    host se rechaza (un registro A interno junto a uno público es un ataque).
+    """
+    import socket
+
+    host = (host or "").strip().lower().rstrip(".")
+    if not host:
+        raise _SsrfBloqueado("La URL no declara un host válido")
+    if host in ("localhost", "localhost.localdomain") or host.endswith(
+            (".localhost", ".local", ".internal")):
+        raise _SsrfBloqueado(f"SSRF bloqueado: host local o interno no permitido ({host})")
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise _SsrfBloqueado(f"No se pudo resolver el host {host!r}: {exc}") from exc
+    ips = [info[4][0] for info in infos]
+    if not ips:
+        raise _SsrfBloqueado(f"El host {host!r} no resuelve a ninguna dirección")
+    for ip_str in ips:
+        try:
+            no_publica = _ip_no_publica(ip_str)
+        except ValueError as exc:
+            raise _SsrfBloqueado(f"Dirección IP inválida resuelta para {host!r}: {ip_str}") from exc
+        if no_publica:
+            raise _SsrfBloqueado(f"SSRF bloqueado: '{host}' resuelve a dirección no pública ({ip_str})")
+    return ips[0]
+
+
+def _validar_url_segura(raw_url: str) -> Optional[str]:
+    """Pre-vuelo con mensaje legible; la garantía real está en la conexión fijada."""
+    import urllib.parse
+
+    parsed = urllib.parse.urlparse(raw_url)
+    esquema = parsed.scheme.lower()
+    if esquema not in ("http", "https"):
+        return "Solo se admiten URLs http(s)"
+    try:
+        _resolver_publica(parsed.hostname or "", parsed.port or (443 if esquema == "https" else 80))
+    except _SsrfBloqueado as exc:
+        return str(exc)
+    except ValueError as exc:  # puerto fuera de rango
+        return f"URL inválida: {exc}"
+    return None
+
+
+def _opener_anti_ssrf():
+    """Opener de urllib que valida y conecta a la misma IP, sin proxies.
+
+    Cada conexión (la inicial y la de cada redirección) resuelve una vez, valida
+    con `_resolver_publica` y abre el socket contra esa IP; TLS sigue usando el
+    nombre del host para SNI y la verificación del certificado. Los proxies del
+    entorno se ignoran: con uno, el destino real dejaría de ser el validado.
+    """
+    import http.client
+    import socket
+    import urllib.request
+
+    class _Fijada(http.client.HTTPConnection):
+        def connect(self):
+            ip = _resolver_publica(self.host, self.port)
+            self.sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+
+    class _FijadaTLS(http.client.HTTPSConnection):
+        def connect(self):
+            ip = _resolver_publica(self.host, self.port)
+            crudo = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+            self.sock = self._context.wrap_socket(crudo, server_hostname=self.host)
+
+    class _HTTP(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            return self.do_open(_Fijada, req)
+
+    class _HTTPS(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            return self.do_open(_FijadaTLS, req, context=self._context)
+
+    class _Redirecciones(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            err = _validar_url_segura(newurl)
+            if err:
+                raise _SsrfBloqueado(err)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _HTTP(), _HTTPS(), _Redirecciones())
+
+
 def _read_source(args: argparse.Namespace) -> Dict[str, Any]:
     """Obtiene el texto y su procedencia. La procedencia se conserva siempre:
     sin ella, la nota resultante es un dato huérfano (PAT-5)."""
@@ -176,53 +291,11 @@ def _read_source(args: argparse.Namespace) -> Dict[str, Any]:
                 "error": "Descargar una URL requiere --allow-network explícito",
                 "hint": "Descarga el contenido y usa --file, o pasa --allow-network",
             }
-        import ipaddress
-        import socket
-        import urllib.parse
-        import urllib.request
-
-        def _validar_url_segura(raw_url: str) -> Optional[str]:
-            parsed = urllib.parse.urlparse(raw_url)
-            if parsed.scheme.lower() not in ("http", "https"):
-                return "Solo se admiten URLs http(s)"
-            host = (parsed.hostname or "").strip().lower()
-            if not host:
-                return "La URL no declara un host válido"
-            if host in ("localhost", "localhost.localdomain") or host.endswith(".local") or host.endswith(".internal"):
-                return f"SSRF bloqueado: host local o interno no permitido ({host})"
-            try:
-                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme.lower() == "https" else 80))
-            except OSError as exc:
-                return f"No se pudo resolver el host {host!r}: {exc}"
-            for info in infos:
-                ip_str = info[4][0]
-                try:
-                    ip = ipaddress.ip_address(ip_str)
-                except ValueError:
-                    return f"Dirección IP inválida resuelta para {host!r}: {ip_str}"
-                if (
-                    ip.is_private
-                    or ip.is_loopback
-                    or ip.is_link_local
-                    or ip.is_multicast
-                    or ip.is_reserved
-                    or ip.is_unspecified
-                ):
-                    return f"SSRF bloqueado: '{host}' resuelve a dirección no pública ({ip})"
-            return None
-
         motivo_ssrf = _validar_url_segura(args.url)
         if motivo_ssrf:
             return {"ok": False, "error_code": "INVALID_URL", "error": motivo_ssrf}
 
-        class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, req, fp, code, msg, headers, newurl):
-                err = _validar_url_segura(newurl)
-                if err:
-                    raise ValueError(err)
-                return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-        opener = urllib.request.build_opener(_SafeRedirectHandler())
+        opener = _opener_anti_ssrf()
         try:
             with opener.open(args.url, timeout=20) as response:
                 # El mismo tope que las otras tres puertas. Estaba escrito aquí
@@ -372,6 +445,10 @@ def _nota_de_fuente(text: str, source: str, origin: str, agent: str) -> str:
         .set("updatedAt", utcnow(), texto=True)
         .set("source", source, texto=True)
         .set("ingest_origin", origin, texto=True)
+        # ADR-0007 (B3/B1, plan P6): `origin` es el modo en que nació la nota;
+        # `ingest_origin` sigue diciendo de qué tipo era la fuente.
+        .set("origin", "ingest")
+        .set("owner", owner_por_defecto(), texto=True)
         .set("sha256", hashlib.sha256(text.encode("utf-8")).hexdigest(), texto=True)
         # AP-73: the fingerprint of the body as the write owner stores it
         # (sanitized), recorded at archive time so the audit can tell an edit
@@ -581,6 +658,8 @@ def _build_note(
         # —vienen del invocante—, y un `agent: si: claro` rompía el YAML de la
         # nota entera.
         .set("ingest_origin", origin, texto=True)
+        .set("origin", "ingest")
+        .set("owner", owner_por_defecto(), texto=True)
     )
     if pasada:
         # AP-74: the pass that wrote this note, the same id its `ingested`

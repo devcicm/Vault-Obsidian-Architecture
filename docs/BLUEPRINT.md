@@ -33,7 +33,7 @@ Restricciones que son decisión de producto, no limitación pendiente:
 
 | Capacidad | Resultado | Grupos | Tools |
 |---|---|---|---|
-| **Escritura → gobernanza** (`escritura_a_gobernanza`) | Lo que el agente captura queda escrito una sola vez, normalizado contra las normas, versionado y auditable después. | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 36, 37 | 91 |
+| **Escritura → gobernanza** (`escritura_a_gobernanza`) | Lo que el agente captura queda escrito una sola vez, normalizado contra las normas, versionado y auditable después. | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 36, 37 | 92 |
 | **Consulta → contexto** (`consulta_a_contexto`) | Una pregunta del agente se convierte en un paquete de contexto acotado y presupuestado, recorriendo el grafo del vault sin índice externo. | 26, 34 | 10 |
 | **Gobernanza del estándar** (`gobernanza_del_estandar`) | El estándar cumple lo que publica: registro canónico primero, doc derivada, guard que falla si divergen. Ninguna de estas tools toca las notas de un usuario. | 35 | 29 |
 
@@ -53,14 +53,14 @@ regenera.*
 | Contexto | Puertos | Módulos | Sin hogar | Prohíbe |
 |---|---|---|---|
 | **Kernel** (`kernel`) | 4 | 24 | 1 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 8 | 47 | 0 | — |
+| **Autoría** (`autoria`) | 9 | 47 | 0 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | — |
-| **Gobernanza** (`gobernanza`) | 21 | 14 | 0 | — |
+| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | — |
 | **Índices** (`indices`) | 12 | 7 | 0 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | base de datos; embeddings; servicio externo |
 | **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | escribir fuera de la raíz del vault (AP-36) |
-| **Meta-toolkit** (`meta_toolkit`) | 8 | 40 | 1 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
+| **Meta-toolkit** (`meta_toolkit`) | 9 | 40 | 1 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
 | **CLI** (`cli`) | 0 | 8 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
@@ -85,16 +85,16 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-06** — Templates sin instancias reales | audit | `framework` | — |
 | **AP-07** — ADRs incompletos | guard+audit | `framework` | `test_ap07_criterio_adr.py`, `test_ap64_responsable.py`, `test_parte_a_normas.py`, `test_vault_norms_audit.py` |
 | **AP-08** — Documentación anclada a versiones obsoletas | audit | — | `test_ap08_version_pinned.py`, `test_ap08_vigencia.py`, `test_parte_a_normas.py` |
-| **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_vault_norms_audit.py` |
+| **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_extensiones_normas_y_tools.py`, `test_vault_norms_audit.py` |
 | **AP-10** — Migración sin plan de rollback | audit | `framework` | `test_norms_coherence.py` |
 | **AP-11** — Skeleton files — frontmatter válido, contenido vacío | guard | `framework` | `test_envelope_forma.py`, `test_hardening_fase_h.py`, `test_voice.py`, `test_voz_solo_normas_relevantes.py` |
 | **AP-12** — Frontmatter inconsistente entre notas del mismo tipo | audit | — | `test_capa4_audit_ejercitada.py` |
-| **AP-13** — Timestamps inválidos o incompletos en frontmatter | audit | `framework` | `test_audit_missing_created.py`, `test_meta_contrato.py` |
-| **AP-14** — Wiki-links rotos o vacíos | guard+audit | — | `test_audit_acciones_de_movimiento.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_norms_coherence.py` |
+| **AP-13** — Timestamps inválidos o incompletos en frontmatter | audit | `framework` | `test_audit_missing_created.py`, `test_meta_contrato.py`, `test_tiempo.py` |
+| **AP-14** — Wiki-links rotos o vacíos | guard+audit | — | `test_adr0010_subtipo_ganchos_excepciones.py`, `test_audit_acciones_de_movimiento.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_norms_coherence.py` |
 | **AP-15** — Archivos externos depositados en la raíz del vault | guard+audit | `framework` | `test_karpathy_ingest.py`, `test_normas_sin_registro_a_mano.py`, `test_vault_norms_audit.py` |
-| **AP-16** — Sin identificador de agente en frontmatter | audit | — | `test_ap16_prevencion_dice_lo_que_hace.py`, `test_ap64_responsable.py`, `test_context_memory.py` |
+| **AP-16** — Sin identificador de agente en frontmatter | audit | — | `test_adr0010_subtipo_ganchos_excepciones.py`, `test_ap16_prevencion_dice_lo_que_hace.py`, `test_ap64_responsable.py`, `test_context_memory.py`, `test_extensiones_normas_y_tools.py` |
 | **AP-17** — Canonical-shadow duplication | audit | — | `test_blueprint.py`, `test_normas_caras.py`, `test_normas_de_audit_ejercitadas.py` |
-| **AP-18** — Cross-folder content duplication | audit | — | `test_capa4_audit_ejercitada.py` |
+| **AP-18** — Cross-folder content duplication | audit | — | `test_capa4_audit_ejercitada.py`, `test_identidad_de_indices_y_copias.py` |
 | **AP-19** — Shadow indexing | audit | `framework` | `test_errores_docs_resuelven.py` |
 | **AP-20** — Deceptive skeleton (empty-list) | guard | — | `test_ap20_esqueleto_de_lista.py` |
 | **AP-21** — Path-anchored wiki-links | guard+audit | — | `test_ap21_dentro_de_fence.py`, `test_ap21_ruta_necesaria.py`, `test_flujo_recuperaciones.py`, `test_hardening_fase_h.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_vault_regex.py` |
@@ -107,22 +107,22 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-23** — Note complexity ceiling — nota demasiado larga | audit | `framework` | — |
 | **AP-24** — Bracket imbalance — corchetes sin pareja, anidados o invertidos | guard+audit | — | `test_normas_caras.py`, `test_norms_coherence.py`, `test_vault_norms.py` |
 | **AP-25** — Mermaid diagram syntax errors — nodos/tipos no definidos | audit | — | `test_manifiesto_pasa_ap25.py`, `test_mermaid_sanacion.py`, `test_skills_catalogo.py`, `test_vault_norms.py` |
-| **AP-26** — Missing tags — nota de contenido sin tags | guard+audit | — | `test_context_memory.py` |
+| **AP-26** — Missing tags — nota de contenido sin tags | guard+audit | — | `test_adr0010_subtipo_ganchos_excepciones.py`, `test_context_memory.py` |
 | **AP-27** — Missing type field — nota sin tipo declarado | guard+audit | — | `test_capa4_audit_ejercitada.py` |
 | **AP-28** — Missing frontmatter — nota sin bloque YAML | audit | — | `test_ap56_frontmatter_heal.py` |
 | **AP-29** — Missing status field — nota sin estado de ciclo de vida | audit | — | `test_contrato_sin_seccion.py` |
 | **AP-30** — Missing CIA classification — nota sin clasificación de la tríada | audit | — | `test_normas_de_audit_ejercitadas.py` |
 | **AP-31** — Grafo sin tipos semanticos — edges sin predicate explícito | audit | — | `test_capa4_audit_ejercitada.py`, `test_flujo_auditoria.py` |
-| **AP-32** — Relaciones tipadas sin predicate valido en la ontologia | audit | — | `test_graph_merge_sugerencias.py` |
-| **AP-33** — Predicado no canonico — sinonimo no normalizado | audit | — | `test_graph_merge_sugerencias.py` |
-| **AP-34** — Relacion tipada huerfana — endpoint inexistente en el vault | audit | — | `test_graph_merge_sugerencias.py` |
+| **AP-32** — Relaciones tipadas sin predicate valido en la ontologia | audit | — | `test_audit_poison_y_predicados.py`, `test_graph_merge_sugerencias.py` |
+| **AP-33** — Predicado no canonico — sinonimo no normalizado | audit | — | `test_audit_poison_y_predicados.py`, `test_graph_merge_sugerencias.py` |
+| **AP-34** — Relacion tipada huerfana — endpoint inexistente en el vault | audit | — | `test_contrato_de_notas_de_dominio.py`, `test_graph_merge_sugerencias.py` |
 | **AP-35** — Silos de relacion — sistemas de grafos aislados | audit | — | `test_skills_catalogo.py` |
-| **AP-36** — Contención e idempotencia — side-effects fuera del vault o no rastreables | guard+audit | `framework` | `test_ap46_heal.py`, `test_arquitectura.py`, `test_ciclo_de_vida_dominio.py`, `test_consulta_dominio.py`, `test_gobernanza_dominio.py`, `test_grafo_dominio.py`, `test_indices_dominio.py`, `test_mcp_http_seguridad.py`, `test_politica_certificacion_compuesta.py`, `test_skills_contract.py`, `test_vault_containment.py`, `test_vault_norms_audit.py` |
+| **AP-36** — Contención e idempotencia — side-effects fuera del vault o no rastreables | guard+audit | `framework` | `test_ap46_heal.py`, `test_arquitectura.py`, `test_ciclo_de_vida_dominio.py`, `test_consulta_dominio.py`, `test_gobernanza_dominio.py`, `test_grafo_dominio.py`, `test_hallazgos_builderx.py`, `test_indices_dominio.py`, `test_mcp_http_seguridad.py`, `test_politica_certificacion_compuesta.py`, `test_skills_contract.py`, `test_vault_containment.py`, `test_vault_norms_audit.py` |
 | **AP-37** — No-op silencioso — ok: true sin indicador de trabajo | audit | `noop` | `test_noop_audit.py`, `test_norms_coherence.py`, `test_vault_gate.py`, `test_voice.py` |
 | **AP-38** — Vocabulario validado después de escribir, no antes | guard+audit | `framework` | `test_status_vocabulary.py` |
 | **AP-39** — Vocabulario abierto sin memoria | guard+audit | `framework` | `test_ap39_registro_en_el_write_path.py`, `test_politica_certificacion_compuesta.py`, `test_tag_vocabulary.py`, `test_vault_init.py` |
 | **AP-40** — Contrato publicado que la CLI rechaza | guard+audit | `contratos`, `framework` | `test_ap40_42_43_estados.py`, `test_catalog_params.py`, `test_fase2_paridad_fail_closed.py`, `test_puerto_controles.py`, `test_vocabulario_de_controles.py` |
-| **AP-41** — Máquina de estados declarada sin verificar | guard+audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_flujo_requisitos.py`, `test_status_machine.py`, `test_voice.py` |
+| **AP-41** — Máquina de estados declarada sin verificar | guard+audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_flujo_requisitos.py`, `test_status_machine.py`, `test_transiciones_de_dominio.py`, `test_voice.py` |
 | **AP-42** — Tool publicada sin haberse ejecutado nunca | guard+audit | `framework` | `test_ap40_42_43_estados.py`, `test_fase2_politica_qg.py`, `test_politica_certificacion_compuesta.py`, `test_puerto_controles.py`, `test_smoke.py`, `test_vault_norms_audit.py`, `test_vault_toolkit_audit.py`, `test_vocabulario_de_controles.py` |
 | **AP-43** — Norma sin refuerzo en el punto de uso | guard+audit | `framework` | `test_ap39_registro_en_el_write_path.py`, `test_ap40_42_43_estados.py`, `test_puerto_controles.py`, `test_vault_norms_audit.py`, `test_vocabulario_de_controles.py`, `test_voice.py` |
 | **AP-44** — Verificación autoconsistente — la tool se certifica a sí misma | guard+audit | `framework` | `test_ap44_verificacion_autoconsistente.py`, `test_changelog_check.py`, `test_hardening_fase_o3.py`, `test_kernel.py`, `test_norms_coherence.py`, `test_procesos_git.py`, `test_puente_sin_hogar.py` |
@@ -166,14 +166,14 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-82** — Recurso adquirido sin Dispose/RAII, lease ni cierre ordenado | guard | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **AP-83** — Orquestación o lote sin DAG acíclico, compensación Saga ni checkpoint | guard | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **PAT-6** — Semantic graph enrichment — enriquecimiento periodico del grafo | recommended | — | `test_capa4_audit_ejercitada.py` |
-| **PAT-7** — Desacuerdo legítimo declarado — contradicts entre notas | recommended | `fuente_unica` | `test_audiencia_normas_fase_m0.py`, `test_fabrica_conocimiento_fase_q.py`, `test_karpathy_desacuerdos.py` |
+| **PAT-7** — Desacuerdo legítimo declarado — contradicts entre notas | recommended | `fuente_unica` | `test_audiencia_normas_fase_m0.py`, `test_fabrica_conocimiento_fase_q.py`, `test_karpathy_desacuerdos.py`, `test_seguridad_revision_adversarial.py` |
 | **PAT-8** — Respuesta compilada en el wiki | recommended | — | `test_parte_a_normas.py` |
 | **PAT-9** — Esquema del agente generado | recommended | — | `test_norms_coherence.py`, `test_parte_a_normas.py` |
 | **PAT-10** — Taxonomía de operaciones de lógica de negocio y catálogo oficial de patrones | recommended | — | `test_detector_features_y_flujos.py`, `test_onboard_v3_fase_m3.py` |
 | **PAT-11** — Navegación Grafo primero y análisis estructural compacto | recommended | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **SP-01** — Delete protocol — change_log obligatorio antes de eliminar | audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_mermaid_reglas_parsers.py`, `test_vault_norms.py` |
 | **SP-02** — Forward-link verification — buscar antes de linkar | guard | — | `test_normas_enlaces_sin_solape.py`, `test_vault_norms.py` |
-| **SP-03** — Session snapshot pattern — delta antes de operaciones masivas | audit | — | `test_vault_norms.py` |
+| **SP-03** — Session snapshot pattern — delta antes de operaciones masivas | audit | — | `test_sp03_snapshot_en_lote.py`, `test_vault_norms.py` |
 | **SP-04** — Sesión MCP por HTTP sin credencial — cualquier proceso local la abre | guard | `produccion` | `test_mcp_http_seguridad.py`, `test_token_service_seguridad.py` |
 | **SP-05** — Separación Ejecutor-Curador y trazabilidad de banderas en la Fábrica de Conocimiento | guard | — | `test_fabrica_conocimiento_fase_q.py` |
 | **SP-06** — Madurez progresiva XP y disciplina Augmented Coding (opt-in) | guard | — | `test_xp_augmented_coding_fase_r.py` |
@@ -188,7 +188,7 @@ rojo, y una puerta en rojo se desactiva.
 
 *Registros: `vault_mcp_catalog.TOOLS_CATALOG` + `<vault>/00_System/tool-spec.json`*
 
-130 tools activas en 37 grupos. Toda tool
+131 tools activas en 37 grupos. Toda tool
 del catálogo tiene entrada de contrato y toda entrada sin catálogo declara
 `status: archived | internal | orphan` — no se borra, se anota
 (`vault_mcp_catalog.py --check-contracts`).
@@ -223,7 +223,7 @@ del catálogo tiene entrada de contrato y toda entrada sin catálogo declara
 | Requerimientos | 1 |
 | Riesgos/Calidad | 3 |
 | Runbooks | 2 |
-| Salud del Vault | 7 |
+| Salud del Vault | 8 |
 | Seguridad | 1 |
 | Session Delta y Tags | 3 |
 | Skills | 2 |
@@ -300,6 +300,7 @@ falla — no se rellena con el valor más cercano.
 | `vault_history_compact` | 22 — Versionado | escritura_a_gobernanza |
 | `vault_impact` | 25 — Propagación | escritura_a_gobernanza |
 | `vault_incident_save` | 28 — Producción/SRE | escritura_a_gobernanza |
+| `vault_infografia` | 6 — Salud del Vault | escritura_a_gobernanza |
 | `vault_infra_map` | 8 — Infraestructura | escritura_a_gobernanza |
 | `vault_infra_save` | 8 — Infraestructura | escritura_a_gobernanza |
 | `vault_ingest` | 34 — Memoria de Contexto | consulta_a_contexto |
@@ -450,9 +451,9 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 34 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 37 → 37 → 34 → 33 → 32 → 34 (encoge, Δ-3) |
-| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 5 → 5 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
-| `scripts/blame-baseline.json` | AP-51 | 29 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 30 → 30 → 29 → 29 (encoge, Δ-2) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 37 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 37 → 34 → 33 → 32 → 34 → 37 (plana, Δ+0) |
+| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 5 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
+| `scripts/blame-baseline.json` | AP-51 | 21 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 29 → 29 → 28 → 21 (encoge, Δ-9) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |
 | `scripts/smoke-baseline.json` | AP-42 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_smoke → **cumple** | 0 → 0 (plana, Δ+0) |
@@ -463,11 +464,11 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | `scripts/kernel-baseline.json` | AP-59 — núcleo declarado sin contraste | 4 | ≤ 2 para 2027-03-31 · cada 90 d · meta_toolkit — vault_kernel → **en_plazo** | 5 → 6 → 6 → 5 → 4 → 4 (encoge, Δ-1) |
 | `scripts/norms-distincion-baseline.json` | AP-60 — normas que no declaran de qué se distinguen | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_norms_distincion → **cumple** | 57 → 0 → 0 → 0 (encoge, Δ-57) |
 | `scripts/norms-coherence-baseline.json` | AP-55 — C2, afirmación sin traza | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_norms_coherence → **cumple** | 47 → 0 → 0 → 0 (encoge, Δ-47) |
-| `scripts/field-compat-baseline.json` | contrato de campos con los consumidores | 1527 | — *no aplica*: No es deuda: es el contrato de campos estables con los repos consumidores y crece por diseño cada vez que una tool publica un campo nuevo (1334 → 1410 entre 2026-08-30 y 2026-10-08). Lo que la puerta vigila es que ningún campo desaparezca sin `superseded_fields`, no su tamaño. Declarado el 2026-10-09 con la deuda #8. | 1471 → 1489 → 1505 → 1506 → 1508 → 1527 (crece, Δ+159) |
+| `scripts/field-compat-baseline.json` | contrato de campos con los consumidores | 1537 | — *no aplica*: No es deuda: es el contrato de campos estables con los repos consumidores y crece por diseño cada vez que una tool publica un campo nuevo (1334 → 1410 entre 2026-08-30 y 2026-10-08). Lo que la puerta vigila es que ningún campo desaparezca sin `superseded_fields`, no su tamaño. Declarado el 2026-10-09 con la deuda #8. | 1489 → 1505 → 1506 → 1508 → 1527 → 1537 (crece, Δ+159) |
 | `scripts/excepcion-declarada-baseline.json` | AP-61 — la excepción declarada no es la que escapa | 0 | ≤ 0 para 2027-06-30 · cada 180 d · gobernanza → **cumple** | 0 → 0 (plana, Δ+0) |
 | `scripts/recursos-baseline.json` | AP-62 — el consumidor cruza para leer un recurso y paga el fan-out | 2 | ≤ 0 para 2027-03-31 · cada 90 d · meta_toolkit — vault_recursos → **en_plazo** | 2 → 2 (plana, Δ+0) |
-| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 19 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **cumple** | 175 → 16 → 15 → 15 → 20 → 19 (encoge, Δ-158) |
-| `scripts/tests-higiene-baseline.json` | AP-69 — el test que construye a mano lo que tests/apoyo.py o el conftest ya dan | 491 | ≤ 432 para 2027-03-31 · cada 30 d · meta_toolkit — vault_tests_higiene → **en_plazo** | 505 → 501 → 500 → 495 → 494 → 491 (encoge, Δ-373) |
+| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 22 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **en_plazo** | 16 → 15 → 15 → 20 → 19 → 22 (encoge, Δ-155) |
+| `scripts/tests-higiene-baseline.json` | AP-69 — el test que construye a mano lo que tests/apoyo.py o el conftest ya dan | 488 | ≤ 432 para 2027-03-31 · cada 30 d · meta_toolkit — vault_tests_higiene → **en_plazo** | 500 → 495 → 494 → 491 → 490 → 488 (encoge, Δ-376) |
 | `scripts/clones-baseline.json` | CN-05 — cuerpos duplicados que no se pueden fusionar sin cruzar una frontera | 0 | ≤ 2 para 2027-03-31 · cada 90 d · meta_toolkit ? vault_clones → **cumple** | 4 → 3 → 1 → 0 (encoge, Δ-4) |
 
 Todas encogen y ninguna crece sin decirlo: los tres audits con baseline indexan
@@ -485,4 +486,4 @@ sobre la historia sin que git la respalde (AP-53).
 
 ---
 
-*29 puertas de cierre. Generado por `scripts/vault_blueprint.py`.*
+*30 puertas de cierre. Generado por `scripts/vault_blueprint.py`.*

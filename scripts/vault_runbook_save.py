@@ -31,7 +31,8 @@ import sys
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import yaml_scalar, utcnow, slugify
 from vault_encoding import sanitize_content
-from vault_io import atomic_write_text, assert_within_vault, safe_wikilink, write_report
+from vault_io import assert_within_vault, safe_wikilink, write_report
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 from vault_registry import section_default_type
 from vault_norms_catalog import status_frontmatter_lines
 import uuid
@@ -62,7 +63,6 @@ from vault.autoria.frontmatter import firmante as _agente  # noqa: E402
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 from vault.kernel.normativa.procesos_iso import CAMPOS_BIA, validar_bia  # noqa: E402
 
 def _raiz() -> Path:
@@ -222,7 +222,7 @@ def vault_runbook_save(
 
     folder.mkdir(parents=True, exist_ok=True)
 
-    atomic_write_text(note_path, conservar_nota_generada(note_path, sanitize_content(final_content, dry_run=False)[0]))
+    escribir_nota_de_dominio(note_path, sanitize_content(final_content, dry_run=False)[0])
 
     return {
         "ok": True,

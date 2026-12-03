@@ -29,7 +29,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main
-from vault_lib import parse_frontmatter
+from vault_lib import parse_frontmatter, utcnow
 
 from datetime import datetime, timezone
 
@@ -155,6 +155,9 @@ def _registrar_bajo_lock(
         content += f"\n\n## Historial de Ejecuciones\n\n{log_entry}\n"
 
     content = update_frontmatter_value(content, "executions", executions)
+    # RDD-13: el SDD prometía `last_run` a todo runbook y nadie lo escribía.
+    # Quien registra la ejecución es quien sabe cuándo fue (AP-13, UTC con Z).
+    content = update_frontmatter_value(content, "last_run", utcnow())
 
     # atomic_write_* y no `open(..., "w")`: el escaneo de secretos, el
     # saneado de encoding y el temp+replace viven ahí. Escribir en crudo los

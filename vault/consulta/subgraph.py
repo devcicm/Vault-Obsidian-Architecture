@@ -42,6 +42,7 @@ from vault.grafo.lectura import (  # noqa: E402
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.normativa.relaciones import RELACIONES_TIPADAS  # noqa: E402
 
 
 def _grafo() -> RepositorioGrafo:
@@ -70,9 +71,8 @@ PREDICATE_WEIGHT: Dict[str, float] = {
     "related": 1.0,
     "supersedes": 1.0,
     "superseded_by": 1.0,
-    "depends_on": 0.9,
-    "implements": 0.9,
-    "decided_by": 0.9,
+    # Relaciones tipadas de `relations:` (ADR-0009), desde su fuente única.
+    **{predicado: 0.9 for predicado in RELACIONES_TIPADAS},
     "references": 0.8,
     "mentions": 0.6,
     "shared_tag": 0.4,

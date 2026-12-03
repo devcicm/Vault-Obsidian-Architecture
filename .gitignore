@@ -67,6 +67,8 @@ vault_obsidian_architecture.egg-info/
 build/
 dist/
 dist_test/
+# Wheel compilada localmente (v41.27, 2026-12-02): artefacto, no fuente.
+wheel/
 vault_regex/
 
 # Body del PR — temporal, no forma parte del estándar

@@ -44,7 +44,6 @@ from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,
-    atomic_write_text,
     atomic_write_json,
     assert_within_vault,
     identidad_requisito,
@@ -53,6 +52,7 @@ from vault_io import (
     PoliticaInvalidaError,
     IndiceIlegible,
 )
+from vault.autoria.nota_de_dominio import completar_contrato, completar_identidad, escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -73,6 +73,7 @@ from vault.autoria.frontmatter import Frontmatter, firmante  # noqa: E402
 from vault_encoding import sanitize_content  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_with_body  # noqa: E402
+from vault.kernel.normativa.relaciones import como_enlace  # noqa: E402
 from vault.kernel.normativa import calidad_iso  # noqa: E402
 from vault.kernel.normativa.xp import XP_BUFFERS  # noqa: E402
 
@@ -99,6 +100,8 @@ REQ_TYPES = ["functional", "non-functional", "constraint", "assumption"]
 PRIORITIES = ["must-have", "should-have", "nice-to-have", "wont-have"]
 
 STATUSES = ["draft", "reviewed", "approved", "implemented", "verified", "obsolete"]
+#: M-P2-4: estados en los que un guardado por título sin transición no reescribe.
+STATUSES_CONGELADOS = ("approved", "implemented", "verified", "obsolete")
 
 #: The states a requirement may be created in (AP-41). Not a second table: a
 #: requirement enters the lifecycle in an *open* state of
@@ -355,6 +358,7 @@ def vault_requirement_save(
     quality_characteristics: Optional[List[str]] = None,
     quality_in_use: Optional[List[str]] = None,
     buffer: Optional[str] = None,
+    decided_by: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     es_del = _proyectos.pertenencia_en(_raiz(), project)
     if req_type not in REQ_TYPES:
@@ -365,6 +369,14 @@ def vault_requirement_save(
 
     if status not in STATUSES:
         return emit_error("vault_requirement_save", "INVALID_VALUE", f"status '{status}' not valid. Use: {STATUSES}")
+
+    # M-P2-4: `acceptance_criteria` aceptaba un dict (o cualquier JSON) y la
+    # nota lo pintaba iterando sus claves.
+    if acceptance_criteria is not None and (
+            not isinstance(acceptance_criteria, list)
+            or not all(isinstance(c, str) and c.strip() for c in acceptance_criteria)):
+        return emit_error("vault_requirement_save", "INVALID_VALUE",
+                          "acceptance_criteria debe ser una lista de textos no vacíos")
 
     buffer_val: Optional[str] = None
     if buffer is not None:
@@ -444,6 +456,26 @@ def vault_requirement_save(
                  if slugify_strict(str(r.get("title") or "")) == title_slug),
                 None,
             )
+            # M-P2-4 (revisión adversarial 2026-11-30): sin `req_id` la
+            # identidad es el slug, y «Exportar CSV», «exportar csv» y
+            # «Exportar: CSV» caían en el mismo requisito; re-guardar uno
+            # `approved` reescribía criterios y prioridad sin evento. Un slug
+            # que coincide con otro título, o un guardado sin transición sobre
+            # un requisito ya aprobado, exige ahora `--req-id`.
+            if existente is not None:
+                previo = str(existente.get("title") or "").strip()
+                if previo != title.strip():
+                    return emit_error(
+                        "vault_requirement_save", "INVALID_VALUE",
+                        f"el título '{title}' coincide por slug con {existente.get('req_id')} "
+                        f"('{previo}'); usa --req-id para actualizarlo o elige otro título")
+                if (str(existente.get("status") or "") in STATUSES_CONGELADOS
+                        and str(existente.get("status")) == status
+                        and not existente.get("pending_transition")):
+                    return emit_error(
+                        "vault_requirement_save", "INVALID_VALUE",
+                        f"{existente.get('req_id')} está '{status}': modificarlo sin transición "
+                        f"exige --req-id {existente.get('req_id')}")
 
         # AP-41 before anything is reserved or written: a rejected move leaves
         # the counter, the note, the ledger and this projection untouched
@@ -553,6 +585,12 @@ def vault_requirement_save(
 
         frontmatter.set("agent", agente, texto=True)
 
+        # RDD-8 / plan P2b: la decisión que fija este requisito, como relación
+        # tipada. Un destino que no existe es hallazgo de auditoría (ADR-0009).
+        decisiones = [e for e in (como_enlace(d) for d in (decided_by or [])) if e]
+        if decisiones:
+            frontmatter.set("relations", {"decided_by": list(dict.fromkeys(decisiones))})
+
 
         body_sections = []
 
@@ -608,7 +646,15 @@ def vault_requirement_save(
         final_content = conservar_nota_generada(
             note_path, sanitize_content(final_content, dry_run=False)[0])
 
-        sin_cambio = bool(previo) and final_content == previo
+        # El escritor de dominio completa el contrato (p. ej. `type`) antes de
+        # escribir y conserva los sellos: se compara contra eso o un re-guardado idéntico nunca sale
+        # `unchanged` (regresión de c37787cd medida por test_iso_25010).
+        # Lo mismo con `owner`/`origin` (ADR-0007): el escritor los completa
+        # desde lo que ya hay en disco, así que la comparación también.
+        sin_cambio = bool(previo) and (
+            final_content == previo
+            or conservar_nota_generada(note_path, completar_identidad(
+                completar_contrato(note_path, final_content), previo)) == previo)
 
         previous_pending = existente.get("pending_transition") if existente else None
         if previous_pending and previous_pending["to"] != status:
@@ -616,7 +662,7 @@ def vault_requirement_save(
                     "message": "Retry the pending requirement state before requesting another transition"}
         if not sin_cambio:
             note_path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(note_path, final_content)
+            escribir_nota_de_dominio(note_path, final_content)
 
         previous_state = str(existente.get("status") or "") if existente else ""
         eventos = list(existente.get("events") or []) if existente else []
@@ -814,6 +860,10 @@ Notes:
     parser.add_argument("--buffer", choices=list(XP_BUFFERS), default=None,
                         help="Holgura XP opcional (SPEC-03/SP-06): critical | optional")
 
+    parser.add_argument("--decided_by", default=None,
+                        help="ADR(s) que deciden este requisito, separados por coma "
+                             "(stem, ruta o [[enlace]]): se escribe relations.decided_by")
+
     parser.add_argument("--adopt-legacy", action="store_true", dest="adopt_legacy",
                         help="Reconstruye el indice registrando una adopcion explicita para notas legadas sin historia")
 
@@ -869,6 +919,7 @@ Notes:
         quality_characteristics=args.quality_characteristics,
         quality_in_use=args.quality_in_use,
         buffer=args.buffer,
+        decided_by=[d for d in (args.decided_by or "").split(",") if d.strip()],
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

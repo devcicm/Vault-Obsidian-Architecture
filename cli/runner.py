@@ -59,6 +59,11 @@ class Result:
     error: str = ""
     skipped: bool = False
     findings: List[Dict[str, Any]] = field(default_factory=list)
+    #: Código estable del fallo de transporte (`TOOL_SALIDA_VACIA`,
+    #: `TOOL_SIN_ENVELOPE`) o aviso (`non_json_output`), con la misma forma
+    #: que el runner MCP.
+    error_code: str = ""
+    warning: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {
@@ -76,11 +81,45 @@ class Result:
             out["output"] = self.stdout[:4000]
         if self.error:
             out["error"] = self.error
+        if self.error_code:
+            out["error_code"] = self.error_code
+        if self.warning:
+            out["warning"] = self.warning
+            out["structured"] = False
         if self.stderr.strip():
             out["stderr"] = self.stderr[-2000:]
         if self.findings:
             out["findings"] = self.findings
         return out
+
+
+def _params_de(frag: Any) -> Dict[str, Any]:
+    """Los params que acepta el argparse de la tool; vacío si no se pueden leer."""
+    try:
+        return dict(getattr(frag, "params", None) or {})
+    except (TypeError, ValueError):  # sin contrato se pasa la clave tal cual
+        return {}
+
+
+def _flag_declarado(key: str, params: Dict[str, Any]) -> str:
+    """El sufijo del flag tal como lo declara el argparse de la tool.
+
+    T-P1-3: aquí se hacía `key.replace('_', '-')` sin mirar la tool, y los
+    flags declarados con guion bajo (`--diagram_type`, `--new_path`,
+    `--backup_name`, `--dry_run`…) no llegaban: argparse no normaliza. Se
+    acepta la clave exacta o su variante con `-`/`_`, en ese orden.
+    """
+    for candidato in (key, key.replace("_", "-"), key.replace("-", "_")):
+        if candidato in params:
+            return candidato
+    return key.replace("_", "-") if not params else key
+
+
+def _pide_json(frag: Any) -> bool:
+    """¿La tool contesta en prosa salvo que se le pida `--json`? (`json_flag`)."""
+    # El criterio vive en el registro (`Fragment.json_flag`), que ya consulta
+    # el catálogo; un fragmento de prueba sin el atributo no pide nada.
+    return getattr(frag, "json_flag", False) is True
 
 
 def build_argv(op: Operation, target: OperationTarget | None = None) -> List[str]:
@@ -96,19 +135,40 @@ def build_argv(op: Operation, target: OperationTarget | None = None) -> List[str
         raise FileNotFoundError(f"operación no resoluble: {op.tool}")
     argv = [sys.executable, "-m", target.module] if target.kind == "installed" else [sys.executable, str(target.path)]
 
+    params = _params_de(frag)
     for key, value in op.args.items():
-        flag = f"--{key.replace('_', '-')}"
+        nombre = _flag_declarado(key, params)
+        flag = f"--{nombre}"
+        tipo = (params.get(nombre) or {}).get("type")
+        if tipo == "boolean" and isinstance(value, str) and value.lower() in {"true", "false"}:
+            value = value.lower() == "true"
         if value is True:
             argv.append(flag)
-        elif value is False or value is None:
+        elif value is False:
+            # Un `BooleanOptionalAction` acepta `--no-<flag>`; si no, `False`
+            # es la ausencia del flag.
+            negado = f"no-{nombre}"
+            prop = params.get(nombre) or {}
+            if negado in params or prop.get("negable") or prop.get("x-negable"):
+                argv.append(f"--{negado}")
+        elif value is None:
             continue
         elif isinstance(value, (list, tuple)):
-            argv.append(flag)
-            argv.extend(str(v) for v in value)
+            prop = params.get(nombre) or {}
+            if prop.get("repetible") or prop.get("x-repetible"):
+                # T-P3-8: `action="append"` lleva un flag por elemento.
+                argv.extend(f"{flag}={v}" for v in value)
+            else:
+                argv.append(flag)
+                argv.extend(str(v) for v in value)
         elif isinstance(value, dict):
-            argv.extend([flag, json.dumps(value, ensure_ascii=False)])
+            argv.append(f"{flag}={json.dumps(value, ensure_ascii=False)}")
         else:
-            argv.extend([flag, str(value)])
+            # `--flag=valor`: un valor que empieza por `-` («-x», «-1») ya no
+            # lo toma argparse por otra opción.
+            argv.append(f"{flag}={value}")
+    if _pide_json(frag) and "--json" not in argv:
+        argv.append("--json")
     return argv
 
 
@@ -155,6 +215,9 @@ def run_one(op: Operation, *, timeout: int = DEFAULT_TIMEOUT,
         proc = subprocess.run(
             argv,
             capture_output=True,
+            # T-P2-5: una tool que lee stdin no puede quedarse esperando el
+            # terminal de quien lanzó el lote.
+            stdin=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -175,6 +238,18 @@ def run_one(op: Operation, *, timeout: int = DEFAULT_TIMEOUT,
     payload = _parse_payload(proc.stdout)
     # El exit code manda: una tool puede emitir {"ok": true} y salir 1.
     ok = proc.returncode == 0 and (payload is None or payload.get("ok") is not False)
+    # T-P2-4: éxito de transporte no es éxito de operación. Sin envelope no hay
+    # nada que acredite el trabajo; mismo criterio que el runner MCP.
+    error_code = warning = error = ""
+    if payload is None:
+        if not proc.stdout.strip():
+            ok, error_code = False, "TOOL_SALIDA_VACIA"
+            error = "la tool terminó sin escribir nada: no hay envelope que acredite la operación"
+        elif "--json" in argv:
+            ok, error_code = False, "TOOL_SIN_ENVELOPE"
+            error = "se pidió --json y la tool no devolvió un envelope JSON: la operación no queda acreditada"
+        else:
+            warning = "non_json_output"
 
     return Result(
         op_id=op.id,
@@ -185,6 +260,9 @@ def run_one(op: Operation, *, timeout: int = DEFAULT_TIMEOUT,
         payload=payload,
         stdout=proc.stdout if payload is None else "",
         stderr=proc.stderr,
+        error=error,
+        error_code=error_code,
+        warning=warning,
     )
 
 

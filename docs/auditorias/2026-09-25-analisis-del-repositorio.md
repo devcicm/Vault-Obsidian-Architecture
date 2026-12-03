@@ -19,7 +19,7 @@ Vault Obsidian Architecture define un estándar y un toolkit para dar memoria do
 
 Este repositorio contiene la especificación y su implementación. Cada proyecto consumidor mantiene su propio vault; `vault-sandbox/` es el vault de pruebas de este repositorio.
 
-El servicio declarado en [scripts/vault_servicio.py](scripts/vault_servicio.py) organiza el trabajo en tres capacidades:
+El servicio declarado en [scripts/vault_servicio.py](../../scripts/vault_servicio.py) organiza el trabajo en tres capacidades:
 
 - **Escritura → gobernanza:** capturar, normalizar, versionar y auditar conocimiento.
 - **Consulta → contexto:** convertir una pregunta en una selección de documentos dentro de un presupuesto de contexto.
@@ -45,7 +45,7 @@ El diseño prescinde de bases de datos, embeddings y servicios externos obligato
 
 ### Recuperación de contexto
 
-[scripts/vault_context_pack.py](scripts/vault_context_pack.py) describe una cadena de interpretación de consulta, búsqueda léxica, expansión por grafo, ordenación y selección bajo presupuesto de tokens. Esto permite recuperar decisiones, errores resueltos y conocimiento relacionado para una tarea posterior.
+[scripts/vault_context_pack.py](../../scripts/vault_context_pack.py) describe una cadena de interpretación de consulta, búsqueda léxica, expansión por grafo, ordenación y selección bajo presupuesto de tokens. Esto permite recuperar decisiones, errores resueltos y conocimiento relacionado para una tarea posterior.
 
 La persistencia de documentos no hace que el agente los consulte automáticamente: su entorno de ejecución debe integrar estas operaciones e incorporar los resultados al contexto.
 
@@ -53,7 +53,7 @@ La persistencia de documentos no hace que el agente los consulte automáticament
 
 La documentación establece el recorrido registro en código → documentación derivada → comprobación automática → prueba. También exige conservar contratos reemplazados y declarar sus sucesores.
 
-[cli/safety.py](cli/safety.py) contiene controles de contención, validación previa y patrones para detectar instrucciones maliciosas en contenido que podría convertirse en memoria del agente. La documentación también describe escrituras atómicas, historial, backups y detección de secretos.
+[cli/safety.py](../../cli/safety.py) contiene controles de contención, validación previa y patrones para detectar instrucciones maliciosas en contenido que podría convertirse en memoria del agente. La documentación también describe escrituras atómicas, historial, backups y detección de secretos.
 
 La presencia de estos mecanismos no demuestra por sí sola su cobertura completa o efectividad: en esta revisión no se ejercieron sus rutas de ejecución.
 
@@ -63,7 +63,7 @@ La presencia de estos mecanismos no demuestra por sí sola su cobertura completa
 
 **Estado: corregida en el README actual; funcionamiento pendiente de verificar.**
 
-En la lectura inicial, el README afirmaba que no había comando `vault` y describía una instalación mediante copia de carpetas. Sin embargo, [pyproject.toml](pyproject.toml) declaraba `vault = "vault.product_cli:main"` y existía la implementación correspondiente en [vault/product_cli.py](vault/product_cli.py).
+En la lectura inicial, el README afirmaba que no había comando `vault` y describía una instalación mediante copia de carpetas. Sin embargo, [pyproject.toml](../../pyproject.toml) declaraba `vault = "vault.product_cli:main"` y existía la implementación correspondiente en [vault/product_cli.py](../../vault/product_cli.py).
 
 Antes de crear este informe se releyó el README. Ahora documenta `pip install -e .` y los entry points `vault` y `vault_gobernanza`. La contradicción textual inicial ya no está presente. Este informe conserva el hallazgo y su cambio de estado; no atribuye autoría a la corrección.
 
@@ -73,7 +73,7 @@ Antes de crear este informe se releyó el README. Ahora documenta `pip install -
 
 **Estado: observado en la relectura.**
 
-La tabla «Qué leer después» del [README.md](README.md) todavía describe el Quick Start con la frase «con su limitación de copia indicada». La sección Quick Start consultada ahora presenta instalación con `pip install -e .` y ya no incluye el aviso inicial sobre copiar únicamente `scripts/` que aparecía en la revisión anterior.
+La tabla «Qué leer después» del [README.md](../../README.md) todavía describe el Quick Start con la frase «con su limitación de copia indicada». La sección Quick Start consultada ahora presenta instalación con `pip install -e .` y ya no incluye el aviso inicial sobre copiar únicamente `scripts/` que aparecía en la revisión anterior.
 
 **Impacto:** el enlace conserva una explicación que no corresponde al recorrido de instalación que encabeza la sección.
 
@@ -125,7 +125,7 @@ No se asigna R1: esta revisión estática no reprodujo incidentes ni estableció
 
 #### NEG-01 · R2 · Reemplazo y eliminación sin comprobar propiedad
 
-- **Evidencia observada:** [vault/install.py](vault/install.py), función `_install_mcp`, elimina el destino con `unlink()` si existe o es un enlace. [vault/uninstall.py](vault/uninstall.py), función `_uninstall_mcp`, aplica el mismo criterio. No verifican que el archivo o destino del enlace pertenezca a esta instalación. `install.sh` usa `ln -sf`; otros wrappers rechazan archivos normales, pero tampoco verifican el dueño de un enlace existente.
+- **Evidencia observada:** [vault/install.py](../../vault/install.py), función `_install_mcp`, elimina el destino con `unlink()` si existe o es un enlace. [vault/uninstall.py](../../vault/uninstall.py), función `_uninstall_mcp`, aplica el mismo criterio. No verifican que el archivo o destino del enlace pertenezca a esta instalación. `install.sh` usa `ln -sf`; otros wrappers rechazan archivos normales, pero tampoco verifican el dueño de un enlace existente.
 - **Consecuencia condicionada:** si `/usr/local/bin/vault-mcp` corresponde a otro archivo o instalación, podría eliminarse o reemplazarse. No se ejecutó esa operación.
 - **Tratamiento:** registrar el destino administrado y verificar su propiedad antes de sustituirlo o retirarlo; ante conflicto, conservarlo y explicar el fallo. Esta es una operación de instalación del producto, por lo que debe declararse su alcance propio sin confundirla con escrituras de notas dentro del vault.
 - **Cierre:** pruebas aisladas con archivo ajeno, enlace ajeno y enlace propio; los dos primeros sobreviven y producen un conflicto explícito. Referencia de diseño: contención de efectos y AP-36, con alcance de instalación por definir.
@@ -139,14 +139,14 @@ No se asigna R1: esta revisión estática no reprodujo incidentes ni estableció
 
 #### NEG-03 · R2 · El alias MCP no coincide con la condición de arranque
 
-- **Evidencia observada:** los instaladores crean un comando llamado `vault-mcp`. El bloque final de [vault-mcp-server.mjs](mcp/nodejs/vault-mcp-server.mjs) solo llama a `main()` cuando `process.argv[1]` termina en `vault-mcp-server.mjs` o `vault-mcp-server`.
+- **Evidencia observada:** los instaladores crean un comando llamado `vault-mcp`. El bloque final de [vault-mcp-server.mjs](../../mcp/nodejs/vault-mcp-server.mjs) solo llama a `main()` cuando `process.argv[1]` termina en `vault-mcp-server.mjs` o `vault-mcp-server`.
 - **Estado:** candidato funcional. Cuando Node conserve el nombre del enlace invocado en `argv[1]`, el alias instalado no arrancará el servidor. Falta ejercer el alias en los sistemas soportados.
 - **Tratamiento:** diseñar un arranque compatible con el comando publicado y con la importación del módulo por las pruebas.
 - **Cierre:** invocar el alias instalado desde otro directorio, comprobar `--help`, `--version` y un intercambio MCP real. AP-40/AP-42 son referencias para contrato y recorrido ejecutable.
 
 #### NEG-04 · R2 · Fallar al cargar preferencias puede parecer ausencia de preferencias
 
-- **Evidencia observada:** `_must_preferences()` de [scripts/vault_context_pack.py](scripts/vault_context_pack.py) devuelve `[]` si el listado devuelve `ok: false`; ante ciertas excepciones emite un error y también devuelve `[]`. El resultado principal usa esa lista para emitir `preferences_included: 0`, sin incorporar a sus `warnings` una causa específica de fallo de preferencias.
+- **Evidencia observada:** `_must_preferences()` de [scripts/vault_context_pack.py](../../scripts/vault_context_pack.py) devuelve `[]` si el listado devuelve `ok: false`; ante ciertas excepciones emite un error y también devuelve `[]`. El resultado principal usa esa lista para emitir `preferences_included: 0`, sin incorporar a sus `warnings` una causa específica de fallo de preferencias.
 - **Impacto:** el consumidor del resultado puede confundir «no hay preferencias vinculantes» con «no se pudieron recuperar». Que se emita un diagnóstico por otro canal no resuelve esa ambigüedad en el resultado devuelto.
 - **Tratamiento:** distinguir ausencia legítima, carga correcta y recuperación fallida; definir si un fallo de preferencias obligatorias bloquea el paquete o lo marca como degradado.
 - **Cierre:** casos de listado fallido, excepción y lista legítimamente vacía producen resultados distinguibles. Referencia: AP-51 y contrato de errores.
@@ -160,14 +160,14 @@ No se asigna R1: esta revisión estática no reprodujo incidentes ni estableció
 
 #### NEG-06 · R2 · CI no instala explícitamente la dependencia de runtime
 
-- **Evidencia observada:** [.github/workflows/vault-ci.yml](.github/workflows/vault-ci.yml) instala `pytest` y `pytest-cov`, pero no el proyecto ni PyYAML. [pyproject.toml](pyproject.toml) declara PyYAML; módulos como `vault/autoria/conocimiento.py`, `vault/gobernanza/base.py` y pruebas importan `yaml` directamente.
+- **Evidencia observada:** [.github/workflows/vault-ci.yml](../../.github/workflows/vault-ci.yml) instala `pytest` y `pytest-cov`, pero no el proyecto ni PyYAML. [pyproject.toml](../../pyproject.toml) declara PyYAML; módulos como `vault/autoria/conocimiento.py`, `vault/gobernanza/base.py` y pruebas importan `yaml` directamente.
 - **Estado:** gap de reproducibilidad. El resultado dependerá de lo que ya tenga la imagen del runner; no se consultaron ejecuciones de CI ni se reprodujo un entorno limpio.
 - **Tratamiento:** instalar las dependencias desde la declaración canónica del proyecto antes de ejecutar la suite.
 - **Cierre:** CI en un entorno sin paquetes heredados, con las dependencias resueltas por el mecanismo de instalación declarado.
 
 #### NEG-07 · R3 · Pruebas de instalación limpia fuera del recorrido CI observado
 
-- **Evidencia observada:** [tests/clean_install_gate.py](tests/clean_install_gate.py) declara expresamente que no se recoge como pytest. Existen también `runtime_lifecycle_gate.py` y `memory_recovery_e2e_gate.py`. No se encontraron invocaciones explícitas de esos archivos en el workflow revisado ni en `scripts/vault_gate.py`.
+- **Evidencia observada:** [tests/clean_install_gate.py](../../tests/clean_install_gate.py) declara expresamente que no se recoge como pytest. Existen también `runtime_lifecycle_gate.py` y `memory_recovery_e2e_gate.py`. No se encontraron invocaciones explícitas de esos archivos en el workflow revisado ni en `scripts/vault_gate.py`.
 - **Impacto:** que existan pruebas de wheel, instalación y recuperación no asegura que cada cambio las ejecute. Una instalación editable puede ocultar dependencias del checkout.
 - **Tratamiento:** integrar las comprobaciones de producto pertinentes en el recorrido automatizado y declarar sus dependencias, incluido el constructor de wheel. Alinear primero sus destinos temporales con las reglas de ejecución del repositorio.
 - **Cierre:** una ejecución automatizada demuestra instalación y uso desde un directorio independiente, sin `scripts/` ni checkout disponibles como fallback.
@@ -181,7 +181,7 @@ No se asigna R1: esta revisión estática no reprodujo incidentes ni estableció
 
 #### NEG-09 · R3 · Registro de producción desactualizado sobre los entry points
 
-- **Evidencia observada:** `PREGUNTAS['ergonomia_de_entrada']` —entrada identificada por `id` dentro del registro— en [scripts/vault_produccion.py](scripts/vault_produccion.py) sigue afirmando que no existe `[project.scripts]`. Su predicado comprueba precisamente la existencia de esa sección, que ya está en `pyproject.toml`. La guía derivada conserva el texto antiguo.
+- **Evidencia observada:** `PREGUNTAS['ergonomia_de_entrada']` —entrada identificada por `id` dentro del registro— en [scripts/vault_produccion.py](../../scripts/vault_produccion.py) sigue afirmando que no existe `[project.scripts]`. Su predicado comprueba precisamente la existencia de esa sección, que ya está en `pyproject.toml`. La guía derivada conserva el texto antiguo.
 - **Impacto:** corregir el README cerró AUD-01 en esa superficie, pero no cerró la incoherencia del registro y su documentación derivada.
 - **Tratamiento:** actualizar el registro con el alcance real del comando instalado y regenerar la guía. La existencia del entry point no demuestra que todas las herramientas sean instalables.
 - **Cierre:** registro, guía, README y prueba de instalación describen la misma capacidad. Referencias: fuente canónica primero y AP-47/AP-55.
@@ -242,10 +242,10 @@ Se revisaron los flujos de empaquetado → arranque, instalación → verificaci
 
 Las reproducciones se hicieron en Windows, con el Python disponible en el entorno (3.14). Se fijaron `VAULT_ROOT` al sandbox y `VAULT_STRICT_ROOT=1`; se comprobó origen `env`. No se instalaron paquetes globales, no se modificaron launchers del sistema, no se arrancaron servidores persistentes y no se accedió a vaults ajenos.
 
-- [Resultados de runtime y contexto](vault-sandbox/audit-flows-20260925/runtime-results.json).
-- [Resultados de distribución, entrada MCP y argumento de CI](vault-sandbox/audit-flows-20260925/distribution-results.json).
-- [Programa de reproducción de runtime](vault-sandbox/audit-flows-20260925/probe.py).
-- [Programa de reproducción de distribución](vault-sandbox/audit-flows-20260925/distribution_probe.py).
+- `vault-sandbox/audit-flows-20260925/runtime-results.json` (artefacto efímero de `vault-sandbox/`, no versionado).
+- `vault-sandbox/audit-flows-20260925/distribution-results.json` (artefacto efímero de `vault-sandbox/`, no versionado).
+- `vault-sandbox/audit-flows-20260925/probe.py` (artefacto efímero de `vault-sandbox/`, no versionado).
+- `vault-sandbox/audit-flows-20260925/distribution_probe.py` (artefacto efímero de `vault-sandbox/`, no versionado).
 
 Los datos desechables y las fuentes copiadas se conservaron en ZIP dentro de esa misma carpeta. Se retiraron sus directorios expandidos para que las notas deliberadamente dañadas no contaminen futuras auditorías del sandbox. Las rutas absolutas que aparecen en los resultados identifican ubicaciones anteriores al archivado.
 
@@ -270,7 +270,7 @@ FL-01 eleva la prioridad respecto de la etapa estática: ahora hay pérdida de c
 
 ### FL-01 — Colisión entre notas de distintos proyectos
 
-**Recorrido:** `guardar_conocimiento()` en [vault/autoria/conocimiento.py](vault/autoria/conocimiento.py) → ruta por categoría y slug del título → `_atomic_write()` → `escritura_atomica()` → `os.replace()`.
+**Recorrido:** `guardar_conocimiento()` en [vault/autoria/conocimiento.py](../../vault/autoria/conocimiento.py) → ruta por categoría y slug del título → `_atomic_write()` → `escritura_atomica()` → `os.replace()`.
 
 **Reproducción:** guardar categoría `concept`, título `Misma decision`, proyecto A y contenido A; repetir título y categoría con proyecto B y contenido B. Las dos respuestas son `ok: true` y apuntan a `07_Knowledge/concepts/misma-decision.md`. El archivo final contiene B y la búsqueda filtrada por A devuelve cero resultados.
 
@@ -284,7 +284,7 @@ FL-01 eleva la prioridad respecto de la etapa estática: ahora hay pérdida de c
 
 ### FL-02 — El wheel omite un paquete requerido para arrancar
 
-**Recorrido:** [pyproject.toml](pyproject.toml) enumera los paquetes → wheel generado → `vault.product_cli` importa `vault.kernel.adaptadores` → este importa `vault_toolkit.loading`.
+**Recorrido:** [pyproject.toml](../../pyproject.toml) enumera los paquetes → wheel generado → `vault.product_cli` importa `vault.kernel.adaptadores` → este importa `vault_toolkit.loading`.
 
 **Reproducción:** el wheel se construye correctamente, contiene `vault/product_cli.py`, pero no contiene `vault_toolkit/`. Importar su CLI desde el artefacto extraído termina con código 1 y `ModuleNotFoundError`, antes de procesar `--help`.
 
@@ -320,7 +320,7 @@ FL-01 eleva la prioridad respecto de la etapa estática: ahora hay pérdida de c
 
 ### FL-05 — Diagnóstico y reconocimiento de runtime discrepan
 
-**Recorrido:** [vault/ciclo_de_vida/producto.py](vault/ciclo_de_vida/producto.py), `diagnosticar_runtime()` lee `standard-version.json`; `_initialized()` decide si `inicializar_runtime()` puede responder idempotentemente.
+**Recorrido:** [vault/ciclo_de_vida/producto.py](../../vault/ciclo_de_vida/producto.py), `diagnosticar_runtime()` lee `standard-version.json`; `_initialized()` decide si `inicializar_runtime()` puede responder idempotentemente.
 
 **Reproducción real:** tras inicializar un runtime desechable, sustituir el JSON de versión por `[]`. `doctor` termina con `TypeError: list indices must be integers or slices, not str`. Sobre ese mismo directorio, `init` responde `ok: true`, `INIT_ALREADY_EXISTS`.
 
@@ -344,7 +344,7 @@ FL-01 eleva la prioridad respecto de la etapa estática: ahora hay pérdida de c
 
 **Recorrido:** `install.sh` ejecuta `python -m vault.product_cli --help` para verificar la CLI.
 
-**Reproducción real en el checkout:** retorno cero, stdout vacío y stderr vacío. [vault/product_cli.py](vault/product_cli.py) define `main()` pero no lo llama al ejecutarse como módulo.
+**Reproducción real en el checkout:** retorno cero, stdout vacío y stderr vacío. [vault/product_cli.py](../../vault/product_cli.py) define `main()` pero no lo llama al ejecutarse como módulo.
 
 **Impacto:** la verificación del instalador puede imprimir OK sin haber procesado la ayuda ni probado un comando. El entry point `vault = vault.product_cli:main` sí llama la función; son superficies diferentes.
 

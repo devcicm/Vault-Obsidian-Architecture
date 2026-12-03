@@ -766,6 +766,11 @@ def vault_tags_rename(
 
     updated_notes: List[str] = []
     skipped: List[str] = []
+    # SP-03: renombrar en todas las notas es una operación masiva; el snapshot
+    # previo es la línea base con la que `vault_delta` dirá qué tocó. Se toma
+    # antes de la PRIMERA escritura, no al empezar: un rename sin notas que
+    # cambiar no escribe nada, tampoco el snapshot (AP-37).
+    instantanea = None
 
     for note_path in raiz().rglob("*.md"):
         if not _is_vault_note(note_path):
@@ -794,6 +799,9 @@ def vault_tags_rename(
         if new_content != content:
             rel = str(note_path.relative_to(raiz())).replace("\\", "/")
             if not dry_run:
+                if instantanea is None:
+                    from vault_delta import instantanea_previa
+                    instantanea = instantanea_previa("vault_tags")
                 atomic_write_text(note_path, new_content)
             updated_notes.append(rel)
 
@@ -811,6 +819,7 @@ def vault_tags_rename(
         "updated_notes": updated_notes,
         "skipped": skipped,
         "dry_run": dry_run,
+        **({"sp03_snapshot": instantanea} if instantanea is not None else {}),
     }
 
 

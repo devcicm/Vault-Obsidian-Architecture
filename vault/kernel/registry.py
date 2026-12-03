@@ -21,7 +21,7 @@ nunca crea dependencias circulares.
 import json
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional
+from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Secciones canónicas — orden, nombre y descripción
@@ -405,13 +405,20 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "ARQUITECTURA.md": ("referencia", "contextos acotados y fronteras, derivado de vault_arch"),
     "BLUEPRINT.md": ("referencia", "plano de construcción derivado de los registros"),
     "CARRILES.md": ("referencia", "qué exige cada carril, derivado de vault_gate"),
+    "CONCURRENCIA.md": ("guia", "varios agentes o personas sobre un mismo vault: qué garantiza el lock y qué no"),
     "CONTRATO-CONTEXT-PACK.md": ("referencia", "contrato del presupuesto de contexto"),
     "CONTRATO-DESCUBRIMIENTO.md": ("referencia", "contrato del descubrimiento de vaults del MCP"),
     "DISPONIBILIDAD-DE-TOOLS.md": ("referencia", "qué tools están activas, derivado"),
     "ENTORNO.md": ("referencia", "variables de entorno, derivado de vault_entorno"),
     "EVOLUCION-PRODUCTO-INSTALABLE.md": ("registro", "bitácora de ingeniería de la productización"),
+    "FORK.md": ("guia", "adaptar el estándar: extender en el vault antes que hacer un fork"),
+    "GLOSARIO.md": ("referencia", "cada concepto del baúl y el mecanismo que lo materializa"),
     "GOBIERNO.md": ("explicacion", "qué es una norma y por qué la escalera de enforcement"),
     "GUIA-DE-PRODUCCION.md": ("referencia", "promesas a quien instala y quién las ejerce, derivado"),
+    "AUDITORIA-DE-GOBIERNO.md": ("registro", "auditoría de normas, lógica de negocio, memoria y procedimientos contra lo que se hace cumplir"),
+    "INVENTARIO-DE-PROCESOS.md": ("registro", "inventario de procesos y ciclos de vida: etapas, cableado y veredicto por proceso"),
+    "INVENTARIO-DE-CARACTERISTICAS.md": ("registro", "inventario de características del baúl: tools, módulos, cableado y seguimiento"),
+    "HOTFIX.md": ("guia", "corregir una versión ya publicada sin saltarse puertas ni autorización"),
     "INSIGHTS.md": ("guia", "cómo inventariar y comparar vaults con vault_insights"),
     "INSTALACION-LIMPIA.md": ("guia", "quitar lo previo, instalar la wheel y registrar el MCP"),
     "MAPA-CONTEOS-Y-REGISTROS.md": ("referencia", "mapa único de dónde se declara cada conteo, registro, baseline y assertion fijada"),
@@ -420,7 +427,9 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "MODO-AGENTICO-ONBOARDING.md": ("guia", "poblar un vault desde un proyecto que no tenía"),
     "MODO-AGENTICO-ORQUESTACION.md": ("guia", "marco transversal de ciclo de vida de ejecución durable, ACID, orquestación y patrón Dispose/RAII"),
     "MODO-AGENTICO-SANACION.md": ("guia", "adaptar un vault preexistente sin borrar nada"),
+    "PLAN-DE-CIERRE.md": ("registro", "plan de cierre de las brechas del glosario y del RDD, con estado por fila"),
     "PUERTAS.md": ("referencia", "qué mide cada puerta y cómo se arregla, derivado"),
+    "RDD.md": ("explicacion", "requisitos de dominio en borrador; cada cambio de esquema pasa por ADR"),
     "README.md": ("indice", "índice de docs/, escrito a mano"),
     "RELEASE-EVIDENCE.md": ("referencia", "evidencia que exige el flujo de release"),
     "SKILLS.md": ("referencia", "skills que el vault ofrece a un agente"),
@@ -626,94 +635,290 @@ def conservacion_de(seccion: str) -> Optional[dict]:
 #: Session, que no tienen escritor propio, ejecutando `vault_write`. Lo
 #: prometido que nadie escribe lo deriva `prometido_sin_escritor` y el SDD lo
 #: publica marcado. `tests/test_schema_por_tipo.py` falla si `escribe` diverge
-#: de lo que el escritor deja de verdad.
+#: de lo que el escritor deja de verdad. Desde c37787cd
+#: (`escribir_nota_de_dominio` completa el contrato) los `*_save` de dominio
+#: escriben también `type`, y el de SLO además `status`.
+#: ADR-0007 (B3): vocabulario cerrado de `origin`, el modo en que nació la
+#: nota. Vivía en `vault/autoria/nota_de_dominio.py` y nadie lo usaba para
+#: validar: cualquier `origin` entraba por `--meta` (plan de cierre P1c).
+ORIGENES_DE_NOTA: tuple = ("session", "ingest", "onboard", "migration", "manual")
+
+#: ADR-0007 (B1): `owner` cuando el vault no declara `responsable`. Es un
+#: hueco nombrado (AP-45), no una persona; AP-64 lo trata como relleno.
+OWNER_SIN_ASIGNAR = "sin-asignar"
+
+
+#: FLAG-009 (2026-12-02): la clave es el tipo del SDD, no el `type:` que
+#: escribe la nota. `type` declara ese valor, medido sobre los dorados y sobre
+#: `vault_write`; Incident, SLO, NCR y Risk comparten `observability` y los
+#: distingue su campo de estado o de subtipo, no `type:`.
 SCHEMA_POR_TIPO: Dict[str, dict] = {
     "Pattern": {
         "escritor": "vault_pattern_save",
+        "type": "architecture",
         "prometido": ("id", "title", "status", "lifecycle_state"),
         # `tags` since QA-FL-09 (2026-11-17): AP-26 asks every content note for
         # one, and the product's own audit penalized every pattern note.
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "pattern_state", "project", "status", "tags",
-                    "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "pattern_state", "project",
+                    "status", "tags", "title", "type", "updatedAt"),
     },
     "Requirement": {
         "escritor": "vault_requirement_save",
+        "type": "requirement",
         "prometido": ("id", "title", "status", "priority"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "priority", "project", "req_id", "req_type",
-                    "status", "tags", "title", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "priority", "project",
+                    "relations", "req_id", "req_type", "status", "tags", "title",
+                    "type", "updatedAt"),
     },
     "Test": {
         "escritor": "vault_test_save",
+        "type": "test",
         "prometido": ("id", "title", "status", "coverage"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "project", "status", "tags", "test_id",
-                    "test_result", "test_type", "title", "type", "updatedAt"),
+                    "createdAt", "id", "origin", "owner", "project", "related_requirement",
+                    "relations", "status", "tags", "test_id", "test_result", "test_type",
+                    "title", "type", "updatedAt"),
     },
     "Runbook": {
         "escritor": "vault_runbook_save",
+        "type": "runbook",
         "prometido": ("id", "title", "status", "last_run"),
-        "escribe": ("agent", "category", "cia_availability", "cia_integrity",
-                    "cia_sensitivity", "createdAt", "executions", "id", "project",
+        "escribe": ("agent", "category", "cia_availability", "cia_integrity", "cia_sensitivity",
+                    "createdAt", "executions", "id", "origin", "owner", "project",
                     "runbook_state", "status", "tags", "title", "trigger", "type",
                     "updatedAt"),
     },
     "ADR": {
         "escritor": "vault_write",
+        "type": "decision",
         "prometido": ("id", "title", "status", "date"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "norm_refs", "status", "tags", "title", "type",
-                    "updatedAt"),
+                    "createdAt", "id", "norm_refs", "origin", "owner", "project", "status",
+                    "tags", "title", "type", "updatedAt"),
     },
     "Incident": {
         "escritor": "vault_incident_save",
+        "type": "observability",
         "prometido": ("id", "title", "severity", "status"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "detected_at", "id", "incident_state", "iso_bcm",
-                    "iso_standard", "mttr", "norm_refs", "project", "resolved_at",
-                    "severity", "status", "tags", "title", "updatedAt"),
+                    "iso_standard", "mttr", "norm_refs", "origin", "owner", "project",
+                    "resolved_at", "severity", "status", "tags", "title", "type",
+                    "updatedAt"),
     },
     "Session": {
         "escritor": "vault_write",
+        "type": "session",
         "prometido": ("id", "title", "date", "duration"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
-                    "createdAt", "id", "norm_refs", "status", "tags", "title", "type",
-                    "updatedAt"),
+                    "createdAt", "id", "norm_refs", "origin", "owner", "project", "status",
+                    "tags", "title", "type", "updatedAt"),
     },
     "SLO": {
         "escritor": "vault_slo_save",
+        "type": "observability",
         "prometido": ("id", "title", "sli_type", "status"),
         "escribe": ("agent", "alert_threshold", "cia_availability", "cia_integrity",
                     "cia_sensitivity", "createdAt", "id", "iso_quality", "iso_standard",
-                    "norm_refs", "project", "service", "slo_type", "tags", "target",
-                    "title", "unit", "updatedAt", "window"),
+                    "norm_refs", "origin", "owner", "project", "service", "slo_type",
+                    "status", "tags", "target", "title", "type", "unit", "updatedAt",
+                    "window"),
     },
     "NCR": {
         "escritor": "vault_ncr_save",
+        "type": "observability",
         "prometido": ("id", "title", "severity", "status"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "corrective_actions_count", "createdAt", "detected_by", "id",
                     "iso_standard", "ncr_id", "ncr_state", "ncr_type", "norm_refs",
-                    "owner", "project", "severity", "status", "tags", "target_date",
-                    "title", "updatedAt"),
+                    "origin", "owner", "project", "severity", "status", "tags",
+                    "target_date", "title", "type", "updatedAt"),
     },
     "Risk": {
         "escritor": "vault_risk_save",
+        "type": "observability",
         "prometido": ("id", "title", "level", "treatment"),
         "escribe": ("agent", "cia_availability", "cia_integrity", "cia_sensitivity",
                     "createdAt", "id", "impact", "iso_security_risk", "iso_standard",
-                    "level", "likelihood", "norm_refs", "owner", "project", "risk_state",
-                    "risk_type", "score", "status", "tags", "title", "treatment",
-                    "updatedAt"),
+                    "level", "likelihood", "norm_refs", "origin", "owner", "project",
+                    "risk_state", "risk_type", "score", "status", "tags", "title",
+                    "treatment", "type", "updatedAt"),
     },
 }
 
 
+#: **RDD-13 / ADR-0006 (2026-12-02).** Lo prometido que no escribe el escritor
+#: de creación se salda de una de cuatro formas, cada una con su motivo, y
+#: ninguna borra la promesa (no-derogación): `prometido` sigue igual.
+#:
+#: - `escrito_despues`: lo escribe otra tool más tarde en la vida de la nota.
+#: - `superseded_by`: el concepto ya se escribe con otro nombre.
+#: - `sin_fuente`: ninguna tool tiene el dato; se publica como hueco nombrado
+#:   (AP-45) en vez de inventarse un valor.
+#: - `si_se_da` (2026-12-02): el escritor lo escribe cuando quien llama le da
+#:   el dato medido fuera; sin dato no inventa uno.
+PROMETIDO_SALDADO: Dict[str, Dict[str, Dict[str, str]]] = {
+    "Pattern": {"superseded_by": {"lifecycle_state": "pattern_state"}},
+    "Runbook": {"escrito_despues": {"last_run": "vault_runbook_log"}},
+    "ADR": {"superseded_by": {"date": "createdAt"}},
+    "Session": {
+        "superseded_by": {"date": "createdAt"},
+        "si_se_da": {"duration": "vault_ronda --cerrar, que escribe la Session "
+                                 "y mide desde `opened_at`; una Session escrita "
+                                 "con `vault_write` a secas no lo lleva"},
+    },
+    "SLO": {"superseded_by": {"sli_type": "slo_type"}},
+    "Test": {"si_se_da": {"coverage": "vault_test_save --coverage; la cobertura "
+                                      "la mide quien llama, la tool no"}},
+}
+
+
+def prometido_saldado(tipo: str) -> Dict[str, str]:
+    """Campo prometido → cómo se saldó (`escrito_despues: tool`, `superseded_by: campo`…)."""
+    saldado: Dict[str, str] = {}
+    for forma, campos in PROMETIDO_SALDADO.get(tipo, {}).items():
+        for campo, destino in campos.items():
+            saldado[campo] = f"{forma}: {destino}"
+    return saldado
+
+
 def prometido_sin_escritor(tipo: str) -> tuple:
-    """Los campos que el SDD exige a `tipo` y que su escritor no escribe."""
+    """Los campos que el SDD exige a `tipo`, que su escritor no escribe y que
+    nadie ha saldado en `PROMETIDO_SALDADO` (RDD-13: debe quedar vacío)."""
     s = SCHEMA_POR_TIPO[tipo]
-    return tuple(c for c in s["prometido"] if c not in s["escribe"])
+    saldado = prometido_saldado(tipo)
+    return tuple(c for c in s["prometido"] if c not in s["escribe"] and c not in saldado)
+
+
+#: ADR-0010 (B8): cada `*_type` es el eje de subtipo de su tipo. Los
+#: vocabularios son distintos (`major` de una NCR no es un tipo de SLO), así
+#: que un `subtype` común duplicaría el valor sin unificar nada. Lo común es
+#: la pregunta «¿cuál es el subtipo?», y la responde `subtipo_de`.
+CAMPO_DE_SUBTIPO: Dict[str, str] = {
+    "Requirement": "req_type",
+    "Test": "test_type",
+    "SLO": "slo_type",
+    "NCR": "ncr_type",
+    "Risk": "risk_type",
+}
+
+
+def subtipo_de(fm: Dict[str, object]) -> Optional[Tuple[str, str]]:
+    """`(campo, valor)` del subtipo declarado en la nota, o None."""
+    for campo in CAMPO_DE_SUBTIPO.values():
+        valor = fm.get(campo) if isinstance(fm, dict) else None
+        if isinstance(valor, str) and valor.strip():
+            return campo, valor.strip()
+    return None
+
+
+#: ADR-0015 (B12, aceptado con A): quién hace (R), aprueba (A), es consultado
+#: (C) y es informado (I) por cada tipo de `SCHEMA_POR_TIPO`. R y A nombran el
+#: campo del frontmatter que los lleva; C e I, el perfil MCP o la relación
+#: tipada (`relations:<clave>`) de quien entra en ese papel. Una tupla vacía es
+#: «nadie, declarado», no un olvido. Solo se lee: no añade campos a las notas.
+#: AP-64: en ADR, A (`owner`) tiene que ser distinto del agente que escribe.
+#: El consenso entre varios agentes queda fuera: ningún escenario del RDD lo pide.
+_RA = {"R": "agent", "A": "owner"}
+RACI_POR_TIPO: Dict[str, Dict[str, object]] = {
+    "Pattern": {**_RA, "C": (), "I": ()},
+    "Requirement": {**_RA, "C": ("relations:validates",), "I": ()},
+    "Test": {**_RA, "C": (), "I": ()},
+    "Runbook": {**_RA, "C": (), "I": ()},
+    "ADR": {**_RA, "C": (), "I": ()},
+    "Incident": {**_RA, "C": (), "I": ()},
+    "Session": {**_RA, "C": (), "I": ()},
+    "SLO": {**_RA, "C": (), "I": ()},
+    "NCR": {**_RA, "C": (), "I": ()},
+    "Risk": {**_RA, "C": (), "I": ()},
+}
+
+
+def raci_sin_declarar() -> List[str]:
+    """B12: tipos de `SCHEMA_POR_TIPO` sin fila completa en `RACI_POR_TIPO`.
+
+    Una fila es completa si declara R, A, C e I; R y A tienen que ser campos
+    que el escritor del tipo escribe (si no, el papel no se puede leer)."""
+    faltan: List[str] = []
+    for tipo, s in SCHEMA_POR_TIPO.items():
+        fila = RACI_POR_TIPO.get(tipo)
+        if (not isinstance(fila, dict) or set(fila) != {"R", "A", "C", "I"}
+                or fila["R"] not in s["escribe"] or fila["A"] not in s["escribe"]):
+            faltan.append(tipo)
+    return faltan
+
+
+#: Brechas del glosario (`docs/GLOSARIO.md` §5) que no se pueden contar
+#: sobre `SCHEMA_POR_TIPO`, con su motivo: un hueco con nombre, no un cero.
+BRECHAS_SIN_MEDIDA: Dict[str, str] = {
+    "B2": "cerrada por lectura (ADR-0007): AP-64 acepta `owner` como alias de `responsable`; no hay campo que contar",
+    "B9": "cerrada por texto (ADR-0013): el manifiesto define «recuerdo» y «memoria = Σ recuerdos» en §Memoria y recuerdo; es vocabulario, no un campo",
+    "B10": "cerrada por registro (ADR-0010): `vault/kernel/ganchos.py` declara los tres puntos y su guard; lo verifica `tests/test_adr0010_subtipo_ganchos_excepciones.py`",
+    "B11": "cerrada por lectura (ADR-0014, A + C): la confidencialidad es `cia_sensitivity` y el custodio del recuerdo es `owner`; la custodia del vault es la clave opcional `custodio` de `reglas.json`; no hay campo nuevo que contar",
+    "B13": "cerrada en `vault_audit` (ADR-0010): `exceptions:` se valida en la nota y descuenta AP-16/26/27/29/30 de la salud, a la vista en `issues.exempted`; `vault_norms_scan` la saca de `applicable_norms` y la publica en `exempted` (AP-14 no se exime)",
+}
+
+
+#: RDD-18: techo por brecha del glosario, medido el 2026-12-02. Solo encoge:
+#: cerrar una brecha baja su número aquí en el mismo diff; subirlo es abrirla.
+#: Vivía en `tests/test_schema_por_tipo.py`; está aquí para que el test y
+#: `vault_metricas` lean la misma cifra sin copiarla (AP-57, plan de cierre P5).
+TECHO_DE_BRECHAS: Dict[str, int] = {"B1": 0, "B3": 0, "B4": 0, "B5": 8,
+                                    "B6": 0, "B7": 0, "B8": 0, "B12": 0}
+
+
+def medir_brechas() -> Dict[str, Optional[int]]:
+    """RDD-18: un contador por brecha del glosario, medido sobre lo que se escribe.
+
+    Cada contador cuenta tipos de nota (o campos) que aún no siguen el
+    concepto; cerrar la brecha es llevarlo a 0. Las que no se pueden medir
+    sobre el esquema salen como `None` y su motivo está en `BRECHAS_SIN_MEDIDA`.
+    """
+    escribe = {t: set(s["escribe"]) for t, s in SCHEMA_POR_TIPO.items()}
+    subtipos = {c for campos in escribe.values() for c in campos
+                if c.endswith("_type") and c != "type"}
+    from .normativa.norms_catalog import DOMAIN_STATUS_VOCABS  # perezoso: sin ciclo
+    ejes_declarados = {campo for campo, _ in DOMAIN_STATUS_VOCABS.values()}
+    estados = {c for campos in escribe.values() for c in campos if c.endswith("_state")}
+    medidas: Dict[str, Optional[int]] = {
+        "B1": sum("owner" not in c for c in escribe.values()),
+        "B3": sum("origin" not in c for c in escribe.values()),
+        "B4": sum("project" not in c for c in escribe.values()),
+        "B5": sum("relations" not in c for c in escribe.values()),
+        # ADR-0008: `*_state` es el eje de dominio, no un duplicado de
+        # `status`. La brecha es un `*_state` sin vocabulario declarado en
+        # `DOMAIN_STATUS_VOCABS`: ahí nadie sabe qué `status` le corresponde.
+        "B6": len(estados - ejes_declarados),
+        "B7": sum(len(prometido_sin_escritor(t)) for t in SCHEMA_POR_TIPO),
+        # ADR-0010: cuenta los `*_type` sin eje de subtipo declarado.
+        "B8": len(subtipos - set(CAMPO_DE_SUBTIPO.values())),
+        # ADR-0015: tipos sin fila RACI completa y legible.
+        "B12": len(raci_sin_declarar()),
+    }
+    medidas.update({b: None for b in BRECHAS_SIN_MEDIDA})
+    return dict(sorted(medidas.items(), key=lambda kv: int(kv[0][1:])))
+
+
+def escritores_sin_identidad(frontmatters: Dict[str, dict]) -> Dict[str, List[str]]:
+    """B1 y B3 medidas sobre notas escritas, no sobre lo declarado.
+
+    `medir_brechas` cuenta los diez tipos de `SCHEMA_POR_TIPO`; un escritor
+    fuera de esa tabla (conocimiento, onboarding) pudo escribir sin `owner` ni
+    `origin` sin que nada lo viera (BUG-029). `frontmatters` es
+    `{escritor: frontmatter de una nota que escribió}`, p. ej. los dorados de
+    `tests/dorados/saves/`. Devuelve los escritores a los que les falta cada campo.
+    """
+    salida: Dict[str, List[str]] = {"B1": [], "B3": []}
+    for escritor, fm in sorted(frontmatters.items()):
+        if not isinstance(fm, dict):
+            continue
+        if "owner" not in fm:
+            salida["B1"].append(escritor)
+        if "origin" not in fm:
+            salida["B3"].append(escritor)
+    return salida
 
 
 #: `type:` de las notas andamio que crea `vault_init`. No pertenecen a ninguna
@@ -771,7 +976,7 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": "vault_incident_save",
     },
     "02_Observability/slos": {
-        "description": "SLO definitions con error budget y burn rates (ISO 20000-1 §8.3)",
+        "description": "Definiciones de SLO con presupuesto de error y tasa de consumo (burn rate) (ISO 20000-1 §8.3)",
         "owner": "vault_slo_save",
     },
     "02_Observability/risks": {
@@ -1284,7 +1489,7 @@ def _leer_json_secciones(raiz: Path) -> Optional[Dict]:
     if not ruta.is_file():
         return None
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        datos = json.loads(ruta.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{SECCIONES_PROPIAS_RUTA} no se puede leer: {e}") from e
     if not isinstance(datos, dict):

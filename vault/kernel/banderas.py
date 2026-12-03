@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -20,7 +21,10 @@ from .fs import tomar_lock
 from .safety import scan_poison
 
 FICHERO_FLAGS = ".flags.jsonl"
-TIPOS_BANDERA: Tuple[str, ...] = ("gap", "stale", "schema_drift", "format_feedback")
+#: `procedimiento` (RSC-6, 2026-11-30): el ejecutor repitió a mano un mismo
+#: procedimiento sobre un destino; a la tercera vez `--curate-plan` lo propone
+#: como candidato a automatizar (`automation_candidates`).
+TIPOS_BANDERA: Tuple[str, ...] = ("gap", "stale", "schema_drift", "format_feedback", "procedimiento")
 ESTADOS_BANDERA: Tuple[str, ...] = ("open", "triaged", "applied", "dismissed")
 _ESTADOS_ABIERTOS = frozenset({"open", "triaged"})
 _TRANSICIONES_BANDERA: Dict[str, frozenset[str]] = {
@@ -34,7 +38,7 @@ _LOCK_TIMEOUT = 10.0
 
 
 def _ahora() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return _tiempo.instante()
 
 
 def _resolver_raiz_y_cola(repo_o_raiz: Union[Path, Any]) -> Tuple[Path, Path]:
@@ -187,6 +191,13 @@ def levantar_bandera(
             target = resuelta.relative_to(raiz.resolve()).as_posix()
         except ValueError as exc:
             return {"ok": False, "error_code": "INVALID_PATH", "message": str(exc)}
+        # M-P2-5 (revisión adversarial 2026-11-30): la curación anexaba a
+        # cualquier fichero contenido en el vault, `00_System/` incluido. La
+        # bandera solo puede apuntar a una nota `.md` de usuario.
+        primero = target.split("/", 1)[0]
+        if not target.lower().endswith(".md") or primero == "00_System" or primero.startswith("."):
+            return {"ok": False, "error_code": "INVALID_PATH",
+                    "message": f"SP-05: target_note debe ser una nota .md fuera de 00_System/ ({target})"}
 
     r_id = str(round_id or "").strip() or _leer_round_id_activo(raiz)
 

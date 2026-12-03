@@ -68,3 +68,31 @@ def test_los_titulos_que_ya_tenian_nombre_lo_conservan(raiz, titulo, fichero):
     env = _write(raiz, titulo)
     assert env["ok"] is True, env
     assert (raiz / "07_Knowledge" / fichero).exists()
+
+
+@pytest.mark.parametrize("titulo", ["Plan — Q1", "“Cita” y ‘otra’"])
+def test_m_p2_3_la_raya_y_las_comillas_se_aceptan(raiz, titulo):
+    """M-P2-3: se rechazaban con ENCODING_ERROR y «fueron corregidos»."""
+    env = _write(raiz, titulo)
+    assert env["ok"] is True, env
+    nota = raiz / env["path"]
+    assert yaml.safe_load(nota.read_text(encoding="utf-8").split("---")[1])["title"] == titulo
+
+
+def test_m_p2_3_un_titulo_nfd_se_normaliza_en_silencio(raiz):
+    import unicodedata
+
+    env = _write(raiz, unicodedata.normalize("NFD", "Canción"))
+    assert env["ok"] is True, env
+    nota = raiz / env["path"]
+    assert yaml.safe_load(nota.read_text(encoding="utf-8").split("---")[1])["title"] == "Canción"
+
+
+def test_m_p2_3_el_frontmatter_no_se_sanitiza_como_prosa():
+    from vault_encoding import sanitize_content
+
+    texto = "---\ntitle: “Cita” — y ‘otra’\n---\n\nProsa “con” comillas.\n"
+    limpio, _ = sanitize_content(texto)
+    cabecera, cuerpo = limpio.split("---\n\n", 1)
+    assert "title: “Cita” — y ‘otra’" in cabecera
+    assert '"con"' in cuerpo

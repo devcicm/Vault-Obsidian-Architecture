@@ -15,6 +15,8 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
+
+from vault.kernel import tiempo as _tiempo
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
@@ -69,7 +71,7 @@ class ServicioReindex:
         except (OSError, UnicodeError):
             huella = None
         try:
-            mtime = datetime.fromtimestamp(ruta.stat().st_mtime, timezone.utc).isoformat()
+            mtime = _tiempo.instante_s(datetime.fromtimestamp(ruta.stat().st_mtime, timezone.utc))
         except (OSError, OverflowError, ValueError):
             mtime = None
         titulo = meta.get("title") or ruta.stem

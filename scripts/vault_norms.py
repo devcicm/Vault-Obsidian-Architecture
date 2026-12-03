@@ -215,7 +215,6 @@ def vault_norms_scan(path: str) -> Dict[str, Any]:
         return emit_error("vault_norms", "FILE_READ_ERROR", f"No se pudo leer {path}: {e}", exception=e)
 
     rel = path.replace("\\", "/")
-    folder = rel.split("/")[0] if "/" in rel else ""
 
     applicable: List[Dict[str, Any]] = []
 
@@ -354,12 +353,50 @@ def vault_norms_scan(path: str) -> Dict[str, Any]:
     if not all(fm.get(f) for f in ("id", "createdAt", "updatedAt", "agent")):
         _add("PAT-5", "cadena de provenance incompleta (id/createdAt/updatedAt/agent)")
 
-    return {
+    # ADR-0005 (J3/J2): normas propias y endurecimientos que declara el vault.
+    # Un fichero inválido no se ignora en silencio: se informa en la salida.
+    from vault.kernel import extensiones_normas as _ext
+
+    catalogo = {c: str(n.get("severity", "")) for c, n in _NORM_BY_CODE.items()}
+    error_extension: Optional[str] = None
+    try:
+        extension = _ext.cargar(_raiz(), catalogo)
+    except _ext.ExtensionInvalida as e:
+        extension = {"normas": [], "endurecer": []}
+        error_extension = str(e)
+    endurecidas = _ext.severidades_endurecidas(extension["endurecer"])
+    for entrada in applicable:
+        entrada["severity"] = catalogo.get(entrada["code"], "")
+        if entrada["code"] in endurecidas:
+            entrada["hardened_from"] = entrada["severity"]
+            entrada["severity"] = endurecidas[entrada["code"]]
+    applicable.extend(_ext.incumplimientos(extension["normas"], rel, fm, body))
+
+    # B13 / ADR-0010: lo que la nota declara exento sale de `applicable_norms`
+    # y queda a la vista en `exempted`. El lector es el del kernel (AP-57): una
+    # entrada mal escrita no exime.
+    from vault.kernel.normativa.excepciones import (NORMAS_SIN_EXENCION,
+                                                    excepciones_declaradas)
+
+    declaradas = {e["norma"]: e for e in excepciones_declaradas(fm)
+                  if e["norma"] not in NORMAS_SIN_EXENCION}
+    exentas = [dict(a, motivo=declaradas[a["code"]]["motivo"],
+                    owner=declaradas[a["code"]]["owner"])
+               for a in applicable if a.get("code") in declaradas]
+    applicable = [a for a in applicable if a.get("code") not in declaradas]
+
+    salida: Dict[str, Any] = {
         "ok": True,
         "path": rel,
         "applicable_norms": applicable,
         "total": len(applicable),
     }
+    if exentas:
+        salida["exempted"] = exentas
+    if error_extension:
+        salida["extension_invalid"] = True
+        salida["extension_error"] = f"{_ext.RUTA.as_posix()}: {error_extension}"
+    return salida
 
 
 def vault_norms_apply(code: str, path: str) -> Dict[str, Any]:

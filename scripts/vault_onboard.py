@@ -69,6 +69,7 @@ from vault_fundamentals_catalog import cia_por_defecto
 from vault_raiz import leer_puntero
 from vault.kernel import features_y_flujos, patrones_diseno, procesos_git, proyectos, rutas
 from vault.kernel.fallos import FalloDeDominio
+from vault.kernel import huella_de_plan
 from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado
 from vault_write import tipo_por_carpeta
 
@@ -1058,6 +1059,16 @@ def _read_csproj(project_path: Path) -> Dict[str, Any]:
 #: equivocado, que es la clase de error que nadie revisa porque parece contenido.
 _README_H1 = _ListaContextual("readme_onboard")
 
+#: H1 del README de este estándar. Un proyecto que lo lleva en su raíz tiene una
+#: copia propagada, no su descripción (FLAG-010).
+_TITULO_DEL_ESTANDAR = "Vault Obsidian Architecture"
+
+
+def _es_readme_del_estandar(h1: str, project: str) -> bool:
+    """True si el README se titula como el estándar y el proyecto no lo es."""
+    estandar = normalize_stem(_TITULO_DEL_ESTANDAR)
+    return normalize_stem(h1) == estandar and normalize_stem(project) != estandar
+
 
 def _read_readme(project_path: Path) -> Tuple[str, List[str]]:
     """Returns (excerpt, list_of_H2_headers).
@@ -1159,17 +1170,80 @@ def _detect_project_meta(
 # ── Module scanner ────────────────────────────────────────────────────────────
 
 
+#: Profundidad de partida y tope del escaneo automático de módulos (E-04).
+_PROFUNDIDAD_INICIAL = 3
+_PROFUNDIDAD_MAXIMA = 8
+
+#: Contenedores de layout que no añaden un nivel de diseño: `pkg/src/pkg/x.py`
+#: es un módulo a profundidad 2 para quien lee el proyecto, no a 3.
+_DIRS_DE_LAYOUT = {"src", "lib", "packages", "apps"}
+
+#: Una copia vendorizada del toolkit no es código del proyecto (E-04,
+#: 2026-11-29): en `ans` sus 20 ficheros más largos ocupaban los 20 cupos.
+_FIRMA_TOOLKIT = ("vault_io.py", "vault_write.py")
+
+
+def _es_copia_del_toolkit(dir_path: Path) -> bool:
+    return all((dir_path / nombre).is_file() for nombre in _FIRMA_TOOLKIT)
+
+
+def _paquete_de(file_path: str) -> Tuple[str, ...]:
+    """Los dos primeros directorios que no son de layout (`src`, `lib`...)."""
+    partes = [p for p in file_path.split("/")[:-1] if p not in _DIRS_DE_LAYOUT]
+    return tuple(partes[:2])
+
+
+def _repartir_por_paquete(modulos: List[Dict], cupo: int) -> List[Dict]:
+    """Los `cupo` primeros, por turnos entre paquetes cuando no caben todos.
+
+    En `ans` (2026-11-29) el orden global por prioridad y tamaño dio 18 de los
+    20 cupos a `ans-core`: `ans-cli` y `ans-mcp` quedaron con uno cada uno y
+    el grafo no los veía. Dentro de cada paquete se conserva el orden de
+    prioridad; los paquetes se recorren en el orden de su mejor módulo.
+    """
+    if len(modulos) <= cupo:
+        return list(modulos)
+    grupos: Dict[Tuple[str, ...], List[Dict]] = {}
+    for m in modulos:
+        grupos.setdefault(_paquete_de(m["file_path"]), []).append(m)
+    colas = list(grupos.values())
+    elegidos: List[Dict] = []
+    turno = 0
+    while len(elegidos) < cupo:
+        tomado = False
+        for cola in colas:
+            if turno < len(cola):
+                elegidos.append(cola[turno])
+                tomado = True
+                if len(elegidos) == cupo:
+                    break
+        if not tomado:
+            break
+        turno += 1
+    return elegidos
+
+
 def _scan_modules(
-    project_path: Path, depth: int, language: str, max_modules: int
+    project_path: Path, depth: int, language: str, max_modules: int,
+    informe: Optional[Dict[str, Any]] = None,
 ) -> List[Dict]:
+    """Módulos del proyecto, con lo que se dejó fuera dicho en `informe`.
+
+    E-04 (2026-11-29): el escaneo paraba en `depth` y truncaba a
+    `max_modules` sin decirlo; en `ans` quedaron fuera los 255 `.py` del
+    código propio. Ahora lo omitido se cuenta (F12: nada se omite en silencio).
+    """
     relevant_exts = {
         ext for ext, lang in LANG_BY_EXT.items() if lang == language
     } or set(LANG_BY_EXT.keys())
     found = []
+    mas_profundos: List[str] = []
+    toolkit: List[str] = []
+
+    def _rel(entry: Path) -> str:
+        return str(entry.relative_to(project_path)).replace("\\", "/")
 
     def _scan(dir_path: Path, d: int) -> None:
-        if d > depth:
-            return
         try:
             entries = sorted(dir_path.iterdir())
         except PermissionError:
@@ -1178,10 +1252,18 @@ def _scan_modules(
             if entry.name.startswith("."):
                 continue
             if entry.is_dir():
-                if entry.name.lower() in SKIP_DIRS | SKIP_DIRS_TEST:
+                nombre = entry.name.lower()
+                if (nombre in SKIP_DIRS | SKIP_DIRS_TEST
+                        or nombre.endswith(".egg-info")):
                     continue
-                _scan(entry, d + 1)
+                if _es_copia_del_toolkit(entry):
+                    toolkit.append(_rel(entry))
+                    continue
+                _scan(entry, d if nombre in _DIRS_DE_LAYOUT else d + 1)
             elif entry.is_file() and entry.suffix.lower() in relevant_exts:
+                if d > depth:
+                    mas_profundos.append(_rel(entry))
+                    continue
                 rel = str(entry.relative_to(project_path)).replace("\\", "/")
                 found.append(
                     {
@@ -1221,7 +1303,21 @@ def _scan_modules(
         vistos.add(clave)
         unicos.append(m)
 
-    return unicos[:max_modules]
+    seleccion = _repartir_por_paquete(unicos, max_modules)
+
+    if informe is not None:
+        informe.update({
+            "candidates": len(unicos),
+            "mapped": min(len(unicos), max_modules),
+            "truncated_by_max_modules": max(0, len(unicos) - max_modules),
+            "beyond_depth": len(mas_profundos),
+            "beyond_depth_sample": mas_profundos[:5],
+            "toolkit_copies_skipped": toolkit,
+            "depth": depth,
+            "max_modules": max_modules,
+            "packages": len({_paquete_de(m["file_path"]) for m in unicos}),
+        })
+    return seleccion
 
 
 # ── Infrastructure scanner ────────────────────────────────────────────────────
@@ -1374,7 +1470,7 @@ def _verificar_releyendo(vault_path: Path) -> None:
     try:
         fm = yaml.safe_load(m.group(1))
     except (yaml.YAMLError, RecursionError) as exc:  # AP-61 - ver vault_lib.parse_frontmatter
-        raise ValueError(f"{vault_path.name}: frontmatter ilegible para YAML: {exc}")
+        raise ValueError(f"{vault_path.name}: frontmatter ilegible para YAML: {exc}") from exc
     if not isinstance(fm, dict):
         raise ValueError(f"{vault_path.name}: el frontmatter no es un mapa YAML")
     faltan = [c for c in ("title", "type", "status", "tags", "updatedAt")
@@ -1391,6 +1487,25 @@ class _OnboardNotaBloqueada(Exception):
         super().__init__(str(path))
 
 
+def _anotar_en_el_plan(vault_path: Path, new_content: str) -> None:
+    """RSC-1: cada nota que el onboarding tocaría entra en la huella del plan.
+
+    Se anota antes de decidir entre ensayo y escritura, para que los dos modos
+    describan el mismo plan. El estado en disco se lee aquí: si alguien edita
+    la nota entre el ensayo y la ejecución, el plan cambia.
+    """
+    contexto = _CONTEXTO_ONBOARD.get()
+    if contexto is None:
+        return
+    try:
+        rel = vault_path.relative_to(_raiz()).as_posix()
+    except ValueError:
+        rel = vault_path.as_posix()
+    actual = (huella_de_plan.huella_de_bytes(vault_path.read_bytes())
+              if vault_path.is_file() else None)
+    contexto.setdefault("plan", []).append((rel, actual, new_content))
+
+
 def _merge_stub(vault_path: Path, new_content: str, dry_run: bool) -> str:
     """
     Create the file if missing. If it exists, append only missing ## sections.
@@ -1403,6 +1518,7 @@ def _merge_stub(vault_path: Path, new_content: str, dry_run: bool) -> str:
     completa aborta con `frontmatter sin ['status', 'tags']`. Medido 2026-10-18
     contra el vault real de SMART POS CR (v34, 158 notas).
     """
+    _anotar_en_el_plan(vault_path, new_content)
     if dry_run:
         return "dry_run"
 
@@ -1501,7 +1617,7 @@ def _merge_stub_bajo_lock(vault_path: Path, new_content: str) -> str:
     merged = existing.rstrip() + "\n\n" + "\n\n".join(to_add) + "\n"
     try:
         atomic_write_text(vault_path, merged)
-    except NotaInmutableError as exc:
+    except NotaInmutableError:
         # La nota esta en una seccion declarada inmutable: **no se toca**. El
         # onboarding puebla, no reescribe el historico (medido el 2026-11-09 en
         # una revision independiente: aqui modificaba una nota de `11_Code`
@@ -1555,8 +1671,7 @@ def _rellenar_frontmatter_legacy(contenido: str) -> str:
         fm["tags"] = []
         cambiado = True
     if "updatedAt" not in fm:
-        from datetime import datetime, timezone
-        fm["updatedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        fm["updatedAt"] = utcnow()  # AP-13: la forma de `instante()`, no `+00:00`
         cambiado = True
     # Si la curación vino por un `title:` roto (rescate citado), también hay
     # que re-renderizar para que el bloque en disco quede con el título citado.
@@ -1667,6 +1782,10 @@ def _make_frontmatter(
         sha = contexto.get("sha") or "sin commit"
         procedencia = f"onboarding del proyecto «{contexto['proyecto']}» ({sha})"
     confianza = "alta" if _tiene_evidencia(content) else "baja"
+    # E-08 (2026-11-29): quien reconstruye desde una fuente débil (mtime en
+    # vez de git) declara menos confianza; nunca más que la evidencia.
+    if confianza == "alta" and extra.get("confidence") in ("media", "baja"):
+        confianza = extra["confidence"]
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     fm = (
         Frontmatter()
@@ -1684,8 +1803,14 @@ def _make_frontmatter(
         .set("cia_availability", extra.get("cia_availability", "medium"))
         .set("cia_sensitivity", extra.get("cia_sensitivity", "internal"))
         .set("agent", extra.get("agent", "claude"))
+        # ADR-0007 (P1b): la nota dice que nació de un onboard y de quién es.
+        # Un ADR nace `sin-asignar`: a una decisión la responde una persona
+        # (AP-64), no el `reglas.json` del vault.
+        .set("origin", extra.get("origin", "onboard"), texto=True)
+        .set("owner", extra.get("owner") or _owner_de_onboard(folder), texto=True)
     )
-    skip = {"cia_integrity", "cia_availability", "cia_sensitivity", "agent", "type"}
+    skip = {"cia_integrity", "cia_availability", "cia_sensitivity", "agent", "type",
+            "confidence", "origin", "owner"}
     # AP-56: un `str` de `extra` salía crudo —`k: v`—, así que `#x` se leía
     # como comentario y `a: b` rompía el bloque entero. Ahora es texto.
     for k, v in extra.items():
@@ -1698,6 +1823,16 @@ def _make_frontmatter(
         # is graph_fix's, in the same field format it writes.
         fm.set("expand_by", _plazo_de_enriquecimiento(), texto=True)
     return fm.render()
+
+
+def _owner_de_onboard(folder: str) -> str:
+    """`owner` de una nota de onboard (ADR-0007): hueco en un ADR, dueño del vault en el resto."""
+    from vault.kernel.registry import OWNER_SIN_ASIGNAR
+    from vault_io import owner_por_defecto
+
+    if folder.replace("\\", "/").split("/")[0] == "03_Decisions":
+        return OWNER_SIN_ASIGNAR
+    return owner_por_defecto()
 
 
 def _plazo_de_enriquecimiento() -> str:
@@ -2602,7 +2737,8 @@ python scripts/vault_write.py --folder 04_Sessions --title "{month} sesion de tr
                 f"{month}-{slug_label}.md",
                 f"{month} — {label}",
                 ["session", "historial", project, month[:4]],
-                {"agent": agent, "project": project, "period": month},
+                {"agent": agent, "project": project, "period": month,
+                 "confidence": "alta" if is_git else "media"},
                 body,
                 dry_run,
                 lead=lead,
@@ -3836,6 +3972,187 @@ def _checklist_greenfield(project: str, language: str = "") -> List[Dict[str, st
     ]
 
 
+#: Umbral de la detección `auto`: un proyecto con más commits que esto, o con
+#: algún módulo mapeado, ya tiene historia que documentar y es brownfield.
+_GREENFIELD_MAX_COMMITS = 2
+
+
+def _resolver_modo(mode: str, project: str, module_count: int,
+                   history: Dict[str, Any]) -> Dict[str, Any]:
+    """Resuelve greenfield/brownfield y deja dicho **por qué**.
+
+    Antes el modo salía sin motivo: un `auto` que devolvía `brownfield` sobre un
+    repo casi vacío no dejaba ver qué evidencia lo decidió, y un modo forzado
+    que contradecía al proyecto (greenfield sobre 600 commits) se aceptaba en
+    silencio. Las dos cosas son información que el agente necesita para elegir
+    la guía correcta.
+    """
+    commits = int(history.get("total_commits", 0) or 0)
+    overview_previo = (_raiz() / "01_Projects" / _slug(project) / "overview.md").is_file()
+    evidencia = {
+        "modules_mapped": module_count,
+        "commits": commits,
+        "is_git": bool(history.get("is_git", False)),
+        "prior_overview": overview_previo,
+    }
+    sugiere_greenfield = (not overview_previo and module_count == 0
+                          and commits <= _GREENFIELD_MAX_COMMITS)
+    sugerido = "greenfield" if sugiere_greenfield else "brownfield"
+    if sugiere_greenfield:
+        motivo = (f"sin módulos mapeados, {commits} commit(s) (<= {_GREENFIELD_MAX_COMMITS}) "
+                  "y sin overview previo en el vault")
+    else:
+        razones = []
+        if module_count:
+            razones.append(f"{module_count} módulo(s) mapeado(s)")
+        if commits > _GREENFIELD_MAX_COMMITS:
+            razones.append(f"{commits} commits")
+        if overview_previo:
+            razones.append("overview previo en el vault")
+        motivo = ", ".join(razones)
+    resuelto = sugerido if mode == "auto" else mode
+    return {
+        "requested": mode,
+        "resolved": resuelto,
+        "suggested_by_evidence": sugerido,
+        "reason": motivo,
+        "forced": mode != "auto",
+        "evidence": evidencia,
+        "contradicts_evidence": resuelto != sugerido,
+    }
+
+
+def _plan_de_sanacion_compacto(prior_overview: bool, resolved_mode: str) -> Dict[str, Any]:
+    """El plan de sanación medido, integrado en el envelope en vez de citado en texto.
+
+    Solo tiene sentido en brownfield sobre un vault que ya tenía notas del
+    proyecto: es el contenido previo —escrito por otra corrida, otra persona u
+    otro estándar— el que puede traer deuda que el onboard no ve. En cualquier
+    otro caso no se mide (el plan corre audit y normas sobre todo el vault, que
+    no es gratis) y se dice por qué, en vez de omitir la clave.
+
+    `plan_de_sanacion` es read-only de principio a fin y restaura la raíz del
+    proceso. Si falla, el fallo va a `degraded[]` y `ran` queda en False con el
+    error: un plan que no se pudo medir no es un vault limpio (AP-51).
+    """
+    if resolved_mode != "brownfield":
+        return {"ran": False, "reason": "solo se mide en brownfield"}
+    if not prior_overview:
+        return {"ran": False,
+                "reason": "el vault no tenía notas previas del proyecto: no hay contenido ajeno que sanar"}
+    try:
+        from vault.ciclo_de_vida.sanacion import plan_de_sanacion
+
+        plan = plan_de_sanacion(_raiz())
+    except Exception as exc:  # noqa: BLE001 — se registra en degraded[], no se traga
+        _registrar_degradacion("sanacion_plan", exc)
+        return {"ran": False, "reason": "el plan de sanación falló; ver degraded[]",
+                "error": f"{type(exc).__name__}: {exc}"}
+    fases = plan.get("phases") or []
+    return {
+        "ran": True,
+        "writes": False,
+        "phases_apply": list(plan.get("phases_apply") or []),
+        "phases_unknown": list(plan.get("phases_unknown") or []),
+        "next": plan.get("next", ""),
+        "phases": [
+            {k: f.get(k) for k in ("phase", "title", "tool", "verdict")}
+            for f in fases if f.get("verdict") in ("applies", "unknown")
+        ],
+        "full_plan": "vault_sanacion  # las 12 fases con evidencia y medidas",
+    }
+
+
+def _checklist_brownfield(project: str, *, deep_ast: bool, post_check: bool,
+                          phases: int, prior_overview: bool,
+                          sin_evidencia: int, degradados: int,
+                          sanacion: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    """Contraparte de `_checklist_greenfield`: qué falta tras poblar desde código e historia.
+
+    En brownfield el onboard afirma cosas sobre un proyecto que ya existe; la
+    guía empieza por revisar esas afirmaciones (AP-45) y termina fijando la
+    línea base contra la que medir deriva. Cada paso depende de lo que esta
+    corrida hizo o no hizo, para no recomendar lo que ya está hecho.
+    """
+    slug = _slug(project)
+    revisar = []
+    if degradados:
+        revisar.append(f"{degradados} paso(s) en `degraded[]` (no se pudo leer, no es ausencia)")
+    if sin_evidencia:
+        revisar.append(f"{sin_evidencia} nota(s) en `skipped_no_evidence[]` para escribir a mano")
+    gobierno_previo = (
+        "El vault ya tenía notas de este proyecto: correr el plan de sanación "
+        "(`vault_sanacion`, nada se borra) y consolidar banderas y contradicciones "
+        "(`vault_propagate --curate-plan`) antes de seguir escribiendo."
+    )
+    if sanacion and sanacion.get("ran"):
+        aplican = sanacion.get("phases_apply") or []
+        desconocidas = sanacion.get("phases_unknown") or []
+        gobierno_previo = (
+            "El vault ya tenía notas de este proyecto. Plan de sanación medido en "
+            "`sanacion_plan`: "
+            + (f"aplican las fases {', '.join(map(str, aplican))} ({sanacion.get('next', '')})"
+               if aplican else "ninguna fase con deuda medible")
+            + (f"; sin medir: {', '.join(map(str, desconocidas))}" if desconocidas else "")
+            + ". `vault_sanacion` da la evidencia de cada fase; nada se borra. Consolidar banderas y contradicciones "
+            "(`vault_propagate --curate-plan`) antes de seguir escribiendo."
+        )
+    return [
+        {
+            "layer": "0. Verificar lo que el onboard afirma",
+            "sections": "01_Projects, 11_Code",
+            "action": (
+                (("Revisar " + "; ".join(revisar) + ". ") if revisar else "")
+                + f"Enriquecer `01_Projects/{slug}/overview.md` con `vault_project_overview --project {slug}` "
+                f"y los módulos clave con `vault_code_module --project {slug} --file_path <ruta>`."
+            ),
+        },
+        {
+            "layer": "1. Lógica de negocio desde el código (PAT-10)",
+            "sections": "05_Patterns, 13_Flows, 14_Requirements",
+            "action": (
+                "Revisar patrones y flujos detectados y convertir reglas implícitas en requisitos "
+                f"(`vault_requirement_save --project {slug}`)."
+                if deep_ast else
+                "Repetir con `--deep-ast` para detectar patrones y flujos de valor; sin él "
+                "05_Patterns y 13_Flows quedan sin la evidencia del AST."
+            ),
+        },
+        {
+            "layer": "2. Decisiones desde la historia",
+            "sections": "03_Decisions",
+            "action": (
+                f"Se reconstruyeron {phases} fase(s) de desarrollo: registrar como ADR retroactivo "
+                "(`vault_write --folder 03_Decisions`) cada decisión de stack o arquitectura que "
+                "explique un cambio de fase, con responsable humano (AP-64)."
+                if phases else
+                "Sin fases reconstruidas (sin git o `--no-git`): registrar a mano los ADR de stack "
+                "y arquitectura vigentes (`vault_write --folder 03_Decisions`, AP-64)."
+            ),
+        },
+        {
+            "layer": "3. Gobierno del contenido previo",
+            "sections": "00_System, 16_AI_Governance, 17_Preferences",
+            "action": (
+                gobierno_previo
+                if prior_overview else
+                "Fijar stack y reglas `must`/`should` observadas en el código con "
+                "`vault_preferences --set`."
+            ),
+        },
+        {
+            "layer": "4. Línea base y deriva",
+            "sections": "15_Tests, 21_QA, 99_Index",
+            "action": (
+                "El post-check ya corrió audit y snapshot: atacar `toReach100` del audit."
+                if post_check else
+                f"Correr `vault_audit` y tomar la línea base con "
+                f"`vault_drift_detect --project {slug} --mode snapshot` (o repetir con `--post-check`)."
+            ),
+        },
+    ]
+
+
 def _ejecutar_post_check(project: str, linked: bool) -> Dict[str, Any]:
     """Ejecuta audit + snapshot de drift en subproceso aislado (0 cruces nuevos)."""
     env = {**os.environ, "VAULT_ROOT": str(_raiz())}
@@ -3907,7 +4224,7 @@ def _ejecutar_post_check(project: str, linked: bool) -> Dict[str, Any]:
 def vault_onboard(
     project: str,
     path: str,
-    depth: int = 3,
+    depth: Optional[int] = None,
     max_modules: int = 20,
     lang_hint: Optional[str] = None,
     dry_run: bool = False,
@@ -3986,7 +4303,19 @@ def vault_onboard(
     # la descripción del overview y las notas de 07_Knowledge.
     if _README_H1:
         h1 = _README_H1[0]
-        if normalize_stem(project) not in normalize_stem(h1) and normalize_stem(
+        if _es_readme_del_estandar(h1, project):
+            # FLAG-010: el README de la raíz es una copia del de este estándar
+            # (el caso de BuilderX). Ese sí se sabe ajeno: no describe el
+            # proyecto, así que no se usa para la descripción ni para los
+            # conceptos de 07_Knowledge. Mejor sin conceptos que con los del
+            # estándar presentados como del proyecto.
+            meta["readme_excerpt"], meta["readme_headers"] = "", []
+            warnings.append(
+                f"El README de la raíz se titula «{h1}»: es una copia del README "
+                "del estándar, no del proyecto. No se usa para la descripción ni "
+                "para 07_Knowledge; escribe un README propio y re-ejecuta."
+            )
+        elif normalize_stem(project) not in normalize_stem(h1) and normalize_stem(
             h1
         ) not in normalize_stem(project):
             warnings.append(
@@ -4015,19 +4344,45 @@ def vault_onboard(
     phases = _detect_phases(history, max_phases=git_phases)
 
     # 3. Scan modules
-    modules = _scan_modules(project_path, depth, language, max_modules)
+    module_scan: Dict[str, Any] = {}
+    # E-04: sin `--depth` explícito se empieza en 3 y se baja mientras queden
+    # cupos libres y código más hondo; con `--depth` se respeta y se avisa.
+    depth_auto = depth is None
+    depth = _PROFUNDIDAD_INICIAL if depth_auto else depth
+    modules = _scan_modules(project_path, depth, language, max_modules, module_scan)
+    while (depth_auto and module_scan.get("beyond_depth")
+           and len(modules) < max_modules and depth < _PROFUNDIDAD_MAXIMA):
+        depth += 1
+        module_scan = {}
+        modules = _scan_modules(project_path, depth, language, max_modules, module_scan)
+    module_scan["depth_mode"] = "auto" if depth_auto else "explicit"
+    if module_scan.get("beyond_depth"):
+        warnings.append(
+            f"{module_scan['beyond_depth']} ficheros de código quedan bajo --depth {depth} "
+            f"y no se mapearon (p. ej. {', '.join(module_scan['beyond_depth_sample'][:2])}); "
+            "subir --depth para incluirlos"
+        )
+    if module_scan.get("truncated_by_max_modules"):
+        warnings.append(
+            f"{module_scan['truncated_by_max_modules']} módulos candidatos quedaron fuera por "
+            f"--max-modules {max_modules}"
+        )
+    if module_scan.get("toolkit_copies_skipped"):
+        warnings.append(
+            "Copias del toolkit del vault excluidas del mapa de código: "
+            + ", ".join(module_scan["toolkit_copies_skipped"])
+        )
     infra = _detect_infra(project_path)
 
-    # Resolver modo real (greenfield vs brownfield)
-    if mode == "auto":
-        tiene_notas_previas = (_raiz() / "01_Projects" / _slug(project) / "overview.md").is_file()
-        resolved_mode = (
-            "greenfield"
-            if (not tiene_notas_previas and len(modules) == 0 and int(history.get("total_commits", 0)) <= 2)
-            else "brownfield"
+    # Resolver modo real (greenfield vs brownfield), con su motivo. El overview
+    # previo se mide ANTES de poblar: después siempre existiría.
+    mode_resolution = _resolver_modo(mode, project, len(modules), history)
+    resolved_mode = mode_resolution["resolved"]
+    if mode_resolution["contradicts_evidence"]:
+        warnings.append(
+            f"--mode {mode} contradice la evidencia del proyecto, que indica "
+            f"{mode_resolution['suggested_by_evidence']} ({mode_resolution['reason']})"
         )
-    else:
-        resolved_mode = mode
 
     ast_summary: Optional[Dict[str, Any]] = None
     scan_ast: Optional[Dict[str, Any]] = None
@@ -4243,7 +4598,12 @@ def vault_onboard(
     if post_check and not dry_run:
         post_check_report = _ejecutar_post_check(project, bool(project_link.get("linked")))
 
-    return {
+    # Después de poblar: el plan mide el vault tal como lo deja esta corrida,
+    # que es sobre el que el agente va a actuar.
+    sanacion_plan = _plan_de_sanacion_compacto(
+        mode_resolution["evidence"]["prior_overview"], resolved_mode)
+
+    resultado = {
         "ok": True,
         "project": project,
         "onboarding_mode": resolved_mode,
@@ -4252,8 +4612,24 @@ def vault_onboard(
         "path_scanned": str(project_path),
         "dry_run": dry_run,
         "ast_summary": ast_summary,
+        "mode_resolution": mode_resolution,
         "greenfield_checklist": _checklist_greenfield(project, language) if resolved_mode == "greenfield" else [],
+        "brownfield_checklist": (
+            _checklist_brownfield(
+                project,
+                deep_ast=deep_ast,
+                post_check=bool(post_check and not dry_run),
+                phases=len(phases),
+                prior_overview=mode_resolution["evidence"]["prior_overview"],
+                sin_evidencia=len(_SIN_EVIDENCIA),
+                degradados=len(_DETECCION_DEGRADADA),
+                sanacion=sanacion_plan,
+            )
+            if resolved_mode == "brownfield" else []
+        ),
+        "sanacion_plan": sanacion_plan,
         "post_check": post_check_report,
+        "module_scan": module_scan,
         "git_history": {
             "is_git": history.get("is_git", False),
             "current_branch": history.get("current_branch", ""),
@@ -4305,7 +4681,7 @@ def vault_onboard(
         "warnings": warnings,
         "next_steps": [
             f"vault_project_overview --project {project}  # enriquecer overview",
-            "vault_code_module --project ... --file_path ...  # enriquecer módulos",
+            f"vault_code_module --project {project} --file_path <ruta>  # enriquecer módulos",
             "vault_audit  # verificar health score",
         ]
         + (
@@ -4317,6 +4693,74 @@ def vault_onboard(
             else []
         ),
     }
+    if dry_run:
+        # RSC-1: solo el ensayo publica la huella. En el modo real las notas
+        # recién escritas cambian el estado en disco a mitad de corrida, y su
+        # huella no describiría el plan que se revisó.
+        resultado["plan_id"] = huella_de_plan.huella_de_plan(contexto.get("plan", []))
+        resultado["plan_size"] = len(contexto.get("plan", []))
+        _avisar_si_no_cabe_en_el_timeout(resultado)
+    return resultado
+
+
+#: Coste medido de escribir una entrada del plan, en segundos. Calibrado el
+#: 2026-12-02 sobre una copia de BuilderX: el ensayo planificó 329 entradas
+#: (294 módulos con --max-modules 300) y la escritura real tardó 110 s, unos
+#: 0,33 s por entrada. Es una estimación de orden de magnitud, no una promesa:
+#: sirve para avisar ANTES de que la escritura muera a mitad (AP-45).
+SEGUNDOS_POR_ENTRADA_DEL_PLAN = 0.35
+
+
+def _avisar_si_no_cabe_en_el_timeout(resultado: Dict[str, Any]) -> None:
+    """El ensayo cabe en el timeout y la escritura real no: dilo en el ensayo.
+
+    El ensayo de BuilderX terminó en menos de 60 s y la escritura de su mismo
+    plan tardó 110 s, así que el ensayo daba luz verde a una corrida que el
+    timeout iba a cortar. Se estima la duración con el tamaño del plan y se
+    compara con `VAULT_TOOL_TIMEOUT`, leído al llamarse (AP-49).
+    """
+    import vault_errors
+
+    estimado = int(round(resultado.get("plan_size", 0) * SEGUNDOS_POR_ENTRADA_DEL_PLAN))
+    limite = int(vault_errors.TOOL_TIMEOUT_SECONDS)
+    resultado["estimated_write_seconds"] = estimado
+    resultado["tool_timeout_seconds"] = limite
+    if estimado > limite:
+        holgado = max(estimado * 2, limite + 60)
+        resultado["warnings"].append(
+            f"La escritura real de este plan ({resultado.get('plan_size')} entradas) "
+            f"tardaría unos {estimado} s y el timeout de la tool es {limite} s: "
+            f"la corrida se cortaría a mitad. Repite con VAULT_TOOL_TIMEOUT={holgado} "
+            "o reduce --max-modules."
+        )
+
+
+def vault_onboard_aceptando(accept_plan: str, **kwargs: Any) -> Dict[str, Any]:
+    """RSC-1: ejecuta el onboarding solo si su plan es el que se aceptó.
+
+    Recalcula el plan con un ensayo en el mismo proceso y compara su
+    `plan_id` con el aceptado. Si difieren no escribe nada y devuelve
+    `PLAN_CHANGED` con las dos huellas. Si el ensayo falla, devuelve su error.
+    """
+    kwargs = {**kwargs, "dry_run": True}
+    ensayo = vault_onboard(**kwargs)
+    if not ensayo.get("ok"):
+        return ensayo
+    actual = ensayo.get("plan_id")
+    if actual != accept_plan:
+        return {
+            **emit_error("vault_onboard", "PLAN_CHANGED",
+                         f"El plan aceptado ({accept_plan}) no es el actual ({actual}).",
+                         pista="Repetir --dry-run, revisar el plan y aceptar su plan_id."),
+            "plan_expected": accept_plan,
+            "plan_id": actual,
+            "plan_size": ensayo.get("plan_size"),
+        }
+    kwargs["dry_run"] = False
+    resultado = vault_onboard(**kwargs)
+    if resultado.get("ok"):
+        resultado["plan_accepted"] = accept_plan
+    return resultado
 
 
 def main() -> int:
@@ -4344,10 +4788,15 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
                         help="Requerido salvo en modo --heal-legacy.")
     parser.add_argument("--path", required=False,
                         help="Requerido salvo en modo --heal-legacy.")
-    parser.add_argument("--depth", type=int, default=3)
+    parser.add_argument("--depth", type=int, default=None,
+                        help="profundidad del escaneo de módulos; sin él se ajusta sola (3..8)")
     parser.add_argument("--max-modules", dest="max_modules", type=int, default=20)
     parser.add_argument("--lang", dest="lang_hint")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+        help="Escribe solo si el plan actual tiene este plan_id (el que publicó "
+             "--dry-run); si no, PLAN_CHANGED y no se escribe nada (RSC-1).")
     parser.add_argument("--agent", default=agente_por_defecto())
     parser.add_argument(
         "--skip",
@@ -4399,7 +4848,17 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
     if not args.project or not args.path:
         parser.error("--project y --path son obligatorios (o use --heal-legacy)")
 
-    result = vault_onboard(
+    # F4: el ensayo no acepta lo que el modo real rechaza. Aceptar un plan es
+    # una orden de escribir; combinarla con --dry-run no tiene sentido.
+    if args.accept_plan and args.dry_run:
+        parser.error("--accept-plan escribe; no se combina con --dry-run")
+
+    ejecutar = vault_onboard
+    if args.accept_plan:
+        def ejecutar(**kw: Any) -> Dict[str, Any]:
+            return vault_onboard_aceptando(args.accept_plan, **kw)
+
+    result = ejecutar(
         project=args.project,
         path=args.path,
         depth=args.depth,

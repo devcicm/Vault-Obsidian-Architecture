@@ -210,7 +210,37 @@ Notas:
              ".code-index.json…) resuelve y el índice de requisitos está completo; solo lectura",
     )
 
+    parser.add_argument(
+        "--repair-indices",
+        dest="repair_indices",
+        action="store_true",
+        help="Retira de los índices de dominio las entradas fuera de su sección y las rotas "
+             "con gemela viva (mismo docId); con --dry-run solo informa",
+    )
+
     args = parser.parse_args()
+
+    if args.repair_indices:
+        # La reparación es del mismo dueño que la comprobación. Solo quita lo
+        # que tiene una lectura única; dos entradas vivas con el mismo docId
+        # se publican en `unresolved` y no se tocan.
+        from vault_io import reparar_indices_de_dominio
+
+        informe = reparar_indices_de_dominio(aplicar=not args.dry_run)
+        informe["tool"] = "vault_reindex"
+        informe["action"] = "python vault_reindex.py --repair-indices"
+        verbo = "retiraría" if args.dry_run else "retiró"
+        informe["message"] = (
+            f"Se {verbo} {len(informe['removed'])} entrada(s) de índices de dominio; "
+            f"{len(informe['unresolved'])} identidad(es) repetidas y vivas sin resolver; "
+            f"{len(informe['unreadable'])} índice(s) ilegibles.")
+        if not informe["ok"]:
+            informe["error_code"] = "INDEX_STALE"
+        informe = completar_envelope("vault_reindex", informe)
+        informe["vault_says"] = {"moment": "read" if args.dry_run else "write",
+                                 "message": informe["message"]}
+        print(json.dumps(informe, indent=2, ensure_ascii=False))
+        return 0 if informe["ok"] else 1
 
     if args.check_indices:
         # Los índices de dominio son otra capa: los escribe cada `*_save` y
@@ -235,6 +265,11 @@ Notas:
                     f" {len(informe['ausentes'])} índice(s) ausentes; "
                     f"{len(informe['omitidas'])} requisito(s) omitidos; "
                     f"{len(informe['invalidas'])} identidad(es) inválidas.")
+            if informe["duplicadas"] or informe["fuera_de_seccion"]:
+                informe["message"] += (
+                    f" {len(informe['duplicadas'])} identidad(es) repetidas en un índice; "
+                    f"{len(informe['fuera_de_seccion'])} entrada(s) fuera de su sección "
+                    f"(repara: vault_reindex --repair-indices).")
         else:
             informe["message"] = (
                 f"{informe['revisados']} entrada(s) de índices de dominio: "

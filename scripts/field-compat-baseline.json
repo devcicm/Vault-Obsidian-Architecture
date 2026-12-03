@@ -1,6 +1,6 @@
 {
   "schema": "field-compat/1",
-  "generated": "2026-11-24T20:10:53Z",
+  "generated": "2026-11-30T06:29:37Z",
   "why": "Campos que los repos consumidores pueden leer con garantía. Un campo que sale de aquí sin quedar anotado en superseded_fields rompe a quien lo leía, y por eso lo para una puerta.",
   "stable": {
     "vault_ai_decision": [
@@ -777,6 +777,18 @@
       "severity",
       "severity_label",
       "status",
+      "unchanged",
+      "updated",
+      "written"
+    ],
+    "vault_infografia": [
+      "bytes",
+      "created",
+      "nextActions",
+      "notes",
+      "ok",
+      "path",
+      "sources_missing",
       "unchanged",
       "updated",
       "written"

@@ -95,7 +95,8 @@ def test_toda_carpeta_del_checkout_esta_declarada():
 
     # Lo oculto es infraestructura del checkout (git, CI, editor) y lo demás
     # son artefactos de construcción: no son layout del repo.
-    fuera_del_layout = {"__pycache__", "node_modules", "build", "dist"}
+    # `wheel` (2026-12-02): la wheel compilada en local, ignorada en .gitignore.
+    fuera_del_layout = {"__pycache__", "node_modules", "build", "dist", "wheel"}
     en_disco = {
         p.name for p in RAIZ.iterdir()
         if p.is_dir()

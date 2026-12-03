@@ -86,7 +86,6 @@ def test_el_guard_denuncia_una_lectura_por_indireccion():
     """
     import vault_arch
 
-    modulo = "modulo_de_prueba_indireccion"
     fuente = (
         'ENV_SECRETO = "VAULT_VARIABLE_NO_DECLARADA"\n'
         'import os\n'
@@ -131,8 +130,9 @@ def test_toda_variable_del_registro_respeta_la_convencion_o_esta_declarada():
 
 
 def test_la_excepcion_declarada_es_la_conocida():
-    """La costura medida: una variable con prefijo ajeno, y solo una."""
-    assert list(entorno.NOMBRES_FUERA_DEL_PREFIJO) == ["VOAS_MERMAID_ORACLE"]
+    """Las costuras medidas: el oráculo Mermaid y las dos cachés de tiktoken (P-2)."""
+    assert list(entorno.NOMBRES_FUERA_DEL_PREFIJO) == [
+        "VOAS_MERMAID_ORACLE", "TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR"]
     assert "VOAS_MERMAID_ORACLE" in entorno.VARIABLES
 
 

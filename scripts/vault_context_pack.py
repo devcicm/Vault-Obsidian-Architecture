@@ -98,7 +98,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.consulta.repositorio import RepositorioConsulta  # noqa: E402
 from vault.kernel import construir  # noqa: E402
-from vault.kernel.safety import SENSITIVITY_ORDER, excede_sensibilidad, scan_poison  # noqa: E402
+from vault.kernel.safety import (  # noqa: E402
+    SENSITIVITY_ORDER, excede_sensibilidad, scan_poison, sensibilidad_efectiva)
 # The rule and its weights have one owner, shared with `vault_search`
 # (producto-usable S4): re-exported so `vault_context_pack.penalizacion` and
 # friends keep working for their callers.
@@ -203,7 +204,10 @@ def _read_note(path: str) -> Dict[str, Any]:
     except OSError as exc:
         return emit_error("vault_context_pack", "FILE_READ_ERROR", str(exc), exception=exc)
     frontmatter, body = parse_frontmatter_with_body(raw)
-    return {"ok": True, "frontmatter": frontmatter, "body": body.strip()}
+    # M-P1-1: la CIA se lee del texto, no del dict, que es `{}` también cuando
+    # el bloque existe y no parsea (fallo cerrado: `restricted`).
+    return {"ok": True, "frontmatter": frontmatter, "body": body.strip(),
+            "cia_sensitivity": sensibilidad_efectiva(raw)}
 
 
 def _consulta_pide_historia(statuses: List[str]) -> bool:
@@ -717,7 +721,7 @@ paquete de antes: compiten, penalizadas."""
                         "recency": round(recency, 4), "cia": cia,
                         "status_penalty": penalty},
             "status": status,
-            "cia_sensitivity": str(frontmatter.get("cia_sensitivity") or "internal").strip().lower(),
+            "cia_sensitivity": note.get("cia_sensitivity") or "restricted",
             "updatedAt": updated,
             "via": graph_via.get(path),
             "readable": note.get("ok", False),

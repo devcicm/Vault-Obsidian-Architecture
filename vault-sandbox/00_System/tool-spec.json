@@ -1849,6 +1849,37 @@
         "F2"
       ]
     },
+    "vault_infografia": {
+      "group": "Salud del Vault",
+      "group_id": 6,
+      "status": "active",
+      "required_args": [],
+      "declared_returns": [
+        "bytes",
+        "created",
+        "nextActions",
+        "notes",
+        "ok",
+        "path",
+        "sources_missing",
+        "unchanged",
+        "updated",
+        "written"
+      ],
+      "dq": {
+        "dq_dimensions": [
+          "completeness",
+          "timeliness"
+        ],
+        "cia_scope": [
+          "confidentiality"
+        ],
+        "propagation_aware": false
+      },
+      "fundamentals": [
+        "F2"
+      ]
+    },
     "vault_graph_fix": {
       "group": "Corrección Automática",
       "group_id": 33,
@@ -3755,7 +3786,9 @@
       "group": "Backups",
       "group_id": 13,
       "status": "active",
-      "required_args": [],
+      "required_args": [
+        "--path"
+      ],
       "declared_returns": [
         "files_restored",
         "manifest",
@@ -4981,8 +5014,8 @@
     }
   },
   "_counts": {
-    "total": 155,
-    "active": 130,
+    "total": 156,
+    "active": 131,
     "internal": 20,
     "archived": 5,
     "active_groups": 37

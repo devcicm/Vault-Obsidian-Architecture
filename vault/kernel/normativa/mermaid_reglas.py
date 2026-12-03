@@ -100,6 +100,9 @@ _EDGE = re.compile(
 
 _EDGE_LABEL = re.compile(r"\|[^|]*\|")
 
+#: Una línea que termina en el operador de una arista no tiene nodo destino.
+_ARISTA_COLGANTE = re.compile(r"(?:<?-{2,}|<?={2,}|<?-\.+-?)[>xo]{0,2}\s*$")
+
 #: Texto entrecomillado dentro de una forma de nodo — nunca es estructura.
 _QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 
@@ -138,6 +141,27 @@ def validate_flowchart(diagram: str) -> List[Dict[str, Any]]:
         # `NAV{"kind == navbar?"}` producía dos nodos fantasma, porque `==` es
         # una flecha válida y el contenido de la etiqueta se leía como grafo.
         sin_etiquetas = _EDGE_LABEL.sub(" ", _QUOTED.sub(" ", line))
+        # Sintaxis que el compilador rechaza y el heurístico no veía: una
+        # arista sin nodo destino (`A --> `) y un corchete abierto en la línea
+        # (`B[[`). Sin oráculo en la wheel, `vault_diagram_save` guardaba ese
+        # bloque y `vault_mermaid_check` lo daba por bueno (H-BX-3,
+        # 2026-11-30). El conteo global de corchetes solo ve desbalances
+        # impares (la forma asimétrica `>texto]` aporta un `]` suelto).
+        if _ARISTA_COLGANTE.search(sin_etiquetas):
+            errors.append({
+                "type": "dangling_edge",
+                "message": f"Arista sin nodo destino: {line!r}",
+                "suggestion": "Completar la arista con su destino (A --> B) o quitarla",
+                "line": None,
+            })
+        sin_texto = _QUOTED.sub(" ", line)
+        if sin_texto.count("[") > sin_texto.count("]"):
+            errors.append({
+                "type": "unclosed_bracket",
+                "message": f"Corchete sin cerrar: {line!r}",
+                "suggestion": "Cerrar la forma del nodo (A[texto]) o entrecomillar el texto",
+                "line": None,
+            })
         for m in _EDGE.finditer(sin_etiquetas):
             referenced_nodes.add(m.group(1))
             referenced_nodes.add(m.group(2))
@@ -336,25 +360,7 @@ def validate_er(diagram: str) -> List[Dict[str, Any]]:
 
 def validate_gantt(diagram: str) -> List[Dict[str, Any]]:
     """Valida gantt."""
-    errors = []
-    lines = diagram.strip().split("\n")
-
-    has_title = False
-    has_sections = False
-    has_tasks = False
-
-    for line in lines:
-        line = line.strip()
-        if line.startswith("gantt"):
-            continue
-        if line.startswith("title "):
-            has_title = True
-        if line.startswith("section "):
-            has_sections = True
-        if _RE_MERMAID_REGLAS_1.match(line):
-            has_tasks = True
-
-    return errors
+    return []
 
 
 def validate_pie(diagram: str) -> List[Dict[str, Any]]:
@@ -386,6 +392,9 @@ def validate_pie(diagram: str) -> List[Dict[str, Any]]:
     return errors
 
 
+_CARDINALIDAD_ER = re.compile(r"[|}][o|](?:--|\.\.)[o|][|{]")
+
+
 def validate_mermaid(diagram: str) -> List[Dict[str, Any]]:
     """Valida diagrama Mermaid completo."""
     errors = []
@@ -402,7 +411,11 @@ def validate_mermaid(diagram: str) -> List[Dict[str, Any]]:
         )
         return errors
 
-    brace_count = diagram.count("{") - diagram.count("}")
+    # En erDiagram `}o--||` o `||--o{` son cardinalidad, no bloques: contarlas
+    # daba `mismatched_braces` en todo ERD de `vault_relation_add` (SMART POS
+    # CR, 2026-11-30). Se cuentan las llaves que quedan sin ellas.
+    contable = _CARDINALIDAD_ER.sub(" ", diagram) if mtype == "erDiagram" else diagram
+    brace_count = contable.count("{") - contable.count("}")
     if brace_count != 0:
         errors.append(
             {

@@ -9,6 +9,7 @@ trazas ni conoce ``scripts/``: esas son responsabilidades del adaptador.
 import copy
 import traceback
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from enum import Enum
 from typing import Any, Dict, List, Literal, Mapping, Optional, TypedDict
 
@@ -23,6 +24,18 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "action": "fix_input",
             "hint": "Elegir otro nombre con vault_init --name, o apuntar a un directorio vacio; un vault no se pisa y un vault medio poblado no se re-inicializa.",
             "docs": "vault-obsidian-architecture.md §La casa de los vaults",
+        },
+    },
+    "STANDARD_INCOMPATIBLE": {
+        "category": "validation",
+        "severity": "error",
+        "message": "La versión del estándar del vault no es compatible con esta versión del toolkit.",
+        "recovery": {
+            "action": "run_tool",
+            "tool": "vault_standard_upgrade",
+            "args": ["--check"],
+            "hint": "Si el runtime es más reciente, actualiza el paquete instalado; si es más antiguo, ejecuta vault_standard_upgrade --check para ver la ruta de migración.",
+            "docs": "vault-obsidian-architecture.md §Versionado del estándar",
         },
     },
     "INIT_FAILED_AFTER_CLEAN": {
@@ -422,6 +435,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": "vault-obsidian-architecture.md §AP-17",
         },
     },
+    "CONCURRENT_MODIFICATION": {
+        "category": "io",
+        "severity": "error",
+        "message": "La nota cambió en disco entre la lectura y la escritura (lost update evitado).",
+        "recovery": {
+            "action": "retry",
+            "hint": "Volver a leer la nota y repetir la escritura sobre su estado actual.",
+            "docs": None,
+        },
+    },
     "CONFLICTING_ARGS": {
         "category": "validation",
         "severity": "error",
@@ -669,6 +692,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    "LINK_NOT_FOUND": {
+        "category": "not_found",
+        "severity": "error",
+        "message": "La nota no tiene ningún enlace roto al destino pedido.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Leer los enlaces rotos de la nota y pasar a --link el destino tal como está escrito (FLAG-003).",
+            "docs": None,
+        },
+    },
     "DIAGRAM_NOT_FOUND": {
         "category": "not_found",
         "severity": "error",
@@ -745,6 +778,24 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "args": ["--check"],
             "hint": "Ejecutar vault_standard_upgrade --check para ver versiones disponibles.",
             "docs": "vault-obsidian-architecture.md §Versionado del estándar",
+        },
+    },
+    "UPGRADE_INCOMPLETE": {
+        "category": "validation",
+        "severity": "error",
+        "message": "La migración de estándar corrió pero uno o más fixes fallaron: la versión no se sella.",
+        "recovery": {
+            "action": "run_tool",
+            "tool": "vault_standard_upgrade",
+            "args": [],
+            "hint": (
+                "Leer `fixes_failed[]` del envelope, resolver la causa de cada "
+                "fix (script ausente, salida distinta de cero) y repetir el "
+                "upgrade. Repetir es seguro: las carpetas ya creadas se saltan "
+                "y los fixes son idempotentes; `applied_version` solo se sella "
+                "cuando todos pasan."
+            ),
+            "docs": None,
         },
     },
     # ── Baselines de deuda ────────────────────────────────────────────────────
@@ -850,6 +901,61 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "action": "retry",
             "hint": "Reintentar la misma llamada: la nota no se modificó.",
             "docs": None,
+        },
+    },
+    # RSC-1 (2026-11-30): el plan aceptado con `--accept-plan` ya no es el que
+    # la tool ejecutaría; el vault o la fuente cambiaron desde el ensayo.
+    "PLAN_CHANGED": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El plan cambió desde el ensayo aceptado; no se escribió nada.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
+        },
+    },
+    # ADR-0004 (2026-11-30): verificador de evaluación de skills, meta_toolkit.
+    "INVALID_CASES": {
+        "category": "validation",
+        "severity": "error",
+        "message": "agent/skills/<id>/evals/cases.yaml falta o no cumple el esquema del ADR-0004.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
+        },
+    },
+    "INVALID_RUNS": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El registro de corridas del arnés externo no se puede leer como JSON.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
+        },
+    },
+    "SKILL_MISMATCH": {
+        "category": "validation",
+        "severity": "error",
+        "message": "El registro de corridas es de otra skill; no se evaluó nada.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Pasar en --skill la misma skill que declara el registro.",
+            "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión",
+        },
+    },
+    # RSC-2 (2026-11-30): una revisión registrada con `--ledger` ya agotó sus
+    # rondas. Una cuarta ronda suele perseguir ruido: lo decide un humano.
+    "REVIEW_ROUNDS_EXCEEDED": {
+        "category": "validation",
+        "severity": "error",
+        "message": "La revisión ya tiene sus 3 rondas registradas; no se registró otra.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
+            "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
         },
     },
     # ── Catch-all ─────────────────────────────────────────────────────────────
@@ -1604,6 +1710,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    "MERGE_CONFLICT_MARKERS": {
+        "category": "validation",
+        "severity": "error",
+        "message": "Hay notas con marcadores de conflicto de git (<<<<<<< ... >>>>>>>) sin resolver.",
+        "recovery": {
+            "action": "manual",
+            "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
+            "docs": "docs/CONCURRENCIA.md §Cómo trabajar",
+        },
+    },
     "SECRET_DETECTED": {
         "category": "governance",
         "severity": "error",
@@ -2140,7 +2256,7 @@ def construir_error(
         # Copia, no referencia: el envelope es del invocante y el catálogo es
         # de todos. Una pista añadida a uno no puede llegar a los siguientes.
         "recovery": copy.deepcopy(catalog_entry["recovery"]),
-        "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "timestamp": _tiempo.instante_s(),
     }
     # La pista del sitio es más específica que la del catálogo y va a `hint`;
     # la `action` sigue siendo la del catálogo, que es por la que se decide.
@@ -2178,6 +2294,8 @@ MAPA_DE_FALLOS: Dict[str, str] = {
     "CARPETA_YA_REGISTRADA": "INVALID_FOLDER",
     "CARPETA_NO_ENCONTRADA": "FOLDER_NOT_FOUND",
     "BACKUP_NO_ENCONTRADO": "BACKUP_NOT_FOUND",
+    "BACKUP_INCOMPLETO": "BACKUP_ERROR",
+    "RESTAURACION_A_MEDIAS": "BACKUP_ERROR",
     "MANIFIESTO_AUSENTE": "BACKUP_MANIFEST_INVALID",
     "MANIFIESTO_ILEGIBLE": "BACKUP_MANIFEST_INVALID",
     "MANIFIESTO_SIN_HUELLA": "BACKUP_MANIFEST_INVALID",
@@ -2185,6 +2303,7 @@ MAPA_DE_FALLOS: Dict[str, str] = {
     "INDICE_ILEGIBLE": "DATA_FILE_CORRUPT",
     "FRONTMATTER_ILEGIBLE": "FRONTMATTER_PARSE_ERROR",
     "SECRETO_EN_CONTENIDO": "SECRET_DETECTED",
+    "VENENO_EN_CONTENIDO": "POISON_DETECTED",
     "PROYECTO_NO_REGISTRADO": "PROJECT_NOT_FOUND",
     "PROYECTO_AMBIGUO": "PROJECT_AMBIGUOUS",
     "PROYECTO_FUERA_DE_SESION": "PROJECT_LOCKED",

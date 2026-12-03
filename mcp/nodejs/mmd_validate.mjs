@@ -26,7 +26,8 @@
  * Salida: JSON `{ok, reason?, parser, results: [{id, ok, diagramType?, error?}]}`.
  *
  * Dependencias: `mermaid` + `jsdom`. Se resuelven así:
- *   1. junto a este fichero (`mcp/nodejs/node_modules`): `npm install mermaid jsdom`,
+ *   1. junto a este fichero (`mcp/nodejs/node_modules`):
+ *      `npm install --no-save mermaid@11.4.1 jsdom@25.0.1` (versiones fijadas, P-6),
  *   2. directorio señalado por la var de entorno `VOAS_MERMAID_ORACLE`
  *      (es.pack-dir foraneo al repo, útil para venvs instalados desde wheel).
  * Si no se resuelven: se emite `ok:false, reason:"oraculo-no-instalado"` y el
@@ -42,6 +43,10 @@ import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const PARSER = 'mermaid-core';
+// P-6: versiones con las que se calibró el oráculo. Un pack con otras sigue
+// validando, pero el envelope lo declara (`version_drift`) para que el
+// veredicto sea reproducible: el criterio no cambia en silencio con npm.
+export const VERSIONES_FIJADAS = Object.freeze({ mermaid: '11.4.1', jsdom: '25.0.1' });
 
 function fail(json_out, { reason, detail }) {
   const envelope = { ok: false, reason, detail, parser: PARSER, results: [] };
@@ -94,7 +99,7 @@ let mermaid, jsdomMod;
 const entry_mermaid = resolver('mermaid/package.json');
 const entry_jsdom = resolver('jsdom/package.json');
 if (!entry_mermaid || !entry_jsdom) {
-  fail(null, { reason: 'oraculo-no-instalado', detail: `mermaid: ${entry_mermaid ?? 'no resuelto'} | jsdom: ${entry_jsdom ?? 'no resuelto'} (npm install mermaid jsdom en ${aqui} o ${VAR_ORACULO})` });
+  fail(null, { reason: 'oraculo-no-instalado', detail: `mermaid: ${entry_mermaid ?? 'no resuelto'} | jsdom: ${entry_jsdom ?? 'no resuelto'} (npm install --no-save mermaid@${VERSIONES_FIJADAS.mermaid} jsdom@${VERSIONES_FIJADAS.jsdom} en ${aqui} o ${VAR_ORACULO})` });
 }
 if (declarada_en_tabla === false) {
   // La pasarela existe y ya no declara la constante que el caller usó.
@@ -104,6 +109,14 @@ if (declarada_en_tabla === false) {
 // el punto de entrada real sale del campo exports del package.json.
 const exports_json = JSON.parse(fs.readFileSync(path.join(entry_mermaid, 'package.json'), 'utf8'));
 const punto = (exports_json.exports?.['.']?.import) || exports_json.main;
+const parser_version = String(exports_json.version ?? 'desconocida');
+let jsdom_version = 'desconocida';
+try {
+  jsdom_version = String(JSON.parse(fs.readFileSync(path.join(entry_jsdom, 'package.json'), 'utf8')).version ?? 'desconocida');
+} catch (sin_version) {
+  jsdom_version = 'desconocida'; // el envelope lo declara como drift
+}
+const version_drift = parser_version !== VERSIONES_FIJADAS.mermaid || jsdom_version !== VERSIONES_FIJADAS.jsdom;
 
 jsdomMod = await import(pathToFileURL(path.join(entry_jsdom, 'lib', 'api.js')).href);
 const { JSDOM } = jsdomMod;
@@ -148,7 +161,10 @@ for (const it of entrada) {
   results.push(rBloque);
 }
 
-const envelope = { ok: true, parser: PARSER, results };
+const envelope = {
+  ok: true, parser: PARSER, parser_version, jsdom_version,
+  versiones_fijadas: VERSIONES_FIJADAS, version_drift, results,
+};
 const texto = JSON.stringify(envelope, null, 1);
 if (a_archivo) fs.writeFileSync(argv_out, texto, "utf8");
 else process.stdout.write(texto);

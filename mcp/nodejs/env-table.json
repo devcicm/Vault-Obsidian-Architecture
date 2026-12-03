@@ -114,6 +114,27 @@
       "purpose": "Añade el conteo de tokens al envelope de error. Apagado por defecto: contar cuesta más que el propio error."
     },
     {
+      "name": "VAULT_TOKENIZER",
+      "type": "texto",
+      "default": "",
+      "context": "kernel",
+      "purpose": "Tokenizador del conteo de `VAULT_COUNT_TOKENS`. Vacía (defecto): la heurística local, reproducible y sin red. `tiktoken` lo usa solo si `cl100k_base` ya está en su caché: nunca se descarga (P-2)."
+    },
+    {
+      "name": "TIKTOKEN_CACHE_DIR",
+      "type": "ruta",
+      "default": null,
+      "context": "kernel",
+      "purpose": "Caché de vocabularios de tiktoken (la del propio paquete). Solo se lee para saber si `cl100k_base` ya está local; vacía desactiva la caché y el conteo vuelve a la heurística (P-2)."
+    },
+    {
+      "name": "DATA_GYM_CACHE_DIR",
+      "type": "ruta",
+      "default": null,
+      "context": "kernel",
+      "purpose": "Caché alternativa de tiktoken cuando no hay `TIKTOKEN_CACHE_DIR`; se lee con el mismo fin, sin descargar nada (P-2)."
+    },
+    {
       "name": "VAULT_DEBUG",
       "type": "bandera",
       "default": false,
@@ -210,6 +231,20 @@
       "default": "",
       "context": "meta_toolkit",
       "purpose": "Rol de privilegios para clientes MCP locales sobre transporte `stdio` (`lector`, `ejecutor` u `operador`, validado fail-closed contra `tools-catalog.json` → `perfiles_de_token`). Vacía conserva la compatibilidad sin recorte en `stdio`. Solo la lee el `.mjs`."
+    },
+    {
+      "name": "VAULT_MCP_SINGLE_SESSION",
+      "type": "bandera",
+      "default": false,
+      "context": "meta_toolkit",
+      "purpose": "Con `1`, el servidor MCP HTTP/SSE rechaza con 409 cualquier segunda sesión simultánea abierta con la misma credencial sobre el mismo vault (sesión individual estricta por instancia). Solo la lee el `.mjs`."
+    },
+    {
+      "name": "VAULT_CALLER_ID",
+      "type": "texto",
+      "default": "",
+      "context": "meta_toolkit",
+      "purpose": "Identidad explícita del baúl llamador al evaluar `00_System/access-policy.json` en sesiones cruzadas (`GET /sse?vault=`). Vacía, deriva del nombre de la raíz por defecto. Solo la lee el `.mjs`."
     },
     {
       "name": "VAULT_MCP_PYTHON",

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -45,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel import code_review as _cr  # noqa: E402
 from vault.kernel import construir, proyectos as _proyectos  # noqa: E402
+from vault.kernel import registro_de_revision as _registro  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
 
 
@@ -195,8 +197,15 @@ def vault_code_review(
     save: bool = False,
     agent: Optional[str] = None,
     reviewer: Optional[str] = None,
+    ledger: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Orquesta el Code Review / PR Review con trazabilidad `@vault:` y matriz RDD."""
+    """Orquesta el Code Review / PR Review con trazabilidad `@vault:` y matriz RDD.
+
+    Con `ledger` (RSC-2) la ronda se anota en `00_System/.review-ledger.jsonl`:
+    `review_ledger.new` trae solo los hallazgos que no se vieron en rondas
+    anteriores de esa clave, y la cuarta ronda se rechaza sin escribir nada.
+    Sin `ledger` el sobre no cambia.
+    """
     raiz = _raiz()
     repo_path: Optional[Path] = None
 
@@ -273,6 +282,20 @@ def vault_code_review(
             str(res.get("message") or "No se pudo completar la revision de codigo."),
         )
 
+    if ledger:
+        try:
+            res["review_ledger"] = _registro.registrar_ronda(
+                raiz, ledger, list(res.get("findings") or []),
+                cuando=utcnow(), agente=agent or agente_por_defecto())
+        except _registro.RondasAgotadas:
+            return {**emit_error(
+                "vault_code_review", "REVIEW_ROUNDS_EXCEEDED",
+                f"La revisión '{ledger}' ya tiene {_registro.MAX_RONDAS} rondas."),
+                "ledger": ledger, "max_rounds": _registro.MAX_RONDAS}
+        except _registro.RegistroBloqueado:
+            return emit_error("vault_code_review", "NOTE_LOCKED",
+                              "Otra ronda tiene el registro de revisión bloqueado.")
+
     html_content = res.pop("html_content", None)
     html_rel: Optional[str] = None
     saved_note: Optional[str] = None
@@ -286,6 +309,14 @@ def vault_code_review(
     res["html_preview_path"] = html_rel
     res["saved_report_path"] = saved_note
     return res
+
+
+def _clave_de_registro(valor: str) -> str:
+    """Clave de `--ledger`: una línea corta sin espacios (rama, PR, ticket)."""
+    if not re.fullmatch(r"[\w.#/-]{1,120}", valor or ""):
+        raise argparse.ArgumentTypeError(
+            "--ledger admite letras, dígitos y . # / - _ (máximo 120)")
+    return valor
 
 
 def main() -> int:
@@ -312,6 +343,10 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true", help="Retornar codigo de salida 1 si el veredicto es REQUEST_CHANGES")
     parser.add_argument("--agent", default=agente_por_defecto(), help="Agente que firma el acta cuando se usa --save")
     parser.add_argument("--reviewer", default=None, help="Revisor humano de pareja (XP Nivel 3, SP-06)")
+    parser.add_argument(
+        "--ledger", type=_clave_de_registro, metavar="CLAVE",
+        help="Anota la ronda en 00_System/.review-ledger.jsonl bajo esta clave (rama, PR): "
+             f"publica solo hallazgos nuevos y rechaza la ronda {_registro.MAX_RONDAS + 1} (RSC-2)")
 
     args = parser.parse_args()
     result = vault_code_review(
@@ -327,6 +362,7 @@ def main() -> int:
         save=args.save,
         agent=args.agent,
         reviewer=args.reviewer,
+        ledger=args.ledger,
     )
 
     if args.report and result.get("ok"):

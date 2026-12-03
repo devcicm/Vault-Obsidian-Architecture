@@ -52,8 +52,10 @@ CARRILES: Dict[str, Dict[str, Any]] = {
         "pasos": [
             {"que": "tests que alcanzan a lo que se va a commitear, sin los módulos "
                     "lentos del perfil salvo el test editado (cae a la suite entera "
-                    "si no hay subconjunto honesto, y lo dice)",
-             "argv": (rutas.cita_repo(rutas.SCRIPTS, "vault_test_scope.py"), "--changed", "--correr")},
+                    "si no hay subconjunto honesto, y lo dice; con --sin-suite no la "
+                    "lanza: sale con 3 y la suite queda pendiente para merge)",
+             "argv": (rutas.cita_repo(rutas.SCRIPTS, "vault_test_scope.py"), "--changed", "--correr",
+                      "--sin-suite")},
             {"que": "puertas de nivel rapida",
              "argv": (rutas.cita_repo(rutas.SCRIPTS, "vault_gate.py"), "--strict", "--nivel", "rapida")},
         ],

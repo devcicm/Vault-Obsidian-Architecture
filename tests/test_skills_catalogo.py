@@ -249,3 +249,29 @@ def test_ap47_el_desfase_de_contenido_compara_con_el_criterio_del_que_escribe(
     assert sdd.sdd_desfase_de_contenido(tmp_path) == []
     destino.write_text("# A -- C\nGenerado: 2025-01-01T00:00:00Z\n", encoding="utf-8")
     assert sdd.sdd_desfase_de_contenido(tmp_path) == ["04-antipatterns.md"]
+
+
+def test_flag004_sync_reescribe_solo_el_documento_desfasado(tmp_path, monkeypatch, capsys):
+    """FLAG-004: el paso `sdd` de vault_fix_all corre `--sync`.
+
+    Reescribe lo que difiere en contenido y deja intacto lo demás, con su
+    marca temporal: regenerar los catorce en cada commit sería ruido.
+    """
+    import json
+    import sys as _sys
+    monkeypatch.setattr(sdd, "GENERATORS", {
+        "04-antipatterns.md": lambda r, d: "# A\nGenerado: 2026-12-02T00:00:00Z\n",
+        "05-x.md": lambda r, d: "# X\nGenerado: 2026-12-02T00:00:00Z\n",
+    })
+    monkeypatch.setattr(sdd, "detect_drift", lambda r: {})
+    carpeta = tmp_path / "docs" / "sdd"
+    carpeta.mkdir(parents=True)
+    (carpeta / "04-antipatterns.md").write_text("# viejo\n", encoding="utf-8")
+    intacto = "# X\nGenerado: 2025-01-01T00:00:00Z\n"
+    (carpeta / "05-x.md").write_text(intacto, encoding="utf-8")
+    monkeypatch.setattr(_sys, "argv", ["vault_sdd_init", "--sync", "--vault-root", str(tmp_path)])
+    assert sdd.main() == 0
+    env = json.loads(capsys.readouterr().out)
+    assert env["ok"] and env["written"] == ["04-antipatterns.md"]
+    assert sdd.sdd_desfase_de_contenido(tmp_path) == []
+    assert (carpeta / "05-x.md").read_text(encoding="utf-8") == intacto

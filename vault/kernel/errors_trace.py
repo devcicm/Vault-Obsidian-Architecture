@@ -9,6 +9,7 @@ import json
 import re as _re
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -112,6 +113,36 @@ def sin_rutas_locales(texto: Optional[str]) -> Optional[str]:
     return texto
 
 
+#: Un texto de la traza más largo que esto es texto libre (un cuerpo, un
+#: impacto, una causa raíz), no un diagnóstico: se guarda su huella.
+TRACE_TEXTO_MAX = 500
+
+
+def _resumir_texto_libre(texto: Optional[str]) -> Optional[str]:
+    """G-12: la traza no guarda texto libre ni veneno; guarda hash + longitud.
+
+    La auditoría de gobierno reprodujo que, tras sobrescribir un incidente
+    envenenado, el único fichero del vault con el texto era
+    `00_System/.tool-trace.json`: la traza copiaba el envelope entero. Un texto
+    con hallazgos anti-poison critical/high, o más largo que `TRACE_TEXTO_MAX`,
+    se sustituye por `<texto len=N sha256=…>`. La huella basta para correlacionar
+    dos entradas y no publica el contenido, tampoco el sensible.
+    """
+    if not texto or len(texto) < 16:
+        return texto
+    largo = len(texto) > TRACE_TEXTO_MAX
+    if not largo:
+        try:
+            from vault.kernel.safety import scan_poison
+            if not any(f.severity in ("critical", "high") for f in scan_poison(texto)):
+                return texto
+        except Exception:  # noqa: BLE001 — AP-37: la traza nunca se cae por el escáner
+            return texto
+    import hashlib
+    huella = hashlib.sha256(texto.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+    return f"<texto len={len(texto)} sha256={huella}>"
+
+
 def _reducir_rutas(valor: Any) -> Any:
     """`sin_rutas_locales` over every string of a trace entry.
 
@@ -120,9 +151,12 @@ def _reducir_rutas(valor: Any) -> Any:
     `"vault_root": "C:/Users/<user>/..."` (QA-PORT-02 class).
     """
     if isinstance(valor, str):
-        return sin_rutas_locales(valor)
+        return _resumir_texto_libre(sin_rutas_locales(valor))
     if isinstance(valor, dict):
-        return {k: _reducir_rutas(v) for k, v in valor.items()}
+        # `traceback` solo viaja con VAULT_DEBUG=1 y es para depurar: se le
+        # quitan las rutas, no se resume.
+        return {k: (sin_rutas_locales(v) if k == "traceback" and isinstance(v, str)
+                    else _reducir_rutas(v)) for k, v in valor.items()}
     if isinstance(valor, (list, tuple)):
         return [_reducir_rutas(v) for v in valor]
     return valor
@@ -288,34 +322,69 @@ def query_trace(
     return list(reversed(entries))[:last]
 
 
-def _count_tokens(text: str) -> Tuple[int, str]:
-    """Count tokens using best available tokenizer (anthropic → tiktoken → heuristic)."""
-    if not text:
-        return 0, "heuristic"
+#: Blob de `cl100k_base` que tiktoken descarga si no lo tiene en caché.
+_TIKTOKEN_BLOB = "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
 
-    try:
-        import anthropic
 
-        client = anthropic.Anthropic(api_key="dummy")
-        count = client.count_tokens(text)
-        return count, "anthropic"
-    except Exception:
-        pass  # AP-37: fallback chain — try next tokenizer
+def _tiktoken_en_cache() -> bool:
+    """Si tiktoken tiene `cl100k_base` en su caché local (y no tendría que bajarlo).
 
-    try:
-        import tiktoken
+    Replica la ruta de `tiktoken.load.read_file_cached`: `TIKTOKEN_CACHE_DIR`,
+    `DATA_GYM_CACHE_DIR` o `<tmp>/data-gym-cache`, con el SHA-1 del blob como
+    nombre. Un `TIKTOKEN_CACHE_DIR` vacío desactiva la caché: no hay copia local.
+    """
+    import hashlib
+    import os
+    import tempfile
 
-        enc = tiktoken.get_encoding("cl100k_base")
-        return len(enc.encode(text)), "tiktoken"
-    except Exception:
-        pass  # AP-37: fallback chain — try heuristic
+    from .entorno import leer as _env
 
+    # `None` es «no definida»; una cadena vacía es «caché desactivada».
+    carpeta = _env("TIKTOKEN_CACHE_DIR")
+    if carpeta is None:
+        carpeta = _env("DATA_GYM_CACHE_DIR")
+    if carpeta is None:
+        carpeta = os.path.join(tempfile.gettempdir(), "data-gym-cache")
+    if not carpeta:
+        return False
+    nombre = hashlib.sha1(_TIKTOKEN_BLOB.encode()).hexdigest()
+    return os.path.isfile(os.path.join(carpeta, nombre))
+
+
+def _heuristica(text: str) -> int:
     pieces = _re.findall(r"[A-Za-z0-9_]+|[^\sA-Za-z0-9_]", text)
     total = sum(
         max(1, (len(p) + 3) // 4) if _re.match(r"^[A-Za-z0-9_]+$", p) else 1
         for p in pieces
     )
-    return max(1, total), "heuristic"
+    return max(1, total)
+
+
+def _count_tokens(text: str) -> Tuple[int, str]:
+    """Cuenta tokens con la heurística local; tiktoken solo con opt-in y sin red.
+
+    P-2 (revisión adversarial 2026-11-30): antes se probaba `anthropic` (con una
+    clave falsa, una llamada de red) y luego `tiktoken`, que descarga
+    `cl100k_base` de un host de OpenAI la primera vez. La cifra dependía de qué
+    paquetes hubiera y de si había red: no era reproducible, y el estándar
+    promete no hablar con servicios externos. Ahora la heurística es la vía por
+    defecto; `VAULT_TOKENIZER=tiktoken` usa tiktoken solo si el vocabulario ya
+    está en su caché local.
+    """
+    if not text:
+        return 0, "heuristic"
+    from .entorno import leer as _env
+
+    if (_env("VAULT_TOKENIZER") or "").strip().lower() == "tiktoken" and _tiktoken_en_cache():
+        try:
+            import tiktoken
+
+            enc = tiktoken.get_encoding("cl100k_base")
+            return len(enc.encode(text)), "tiktoken"
+        except Exception:
+            pass  # AP-37: sin tiktoken utilizable, la heurística
+
+    return _heuristica(text), "heuristic"
 
 
 def log_token_usage(tool: str, input_text: str, output_text: str) -> None:
@@ -325,7 +394,7 @@ def log_token_usage(tool: str, input_text: str, output_text: str) -> None:
         out_tokens, _ = _count_tokens(output_text)
         entry = {
             "tool": tool,
-            "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+            "timestamp": _tiempo.instante_s(),
             "input_tokens": in_tokens,
             "output_tokens": out_tokens,
             "total_tokens": in_tokens + out_tokens,

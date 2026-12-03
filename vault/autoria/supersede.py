@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 
-from vault_errors import emit_error, fuera_de_sesion, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, fuera_de_sesion, wrap_main
 from vault_io import (  # NotaInmutableError: el veto del dueño de la escritura
     FICHERO_INMUTABILIDAD, FICHERO_REGLAS, NotaInmutableError, assert_within_vault,
     atomic_write_text, get_vault_root, guardar_version_actual, is_snapshot_path,
@@ -240,8 +240,18 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true", help="escribe (por defecto, dry-run)")
     ap.add_argument("--replace", action="store_true",
                     help="sustituir una superseded_by distinta ya escrita")
+    ap.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                    help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
     args = ap.parse_args()
-    r = supersede(args.path, args.by, apply=args.apply, replace=args.replace)
+    if args.accept_plan:
+        r = con_plan_aceptado(
+            TOOL, args.accept_plan,
+            lambda: supersede(args.path, args.by, apply=False, replace=args.replace),
+            lambda: supersede(args.path, args.by, apply=True, replace=args.replace))
+    elif args.apply:
+        r = supersede(args.path, args.by, apply=True, replace=args.replace)
+    else:
+        r = con_huella(supersede(args.path, args.by, apply=False, replace=args.replace))
     print(json.dumps(r, ensure_ascii=False))
     return 0 if r.get("ok") else 1
 

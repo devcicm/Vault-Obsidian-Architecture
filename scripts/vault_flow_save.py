@@ -44,7 +44,8 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import yaml_scalar, slugify_strict, utcnow, campos_de_texto
 from datetime import datetime, timezone
 from vault_encoding import sanitize_content
-from vault_io import atomic_write_text, assert_within_vault, write_report
+from vault_io import assert_within_vault, write_report
+from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
 import uuid
 
 from pathlib import Path
@@ -63,7 +64,6 @@ from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 
 
 
-from vault.kernel.frontmatter_escritura import conservar_nota_generada  # noqa: E402
 
 def _raiz() -> Path:
     """La raiz del vault, resuelta al usarse."""
@@ -88,6 +88,28 @@ MERMAID_HINTS = {
     "lifecycle": "stateDiagram-v2",
     "dataflow": "flowchart TD",
 }
+
+
+def normalizar_pasos(pasos: Any):
+    """(lista de pasos como objetos, motivo de rechazo o None).
+
+    `--steps '["leer", "emitir"]'` es JSON válido y caía después en
+    `AttributeError: 'str' object has no attribute 'get'` como UNEXPECTED_ERROR
+    (H-BX-2, 2026-11-30). Un paso de texto es su nombre; cualquier otra forma
+    se rechaza aquí con un motivo que el agente puede corregir.
+    """
+    if not isinstance(pasos, list):
+        return None, "--steps debe ser una lista JSON de pasos (objetos o textos)"
+    normalizados = []
+    for i, paso in enumerate(pasos, start=1):
+        if isinstance(paso, str):
+            normalizados.append({"step": i, "name": paso})
+        elif isinstance(paso, dict):
+            normalizados.append(paso)
+        else:
+            return None, (f"--steps: el paso #{i} es {type(paso).__name__}; cada paso es "
+                          "un objeto {step, name, actor, action} o un texto con su nombre")
+    return normalizados, None
 
 
 def vault_flow_save(
@@ -240,7 +262,7 @@ def vault_flow_save(
 
     flow_dir.mkdir(parents=True, exist_ok=True)
 
-    atomic_write_text(note_path, conservar_nota_generada(note_path, sanitize_content(final_content, dry_run=False)[0]))
+    escribir_nota_de_dominio(note_path, sanitize_content(final_content, dry_run=False)[0])
 
     return {
         "ok": True,
@@ -481,6 +503,10 @@ Notas:
         except json.JSONDecodeError as e:
             print(json.dumps(emit_error("vault_flow_save", "ARG_JSON_INVALID", f"Invalid JSON in --steps: {e}"), ensure_ascii=False))
 
+            return 1
+        steps, motivo = normalizar_pasos(steps)
+        if motivo:
+            print(json.dumps(emit_error("vault_flow_save", "INVALID_INPUT", motivo), ensure_ascii=False))
             return 1
 
     result = vault_flow_save(

@@ -180,6 +180,18 @@ def test_ap42_el_negativo_de_un_flag_booleano_se_acepta(tmp_path, monkeypatch):
     assert _comandos_de(tmp_path, monkeypatch, texto) == []
 
 
+def test_p3_la_forma_corta_entre_backticks_se_mide(tmp_path, monkeypatch):
+    """P-3: `vault_audit --trace` en una tabla del README pasaba sin medir."""
+    texto = "| Trazabilidad | `vault_audit --trace` |\n| ok | `vault_audit --project x` |\n"
+    detalles = _comandos_de(tmp_path, monkeypatch, texto)
+    assert len(detalles) == 1 and "--trace" in detalles[0], detalles
+
+
+def test_p3_la_forma_corta_sin_script_no_se_denuncia(tmp_path, monkeypatch):
+    texto = "`vault_no_existe_tool --x` y `vault_audit` a secas\n"
+    assert _comandos_de(tmp_path, monkeypatch, texto) == []
+
+
 def test_ap42_las_lineas_logicas_conservan_el_numero_de_la_primera():
     assert vds.lineas_logicas("a \\\nb\nc") == [(1, "a  b"), (3, "c")]
 

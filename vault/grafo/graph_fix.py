@@ -38,6 +38,7 @@ import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any
 
@@ -447,7 +448,7 @@ def fix_vault(
         "ok": True,
         "tool": "vault_graph_fix",
         "vault_root": str(root),
-        "generated_at": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "generated_at": _tiempo.instante_s(),
         "scope": "excluding-10_Migrated",
         "summary": {
             "notes_to_modify": len(note_reports),
@@ -520,7 +521,7 @@ def apply_fix(report: dict[str, Any], root: Path) -> dict[str, Any]:
 
     existing_log.append(
         {
-            "applied_at": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+            "applied_at": _tiempo.instante_s(),
             "report_summary": report["summary"],
             "applied_count": applied,
             "errors": errors,
@@ -1032,7 +1033,7 @@ def _create_stub(
     stubs_dir.mkdir(parents=True, exist_ok=True)
     path = stubs_dir / f"{target_stem}.md"
     ahora = datetime.now(timezone.utc)
-    now = ahora.isoformat()[:19] + "Z"
+    now = _tiempo.instante(ahora)  # AP-13: createdAt/updatedAt del stub con milisegundos
     expand_by = (ahora + timedelta(days=PLAZO_DE_ENRIQUECIMIENTO_DIAS)).date().isoformat()
 
     ref_list = "\n".join(f"- `[[{p}]]`" for p in referenced_by[:20])
@@ -1204,7 +1205,7 @@ def _aplicar_clasificados(
         / f"{datetime.now(timezone.utc).strftime('%Y-%m-%d-%H%M%S')}-classified.json"
     )
     log = {
-        "applied_at": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "applied_at": _tiempo.instante_s(),
         "notes_modified": len(applied_notes),
         "links_fixed": fixed_count,
         "stubs_created": sum(1 for s in stub_results if s.get("created")),

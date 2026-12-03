@@ -252,9 +252,17 @@ def vault_graph() -> Dict[str, Any]:
         try:
             old_graph = json.loads(_graph_file().read_text(encoding="utf-8"))
             old_nodes = old_graph.get("nodes", {})
+            # Una nota que cambia de carpeta conservando el nombre —el bug que
+            # `vault_bug_save` pasa de `open/` a `root-causes/`— no está
+            # borrada: sus `[[enlaces]]` resuelven por nombre a la ruta nueva
+            # (los que no, salen en `brokenLinks`, AP-14). Hasta 2026-11-30 se
+            # marcaba `deleted-node` y `vault_audit` pedía, con prioridad alta,
+            # restaurar desde backup una nota que seguía viva (medido en la
+            # copia de SMART POS CR).
+            nombres_vivos = {Path(p).stem.lower() for p in nodes}
 
             for old_path in old_nodes:
-                if old_path not in nodes:
+                if old_path not in nodes and Path(old_path).stem.lower() not in nombres_vivos:
                     old_node = old_nodes[old_path]
                     extras.append(
                         {

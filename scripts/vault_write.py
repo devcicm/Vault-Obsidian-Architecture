@@ -42,7 +42,8 @@ import vault_contrato_nota
 import vault_fundamentals_catalog
 import vault_tags
 import yaml
-from vault_errors import emit_error, emit_fallo, fuera_de_sesion, mensaje_de, wrap_main
+from vault_errors import (emit_error, emit_fallo, fuera_de_sesion, mensaje_de,
+                          proyecto_registrado, wrap_main)
 
 from vault_io import (
     is_snapshot_path,  # dueño único de qué es una instantánea (AP-57)
@@ -60,6 +61,7 @@ from vault_io import (
     file_lock,
     guarda_secretos,  # dueño único del escaneo de secretos (AP-57)
     guardar_version_actual,  # dueño único de versionar antes de sobrescribir
+    owner_por_defecto,  # ADR-0007: dueño de una Session sin owner declarado
 )
 from vault_encoding import (
     sanitize_content,
@@ -255,7 +257,6 @@ def _content_gate_reason(content: str, folder: str) -> Optional[str]:
     # Check for remaining anomalies
     anomalies = detect_bracket_anomalies(fixed_content)
     if anomalies:
-        empty_anomalies = [a for a in anomalies if a["type"] == "empty"]
         non_empty_anomalies = [a for a in anomalies if a["type"] != "empty"]
 
         if non_empty_anomalies:
@@ -576,6 +577,12 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
     problemas: List[str] = []
     for clave in meta:
         canon = conocidos.get(clave.lower())
+        if meta[clave] is None and canon in ("type", "status", "agent"):
+            problemas.append(
+                f"`{clave}` no se puede quitar: lo decide el write path; "
+                "--meta con null solo quita propiedades propias"
+            )
+            continue
         if canon in CAMPOS_DEL_WRITE_PATH:
             problemas.append(
                 f"`{clave}` no se fija por --meta: {CAMPOS_DEL_WRITE_PATH[canon]}"
@@ -597,7 +604,7 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
                 f"(CN-03); usa uno de {sorted(STATUS_VOCAB)}"
             )
 
-    if "document_shape" in meta:
+    if meta.get("document_shape") is not None:
         if not isinstance(meta["document_shape"], str) or meta["document_shape"].strip().lower() not in FORMAS_DE_DOCUMENTO:
             problemas.append(
                 f"document_shape {meta['document_shape']!r} no pertenece a las formas "
@@ -607,9 +614,18 @@ def problemas_de_meta(meta: Any, folder: str = "", raiz: Optional[Path] = None) 
     from vault_fundamentals_catalog import cia_valores
 
     for campo in ("cia_integrity", "cia_availability", "cia_sensitivity"):
-        if campo in meta and meta[campo] not in cia_valores(campo):
+        if meta.get(campo) is not None and meta[campo] not in cia_valores(campo):
             problemas.append(
                 f"{campo} {meta[campo]!r} fuera de {sorted(cia_valores(campo))}"
+            )
+
+    if meta.get("origin") is not None:
+        from vault.kernel.registry import ORIGENES_DE_NOTA
+
+        if not isinstance(meta["origin"], str) or meta["origin"].strip() not in ORIGENES_DE_NOTA:
+            problemas.append(
+                f"origin {meta['origin']!r} fuera del vocabulario de ADR-0007; "
+                f"usa uno de {list(ORIGENES_DE_NOTA)}"
             )
 
     for campo in ("type", "agent"):
@@ -787,7 +803,13 @@ def generate_frontmatter(
     #
     # Un `str` de `meta` es texto aunque tenga forma de fecha; lo demás sale
     # como JSON, que es YAML de flujo válido.
+    # `null` en --meta es la única forma de **quitar** una propiedad: al
+    # reescribir, las propias se heredan del frontmatter previo (CRUD-2), así
+    # que omitirla no la borra. Antes un `document_shape` equivocado quedaba
+    # pegado a la nota para siempre (2026-11-30).
     for key, value in meta.items():
+        if value is None:
+            continue
         fm.set(key, value, texto=isinstance(value, str))
 
     return fm.render()
@@ -940,6 +962,25 @@ def vault_write(
         return emit_error("vault_write", "INVALID_INPUT", f"CN-01: {motivo}.",
                           pista="Usar un título con al menos una letra o cifra, en una línea.")
 
+    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
+    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
+    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
+    # cuerpo que conservar y se rechaza.
+    if content is None:
+        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
+        if not previa.is_file():
+            return emit_error(
+                "vault_write", "MISSING_REQUIRED_ARG",
+                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
+                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
+            )
+        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
+            previa.read_text(encoding="utf-8"))
+        content = cuerpo_previo.lstrip("\n")
+        if not tags:
+            previas = (fm_cuerpo or {}).get("tags") or []
+            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
+
     # Antes de tocar nada: un `--meta` que pisa la identidad, imita un campo con
     # una errata o trae un valor fuera de vocabulario se rechaza entero, con
     # todos sus problemas a la vez (CN-01, CN-02, CN-03, AP-13).
@@ -981,9 +1022,17 @@ def vault_write(
     # Fase H (C5): pre-vuelo anti-poison antes que forma (como guarda_secretos),
     # no desactivable en notas de contenido (00_System/ exento).
     if not folder.startswith("00_System"):
+        # La cita forense en bloques ```audit-evidence solo vale en 19_Audits/:
+        # fuera de ahí el bloque se escanea como cualquier otro texto, para que
+        # el marcado no sea una exención autoservida (T-4 / H-20).
+        _primer_segmento = folder.replace("\\", "/").strip("/").split("/", 1)[0].lower()
+        _es_auditoria = _primer_segmento == "19_audits" and ".." not in folder
         hallazgos_poison = (
             scan_poison(title or "", "write:title")
-            + scan_poison(content or "", "write:content")
+            + scan_poison(
+                content or "", "write:content",
+                permitir_evidencia_forense=_es_auditoria,
+            )
         )
         bloqueantes_poison = [f for f in hallazgos_poison if f.severity in ("critical", "high")]
         if bloqueantes_poison:
@@ -1186,6 +1235,10 @@ def vault_write(
     existing_type = None
 
     existing_content = ""
+    # D-H2: lo que se leyó del disco (None: no existía). Dentro del lock se
+    # vuelve a comparar; si otro escritor cambió la nota entretanto, todas las
+    # decisiones de abajo (id, createdAt, estado, merge de meta) son viejas.
+    contenido_leido: Optional[str] = None
 
     # AP-02: el slug no es la identidad entera. «Café con leche» y
     # «cafe-con-leche» dan el mismo fichero, y la segunda escritura reemplazaba
@@ -1211,6 +1264,7 @@ def vault_write(
         # falsa en el historial (O4: el C3 lo midió al ejecutarse por fin el
         # ejemplo con su `@file:` preparado).
         existing_content = vault_path.read_text(encoding="utf-8")
+        contenido_leido = existing_content
 
         # AP-41 — la identidad de la nota se lee AQUÍ, en la rama en la que la
         # nota existe.
@@ -1236,6 +1290,18 @@ def vault_write(
         # into a decision nobody answers for (the write owner refuses that).
         if "responsable" not in meta and fm_previo.get("responsable"):
             meta["responsable"] = fm_previo["responsable"]
+        # CRUD-2 (2026-11-29): el mismo principio para todo campo propio
+        # (`owner`, CIA, `aliases`...). Reescribir sin mencionarlo lo borraba:
+        # una nota `cia_sensitivity: restricted` volvía al valor por defecto.
+        # Se excluye lo que decide el write path y lo que ya tiene su regla
+        # (`type`, `status`, `agent`).
+        for clave, valor in fm_previo.items():
+            if (clave in meta or clave in CAMPOS_DEL_WRITE_PATH
+                    or clave in ("type", "status", "agent") or valor is None):
+                continue
+            if not isinstance(valor, (str, int, float, bool, list, dict)):
+                valor = str(valor)
+            meta[clave] = valor
 
     # Check if note exists in a different folder (auto-move suggestion)
     else:
@@ -1391,6 +1457,30 @@ def vault_write(
             )
         meta["type"] = existing_type
 
+    # ADR-0007 (P1 del plan de cierre): ADR y Session no tienen `*_save`
+    # propio —los escribe este write path— y por eso eran los dos tipos sin
+    # `owner` ni `origin` (brechas B1 y B3). Se completan aquí, solo para sus
+    # dos secciones, y solo si ni `--meta` ni la nota previa los traen (el
+    # merge de arriba ya los heredó al reescribir). El `owner` de un ADR nace
+    # `sin-asignar`: quien responde de una decisión lo nombra una persona
+    # (AP-64), no el `reglas.json` del vault.
+    seccion = folder.replace("\\", "/").split("/")[0]
+    if seccion in ("03_Decisions", "04_Sessions"):
+        from vault.kernel.registry import OWNER_SIN_ASIGNAR
+        meta.setdefault("origin", "session")
+        if "owner" not in meta:
+            meta["owner"] = (OWNER_SIN_ASIGNAR if seccion == "03_Decisions"
+                             else owner_por_defecto(_raiz()))
+        # D8 del plan de cierre (B4): `project` explícito llega validado por
+        # `--project`; sin él se deriva solo si el vault registra un único
+        # proyecto. Con cero o varios no se escribe: un hueco es mejor que una
+        # atribución inventada.
+        if "project" not in meta:
+            from vault.kernel.proyectos import proyecto_unico
+            unico = proyecto_unico(_raiz())
+            if unico:
+                meta["project"] = unico
+
     frontmatter = generate_frontmatter(
         title, tags, meta, nota_id, existing_created, norm_refs, folder, _raiz()
     )
@@ -1435,6 +1525,14 @@ def vault_write(
     # onboarding, que escribe por el dueno (medido el 2026-11-09).
 
     with file_lock(vault_path, timeout=10.0):
+        en_disco = vault_path.read_text(encoding="utf-8") if vault_path.exists() else None
+        if en_disco != contenido_leido:
+            return emit_error(
+                "vault_write", "CONCURRENT_MODIFICATION",
+                f"D-H2: '{rel_path}' cambió en disco mientras se preparaba esta "
+                "escritura; se rechaza para no pisar el otro cambio (lost update).",
+                pista="Volver a leer la nota y repetir la escritura sobre su estado actual.",
+            )
         try:
             if vault_path.exists():
                 # El nombre sale del fichero, no de `slugify(title)`: una nota
@@ -1684,7 +1782,8 @@ Notas:
     parser.add_argument("--tags", nargs="*", help="Tags for search")
 
     parser.add_argument(
-        "--meta", type=json.loads, help="Additional frontmatter as JSON"
+        "--meta", type=json.loads,
+        help="Additional frontmatter as JSON; a null value removes an inherited property"
     )
 
     parser.add_argument(
@@ -1714,6 +1813,13 @@ Notas:
         help="Escribe un ADR en 03_Decisions: siguiente adr-NNN libre, status draft, "
              "y exige Contexto/Decisión/Consecuencias (AP-07)",
     )
+    # D8 (B4): el proyecto de un ADR o una sesión. Validado contra el registro
+    # (AP-63); sin él, `vault_write` lo deriva si el vault registra uno solo.
+    parser.add_argument(
+        "--project", type=proyecto_registrado("vault_write"),
+        help="Proyecto registrado de la nota (solo 03_Decisions y 04_Sessions; "
+             "sin él se deriva si el vault registra un único proyecto)",
+    )
     parser.add_argument(
         "--shape",
         choices=list(FORMAS_DE_DOCUMENTO),
@@ -1734,6 +1840,15 @@ Notas:
             ), ensure_ascii=False))
             return 1
         pins[pin[0]] = pin[1]
+
+    if args.project and args.folder.replace("\\", "/").split("/")[0] not in (
+            "03_Decisions", "04_Sessions"):
+        print(json.dumps(emit_error(
+            "vault_write", "INVALID_INPUT",
+            f"--project solo aplica a 03_Decisions y 04_Sessions, no a {args.folder!r}",
+            pista="Las demás notas de proyecto tienen su tool `*_save` con --project.",
+        ), ensure_ascii=False))
+        return 1
 
     if args.adr and args.scan_path:
         print(json.dumps(emit_error(
@@ -1770,6 +1885,8 @@ Notas:
                 meta = json.load(f)
         if args.agent:
             meta = {**(meta or {}), "agent": args.agent}
+        if args.project:
+            meta = {**(meta or {}), "project": args.project}
         if pins:
             meta = {**(meta or {}), "version_pinned": pins}
 
@@ -1831,12 +1948,10 @@ Notas:
     if not args.title:
         parser.error("--title is required when --scan-path is not used")
 
-    if not args.content:
-        parser.error("--content is required when --scan-path is not used")
-
-    # Read content from file if @file:path
-
-    if args.content.startswith("@file:"):
+    # Sin --content: actualización solo de frontmatter (vault_write lo valida).
+    if args.content is None:
+        content = None
+    elif args.content.startswith("@file:"):
         file_path = Path(args.content[6:])
 
         with open(file_path, "r", encoding="utf-8") as f:
@@ -1848,29 +1963,38 @@ Notas:
     # Sanitize title and content to fix encoding issues from IA or cross-platform
     title = args.title
     if title:
-        title, title_fixes = sanitize_content(title, dry_run=False)
-        if title_fixes:
-            # `error: "encoding_issue_in_title"` era un código de error
-            # inventado en el sitio: la forma exacta que AP-52 persigue. El
-            # catálogo ya tenía `ENCODING_ERROR`, y `fixes` y `suggestion` —que
-            # son lo accionable— se conservan intactos junto al envelope.
+        # M-P2-3 (revisión adversarial 2026-11-30): el título pasaba por la
+        # sanitización de contenido y cualquier cambio era un error, así que
+        # «Plan — Q1», «“Cita”» o un título en NFD (macOS) se rechazaban con un
+        # mensaje que decía «fueron corregidos». La raya y las comillas son
+        # tipografía legítima y NFC no cambia lo que se lee: se normaliza en
+        # silencio y solo se rechazan los caracteres de control.
+        import unicodedata
+
+        title = unicodedata.normalize("NFC", title)
+        de_control = sorted({f"U+{ord(c):04X}" for c in title
+                             if unicodedata.category(c) == "Cc"})
+        if de_control:
+            # `ENCODING_ERROR` es el código del catálogo (AP-52); `fixes` y
+            # `suggestion` son lo accionable y viajan junto al envelope.
+            limpio = "".join(c for c in title if unicodedata.category(c) != "Cc").strip()
             result = {
                 **emit_error(
                     "vault_write",
                     "ENCODING_ERROR",
-                    "El título contiene caracteres problemáticos que fueron corregidos.",
+                    "El título contiene caracteres de control; no se escribió nada.",
                 ),
-                "fixes": title_fixes,
-                "suggestion": f"Usa el título corregido: {title}",
+                "fixes": [{"step": "control_chars", "chars": de_control}],
+                "suggestion": f"Usa el título sin caracteres de control: {limpio}",
             }
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 1
 
+    content_fixes: List[Dict[str, Any]] = []
     if content:
+        # M-P1-2: el código (fences e inline) no se toca, y lo que se corrigió
+        # en la prosa sale en el envelope en vez de perderse en silencio.
         content, content_fixes = sanitize_content(content, dry_run=False)
-        # Log fixes but continue (content fixes are auto-applied)
-        if content_fixes:
-            pass  # Already logged in sanitize_content -> atomic_write_text
 
     meta = args.meta
 
@@ -1879,6 +2003,8 @@ Notas:
             meta = json.load(f)
     if args.agent:
         meta = {**(meta or {}), "agent": args.agent}
+    if args.project:
+        meta = {**(meta or {}), "project": args.project}
     if pins:
         meta = {**(meta or {}), "version_pinned": pins}
     if args.shape:
@@ -1888,6 +2014,8 @@ Notas:
     escritor = vault_write_adr if args.adr else vault_write
     result = completar_envelope(
         "vault_write", escritor(args.folder, title, content, args.tags, meta))
+    if content_fixes and result.get("ok"):
+        result["content_fixes"] = content_fixes
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
 

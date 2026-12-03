@@ -71,6 +71,7 @@ callarse: una promesa que declara su hueco es más barata que una que lo esconde
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -190,9 +191,35 @@ def _hay_dependencias_declaradas() -> bool:
     esta entrada existe fue afirmar en `INSTALL.md` que era opcional cuando seis
     módulos —`vault_write` entre ellos— la importan sin `except ImportError`.
     """
-    proj = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
     duros = _importadores_duros_de_yaml()
-    return (not duros) or ("PyYAML" in proj or "pyyaml" in proj.lower())
+    return (not duros) or ("pyyaml" in _dependencias_runtime())
+
+
+def _dependencias_runtime() -> set:
+    """Los nombres normalizados de `[project].dependencies` (G-5).
+
+    Antes se buscaba la subcadena «PyYAML» en todo el fichero: un comentario,
+    una entrada de `optional-dependencies` o un `[tool.*]` la satisfacían y la
+    puerta salía verde sin dependencia declarada. Se parsea el TOML real.
+    """
+    try:
+        import tomllib  # 3.11+
+    except ImportError:
+        tomllib = None
+
+    texto = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    if tomllib is not None:
+        deps = (tomllib.loads(texto).get("project") or {}).get("dependencies") or []
+    else:
+        # Piso 3.9: sin tomllib se lee solo el array `dependencies` de la
+        # tabla `[project]`, que es lo único que esta puerta necesita.
+        tabla = re.search(r"^\[project\][^\n]*\n(.*?)(?=^\[|\Z)", texto, re.M | re.S)
+        array = re.search(r"^dependencies\s*=\s*\[(.*?)\]", tabla.group(1) if tabla else "", re.M | re.S)
+        deps = re.findall(r"[\"']([^\"']+)[\"']", array.group(1)) if array else []
+    return {
+        re.split(r"[\s<>=!~;\[(]", str(d).strip(), maxsplit=1)[0].lower().replace("_", "-")
+        for d in deps if str(d).strip()
+    }
 
 
 def _importadores_duros_de_yaml() -> List[str]:
@@ -202,11 +229,44 @@ def _importadores_duros_de_yaml() -> List[str]:
     `vault/` y medir solo `scripts/` lo perdía (AP-44)."""
     fuentes = sorted((RAIZ / "scripts").glob("*.py")) + sorted(
         p for p in (RAIZ / "vault").rglob("*.py") if "__pycache__" not in p.parts)
-    return [
-        p.relative_to(RAIZ).as_posix() for p in fuentes
-        if re.search(r"^import yaml\b", p.read_text(encoding="utf-8", errors="replace"),
-                     flags=re.M)
-    ]
+    return [p.relative_to(RAIZ).as_posix() for p in fuentes if _importa_yaml_sin_reserva(p)]
+
+
+_EXCEPCIONES_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
+
+
+def _captura_import_error(manejador: Any) -> bool:
+    tipo = manejador.type
+    nombres = tipo.elts if isinstance(tipo, ast.Tuple) else [tipo]
+    return any(isinstance(n, ast.Name) and n.id in _EXCEPCIONES_DE_IMPORT for n in nombres)
+
+
+def _importa_yaml_sin_reserva(fuente: Path) -> bool:
+    """¿El módulo importa `yaml` fuera de un `try` que capture ImportError? (G-5)
+
+    Por AST y no por regex de línea: `import yaml as y`, `from yaml import
+    safe_load` o un import dentro de una función escapaban a `^import yaml`.
+    Un import protegido por `except ImportError` (o `ModuleNotFoundError`)
+    es opcional de verdad y no exige declararlo.
+    """
+    try:
+        arbol = ast.parse(fuente.read_text(encoding="utf-8", errors="replace"))
+    except SyntaxError:
+        return False
+    protegidos: set = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Try) and any(_captura_import_error(h) for h in nodo.handlers):
+            for hijo in nodo.body:
+                protegidos.update(id(n) for n in ast.walk(hijo))
+    for nodo in ast.walk(arbol):
+        if id(nodo) in protegidos:
+            continue
+        if isinstance(nodo, ast.Import) and any(a.name.split(".")[0] == "yaml" for a in nodo.names):
+            return True
+        if (isinstance(nodo, ast.ImportFrom) and nodo.level == 0
+                and (nodo.module or "").split(".")[0] == "yaml"):
+            return True
+    return False
 
 
 #: Lo que el classifier de `pyproject.toml` puede afirmar. «Production/Stable»
@@ -386,13 +446,14 @@ PREGUNTAS: List[Dict[str, Any]] = [
         "quien": "matriz python-version de .github/workflows/vault-ci.yml + tests/test_piso_python.py",
         "estado": "cubierta",
         "hueco_conocido": (
-            "La matriz de la CI ejecuta la suite en 3.9 en Windows y Linux (corrida "
-            "40630788979, 2026-10-28). El 2026-10-15 `vault init` moría en 3.9 con "
-            "`write_text(newline=)`, que llegó en 3.10, y lo encontró a mano un "
-            "contenedor python:3.9-slim, no la matriz. test_piso_python mira "
-            "ahora también argumentos nombrados posteriores al piso, pero solo "
-            "los que lista; ejecutar en 3.9 sigue siendo lo único que lo cubre "
-            "entero."
+            "El piso es Python 3.10 (`requires-python = \">=3.10\"`, "
+            "`PYTHON_MINIMO`) y la matriz de la CI ejecuta la suite en 3.10, 3.11 "
+            "y 3.12 en Windows y Linux. Hasta f327e5b0 el piso era 3.9: el "
+            "2026-10-15 `vault init` moría en 3.9 con `write_text(newline=)`, que "
+            "llegó en 3.10, y lo encontró a mano un contenedor python:3.9-slim, no "
+            "la matriz. test_piso_python mira también argumentos nombrados "
+            "posteriores al piso, pero solo los que lista; ejecutar en 3.10 sigue "
+            "siendo lo único que lo cubre entero."
         ),
     },
     {
@@ -455,7 +516,8 @@ PREGUNTAS: List[Dict[str, Any]] = [
         "estado": "cubierta",
         "hueco_conocido": (
             "La CI ejecuta la suite y las product gates en ubuntu y windows, "
-            "Python 3.9-3.12 (corrida 40630788979, 2026-10-28). El paseo de INSTALACIÓN fuera del repo "
+            "Python 3.10-3.12 (la corrida 40630788979 del 2026-10-28 aún incluía 3.9, "
+            "el piso anterior). El paseo de INSTALACIÓN fuera del repo "
             "se ha hecho de forma recurrente en Windows y una vez a mano en "
             "Linux (2026-10-04, wheel 40.35 en python:3.12-slim con usuario sin "
             "privilegios: 16/16) y otra el 2026-10-15 (wheel 41.5 corregida en "
@@ -1031,7 +1093,6 @@ def medir() -> Dict[str, Any]:
             con_puerta = bool(a["ejerce"]())
         except (OSError, ValueError, KeyError):
             con_puerta = False
-        descubierta = a["estado"] == "descubierta"
         afirmadas.append({
             "id": a["id"],
             "afirmacion": a["afirmacion"],

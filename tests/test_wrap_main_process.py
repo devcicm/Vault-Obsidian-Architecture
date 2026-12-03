@@ -165,13 +165,26 @@ def test_timeout_stops_raw_writes_and_descendants(probe, capsys, callback):
     assert not (probe / "late.txt").exists()
 
 
+def _escrito_entero(ruta: Path) -> bool:
+    """El hijo usa ``write_text``: el fichero existe vacío antes de tener el texto.
+
+    Esperar solo a que exista lee a medias (BUG-042, CI Windows 3.12). Se
+    espera al contenido final; en Windows leer mientras el hijo escribe puede
+    dar error de compartición, que cuenta como «todavía no».
+    """
+    try:
+        return ruta.read_text() == "completed"
+    except OSError:
+        return False
+
+
 def test_success_preserves_intentional_background_work(probe, capsys):
     try:
         assert vault_errors.wrap_main(successful_background_job, "probe", timeout=15) == 0
         assert json.loads(capsys.readouterr().out)["queued_async"] is True
     finally:
         (probe / "release").touch()
-    assert esperar_condicion((probe / "background.txt").exists, timeout=5)
+    assert esperar_condicion(lambda: _escrito_entero(probe / "background.txt"), timeout=5)
     assert (probe / "background.txt").read_text() == "completed"
 
 
@@ -193,7 +206,7 @@ def test_inherited_background_streams_do_not_extend_callback_deadline(probe, cap
         assert not (probe / "background.txt").exists()
     finally:
         (probe / "release").touch()
-    assert esperar_condicion((probe / "background.txt").exists, timeout=8)
+    assert esperar_condicion(lambda: _escrito_entero(probe / "background.txt"), timeout=8)
     assert (probe / "background.txt").read_text() == "completed"
 
 

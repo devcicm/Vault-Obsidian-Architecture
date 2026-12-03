@@ -38,6 +38,8 @@ import subprocess
 import sys
 import sysconfig
 from datetime import datetime, timezone
+
+from vault.kernel import tiempo as _tiempo
 from pathlib import Path
 
 
@@ -134,7 +136,7 @@ def _escribir_manifiesto(destino: Path, script: Path) -> None:
     datos = {
         "destino": str(destino),
         "script": str(script),
-        "instalado": datetime.now(timezone.utc).isoformat(),
+        "instalado": _tiempo.instante_s(),
         "repo": str(REPO_ROOT),
     }
     manifiesto = _manifiesto_de(destino)

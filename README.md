@@ -3,9 +3,9 @@
 Vault Obsidian Architecture es un estándar abierto con un toolkit para dar a agentes LLM memoria documental persistente, auditable y gobernada sobre Markdown plano.
 
 [![Version](https://img.shields.io/badge/version-v41.27-blue)](./vault-obsidian-architecture.md)
-[![Tools](https://img.shields.io/badge/tools-130_active-green)](./scripts/)
-[![Scripts](https://img.shields.io/badge/scripts-173_total-lightblue)](./scripts/)
-[![Python](https://img.shields.io/badge/python-3.9+-yellow)](./scripts/)
+[![Tools](https://img.shields.io/badge/tools-131_active-green)](./scripts/)
+[![Scripts](https://img.shields.io/badge/scripts-174_total-lightblue)](./scripts/)
+[![Python](https://img.shields.io/badge/python-3.10+-yellow)](./scripts/)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](./LICENSE)
 
 ---
@@ -162,7 +162,7 @@ git clone https://github.com/devcicm/Vault-Obsidian-Architecture.git
 cd Vault-Obsidian-Architecture
 ```
 
-**CLI + entry points** (Python 3.9+, pip):
+**CLI + entry points** (Python 3.10+, pip):
 
 ```bash
 pip install -e .
@@ -378,7 +378,7 @@ Detalle completo en [Marco de Datos y Gobernanza](./vault-obsidian-architecture.
 | **9 dimensiones DQ** | Los 8 fundamentos + unicidad, escala 0.0–1.0, umbral 0.7 | `vault_quality_check`, `00_System/quality-index.json` |
 | **Principios FAIR** | Findable, Accessible, Interoperable, Reusable — con el mecanismo concreto que ya los cumple | `vault_search`, `vault_master_index`, `.history/` |
 | **V's del Big Data** | Volumen, velocidad, variedad, veracidad, valor, variabilidad — cada V apunta a un número real | `vault_audit`, `vault_change_log`, `vault_delta` |
-| **Trazabilidad** | Cadena verificable `agent:` → `.change-log.jsonl` → `.tool-trace.json` → `.history/` → manifiesto Merkle | `vault_audit --trace` |
+| **Trazabilidad** | Cadena verificable `agent:` → `.change-log.jsonl` → `.tool-trace.json` → `.history/` → manifiesto Merkle | `vault_change_log --query`, `vault_backup --verify <backup>` |
 | **Gobernanza** | 106 normas AP/PAT/SP/CN, 0 con enforcement manual | `vault_norms --audit` |
 | **Alineación ISO** | 31 normas mapeadas cláusula → implementación → tool | `vault_fundamentals --framework` |
 
@@ -553,7 +553,8 @@ python scripts/vault_norms.py --check-framework    # guard anti-drift registro �
 - **AP-36** (critical): toda operación escribe solo dentro del vault, es idempotente
   y deja artefactos rastreables. Backups en `VAULT_ROOT/vault-backups/`, `.bak` de
   moves en `00_System/.trash/`, stubs de mantenimiento en `02_Observability/maintenance/stubs/`.
-- **0 normas con enforcement `manual`**: las 106 normas del catálogo tienen guard o audit.
+- **0 normas con enforcement `manual`**: 95 de las 106 normas del catálogo tienen guard o audit;
+  las 11 restantes son `recommended` (guía sin verificador automático).
   `python scripts/vault_norms.py --audit [--root X]` audita AP-06/07/09/10/15/19/36, CN-02/03, SP-01.
 - **Saneamiento de índices**: tablas con `| [[stem]] | Título | ... |` (nunca alias en
   celda); `python scripts/vault_section_index.py --heal` cura índices legacy; escribir
@@ -564,7 +565,7 @@ python scripts/vault_norms.py --check-framework    # guard anti-drift registro �
 
 ---
 
-## Las 130 tools activas — 37 grupos
+## Las 131 tools activas — 37 grupos
 
 | Grupo | Tools |
 |---|---|
@@ -573,7 +574,7 @@ python scripts/vault_norms.py --check-framework    # guard anti-drift registro �
 | 3 — Patrones | `vault_pattern_save`, `vault_pattern_list` |
 | 4 — Diagramas | `vault_diagram_save`, `vault_relation_add`, `vault_mermaid_check`, `vault_diagram_export` |
 | 5 — Conocimiento | `vault_knowledge_save`, `vault_knowledge_get` |
-| 6 — Salud del Vault | `vault_fuente_unica`, `vault_audit`, `vault_gobernanza`, `vault_validate`, `vault_graph`, `vault_graph_merge`, `vault_graph_inspect` |
+| 6 — Salud del Vault | `vault_fuente_unica`, `vault_audit`, `vault_gobernanza`, `vault_validate`, `vault_graph`, `vault_graph_merge`, `vault_graph_inspect`, `vault_infografia` |
 | 7 — Runbooks | `vault_runbook_save`, `vault_runbook_log` |
 | 8 — Infraestructura | `vault_infra_save`, `vault_infra_map`, `vault_env_save`, `vault_env_matrix` |
 | 9 — Migración | `vault_migrate_docs`, `vault_migrate_rollback` |
@@ -698,7 +699,7 @@ Sistema de control de asistencia con autenticación biométrica.
 
 Contiene:
 - 8 principios de diseño
-- 130 tools con contratos exactos (parámetros, retorno, error codes, cuándo usar)
+- 131 tools con contratos exactos (parámetros, retorno, error codes, cuándo usar)
 - 106 normas: 83 antipatrones (AP-01–AP-83), 11 patrones (PAT-1–PAT-11), 7 SP, 5 CN
 - norm_refs auto-embebido en frontmatter + vault_code_tag para etiquetas en código fuente
 - 8 Fundamentos de Datos (F1–F8) con trazabilidad a tools
@@ -727,7 +728,7 @@ Contiene:
 ## Scripts — estructura del repositorio
 
 ```
-scripts/                    ← 173 archivos Python (130 tools activas + internas y de apoyo); las archivadas viven aparte en scripts/_archived/
+scripts/                    ← 174 archivos Python (131 tools activas + internas y de apoyo); las archivadas viven aparte en scripts/_archived/
 ├── vault_io.py             — I/O base: _detect_vault_root, assert_within_vault, atomic_write_text/json, file_lock
 ├── vault_errors.py         — wrap_main (timeout 60s), emit_ok, trace log
 ├── vault_write.py          — tool principal de escritura (guards AP-20, AP-21, norm_refs auto-embed)
@@ -744,7 +745,7 @@ scripts/                    ← 173 archivos Python (130 tools activas + interna
 └── README.md               — referencia completa de parámetros y ejemplos
 ```
 
-**Requisitos:** Python 3.9+ y PyYAML (dependencia obligatoria declarada en [pyproject.toml](./pyproject.toml))
+**Requisitos:** Python 3.10+ y PyYAML (dependencia obligatoria declarada en [pyproject.toml](./pyproject.toml))
 
 **Timeout automático:** todas las tools ≤ 60s (configurable via `VAULT_TOOL_TIMEOUT`)  
 **JSON siempre:** cualquier error devuelve `{"ok": false, "error_code": "...", "recovery": {...}}`

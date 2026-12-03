@@ -73,6 +73,16 @@ NOMBRES_FUERA_DEL_PREFIJO: Dict[str, str] = {
         "es configuración del estándar sino una ruta de una dependencia; el "
         "prefijo `VAULT_` queda reservado a la configuración."
     ),
+    "TIKTOKEN_CACHE_DIR": (
+        "Configuración del paquete tiktoken, no del estándar. El núcleo solo "
+        "la lee para saber si `cl100k_base` ya está en caché y así no "
+        "descargar nunca el vocabulario (P-2, revisión 2026-11-30)."
+    ),
+    "DATA_GYM_CACHE_DIR": (
+        "Ruta de caché alternativa que tiktoken consulta tras "
+        "`TIKTOKEN_CACHE_DIR`; se lee con el mismo fin de no descargar "
+        "nada y con el mismo orden que el paquete (P-2)."
+    ),
 }
 
 
@@ -219,6 +229,23 @@ VARIABLES: Dict[str, Variable] = {
             _bandera,
         ),
         Variable(
+            "VAULT_TOKENIZER", "texto", "", "kernel",
+            "Tokenizador del conteo de `VAULT_COUNT_TOKENS`. Vacía (defecto): la "
+            "heurística local, reproducible y sin red. `tiktoken` lo usa solo si "
+            "`cl100k_base` ya está en su caché: nunca se descarga (P-2).",
+        ),
+        Variable(
+            "TIKTOKEN_CACHE_DIR", "ruta", None, "kernel",
+            "Caché de vocabularios de tiktoken (la del propio paquete). Solo se "
+            "lee para saber si `cl100k_base` ya está local; vacía desactiva la "
+            "caché y el conteo vuelve a la heurística (P-2).",
+        ),
+        Variable(
+            "DATA_GYM_CACHE_DIR", "ruta", None, "kernel",
+            "Caché alternativa de tiktoken cuando no hay `TIKTOKEN_CACHE_DIR`; "
+            "se lee con el mismo fin, sin descargar nada (P-2).",
+        ),
+        Variable(
             "VAULT_DEBUG", "bandera", False, "kernel",
             "Adjunta el traceback a los envelopes de error. Apagada por "
             "defecto: el traceback lleva rutas absolutas del intérprete y del "
@@ -338,6 +365,18 @@ VARIABLES: Dict[str, Variable] = {
             "(`lector`, `ejecutor` u `operador`, validado fail-closed contra "
             "`tools-catalog.json` → `perfiles_de_token`). Vacía conserva la "
             "compatibilidad sin recorte en `stdio`. Solo la lee el `.mjs`.",
+        ),
+        Variable(
+            "VAULT_MCP_SINGLE_SESSION", "bandera", False, "meta_toolkit",
+            "Con `1`, el servidor MCP HTTP/SSE rechaza con 409 cualquier segunda "
+            "sesión simultánea abierta con la misma credencial sobre el mismo vault "
+            "(sesión individual estricta por instancia). Solo la lee el `.mjs`.",
+        ),
+        Variable(
+            "VAULT_CALLER_ID", "texto", "", "meta_toolkit",
+            "Identidad explícita del baúl llamador al evaluar `00_System/access-policy.json` "
+            "en sesiones cruzadas (`GET /sse?vault=`). Vacía, deriva del nombre de la "
+            "raíz por defecto. Solo la lee el `.mjs`.",
         ),
         Variable(
             "VAULT_MCP_PYTHON", "ruta", None, "meta_toolkit",

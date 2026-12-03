@@ -120,7 +120,7 @@ Notas:
     )
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--add", metavar="PATH", help="Retener esta nota")
-    grupo.add_argument("--restore", metavar="PATH", help="Devolver la nota a su origen")
+    grupo.add_argument("--restore", metavar="PATH", help="Devolver la nota a su origen (ruta en 20_Quarantine/ o la de origen)")
     grupo.add_argument("--list", action="store_true", help="Listar lo retenido")
 
     parser.add_argument("--reason", help="Por qué se retiene (obligatorio con --add)")

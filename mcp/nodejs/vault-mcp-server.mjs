@@ -26,7 +26,7 @@ import { spawn, execSync } from "node:child_process";
 import { readFile, readdir, stat, writeFile, mkdir, rename, rmdir } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { resolve, basename, dirname, join, sep, delimiter, isAbsolute, relative } from "node:path";
+import { resolve, basename, dirname, join, sep, delimiter, isAbsolute, relative, posix as posixPath } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -697,17 +697,29 @@ function realDelAncestro(p) {
   }
 }
 
+// ¿`ruta` es `raiz` o cuelga de ella? En Windows el sistema de ficheros no
+// distingue mayúsculas (`b:\vault` es `B:\Vault`) y una raíz de unidad ya
+// termina en separador (`B:\`): con `startsWith(raiz + sep)` las dos cosas
+// bloqueaban rutas legítimas (2026-12-02).
+function dentroDe(ruta, raiz) {
+  const win = process.platform === "win32";
+  const r = win ? ruta.toLowerCase() : ruta;
+  const base = win ? raiz.toLowerCase() : raiz;
+  if (r === base) return true;
+  return r.startsWith(base.endsWith(sep) ? base : base + sep);
+}
+
 function assertWithinVault(p, vaultRoot) {
   const resolved = resolve(p);
   const normalizedRoot = resolve(vaultRoot);
-  if (!resolved.startsWith(normalizedRoot + sep) && resolved !== normalizedRoot) {
+  if (!dentroDe(resolved, normalizedRoot)) {
     throw new Error(`Path traversal blocked: "${p}" is outside vault root`);
   }
   // La comprobación léxica no ve un enlace/junction dentro del vault que
   // apunta fuera: se contrasta también la ruta real.
   const realRoot = realDelAncestro(normalizedRoot);
   const real = realDelAncestro(resolved);
-  if (real !== realRoot && !real.startsWith(realRoot + sep)) {
+  if (!dentroDe(real, realRoot)) {
     throw new Error(`Path traversal blocked: "${p}" resolves outside vault root`);
   }
   return resolved;
@@ -933,6 +945,11 @@ function heuristicTokenCount(text) {
 
 async function jsNativeBackupBase64(args, vaultRoot) {
   const label = args.label || `backup-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  // La etiqueta es un nombre de fichero, no una ruta: `../../x` sacaba el
+  // backup del vault (AP-36) por `join` (2026-12-02).
+  if (typeof label !== "string" || /[\\/]/.test(label) || label.includes("..")) {
+    throw new Error(`label inválida: "${label}" debe ser un nombre de fichero, sin separadores ni '..'`);
+  }
   // AP-36 (contención): backups DENTRO del vault; collectAllFiles ya excluye vault-backups.
   const backupDir = join(vaultRoot, "vault-backups");
   await mkdir(backupDir, { recursive: true });
@@ -1579,11 +1596,19 @@ function comprobarLlamada(name, args, session) {
   if (!tool || tool.exposed_via_mcp === false) {
     return { code: "tool_not_found", message: `Tool '${name}' not found.` };
   }
-  if (session?.crossVaultReadOnly && tool.side_effects) {
+  // `side_effects: []` es truthy en JS: el chequeo anterior bloqueaba también
+  // las tools de lectura y enmascaraba que el filtro de recurso no normalizaba
+  // rutas. Mismo criterio que `modoDeTool` (lista no vacía = escritura).
+  const escribe = Array.isArray(tool.side_effects) ? tool.side_effects.length > 0 : Boolean(tool.side_effects);
+  if (session?.crossVaultReadOnly && escribe) {
     return {
       code: "PERMISSION_DENIED",
       message: `Tool '${name}' bloqueada: la sesión cruzada sobre '${session.vaultName}' es estrictamente read_only (AP-36 / access-policy.json).`,
     };
+  }
+  if (session?.crossVaultReadOnly || session?.crossVaultGrant) {
+    const denegada = _comprobarLlamadaCruzada(name, args, session);
+    if (denegada) return denegada;
   }
   // Lo que `tools/list` no ofreció a este cliente tampoco se ejecuta (AP-40).
   if (TOOLS_DEL_PERFIL && !TOOLS_DEL_PERFIL.has(name)) {
@@ -1607,6 +1632,35 @@ function comprobarLlamada(name, args, session) {
       code: "PERMISSION_DENIED",
       message: "SP-05: el perfil `ejecutor` no puede abrir ni cerrar rondas en `vault_ronda`; usa `flag`, `flags` o `activa`.",
     };
+  }
+  // S-P2-1: una tool de lectura puede tener flags que escriben (`vault_tokens
+  // --reset` borra el log). El catálogo los publica en `write_flags` y exigen el
+  // perfil de los escritores, `operador`, aunque la tool entera sea `lector`.
+  const presenteFlag = (v) => v !== undefined && v !== null && v !== false && v !== "false";
+  const flagsDeEscritura = (tool.write_flags || []).filter((f) => presenteFlag(args[f]));
+  if (perfilActivo && flagsDeEscritura.length
+    && PERFILES_DE_TOKEN.indexOf(perfilActivo) < PERFILES_DE_TOKEN.indexOf("operador")) {
+    return {
+      code: "PERMISSION_DENIED",
+      message: `S-P2-1: '${name}' con ${flagsDeEscritura.map((f) => "--" + f).join(", ")} escribe y requiere el perfil \`operador\` (activo: ${perfilActivo}).`,
+    };
+  }
+  // S-P1-3 (PAT-7): el perfil `lector` lee hasta `internal`. Las tools que
+  // aceptan `max-sensitivity` (búsqueda, lectura, context pack) reciben ese
+  // tope si no lo dan, y no pueden subirlo: antes un `lector` leía `restricted`.
+  // El perfil más bajo de la pasarela (`lector`); no se nombra aquí (AP-57).
+  if (PERFILES_DE_TOKEN.length && perfilActivo === PERFILES_DE_TOKEN[0]
+    && tool.inputSchema?.properties?.["max-sensitivity"]) {
+    const pedido = String(args["max-sensitivity"] ?? "").trim().toLowerCase();
+    if (!pedido) {
+      args["max-sensitivity"] = "internal";
+    } else if (!(pedido in _ORDEN_SENSIBILIDAD_CRUZADA)
+      || _ORDEN_SENSIBILIDAD_CRUZADA[pedido] > _ORDEN_SENSIBILIDAD_CRUZADA.internal) {
+      return {
+        code: "PERMISSION_DENIED",
+        message: `PAT-7: el perfil \`lector\` no puede pedir max-sensitivity=${pedido} en '${name}' (tope: internal).`,
+      };
+    }
   }
   const error = validarArgumentos(tool.inputSchema || { properties: {} }, args)
     || validarAlternativas(tool.requires_one_of || [], args);
@@ -1733,7 +1787,9 @@ function argumentosACli(args, schema) {
       else if (props[key]?.["x-negable"] && (value === false || value === "false")) cli.push("--no-" + key);
     } else if (tipo === "array") {
       const elementos = (Array.isArray(value) ? value : [value]).map(String);
-      if (elementos.length) cli.push(flag, ...elementos);
+      // T-P3-8: un `action="append"` (`x-repetible`) repite el flag por elemento.
+      if (props[key]?.["x-repetible"]) for (const e of elementos) cli.push(`${flag}=${e}`);
+      else if (elementos.length) cli.push(flag, ...elementos);
     } else if (typeof value === "object") {
       // Params objeto (p. ej. --meta) viajan como JSON, no como "[object Object]".
       cli.push(`${flag}=${JSON.stringify(value)}`);
@@ -1845,19 +1901,52 @@ function detectPython() {
 }
 
 /**
- * Timeout de una tool, en ms. Misma variable y mismo default (60 s) que
- * `vault_errors.TOOL_TIMEOUT_SECONDS` en Python: había 120 s fijos aquí, así
- * que las tools largas que el propio repo reconoce —`vault_smoke`,
- * `vault_onboard`— eran inalcanzables por MCP y no había forma de subirlo.
- * Se toma el mayor de los dos para no acortar lo que hoy funciona.
+ * Presupuesto de las tools que recorren el vault entero, en s. Espejo de
+ * `vault_errors.presupuesto_de_vault()`: `max(VAULT_TOOL_TIMEOUT, 3600)`.
+ */
+const PRESUPUESTO_DE_VAULT_S = 3600;
+/** Margen para que el envelope `TOOL_TIMEOUT` del propio hijo llegue antes. */
+const MARGEN_TIMEOUT_MS = 30000;
+
+/**
+ * Timeout del `spawn`, en ms: la guarda EXTERIOR, no el presupuesto de la tool.
+ *
+ * T-P1-2: aquí había `max(VAULT_TOOL_TIMEOUT, 120 s)`, más corto que los 3600 s
+ * que `wrap_main(..., timeout=presupuesto_de_vault())` concede en Python a
+ * init/reindex/audit/graph...: por MCP esas tools morían a los 120 s con un
+ * `killed by signal` sin envelope, mientras por CLI terminaban. El hijo ya
+ * aplica su propio presupuesto (el de por defecto para la mayoría, el de vault
+ * para las largas) y devuelve `TOOL_TIMEOUT` estructurado; este límite solo
+ * debe saltar si el hijo no lo hace, así que va por encima del mayor de ellos.
  */
 function toolTimeoutMs() {
   const s = parseInt(process.env.VAULT_TOOL_TIMEOUT || "", 10);
-  if (Number.isFinite(s) && s > 0) return Math.max(s * 1000, 120000);
-  // El default sale del registro, no de un número escrito aquí. El suelo de
-  // 120 s se mantiene y es decisión de este consumidor: por MCP arranca un
-  // intérprete nuevo por llamada.
-  return Math.max(envDefault("VAULT_TOOL_TIMEOUT") * 1000, 120000);
+  const declarado = (Number.isFinite(s) && s > 0) ? s : envDefault("VAULT_TOOL_TIMEOUT");
+  return Math.max(declarado, PRESUPUESTO_DE_VAULT_S) * 1000 + MARGEN_TIMEOUT_MS;
+}
+
+/**
+ * Envelope de un hijo que el transporte tuvo que matar. Antes se rechazaba con
+ * `Error("Python process killed by signal SIGTERM")`: el agente no sabía si era
+ * un timeout, si hubo escrituras ni qué hacer después.
+ */
+/** T-P3-6: tope declarado de la salida (stdout o stderr) de una tool por MCP. */
+export const TOPE_SALIDA_TOOL_CHARS = 16 * 1024 * 1024;
+
+function envelopeDeHijoMatado(scriptPath, signal, timeoutMs) {
+  const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
+  return {
+    ok: false,
+    error_code: "TOOL_TIMEOUT",
+    tool,
+    error: `La tool ${tool} superó el límite del transporte MCP (${Math.round(timeoutMs / 1000)} s) y se detuvo con ${signal}.`,
+    args: { timeout_seconds: Math.round(timeoutMs / 1000), signal, escrituras: "desconocidas" },
+    nextActions: [
+      "Revisa el estado con vault_doctor antes de reintentar: el corte no deshace escrituras previas.",
+      "Si el trabajo es legítimamente largo, sube VAULT_TOOL_TIMEOUT y reinicia el servidor MCP.",
+      "Para vaults grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
+    ],
+  };
 }
 
 // El envelope de una tool: JSON puro, o JSON precedido de un preámbulo
@@ -1931,7 +2020,10 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
     const proc = spawn(python, spawnArgs, {
       cwd: spawnCwd,
       timeout: toolTimeoutMs(),
-      stdio: ["pipe", "pipe", "pipe"],
+      // T-P2-5: sin `ignore` el hijo heredaba un stdin abierto que nadie
+      // cierra, y una tool que lo lee (`vault_ingest` sin `--source`) se colgaba
+      // hasta el timeout. El runner nunca escribe en él.
+      stdio: ["ignore", "pipe", "pipe"],
       env,
     });
 
@@ -1942,12 +2034,42 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
     // carácter multibyte por la mitad y `toString()` lo sustituye por U+FFFD.
     proc.stdout.setEncoding("utf8");
     proc.stderr.setEncoding("utf8");
-    proc.stdout.on("data", (d) => { stdout += d; });
-    proc.stderr.on("data", (d) => { stderr += d; });
+    // T-P3-6: la salida de un hijo tiene tope. Sin él, una tool desbocada
+    // llenaba la memoria del servidor (y el contexto del agente). Un envelope
+    // truncado no es JSON, así que no se trunca: se corta el hijo y se dice.
+    let excedida = false;
+    const acumular = (actual, d) => {
+      if (excedida) return actual;
+      if (actual.length + d.length > TOPE_SALIDA_TOOL_CHARS) {
+        excedida = true;
+        proc.kill();
+        return actual;
+      }
+      return actual + d;
+    };
+    proc.stdout.on("data", (d) => { stdout = acumular(stdout, d); });
+    proc.stderr.on("data", (d) => { stderr = acumular(stderr, d); });
 
     proc.on("close", (code, signal) => {
+      if (excedida) {
+        const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
+        resolve({
+          ok: false,
+          tool,
+          structured: false,
+          error_code: "TOOL_SALIDA_EXCESIVA",
+          error: `La tool ${tool} superó el tope de salida del transporte MCP (${TOPE_SALIDA_TOOL_CHARS} caracteres) y se detuvo.`,
+          args: { max_output_chars: TOPE_SALIDA_TOOL_CHARS, escrituras: "desconocidas" },
+          nextActions: [
+            "Acota la consulta (--limit, --folder, --max-tokens) y reintenta.",
+            "Para volcados grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
+          ],
+        });
+        return;
+      }
       if (signal !== null) {
-        reject(new Error(`Python process killed by signal ${signal}`));
+        // T-P1-2: un envelope que el agente pueda leer, no un Error genérico.
+        resolve(envelopeDeHijoMatado(scriptPath, signal, toolTimeoutMs()));
         return;
       }
       const raw = stdout.trim();
@@ -2134,11 +2256,20 @@ function startStdio() {
 
   rl.on("close", () => {
     log("info", "stdin closed, waiting for pending operations...");
+    // Espera acotada: ninguna tool vive más que toolTimeoutMs() (el spawn la
+    // mata antes), así que pasado ese plazo lo pendiente es una fuga del
+    // contador, no trabajo real. Se sale con 1 y se dice cuántas quedaron.
+    const cerradoEn = Date.now();
+    const plazo = toolTimeoutMs();
     const check = setInterval(() => {
       if (pendingOps <= 0) {
         clearInterval(check);
         log("info", "All operations complete, exiting.");
         process.exit(0);
+      } else if (Date.now() - cerradoEn > plazo) {
+        clearInterval(check);
+        log("warn", `shutdown deadline (${plazo} ms) reached with ${pendingOps} pending operation(s); exiting.`);
+        process.exit(1);
       }
     }, 100);
   });
@@ -2256,10 +2387,191 @@ const MESSAGE_TIMEOUT_MS = 30000;
 // conexiones cruzadas `GET /sse?vault=<otro>`. Cuando el baúl destino declara
 // política soberana, se evalúa fail-closed por `(callerVault, role, expires_at)`
 // y toda sesión cruzada autorizada queda estrictamente `read_only` (AP-36).
-function evaluateCrossVaultAccessPolicy(targetRoot, callerVault, role) {
-  const policyPath = join(targetRoot, "00_System", "access-policy.json");
+const _ORDEN_SENSIBILIDAD_CRUZADA = {
+  public: 0,
+  internal: 1,
+  confidential: 2,
+  restricted: 3,
+};
+// Paridad con `acceso_baules.SECCIONES_SENSIBLES_POR_DEFECTO` (incluye 00_System:
+// `access-policy.json`, tokens y configuración no se exponen sin grant explícito).
+const _SECCIONES_SENSIBLES_POR_DEFECTO = new Set(["00_System", "17_Preferences", "20_Quarantine"]);
+const _SECCIONES_SENSIBLES_POR_DEFECTO_MIN = new Set([..._SECCIONES_SENSIBLES_POR_DEFECTO].map(s => s.toLowerCase()));
+
+// Sesiones cruzadas (`GET /sse?vault=<otro>`): solo tools **por nota**, cuya
+// nota destino se resuelve aquí a un fichero real dentro del baúl y se evalúa
+// contra el grant completo (sección, `cia_sensitivity`, `allowed_tags`). Las
+// tools agregadas (búsqueda, context pack, listados, grafo, timeline...) no
+// pueden filtrarse nota a nota desde el transporte y se niegan (fail-closed).
+const _TOOLS_CRUZADAS_POR_NOTA = new Set(["vault_read", "vault_diff", "vault_validate"]);
+const _ARGS_ALCANCE_AGREGADO = ["folder", "with", "section", "scan-path", "scan_path", "file", "sources", "query"];
+
+function _tagsDeFrontmatter(contenido, fm) {
+  const tags = fm.tags;
+  if (Array.isArray(tags)) return tags.map(t => String(t).trim()).filter(Boolean);
+  if (typeof tags === "string" && tags.trim()) {
+    return tags.split(/[,\s]+/).map(t => t.replace(/['"]/g, "").trim()).filter(Boolean);
+  }
+  // Lista YAML en bloque (`tags:\n  - a\n  - b`).
+  const m = contenido.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return [];
+  const bloque = m[1].match(/^tags:\s*\r?\n((?:[ \t]*-[^\n]*\r?\n?)+)/m);
+  if (!bloque) return [];
+  return bloque[1].split(/\r?\n/)
+    .map(l => l.replace(/^[ \t]*-\s*/, "").replace(/['"]/g, "").trim())
+    .filter(Boolean);
+}
+
+function _resolverNotaCruzada(vaultRoot, rutaRel) {
+  let raizReal;
+  try { raizReal = realpathSync(vaultRoot); } catch { return { ok: false, reason: "vault_root_unreadable" }; }
+  const abs = resolve(raizReal, rutaRel);
+  // Sin resolución por nombre/alias en cruce: la ruta tiene que existir tal cual.
+  if (!existsSync(abs)) return { ok: false, reason: "cross_vault_requires_existing_note_path" };
+  let real;
+  try { real = realpathSync(abs); } catch { return { ok: false, reason: "path_unresolvable" }; }
+  const rel = relative(raizReal, real);
+  if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  let contenido;
+  try { contenido = readFileSync(real, "utf8"); } catch { return { ok: false, reason: "note_unreadable" }; }
+  // `parseFrontmatter` no tolera CRLF (`.` no casa `\r`): sin esto una nota de
+  // Windows se leería sin `cia_sensitivity` (y se negaría como `restricted`).
+  contenido = contenido.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  const fm = parseFrontmatter(contenido) || {};
+  const sens = typeof fm.cia_sensitivity === "string" ? fm.cia_sensitivity.replace(/['"]/g, "").trim() : "";
+  return {
+    ok: true,
+    rutaReal: rel.split(sep).join("/"),
+    // Sin `cia_sensitivity` declarada -> `restricted` (paridad con acceso_baules).
+    sensibilidad: sens || "restricted",
+    tags: _tagsDeFrontmatter(contenido, fm),
+  };
+}
+
+function _comprobarLlamadaCruzada(name, args, session) {
+  const negar = (reason, ruta) => ({
+    code: "PERMISSION_DENIED",
+    message: ruta
+      ? `Acceso cruzado denegado a '${ruta}' por access-policy.json (${reason}).`
+      : `Tool '${name}' denegada en sesión cruzada sobre '${session?.vaultName}' (${reason}).`,
+  });
+  const grant = session?.crossVaultGrant;
+  if (!grant) return negar("no_grant_fail_closed");
+  if (!_TOOLS_CRUZADAS_POR_NOTA.has(name)) return negar("aggregate_tool_not_supported_cross_vault");
+  for (const k of _ARGS_ALCANCE_AGREGADO) {
+    if (args[k] !== undefined && args[k] !== null && args[k] !== "") {
+      return negar(`aggregate_scope_not_supported_cross_vault:${k}`);
+    }
+  }
+  if (!args.path) return negar("explicit_note_path_required");
+  const solicitada = String(args.path);
+  const norm = _normalizarRutaCruzada(solicitada);
+  if (!norm.ok) return negar(norm.reason, solicitada);
+  const previa = _grantPermiteRecurso(grant, { rutaNota: norm.ruta });
+  if (!previa.ok) return negar(previa.reason, solicitada);
+  const nota = _resolverNotaCruzada(session.vaultRoot, norm.ruta);
+  if (!nota.ok) return negar(nota.reason, solicitada);
+  const rec = _grantPermiteRecurso(grant, {
+    rutaNota: nota.rutaReal,
+    sensibilidadNota: nota.sensibilidad,
+    tagsNota: nota.tags,
+  });
+  if (!rec.ok) return negar(rec.reason, solicitada);
+  // La tool lee exactamente el fichero evaluado (sin symlink ni alias).
+  args.path = nota.rutaReal;
+  return null;
+}
+
+// Normaliza una ruta pedida en sesión cruzada: `./`, `a/../b`, `\` y mayúsculas
+// no pueden cambiar la sección evaluada; rutas absolutas o que escapan de la
+// raíz se niegan (fail-closed). Paridad: `acceso_baules._normalizar_ruta_cruzada`.
+function _normalizarRutaCruzada(raw) {
+  const texto = String(raw ?? "").replace(/\\/g, "/").trim();
+  if (!texto || texto.includes("\0")) return { ok: false, reason: "path_escape_denied" };
+  if (texto.startsWith("/") || /^[A-Za-z]:/.test(texto) || /^[a-z][a-z0-9+.-]*:\/\//i.test(texto)) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  const norm = posixPath.normalize(texto).replace(/\/+$/, "");
+  if (!norm || norm === "." || norm === ".." || norm.startsWith("../")) {
+    return { ok: false, reason: "path_escape_denied" };
+  }
+  return { ok: true, ruta: norm.replace(/^(\.\/)+/, "") };
+}
+
+function _seccionDeRuta(ruta) {
+  return String(ruta).split("/")[0].toLowerCase();
+}
+
+function _grantPermiteRecurso(grant, options = {}) {
+  const maxSens = String(grant.max_sensitivity || "internal").trim().toLowerCase();
+  const maxRank = Object.prototype.hasOwnProperty.call(_ORDEN_SENSIBILIDAD_CRUZADA, maxSens)
+    ? _ORDEN_SENSIBILIDAD_CRUZADA[maxSens]
+    : _ORDEN_SENSIBILIDAD_CRUZADA.internal;
+
+  if (options.sensibilidadNota !== undefined && options.sensibilidadNota !== null) {
+    let sensEf = String(options.sensibilidadNota).trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(_ORDEN_SENSIBILIDAD_CRUZADA, sensEf)) {
+      sensEf = "restricted";
+    }
+    if (_ORDEN_SENSIBILIDAD_CRUZADA[sensEf] > maxRank) {
+      return { ok: false, reason: `sensitivity_exceeds_max:${sensEf}>${maxSens}` };
+    }
+  }
+
+  let rutaNota = "";
+  if (options.rutaNota) {
+    const norm = _normalizarRutaCruzada(options.rutaNota);
+    if (!norm.ok) return { ok: false, reason: norm.reason };
+    rutaNota = norm.ruta;
+  }
+  if (rutaNota) {
+    // Comparación sin distinguir mayúsculas: en NTFS/APFS `03_decisions` es la
+    // misma carpeta que `03_Decisions` y no puede esquivar `denied_sections`.
+    const seccion = _seccionDeRuta(rutaNota);
+    const bajar = l => (Array.isArray(l) ? l : []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    const allowedSec = bajar(grant.allowed_sections);
+    const deniedSec = new Set(bajar(grant.denied_sections));
+    if (deniedSec.has(seccion)) {
+      return { ok: false, reason: `section_denied:${seccion}` };
+    }
+    if (allowedSec.length > 0) {
+      if (!allowedSec.includes(seccion)) {
+        return { ok: false, reason: `section_not_allowed:${seccion}` };
+      }
+    } else if (_SECCIONES_SENSIBLES_POR_DEFECTO_MIN.has(seccion)) {
+      return { ok: false, reason: `sensitive_section_blocked_by_default:${seccion}` };
+    }
+  }
+
+  const allowedTags = new Set(
+    (Array.isArray(grant.allowed_tags) ? grant.allowed_tags : [])
+      .map(t => String(t).trim().toLowerCase())
+      .filter(Boolean)
+  );
+  if (allowedTags.size > 0 && Array.isArray(options.tagsNota) && (rutaNota || options.tagsNota.length > 0 || options.sensibilidadNota !== undefined)) {
+    const notaTags = options.tagsNota.map(t => String(t).trim().toLowerCase()).filter(Boolean);
+    if (!notaTags.some(t => allowedTags.has(t))) {
+      return { ok: false, reason: "tag_not_allowed" };
+    }
+  }
+
+  return { ok: true, reason: "authorized" };
+}
+
+function evaluateCrossVaultAccessPolicy(targetRoot, callerVault, role, options = {}) {
+  const destinoRes = resolve(targetRoot);
+  if (options && options.callerRoot) {
+    if (resolve(options.callerRoot) === destinoRes) {
+      return { enforced: false, allowed: true, mode: "read_only", reason: "self_vault" };
+    }
+  }
+  const policyPath = join(destinoRes, "00_System", "access-policy.json");
+  // T-1 (H-03 / AP-48): paridad estricta fail-closed con Python (`evaluar_acceso_cruzado`).
+  // Sin 00_System/access-policy.json se deniega con `no_policy_fail_closed` (403).
   if (!existsSync(policyPath)) {
-    return { enforced: false, allowed: true, mode: "unrestricted_legacy", reason: "no_policy_file" };
+    return { enforced: true, allowed: false, mode: "deny", reason: "no_policy_fail_closed" };
   }
   let policy;
   try {
@@ -2271,6 +2583,15 @@ function evaluateCrossVaultAccessPolicy(targetRoot, callerVault, role) {
     return { enforced: true, allowed: false, mode: "deny", reason: "invalid_policy_fail_closed" };
   }
   const now = Date.now();
+  const callerProject = options && options.project ? String(options.project).trim() : "";
+  const tieneFiltroRecurso = Boolean(
+    options && (
+      options.rutaNota
+      || (options.sensibilidadNota !== undefined && options.sensibilidadNota !== null)
+      || (Array.isArray(options.tagsNota) && options.tagsNota.length > 0)
+    )
+  );
+  let motivoCercano = "no_matching_grant";
   for (const g of policy.grants) {
     if (!g || typeof g !== "object") continue;
     const p = g.principal;
@@ -2278,15 +2599,40 @@ function evaluateCrossVaultAccessPolicy(targetRoot, callerVault, role) {
     const grantVault = String(p.vault || "").trim();
     if (!grantVault || grantVault === "*" || grantVault !== callerVault) continue;
     const roles = Array.isArray(p.roles) ? p.roles : [];
-    if (!roles.includes(role)) continue;
+    if (!roles.includes(role)) {
+      motivoCercano = "role_not_granted";
+      continue;
+    }
+    const proyectosPermitidos = Array.isArray(p.projects) ? p.projects : [];
+    if (proyectosPermitidos.length > 0 && (!callerProject || !proyectosPermitidos.includes(callerProject))) {
+      motivoCercano = "project_not_granted";
+      continue;
+    }
     if (g.mode && g.mode !== "read_only") continue;
     if (g.expires_at) {
       const expMs = Date.parse(String(g.expires_at));
-      if (!Number.isFinite(expMs) || expMs < now) continue;
+      if (!Number.isFinite(expMs) || expMs < now) {
+        motivoCercano = "grant_expired";
+        continue;
+      }
     }
-    return { enforced: true, allowed: true, mode: "read_only", reason: "grant_matched" };
+    if (tieneFiltroRecurso) {
+      const rec = _grantPermiteRecurso(g, options);
+      if (!rec.ok) {
+        motivoCercano = rec.reason;
+        continue;
+      }
+    }
+    return {
+      enforced: true,
+      allowed: true,
+      mode: "read_only",
+      reason: "grant_matched",
+      grant: g,
+      max_sensitivity: g.max_sensitivity || "internal",
+    };
   }
-  return { enforced: true, allowed: false, mode: "deny", reason: "no_matching_grant" };
+  return { enforced: true, allowed: false, mode: "deny", reason: motivoCercano };
 }
 
 function startSSE(port, bindHost, tlsOptions = null) {
@@ -2361,7 +2707,10 @@ function startSSE(port, bindHost, tlsOptions = null) {
       let vaultRoot;
       let vaultName = "default";
 
+      const instanceId = String(req.headers["x-mcp-instance"] || url.searchParams.get("instance") || "").trim();
       let crossVaultReadOnly = false;
+      let crossVaultGrant = null;
+      let esCruzada = false;
       if (vaultParam) {
         const vr = VAULT_REGISTRY.get(vaultParam);
         if (!vr) {
@@ -2373,20 +2722,41 @@ function startSSE(port, bindHost, tlsOptions = null) {
         vaultName = vr.name;
         const defaultRoot = resolve(detectVaultRoot());
         if (resolve(vaultRoot) !== defaultRoot) {
-          const callerVault = basename(defaultRoot);
+          esCruzada = true;
+          const callerVault = (process.env.VAULT_CALLER_ID || "").trim() || basename(defaultRoot);
           const perfilMinimo = perfilToken || PERFILES_DE_TOKEN[0] || "";
-          const decision = evaluateCrossVaultAccessPolicy(vaultRoot, callerVault, perfilMinimo);
-          if (decision.enforced && !decision.allowed) {
+          const decision = evaluateCrossVaultAccessPolicy(vaultRoot, callerVault, perfilMinimo, {
+            callerRoot: defaultRoot,
+          });
+          if (!decision.allowed) {
             rechazar(403, `Acceso denegado por 00_System/access-policy.json (${decision.reason}).`);
             return;
           }
-          if (decision.enforced && decision.allowed) {
-            crossVaultReadOnly = true;
-          }
+          crossVaultReadOnly = true;
+          crossVaultGrant = decision.grant || null;
         }
       } else {
         vaultRoot = detectVaultRoot();
         vaultName = vaultRoot.split(/[/\\]/).pop();
+      }
+
+      // T-1 (sesión individual por instancia): denegar múltiples sesiones simultáneas
+      // de la misma instancia (`X-MCP-Instance`), de sesiones cruzadas con la misma
+      // credencial/destino o cuando `VAULT_MCP_SINGLE_SESSION=1`.
+      const resolvedTarget = resolve(vaultRoot);
+      let instanceKey = null;
+      if (instanceId) {
+        instanceKey = `inst:${instanceId}`;
+      } else if (esCruzada || process.env.VAULT_MCP_SINGLE_SESSION === "1") {
+        instanceKey = `cred:${credencialDigest || "anon"}:${resolvedTarget}`;
+      }
+      if (instanceKey) {
+        for (const activa of sessions.values()) {
+          if (activa.instanceKey === instanceKey) {
+            rechazar(409, "Esta instancia ya tiene una sesión SSE activa; se prohíben múltiples sesiones simultáneas.");
+            return;
+          }
+        }
       }
 
       const sessionId = randomUUID();
@@ -2396,6 +2766,8 @@ function startSSE(port, bindHost, tlsOptions = null) {
         vaultName,
         vaultVersion: version,
         crossVaultReadOnly,
+        crossVaultGrant,
+        instanceKey,
         initialized: false,
         clientCapabilities: null,
         clientInfo: null,
@@ -2668,7 +3040,9 @@ function buildStemPathMap(vaultRoot) {
     if (nameOnly && nameOnly !== stem) map.set(nameOnly, relPath);
     // Fase H (C6, AP-44): indexar también `aliases:` del frontmatter como hace Obsidian y Python.
     try {
-      const raw = readFileSync(join(vaultRoot, relPath), "utf-8");
+      // CRLF a LF: `.+\n?` no casa `\r\n` y, de un bloque `aliases:` escrito
+      // en Windows, solo se indexaba el primer alias (2026-12-02).
+      const raw = readFileSync(join(vaultRoot, relPath), "utf-8").replace(/\r\n?/g, "\n");
       if (raw.startsWith("---")) {
         const end = raw.indexOf("\n---", 3);
         if (end !== -1) {
@@ -2772,6 +3146,12 @@ function guardTagCompleteness(args, folder) {
   const isIndex = (folder || "").endsWith("/index") || (args.title || "").toLowerCase().trim() === "index";
   const isSystem = (folder || "").startsWith("00_System");
   if (isIndex || isSystem) return { ok: true, reason: "exempt (index or system note)" };
+  // E-17: sin `content` es una actualización solo de frontmatter; `vault_write`
+  // hereda cuerpo y tags de la nota existente y rechaza la nota nueva con
+  // MISSING_REQUIRED_ARG. Exigir tags aquí negaba por MCP lo que la CLI admite.
+  if (args.content === undefined || args.content === null) {
+    return { ok: true, reason: "frontmatter-only update (tags heredados por vault_write)" };
+  }
 
   const tags = args.tags;
   if (!tags || (typeof tags === "string" && !tags.trim()) || (Array.isArray(tags) && tags.length === 0)) {
@@ -3145,4 +3525,6 @@ export {
   handleInitialize,
   handleToolsList,
   handleToolsCall,
+  evaluateCrossVaultAccessPolicy,
+  argumentosACli,
 };

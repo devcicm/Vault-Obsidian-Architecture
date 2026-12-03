@@ -2,8 +2,8 @@
 name: vault-backup
 description: "Trigger: backup, respaldo, does the backup work, before destructive maintenance. Creates a vault backup, verifies its manifest and rehearses the restore on a disposable copy of the vault."
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
-argument-hint: "[--label LABEL] [--verify BACKUP_NAME]"
-version: "1.1"
+argument-hint: "[--label LABEL] [--verify BACKUP_NAME] [--keep N [--apply]]"
+version: "1.2"
 ---
 
 # vault-backup
@@ -65,6 +65,7 @@ diff -r --exclude=vault-backups --exclude='.*' "$VAULT_ROOT" "$ENSAYO"
 | No space or no writable temp dir for the copy | Do not rehearse on the vault itself; report the backup as untested |
 | `diff` shows differences in notes | Report each differing file; the backup does not restore those as they were |
 | `diff` shows only derived files (indexes, graph) | Expected after a restore; say they are regenerated with `vault run vault_reindex` |
+| Too many backups in `vault-backups/` | Run `--keep N` first: it only lists `would_remove`. Show that list and run `--keep N --apply` only after the user agrees, and never right after creating a backup that is not verified yet |
 
 ## Arguments
 
@@ -72,6 +73,8 @@ diff -r --exclude=vault-backups --exclude='.*' "$VAULT_ROOT" "$ENSAYO"
 |---|---|
 | `--label` | A label for the backup, so the next reader knows why it exists |
 | `--verify` | Name of an existing backup whose manifest to verify (it does not create a backup) |
+| `--keep` | Rotation: keep the N most recent backups of the registry. Without `--apply` it is a dry run (`would_remove`) |
+| `--apply` | With `--keep`, delete the older backups for real. A directory not in the registry is never touched |
 
 ## Output contract
 

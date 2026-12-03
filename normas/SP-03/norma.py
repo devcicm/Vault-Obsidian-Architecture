@@ -37,11 +37,16 @@ NORMA = {
         "PAT-4 (phased audit): snapshot → operación → vault_audit() → comparar score. "
         "vault_delta --snapshot antes de cada sesión con cambios masivos."
     ),
-    "tools_enforcing": [],
+    # G-09 (2026-11-29): las ops en lote toman el snapshot ellas mismas con
+    # `vault_delta.instantanea_previa` y lo devuelven en `sp03_snapshot`. Los
+    # sanadores de `vault/autoria` y `vault/grafo` (`--apply`) no lo llaman:
+    # `vault_delta` es de Consulta (Capa 3) y el Dominio Base no sube de capa;
+    # para ellos el snapshot sigue siendo el paso previo del protocolo (PAT-4).
+    "tools_enforcing": ["vault_tags", "vault_propagate", "vault_standard_upgrade"],
     # `vault_backup` copia el vault entero; el snapshot que SP-03 pide —y que
     # su propia descripción nombra— lo toma `vault_delta --snapshot`, que es
     # además quien luego calcula el delta contra él.
     "tools_detecting": ["vault_delta"],
     "introduced_version": "v30",
-    "revisado_en": "2026-10-09",
+    "revisado_en": "2026-11-29",
 }

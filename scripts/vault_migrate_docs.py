@@ -35,6 +35,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_lib import slugify, parse_frontmatter
 
 from vault_io import (
@@ -314,8 +315,6 @@ def process_file_staging(
     if not content.strip():
         return None
 
-    original_content = content
-
     content_stripped = strip_html(content)
 
     content_converted = convert_links(content_stripped)
@@ -324,7 +323,8 @@ def process_file_staging(
 
     filename = f"{safe_name}.md"
 
-    timestamp = datetime.now(timezone.utc).isoformat()
+    from vault_lib import utcnow as _utcnow
+    timestamp = _utcnow()  # AP-13: migratedAt/stagedAt con la forma de createdAt
 
     origen = origen_portable(file_path, source)
 
@@ -556,7 +556,7 @@ def vault_migrate_docs(
 
 **Relevancia:** {relevance}
 
-**Migrado:** {datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+**Migrado:** {_tiempo.fecha()}
 
 
 ---
@@ -581,7 +581,7 @@ _{staged["preview"][:200]}..._
     for staged_file in _staging_dir().glob("*.md"):
         staged_file.unlink()
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    timestamp = _tiempo.fecha()
 
     report_path = _migrated_dir() / f"_report-{slugify(project)}-{timestamp}.md"
 

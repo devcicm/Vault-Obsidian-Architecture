@@ -51,7 +51,8 @@ from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel import historia  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_robust  # noqa: E402
-from vault.kernel.safety import SENSITIVITY_ORDER, excede_sensibilidad, scan_poison  # noqa: E402
+from vault.kernel.safety import (  # noqa: E402
+    SENSITIVITY_ORDER, excede_sensibilidad, scan_poison, sensibilidad_efectiva)
 
 
 def _raiz() -> Path:
@@ -120,11 +121,19 @@ def _resolver_por_nombre(nombre: str):
     `title:`— (AP-44). El dueño del criterio es `vault_lib`, el mismo que usan
     el write path y los índices: aquí no se reimplementa (AP-57).
     """
-    from vault_lib import indice_de_nombres, inventario_de_nombres, resolver_wikilink
+    from vault_lib import indice_de_nombres, inventario_de_nombres, resolver_wikilink, slugify_strict
 
     relativas, aliases = inventario_de_nombres(_raiz(), is_snapshot_path)
     indice = indice_de_nombres(relativas, aliases)
     ruta, candidatos = resolver_wikilink(nombre, None, indice)
+    if not ruta and not candidatos:
+        # CRUD-6 (2026-11-29): `vault_read --path "Nota Alfa"` fallaba aunque
+        # `vault_write --title "Nota Alfa"` acababa de crear `nota-alfa.md`.
+        # Sin leer `title:` (AP-44), el título se prueba con el mismo slug con
+        # el que el write path nombra el fichero.
+        slug = slugify_strict(nombre)[:200].strip("-")
+        if slug and slug != nombre:
+            ruta, candidatos = resolver_wikilink(slug, None, indice)
     return (_raiz() / ruta if ruta else None), candidatos
 
 
@@ -205,12 +214,15 @@ def vault_read(path: str, max_sensitivity: Optional[str] = None) -> Dict[str, An
                 "vault_read", "INVALID_INPUT",
                 f"--max-sensitivity {max_sensitivity!r} no es uno de {', '.join(SENSITIVITY_ORDER)}",
             )
-        nivel_nota = (meta or {}).get("cia_sensitivity")
+        # M-P1-1: `meta` es `{}` también cuando el bloque no parsea; la CIA se
+        # lee del texto con fallo cerrado (`restricted`), no del dict.
+        nivel_nota = sensibilidad_efectiva(content)
         if excede_sensibilidad(nivel_nota, max_sensitivity):
             return {
                 **emit_error(
                     "vault_read", "PERMISSION_DENIED",
-                    f"La nota '{canonica}' tiene cia_sensitivity={nivel_nota or 'internal'!r}, "
+                    f"La nota '{canonica}' tiene cia_sensitivity={nivel_nota!r}"
+                    f"{'' if legible else ' (frontmatter ilegible: fallo cerrado)'}, "
                     f"que excede el límite --max-sensitivity={max_sensitivity!r}.",
                 ),
                 "path": canonica,

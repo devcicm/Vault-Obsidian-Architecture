@@ -320,6 +320,10 @@ CONTEXTS: dict[str, dict] = {
             # search row, domain indexes, graph and section indexes through
             # the owner of moving instead of leaving them stale.
             "reubicar_indices": "vault_move:reubicar_indices",
+            # G-09 / SP-03 (2026-11-29): las operaciones en lote de índices y
+            # de ciclo de vida toman la línea base de `vault_delta` antes de
+            # escribir, por este puerto y no por el detector entero.
+            "instantanea_sp03": "vault_delta:instantanea_previa",
         },
         "prohibe": [],
         "modulos": [
@@ -462,7 +466,7 @@ CONTEXTS: dict[str, dict] = {
             # registro de etiquetas y la nota de `02_Observability/`— lo
             # publica Gobernanza, y desde Autoría leer el índice era un cruce
             # de frontera que ningún test había ejecutado.
-            "vault_quality_dashboard", "vault_insights",
+            "vault_quality_dashboard", "vault_insights", "vault_infografia",
         ],
     },
     "indices": {
@@ -592,6 +596,10 @@ CONTEXTS: dict[str, dict] = {
             # declarado). La CLI leía `TOOLS_CATALOG[t]["params"]` crudo, con 81
             # params que ningún script tiene; el dueño es el que publica el MCP.
             "reconciled_params": "vault_mcp_catalog:reconciled_params",
+            # Si la tool habla en prosa salvo `--json` (el `json_flag` que
+            # publica el MCP). `vault run` lo cumplía; el runner del bus no y
+            # recibía texto como `non_json_output` (revisión 2026-11-30).
+            "acepta_modo_json": "vault_mcp_catalog:acepta_modo_json",
         },
         # Éste es el contexto que v39.6 dejó a medias: sus módulos ya están
         # anotados `internal` con motivo, pero nada impedía que uno tocase un
@@ -953,6 +961,22 @@ def cruces() -> list[dict]:
                 "from": f"cli/{nombre}", "from_context": origen,
                 "to": destino_mod, "to_context": destino,
             })
+        # Y su `from vault.<contexto>...`: la primera pasada solo ve módulos de
+        # `scripts/`, y un adaptador de transporte puede cablear el dominio
+        # directamente (2026-12-02).
+        try:
+            arbol_c = _ast_de(ruta)
+        except SyntaxError:
+            continue
+        for nodo in _nodos(arbol_c):
+            for destino in _destino_de_import(nodo, Path("cli") / nombre):
+                if destino in CONTEXTS and destino not in (origen, KERNEL):
+                    if (nombre, f"vault/{destino}") in GANCHOS_DEL_KERNEL:
+                        continue
+                    fuera.append({
+                        "from": f"cli/{nombre}", "from_context": origen,
+                        "to": f"vault/{destino}", "to_context": destino,
+                    })
 
     # El dominio, con la misma vara. Un módulo de `vault/x/` que importe
     # `vault_norms` cruza igual que si viviera en `scripts/`.
@@ -1226,10 +1250,12 @@ _LLAMADAS_DE_ESCRITURA = frozenset({
     "write_text", "write_bytes", "mkdir", "touch", "rename", "replace",
     "unlink", "rmtree", "atomic_write_text", "atomic_write_json",
     "escribir", "escribir_json", "anexar_linea", "append_line",
+    "escritura_atomica",
 })
 
 #: Las escrituras cuyo destino es el primer argumento y no el receptor.
-_ESCRITURAS_POR_ARGUMENTO = ("atomic_write", "escribir", "anexar_linea", "append_line")
+_ESCRITURAS_POR_ARGUMENTO = ("atomic_write", "escribir", "escritura_atomica", "anexar_linea",
+                             "append_line")
 
 
 def llamada_de_escritura(nodo: ast.AST) -> str | None:
@@ -1376,6 +1402,13 @@ CARPETA_SISTEMA = "00_System"
 #: (2026-10-08). Un test exige que ninguna entrada de aquí aparezca también en
 #: un repositorio.
 SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO: dict[str, dict] = {
+    ".review-ledger.jsonl": {
+        "dueno": KERNEL,
+        "por_que": "Rondas de `vault_code_review --ledger` (RSC-2, 2026-11-30). "
+                   "Lo anota solo `vault/kernel/registro_de_revision` con lock y "
+                   "escritura atómica; la revisión es transversal y no tiene "
+                   "repositorio de contexto.",
+    },
     ".tool-trace.json": {
         "dueno": KERNEL,
         "por_que": "La traza de cada llamada la escribe `vault_errors_trace`, "
@@ -1456,7 +1489,12 @@ def _propiedades_de_sistema() -> tuple[dict[str, str], dict[str, str]]:
     """
     props: dict[str, set[str]] = {}
     duenos: dict[str, str] = {}
-    for src in sorted(DOMINIO_DIR.glob("*/*.py")):
+    # `rglob`: un repositorio en un subpaquete (`vault/<ctx>/<sub>/x.py`) también
+    # declara; con `*/*.py` quedaba fuera sin aviso (2026-12-02).
+    for src in sorted(DOMINIO_DIR.rglob("*.py")):
+        if src.parent == DOMINIO_DIR:
+            continue
+        contexto = src.relative_to(DOMINIO_DIR).parts[0]
         arbol = _ast_de(src)
         consts = {
             n.targets[0].id: n.value.value for n in arbol.body
@@ -1479,7 +1517,7 @@ def _propiedades_de_sistema() -> tuple[dict[str, str], dict[str, str]]:
                     subruta = vals[1].split("/")[0]
                     props.setdefault(fn.name, set()).add(subruta)
                     if src.name == "repositorio.py":
-                        duenos.setdefault(subruta, src.parent.name)
+                        duenos.setdefault(subruta, contexto)
     unicas = {p: next(iter(s)) for p, s in props.items() if len(s) == 1}
     return unicas, duenos
 
@@ -2061,6 +2099,11 @@ _cruce("durabilidad", "autoria", "permanente", "durabilidad",
        "`reubicar_indices`, en vez de una segunda copia de esa lógica (AP-57). "
        "Grafo y autoría ya se cruzan así en las dos direcciones.",
        revisado="2026-11-17")
+_cruce("indices", "autoria", "permanente", "indices",
+       "SP-03: `vault_tags --rename` reescribe muchas notas de una tanda y toma "
+       "antes la línea base de `vault_delta` por el puerto `instantanea_sp03`. "
+       "Sin ella no hay contra qué medir lo que cambió la tanda (G-09).",
+       revisado="2026-11-29")
 _cruce("consulta", "autoria", "permanente", "consulta",
        "El paquete de contexto busca notas: la búsqueda tiene dueño en Autoría.")
 _cruce("consulta", "grafo", "permanente", "consulta",
@@ -3271,7 +3314,9 @@ def blueprint() -> str:
                 "gobernadas hasta que se corrija. Una clave que el toolkit no reconoce "
                 "se ignora y la auditoria AP-70 la informa como aviso; si el fichero "
                 "declara `\"obligatoria\": true`, esa misma clave detiene las mutaciones "
-                "gobernadas.",
+                "gobernadas. La clave opcional `custodio` nombra a quien guarda el "
+                "soporte del vault y responde del backup (ADR-0014); la escribe el "
+                "responsable, el toolkit solo la lee y la informa en `vault_preferences`.",
             ]
     except (ImportError, AttributeError):
         # Sin la clasificacion de secciones, el plano se publica sin la

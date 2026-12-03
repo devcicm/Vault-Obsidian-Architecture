@@ -128,12 +128,19 @@ class Fragment:
 
     @property
     def mode(self) -> str:
-        """'read' o 'write'. Determina si el fragmento puede paralelizarse libremente."""
-        if self.side_effects:
-            return "write"
-        if any(v in self.name for v in _READ_VERBS):
-            return "read"
-        return "write"  # sin evidencia de lectura pura → se asume escritura
+        """'read' o 'write'. Determina si el fragmento puede paralelizarse libremente.
+
+        Dueño único: `vault_mcp_catalog.access_mode` (AP-57, P-5). La heurística
+        por verbos daba 118 escritoras frente a las del catálogo; ahora la CLI
+        y el MCP clasifican igual. `global` (toca todo el vault) se agenda como
+        escritura.
+        """
+        try:
+            from vault_mcp_catalog import access_mode
+        except ImportError:  # pragma: no cover - mismo criterio, respaldo local
+            return "write" if (self.name in GLOBAL_SCOPE_TOOLS or self.side_effects) else "read"
+        modo = access_mode(self.name, {"side_effects": self.side_effects})
+        return "read" if modo == "read" else "write"
 
     @cached_property
     def params(self) -> Dict[str, Any]:
@@ -145,6 +152,17 @@ class Fragment:
         from vault_mcp_catalog import reconciled_params
 
         return reconciled_params({"script": self.script, "params": self.declared_params}) or {}
+
+    @cached_property
+    def json_flag(self) -> bool:
+        """¿La tool contesta en prosa salvo que se le pida `--json`? Criterio
+        de `vault_mcp_catalog.acepta_modo_json` (AP-57), el mismo que publica
+        `json_flag` al MCP; el runner lo lee de aquí sin cruzar al catálogo."""
+        if not self.script:
+            return False
+        from vault_mcp_catalog import acepta_modo_json
+
+        return acepta_modo_json(self.script)
 
     @property
     def script_path(self) -> Path:
@@ -280,15 +298,45 @@ def spec_status() -> Dict[str, Any]:
 _SPEC_STATUS: Dict[str, Any] = {"estado": "sin_leer", "path": None, "detail": None}
 
 
-@lru_cache(maxsize=1)
-def load_registry() -> Dict[str, Fragment]:
-    """Construye el índice de fragmentos. Cacheado — el catálogo es estático."""
+#: Centinela de `_spec_cache_key`: la firma del spec no se pudo leer y
+#: `load_registry()` construye sin caché en vez de reutilizar otra entrada.
+_SIN_CACHE = object()
+
+
+def _spec_cache_key():
+    """Clave de caché ligada a la ruta y firma del tool-spec activo.
+
+    Evita que `load_registry()` sirva el contrato del primer vault cuando
+    `VAULT_ROOT` o `set_vault_root()` cambia en el mismo proceso.
+
+    Sin spec (`None`) la clave es la misma para todos los vaults porque el
+    registro sale solo del catálogo. Si la ruta o su firma no se pueden leer,
+    devuelve `_SIN_CACHE`: compartir una clave fija ahí serviría el contrato de
+    otro vault en silencio, que es el defecto F18 que esta clave cierra.
+    """
+    try:
+        from vault_io import resolve_tool_spec
+    except ImportError:
+        return _SIN_CACHE
+    try:
+        path = resolve_tool_spec()
+    except OSError:
+        return _SIN_CACHE
+    if path is None:
+        return None
+    try:
+        st = path.stat()
+    except OSError:
+        return _SIN_CACHE
+    return (str(path), st.st_mtime_ns, st.st_size)
+
+
+@lru_cache(maxsize=8)
+def _load_registry_cached(_cache_key) -> tuple[Dict[str, Fragment], Dict[str, Any]]:
     from vault_mcp_catalog import TOOLS_CATALOG, distribution_metadata
 
     spec, estado = _leer_spec()
     distribucion = distribution_metadata()
-    _SPEC_STATUS.clear()
-    _SPEC_STATUS.update(estado)
     contrato_conocido = estado["estado"] != "ilegible"
     registry: Dict[str, Fragment] = {}
 
@@ -311,7 +359,23 @@ def load_registry() -> Dict[str, Fragment]:
             contract_known=contrato_conocido,
             distribution=distribucion[name],
         )
+    return registry, estado
+
+
+def load_registry() -> Dict[str, Fragment]:
+    """Construye el índice de fragmentos, invalidando al cambiar vault o tool-spec."""
+    clave = _spec_cache_key()
+    if clave is _SIN_CACHE:
+        registry, estado = _load_registry_cached.__wrapped__(clave)
+    else:
+        registry, estado = _load_registry_cached(clave)
+    _SPEC_STATUS.clear()
+    _SPEC_STATUS.update(estado)
     return registry
+
+
+load_registry.cache_clear = _load_registry_cached.cache_clear  # type: ignore[attr-defined]
+load_registry.cache_info = _load_registry_cached.cache_info  # type: ignore[attr-defined]
 
 
 def get(name: str) -> Optional[Fragment]:

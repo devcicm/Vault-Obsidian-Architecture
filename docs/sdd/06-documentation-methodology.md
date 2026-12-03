@@ -44,18 +44,18 @@ escribe el escritor del tipo, medido sobre la nota que deja. Un campo prometido
 sin escritor no se exige a nadie: queda publicado hasta que una tool lo escriba
 o se anote su `superseded_by`.
 
-| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor |
-|---|---|---|---|
-| Pattern | id, title, status, lifecycle_state | vault_pattern_save | `lifecycle_state` |
-| Requirement | id, title, status, priority | vault_requirement_save | ninguno |
-| Test | id, title, status, coverage | vault_test_save | `coverage` |
-| Runbook | id, title, status, last_run | vault_runbook_save | `last_run` |
-| ADR | id, title, status, date | vault_write | `date` |
-| Incident | id, title, severity, status | vault_incident_save | ninguno |
-| Session | id, title, date, duration | vault_write | `date`, `duration` |
-| SLO | id, title, sli_type, status | vault_slo_save | `sli_type`, `status` |
-| NCR | id, title, severity, status | vault_ncr_save | ninguno |
-| Risk | id, title, level, treatment | vault_risk_save | ninguno |
+| Tipo | Frontmatter obligatorio | Escritor | Prometido sin escritor | Saldado (ADR-0006) |
+|---|---|---|---|---|
+| Pattern | id, title, status, lifecycle_state | vault_pattern_save | ninguno | `lifecycle_state` → superseded_by: pattern_state |
+| Requirement | id, title, status, priority | vault_requirement_save | ninguno | -- |
+| Test | id, title, status, coverage | vault_test_save | ninguno | `coverage` → si_se_da: vault_test_save --coverage; la cobertura la mide quien llama, la tool no |
+| Runbook | id, title, status, last_run | vault_runbook_save | ninguno | `last_run` → escrito_despues: vault_runbook_log |
+| ADR | id, title, status, date | vault_write | ninguno | `date` → superseded_by: createdAt |
+| Incident | id, title, severity, status | vault_incident_save | ninguno | -- |
+| Session | id, title, date, duration | vault_write | ninguno | `date` → superseded_by: createdAt; `duration` → si_se_da: vault_ronda --cerrar, que escribe la Session y mide desde `opened_at`; una Session escrita con `vault_write` a secas no lo lleva |
+| SLO | id, title, sli_type, status | vault_slo_save | ninguno | `sli_type` → superseded_by: slo_type |
+| NCR | id, title, severity, status | vault_ncr_save | ninguno | -- |
+| Risk | id, title, level, treatment | vault_risk_save | ninguno | -- |
 
 ### Clase de documento por sección (Diátaxis)
 

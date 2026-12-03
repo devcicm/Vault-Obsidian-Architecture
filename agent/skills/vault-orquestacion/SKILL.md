@@ -46,7 +46,7 @@ vault run vault_context_pack --query "arquitectura flujos patrones resiliencia d
 vault run vault_pattern_list --scan-path /ruta/al/proyecto
 
 # 3. Record the requirement for durable lifecycle, ACID integrity, and Dispose/RAII
-vault run vault_requirement_save --project mi-proyecto --title "Ciclo de vida durable ACID y Dispose" --type functional --priority high --description "Aplicar 5 pilares de ejecucion, transacciones ACID, compensacion Saga y liberacion determinista Dispose/RAII" --acceptance_criteria "Idempotencia probada, cero estados parciales corruptos y cero fugas de recursos"
+vault run vault_requirement_save --project mi-proyecto --title "Ciclo de vida durable ACID y Dispose" --type functional --priority must-have --description "Aplicar 5 pilares de ejecucion, transacciones ACID, compensacion Saga y liberacion determinista Dispose/RAII" --acceptance_criteria "Idempotencia probada, cero estados parciales corruptos y cero fugas de recursos"
 
 # 4. Record the DAG workflow and its triggers/steps
 vault run vault_flow_save --project mi-proyecto --name "Orquestacion principal" --type workflow --description "Flujo modelado como DAG con checkpoints y compensacion" --triggers "cli,webhook" --steps "validar,adquirir_recurso,ejecutar_acid,checkpoint,dispose"
@@ -55,7 +55,7 @@ vault run vault_flow_save --project mi-proyecto --name "Orquestacion principal" 
 vault run vault_pattern_save --project mi-proyecto --scan-path /ruta/al/proyecto --category concurrencia_resiliencia
 
 # 6. Document execution infrastructure (workers, sandboxes, queues, shutdown)
-vault run vault_infra_save --project mi-proyecto --name "Runtime y aislamiento de ejecucion" --type runtime --description "Perfil operativo, limites de timeout, aislamiento de procesos y graceful shutdown"
+vault run vault_infra_save --project mi-proyecto --name "Runtime y aislamiento de ejecucion" --type service --description "Perfil operativo, limites de timeout, aislamiento de procesos y graceful shutdown"
 
 # 7. Register the recovery and replay runbook
 vault run vault_runbook_save --project mi-proyecto --title "Recuperacion tras fallo y replay" --category incident --trigger "Fallo parcial de lote, timeout o caida de worker" --steps "1. Verificar ultimo checkpoint 2. Ejecutar compensacion Saga o rollback 3. Reanudar con replay idempotente"

@@ -16,6 +16,7 @@ NO son un fallo del servidor MCP: son fallos del harness.
 """
 import json
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -57,11 +58,13 @@ def test_el_timeout_se_cumple_con_un_servidor_que_no_contesta():
 
 def test_una_respuesta_normal_sigue_llegando():
     """El arreglo del timeout no puede romper el camino feliz."""
-    mjs_env = os.environ.get("VAULT_MCP_MJS", "")
-    if not mjs_env:
-        pytest.skip("sin VAULT_MCP_MJS: la comprobacion en vivo requiere el "
-                    "servidor MCP instalado")
-    mjs = Path(mjs_env)
+    # G-4 (revisión adversarial 2026-11-30): nadie define VAULT_MCP_MJS y el
+    # camino feliz se saltaba siempre. Por defecto se usa el servidor del repo;
+    # solo se salta si no hay `node`.
+    if shutil.which("node") is None:
+        pytest.skip("sin node en el PATH")
+    mjs = Path(os.environ.get("VAULT_MCP_MJS")
+               or Path(__file__).resolve().parent.parent / "mcp" / "nodejs" / "vault-mcp-server.mjs")
     if not mjs.exists():
         pytest.skip(f"el servidor MCP indicado no existe: {mjs}")
     cliente = verificador.Mcp(mjs, dict(os.environ))

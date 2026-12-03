@@ -282,3 +282,26 @@ def test_el_condicional_de_la_spec_lo_exige_el_runtime(vault_sonda):
     assert not de_mas, (
         "la spec declara required_args que el runtime NO exige — el "
         f"consumidor rellena datos que nadie pide: {de_mas}")
+
+
+def test_lo_que_el_mcp_exige_lo_declara_la_spec():
+    """T-P3-7: el `required` del schema MCP está en `required_args` de la spec.
+
+    La otra dirección no es igualdad: la spec declara además los obligatorios
+    condicionales, que el schema no puede llevar y que la sonda de conducta
+    de arriba verifica. Pero lo que el servidor rechaza sin ellos tiene que
+    figurar en la spec, también en las tools nativas de Node.
+    """
+    catalogo = json.loads((ROOT / "mcp" / "nodejs" / "tools-catalog.json")
+                          .read_text(encoding="utf-8"))["tools"]
+    spec = _spec()
+    huecos = []
+    for nombre, entrada in sorted(catalogo.items()):
+        if nombre not in spec:
+            continue
+        declarados = {r.replace("-", "_") for r in _spec_required(nombre)}
+        exigidos = (entrada.get("inputSchema") or {}).get("required") or []
+        faltan = sorted(r for r in exigidos if r.replace("-", "_") not in declarados)
+        if faltan:
+            huecos.append((nombre, faltan))
+    assert not huecos, f"el MCP exige flags que la spec no declara: {huecos}"

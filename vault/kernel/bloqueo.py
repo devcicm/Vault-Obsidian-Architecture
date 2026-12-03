@@ -359,6 +359,38 @@ def comprobar_toma(objetivo: Path) -> None:
         raise LockPerdido(objetivo)
 
 
+def _token_de(lock_dir: Path) -> Optional[str]:
+    """El token de `owner.json` de `lock_dir`, o None si no hay ficha legible."""
+    try:
+        dueno = json.loads((lock_dir / "owner.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return dueno.get("token") if isinstance(dueno, dict) else None
+
+
+def _robar(lock_dir: Path, robado: Path, token_visto: Optional[str]) -> bool:
+    """Aparta `lock_dir` a `robado` y comprueba que era el huérfano evaluado (D-H6).
+
+    Entre `_huerfano()` y el rename, otro ladrón pudo robar el huérfano y un
+    tercero tomar el lock de nuevo: el rename se llevaba entonces la toma viva
+    del tercero. Tras el rename se compara la ficha apartada con la vista al
+    decidir; si no es la misma, se devuelve a su sitio y no se cuenta como robo.
+    """
+    try:
+        os.replace(lock_dir, robado)
+    except OSError:
+        return False
+    if _token_de(robado) == token_visto:
+        return True
+    try:
+        os.rename(robado, lock_dir)  # devolverle el lock a su dueño vivo
+    except OSError:
+        # Ya hay otro `lock_dir`: el dueño desplazado lo detecta en
+        # `comprobar_toma` antes de escribir. El apartado se vacía igual.
+        _vaciar(robado)
+    return False
+
+
 def _vaciar(carpeta: Path) -> None:
     try:
         for hijo in carpeta.iterdir():
@@ -386,6 +418,12 @@ def adquirir(objetivo: Path, timeout: float, caduca_tras: float = CADUCA_TRAS) -
             os.mkdir(lock_dir)
         except FileNotFoundError:
             # Otro proceso soltó el último lock y retiró `.locks/` vacío.
+            # D-H5: también aquí manda el plazo; si `.locks/` no se puede
+            # recrear (raíz retirada, disco fuera), esto era un bucle infinito.
+            if time.monotonic() >= limite:
+                raise TimeoutError(
+                    f"Timeout waiting for lock: {lock_dir} (la carpeta de locks no existe)"
+                ) from None
             crear_carpeta_de_locks(raiz)
             continue
         except PermissionError:
@@ -396,22 +434,20 @@ def adquirir(objetivo: Path, timeout: float, caduca_tras: float = CADUCA_TRAS) -
             continue
         except FileExistsError:
             try:
+                token_visto = _token_de(lock_dir)
                 if _huerfano(lock_dir, caduca_tras):
                     # Robo por rename: borrarlo en su sitio deja que un segundo
                     # ladrón borre el lock que un tercero acaba de tomar.
-                    # `os.replace` es atómico y solo uno lo gana.
+                    # `os.replace` es atómico y solo uno lo gana; `_robar`
+                    # verifica además que se llevó el huérfano y no una toma nueva.
                     robado = raiz / f"{objetivo.name}.stale.{os.getpid()}.{uuid.uuid4().hex[:8]}"
-                    try:
-                        os.replace(lock_dir, robado)
-                    except OSError:
-                        time.sleep(0.05)
+                    if _robar(lock_dir, robado, token_visto):
+                        _vaciar(robado)
                         continue
-                    _vaciar(robado)
-                    continue
             except OSError:
                 pass
             if time.monotonic() >= limite:
-                raise TimeoutError(f"Timeout waiting for lock: {lock_dir}")
+                raise TimeoutError(f"Timeout waiting for lock: {lock_dir}") from None
             time.sleep(0.05)
             continue
         except OSError as exc:
@@ -431,7 +467,7 @@ def adquirir(objetivo: Path, timeout: float, caduca_tras: float = CADUCA_TRAS) -
             if time.monotonic() >= limite:
                 raise TimeoutError(
                     f"Timeout waiting for lock: {lock_dir} "
-                    f"(el padre se movio: {exc})")
+                    f"(el padre se movio: {exc})") from exc
             crear_carpeta_de_locks(raiz)
             continue
         try:

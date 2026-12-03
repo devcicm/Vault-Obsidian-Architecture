@@ -48,7 +48,7 @@ NORMA = {
     # `vault_audit` pesa AP-31, AP-34 y AP-35 del grafo, no AP-32: no hay
     # entrada suya en PENALIZACIONES. El predicate fuera de ontología lo
     # reporta `vault_graph_merge` en `unknown_predicates`.
-    "tools_detecting": ["vault_graph_merge"],
+    "tools_detecting": ["vault_graph_merge", "vault_audit"],
     "introduced_version": "v37",
     "revisado_en": "2026-10-09",
 }

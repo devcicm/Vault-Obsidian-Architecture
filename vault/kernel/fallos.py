@@ -55,6 +55,15 @@ CAUSAS: Dict[str, str] = {
     "BACKUP_NO_ENCONTRADO":
         "no hay snapshot con ese nombre en ninguna de las ubicaciones que el "
         "adaptador declaró buscar.",
+    "BACKUP_INCOMPLETO":
+        "el snapshot de seguridad omitió uno o más ficheros ilegibles y no puede "
+        "garantizar la conservación íntegra del estado vivo antes de una operación "
+        "destructiva (restore abortado).",
+    "RESTAURACION_A_MEDIAS":
+        "el restore vació el vault vivo, la copia desde el snapshot falló a "
+        "mitad y la compensación automática desde el snapshot de seguridad "
+        "tampoco pudo completarse. El vault vivo queda incompleto: se "
+        "recupera a mano desde `safety_snapshot_path`.",
     "MANIFIESTO_AUSENTE":
         "el snapshot existe pero no lleva manifiesto, así que no hay huella "
         "sellada contra la que comparar.",
@@ -71,6 +80,10 @@ CAUSAS: Dict[str, str] = {
         "el contenido lleva una credencial con forma reconocible (clave de "
         "nube, token, clave privada). No se escribió nada: un secreto en "
         "una nota viaja con cada copia, backup e índice del vault.",
+    "VENENO_EN_CONTENIDO":
+        "la escritura añade a una nota instrucciones para un agente (prompt "
+        "injection), caracteres invisibles o de control. No se escribió nada: "
+        "una nota es memoria que otro agente leerá como contexto (PAT-7).",
     "FRONTMATTER_ILEGIBLE":
         "el frontmatter que quedaría escrito no se lee como YAML, o abre "
         "`---` y no lo cierra. No se escribió nada: la nota se corrige a "

@@ -97,9 +97,9 @@ Notas que mencionan versiones específicas de librerías, APIs o protocolos que 
 - **Enforcement:** audit
 - **Detectado por:** vault_norms
 
-Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 06_Runbooks/. Dificulta la localización en incidentes.
+Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 08_Runbooks/. Dificulta la localización en incidentes.
 
-**Prevención:** Todo runbook va en 06_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
+**Prevención:** Todo runbook va en 08_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
 
 ### AP-10: Migración sin plan de rollback
 
@@ -325,7 +325,7 @@ Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semán
 
 - **Severidad:** medium
 - **Enforcement:** audit
-- **Detectado por:** vault_graph_merge
+- **Detectado por:** vault_graph_merge, vault_audit
 
 Una relacion registrada en entity relations o code relations usa un relationType/type que no existe en vault-ontology.json. Esto produce edges que no pueden interpretarse semanticamente en el grafo enriquecido. Ej: relationType='inherits' cuando el predicate canonico es 'extends'.
 
@@ -335,7 +335,7 @@ Una relacion registrada en entity relations o code relations usa un relationType
 
 - **Severidad:** low
 - **Enforcement:** audit
-- **Detectado por:** vault_graph_merge
+- **Detectado por:** vault_graph_merge, vault_audit
 
 Las relaciones de entidad usan `relationType` y las de codigo usan `type` para el mismo concepto semantico. Ademas, predicates que semanticamente son equivalentes deben unificarse: `imports` en codigo ≈ `depends_on` a nivel build-time. La ontologia define el mapeo de sinonimos.
 
@@ -419,7 +419,7 @@ Una tool publica en su catálogo parámetros que su propio argparse no acepta. L
 
 El estándar declara STATUS_TRANSITIONS --las transiciones válidas del ciclo de vida de una nota-- y no las recorre nadie: su único consumidor era su propio test de coherencia. Un estado que no controla su transición es una etiqueta, no un ciclo de vida: una nota 'archived' podía volver a 'draft', o saltar de 'planned' a 'verified' sin pasar por revisión, y ningún guard lo veía. Es la misma forma del fallo histórico del estándar --declarar sin ejecutar-- con la agravante de que existía un test en verde que verificaba que el grafo estaba bien dibujado, no que alguien lo recorriera.
 
-**Prevención:** vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho.
+**Prevención:** vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho. Los `*_save` con estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en disco: el salto ilegal sale como `illegal_status_transition` sin escribir y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02).
 
 ### AP-42: Tool publicada sin haberse ejecutado nunca
 
@@ -457,7 +457,7 @@ Una tool escribe o mide con un criterio propio y verifica el resultado con ESE M
 - **Enforcement:** guard+audit
 - **Detectado por:** vault_norms, vault_audit
 
-Una nota se crea porque una sección estaba vacía, no porque hubiera algo que afirmar. Su cuerpo son encabezados y marcadores de pendiente --`_Pendiente_`, `TODO`, `-- No detectados`-- y no enlaza con nada. Sube la cobertura y baja la fiabilidad: el conteo de notas dice que la sección está cubierta, el health score la cuenta como nota real, y el siguiente lector la abre esperando contenido. Es más caro que la ausencia, porque la ausencia sí se ve: un hueco invita a llenarlo, un relleno declara que ya está hecho. El generador que la escribió creía estar documentando.
+Una nota se crea porque una sección estaba vacía, no porque hubiera algo que afirmar. Su cuerpo son encabezados y marcadores de pendiente --`_Pendiente_`, `TODO`, `— No detectados`-- y no enlaza con nada. Sube la cobertura y baja la fiabilidad: el conteo de notas dice que la sección está cubierta, el health score la cuenta como nota real, y el siguiente lector la abre esperando contenido. Es más caro que la ausencia, porque la ausencia sí se ve: un hueco invita a llenarlo, un relleno declara que ya está hecho. El generador que la escribió creía estar documentando.
 
 **Prevención:** No escribir la nota sin evidencia detrás. Un generador que no encuentra contenido real para una sección lo declara en `warnings` y en `next_steps` --que es información útil-- en vez de emitir un stub, que es desinformación. El andamiaje declarado sí es legítimo: los primers de vault_init llevan `status: template` y quedan exentos, porque anuncian lo que son. Secciones dirigidas por eventos (18_Bugs, 19_Audits, 20_Quarantine) se quedan vacías hasta que ocurre el evento.
 
@@ -1295,9 +1295,9 @@ Notas que mencionan versiones específicas de librerías, APIs o protocolos que 
 - **Enforcement:** audit
 - **Detected by:** vault_norms
 
-Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 06_Runbooks/. Dificulta la localización en incidentes.
+Procedimientos operativos guardados en carpetas genéricas (07_Knowledge/, 01_Projects/) en lugar de 08_Runbooks/. Dificulta la localización en incidentes.
 
-**Prevention:** Todo runbook va en 06_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
+**Prevention:** Todo runbook va en 08_Runbooks/{proyecto}/. vault_migrate_docs para moverlos.
 
 ### AP-10: Migración sin plan de rollback
 
@@ -1523,7 +1523,7 @@ Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semán
 
 - **Severity:** medium
 - **Enforcement:** audit
-- **Detected by:** vault_graph_merge
+- **Detected by:** vault_graph_merge, vault_audit
 
 Una relacion registrada en entity relations o code relations usa un relationType/type que no existe en vault-ontology.json. Esto produce edges que no pueden interpretarse semanticamente en el grafo enriquecido. Ej: relationType='inherits' cuando el predicate canonico es 'extends'.
 
@@ -1533,7 +1533,7 @@ Una relacion registrada en entity relations o code relations usa un relationType
 
 - **Severity:** low
 - **Enforcement:** audit
-- **Detected by:** vault_graph_merge
+- **Detected by:** vault_graph_merge, vault_audit
 
 Las relaciones de entidad usan `relationType` y las de codigo usan `type` para el mismo concepto semantico. Ademas, predicates que semanticamente son equivalentes deben unificarse: `imports` en codigo ≈ `depends_on` a nivel build-time. La ontologia define el mapeo de sinonimos.
 
@@ -1617,7 +1617,7 @@ Una tool publica en su catálogo parámetros que su propio argparse no acepta. L
 
 El estándar declara STATUS_TRANSITIONS --las transiciones válidas del ciclo de vida de una nota-- y no las recorre nadie: su único consumidor era su propio test de coherencia. Un estado que no controla su transición es una etiqueta, no un ciclo de vida: una nota 'archived' podía volver a 'draft', o saltar de 'planned' a 'verified' sin pasar por revisión, y ningún guard lo veía. Es la misma forma del fallo histórico del estándar --declarar sin ejecutar-- con la agravante de que existía un test en verde que verificaba que el grafo estaba bien dibujado, no que alguien lo recorriera.
 
-**Prevention:** vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho.
+**Prevention:** vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho. Los `*_save` con estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en disco: el salto ilegal sale como `illegal_status_transition` sin escribir y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02).
 
 ### AP-42: Tool publicada sin haberse ejecutado nunca
 
@@ -1655,7 +1655,7 @@ Una tool escribe o mide con un criterio propio y verifica el resultado con ESE M
 - **Enforcement:** guard+audit
 - **Detected by:** vault_norms, vault_audit
 
-Una nota se crea porque una sección estaba vacía, no porque hubiera algo que afirmar. Su cuerpo son encabezados y marcadores de pendiente --`_Pendiente_`, `TODO`, `-- No detectados`-- y no enlaza con nada. Sube la cobertura y baja la fiabilidad: el conteo de notas dice que la sección está cubierta, el health score la cuenta como nota real, y el siguiente lector la abre esperando contenido. Es más caro que la ausencia, porque la ausencia sí se ve: un hueco invita a llenarlo, un relleno declara que ya está hecho. El generador que la escribió creía estar documentando.
+Una nota se crea porque una sección estaba vacía, no porque hubiera algo que afirmar. Su cuerpo son encabezados y marcadores de pendiente --`_Pendiente_`, `TODO`, `— No detectados`-- y no enlaza con nada. Sube la cobertura y baja la fiabilidad: el conteo de notas dice que la sección está cubierta, el health score la cuenta como nota real, y el siguiente lector la abre esperando contenido. Es más caro que la ausencia, porque la ausencia sí se ve: un hueco invita a llenarlo, un relleno declara que ya está hecho. El generador que la escribió creía estar documentando.
 
 **Prevention:** No escribir la nota sin evidencia detrás. Un generador que no encuentra contenido real para una sección lo declara en `warnings` y en `next_steps` --que es información útil-- en vez de emitir un stub, que es desinformación. El andamiaje declarado sí es legítimo: los primers de vault_init llevan `status: template` y quedan exentos, porque anuncian lo que son. Secciones dirigidas por eventos (18_Bugs, 19_Audits, 20_Quarantine) se quedan vacías hasta que ocurre el evento.
 

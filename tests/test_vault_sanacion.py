@@ -138,7 +138,11 @@ _USAR_AUDIT_REAL = object()
 def _plan_con_normas(monkeypatch, resultado=_USAR_AUDIT_REAL):
     if resultado is not _USAR_AUDIT_REAL:
         monkeypatch.setattr(san, "auditar_runtime", lambda root: resultado)
-    monkeypatch.setattr(san, "_medir_audit", lambda root: {"stats": {"total": 0}, "issues": {}})
+    # Una nota comprobada y nada fuera de estructura: con cero, todo `clean`
+    # se publica `unknown` (oráculo degradado, OPEN-07).
+    monkeypatch.setattr(san, "_medir_audit", lambda root: {"stats": {"total": 1}, "issues": {}})
+    monkeypatch.setattr(san, "_medir_fuera_de_estructura",
+                        lambda root: {"on_disk": 1, "outside": 0, "sample": []})
     monkeypatch.setattr(san, "_medir_indice", lambda root: {"ok": True, "indexed": 0})
     monkeypatch.setattr(san, "_secciones_ausentes", lambda root: [])
     monkeypatch.setattr(san, "_medir_encoding", lambda root: 0)
@@ -224,3 +228,52 @@ def test_la_fase_4_mide_con_el_contrato_no_solo_con_type(tmp_path):
     assert fase["verdict"] == "applies"
     assert fase["measured"] >= 1
     assert vault_io.get_vault_root() == previa
+
+
+def _vault_ajeno(tmp_path, sueltas=3):
+    """Un vault con estructura y notas sueltas fuera de ella, como obsidian-help."""
+    import vault_init
+    import vault_io
+
+    previa = vault_io.get_vault_root()
+    try:
+        vault_io.set_vault_root(tmp_path)
+        vault_init.vault_init()
+    finally:
+        vault_io.set_vault_root(previa)
+    for i in range(sueltas):
+        carpeta = tmp_path / "Plugins"
+        carpeta.mkdir(exist_ok=True)
+        (carpeta / f"suelta-{i}.md").write_bytes(f"# Suelta {i}. Texto.".encode())
+    (tmp_path / ".obsidian").mkdir()
+    (tmp_path / ".obsidian" / "no-cuenta.md").write_bytes(b"# config")
+    return tmp_path
+
+
+def test_la_fase_7_cuenta_lo_que_esta_fuera_de_las_secciones(tmp_path):
+    """OPEN-07: contra obsidian-help la fase 7 decía «ninguna nota fuera de estructura».
+
+    Reutilizaba los huérfanos del audit, que solo enumera notas dentro de una
+    sección; 181 notas sueltas eran invisibles. Las carpetas ocultas no cuentan.
+    """
+    plan = san.plan_de_sanacion(_vault_ajeno(tmp_path))
+    fase_7 = plan["phases"][6]
+    assert fase_7["verdict"] == "applies"
+    assert fase_7["measured"] >= 3
+    assert all(r.startswith("Plugins/") for r in fase_7["outside_sample"])
+    assert plan["phases"][1]["on_disk"] >= 3
+    assert "fuera de estructura" in plan["phases"][1]["evidence"]
+
+
+def test_un_clean_que_no_cubrio_el_vault_es_unknown(tmp_path):
+    """Oráculo degradado: «limpio» sobre una parte del vault no es limpio."""
+    plan = san.plan_de_sanacion(_vault_ajeno(tmp_path))
+    for fase in plan["phases"]:
+        if fase["phase"] in san._FASES_ACOTADAS_A_SECCIONES:
+            assert fase["verdict"] != "clean", fase
+    assert set(plan["phases_unknown"]) & set(san._FASES_ACOTADAS_A_SECCIONES)
+
+
+def test_sin_notas_sueltas_la_fase_7_sigue_midiendo_huerfanas(tmp_path):
+    plan = san.plan_de_sanacion(_vault_ajeno(tmp_path, sueltas=0))
+    assert "outside_sample" not in plan["phases"][6]

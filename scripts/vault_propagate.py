@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
-from vault_errors import emit_error, mensaje_de, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, mensaje_de, wrap_main
 from vault_lib import separar_frontmatter, utcnow
 from vault_impact import vault_impact
 from vault_io import (
@@ -388,9 +388,9 @@ def vault_propagate_clear(note_path: str) -> Dict[str, Any]:
             # (auditoría del 2026-10-15). `wrap_main` lo da como NOTE_LOCKED.
             raise
         except (OSError, UnicodeDecodeError, PermissionError) as exc:
-            emit_error("vault_propagate", "CLEAR_FM_ERROR", str(exc))
+            return emit_error("vault_propagate", "CLEAR_FM_ERROR", str(exc))
         except Exception as exc:
-            emit_error("vault_propagate", "UNEXPECTED_ERROR", str(exc))
+            return emit_error("vault_propagate", "UNEXPECTED_ERROR", str(exc))
 
     cleared_queue = False
     queue = _read_propagation_queue()
@@ -495,6 +495,11 @@ Ejemplos:
         help="Subconjunto de FLAG-NNN a aplicar con --curate-apply",
     )
     parser.add_argument(
+        "--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+        help="Con --curate-apply: aplica solo si --curate-plan da hoy este plan_id; "
+             "si no, PLAN_CHANGED y no escribe nada (RSC-1)",
+    )
+    parser.add_argument(
         "--resolve-flag", metavar="FLAG_ID",
         help="SP-05: transicionar estado de una bandera (triaged|applied|dismissed)",
     )
@@ -527,16 +532,38 @@ Ejemplos:
     from vault_entorno import agente_por_defecto
     agente_curador = args.agent or agente_por_defecto()
 
+    if args.accept_plan and not args.curate_apply:
+        parser.error("--accept-plan solo vale con --curate-apply")
     if args.curate_plan:
-        res = planificar_curacion(_raiz(), cola_propagacion=_propagation_queue())
+        res = con_huella(planificar_curacion(_raiz(), cola_propagacion=_propagation_queue()))
         result = (
             {**res, **write_report()} if res.get("ok")
             else emit_error("vault_propagate", str(res.get("error_code") or "INVALID_INPUT"), str(res.get("message") or ""))
         )
     elif args.curate_apply:
-        res = aplicar_curacion(_raiz(), flag_ids=args.flag_ids or None, agent=agente_curador)
+        # SP-03: la curación aplica banderas en lote; snapshot antes de escribir.
+        # Con --accept-plan, la instantánea va dentro de `aplicar`: si el plan
+        # cambió (PLAN_CHANGED) no se escribe nada, tampoco la instantánea.
+        from vault_delta import instantanea_previa
+        instantanea = None
+
+        def _aplicar() -> Dict[str, Any]:
+            nonlocal instantanea
+            instantanea = instantanea_previa("vault_propagate")
+            return aplicar_curacion(_raiz(), flag_ids=args.flag_ids or None, agent=agente_curador)
+
+        if args.accept_plan:
+            res = con_plan_aceptado(
+                "vault_propagate", args.accept_plan,
+                lambda: planificar_curacion(_raiz(), cola_propagacion=_propagation_queue()),
+                _aplicar)
+            if res.get("error_code") == "PLAN_CHANGED":
+                print(json.dumps(res, ensure_ascii=False))
+                return 1
+        else:
+            res = _aplicar()
         result = (
-            {**res, **write_report()} if res.get("ok")
+            {**res, **write_report(), "sp03_snapshot": instantanea} if res.get("ok")
             else emit_error("vault_propagate", str(res.get("error_code") or "INVALID_INPUT"), str(res.get("message") or ""))
         )
     elif args.resolve_flag:

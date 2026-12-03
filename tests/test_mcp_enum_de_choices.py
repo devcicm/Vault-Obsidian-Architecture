@@ -10,11 +10,10 @@ esquema mandaba cualquier valor y solo se enteraba por el exit 2 de argparse.
 import ast
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+from apoyo import correr_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -56,6 +55,10 @@ def test_cada_choices_se_publica_como_enum(nombre, script, flag):
     prop = PUBLICADO[nombre]["inputSchema"]["properties"].get(flag[2:])
     assert prop is not None, (nombre, flag)
     assert enum_publicado(prop), (nombre, flag, prop)
+    # E-28: `choices=["", *TIPOS_BANDERA]` salía como `enum: [""]`; un enum
+    # que solo admite la cadena vacía no es un vocabulario publicado.
+    valores = prop.get("enum") or (prop.get("items") or {}).get("enum") or []
+    assert [v for v in valores if str(v) != ""], (nombre, flag, prop)
 
 
 @pytest.mark.parametrize("nombre,script,flag", [
@@ -65,13 +68,13 @@ def test_cada_choices_se_publica_como_enum(nombre, script, flag):
     ("vault_risk_save", "vault_risk_save.py", "--impact"),  # entero: se le da 9
     ("vault_ai_decision", "vault_ai_decision.py", "--decision_type"),
     ("vault_requirement_save", "vault_requirement_save.py", "--priority"),
+    ("vault_ronda", "vault_ronda.py", "--kind"),  # E-28: lista con *desempaquetado
 ])
 def test_el_enum_es_lo_que_argparse_acepta(nombre, script, flag):
     """Criterio del consumidor (AP-44): no la expresión evaluada por el
     catálogo, sino la lista que argparse enseña al rechazar un valor."""
-    r = subprocess.run([sys.executable, str(SCRIPTS / script), flag,
-                        "9" if flag == "--impact" else "__no_vale__"],
-                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+    r = correr_tool(script, flag, "9" if flag == "--impact" else "__no_vale__",
+                    timeout=120)
     m = re.search(r"choose from (.+?)\)", r.stdout + r.stderr)
     assert m, (r.stdout[-300:], r.stderr[-300:])
     # Python 3.14 los cita y las anteriores no: se normalizan las dos formas.
@@ -125,3 +128,40 @@ def test_el_enum_de_una_lista_acota_cada_elemento():
     assert [(n, k) for n, k, p in listas if "enum" in p] == []
     skip = PUBLICADO["vault_onboard"]["inputSchema"]["properties"]["skip"]
     assert "07" in skip["items"]["enum"] and "07_Knowledge" not in skip["items"]["enum"]
+
+
+def _flags_con_choices(script):
+    arbol = ast.parse(gi.codigo_de(SCRIPTS / script).read_text(encoding="utf-8"))
+    con = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Call) and getattr(nodo.func, "attr", "") == "add_argument":
+            if any(k.arg == "choices" for k in nodo.keywords):
+                con.update(str(a.value)[2:].replace("-", "_") for a in nodo.args
+                           if isinstance(a, ast.Constant) and str(a.value).startswith("--"))
+    return con
+
+
+def _enums_escritos_a_mano():
+    for nombre, tool in sorted(TOOLS_CATALOG.items()):
+        for param, spec in (tool.get("params") or {}).items():
+            if any(str(v).startswith("enum:") for v in spec.get("validators") or []):
+                yield nombre, tool["script"], param
+
+
+ENUMS_A_MANO = list(_enums_escritos_a_mano())
+
+
+def test_hay_enums_escritos_a_mano_que_medir():
+    assert len(ENUMS_A_MANO) >= 10, len(ENUMS_A_MANO)
+
+
+@pytest.mark.parametrize("nombre,script,param", ENUMS_A_MANO)
+def test_un_enum_escrito_a_mano_lo_respalda_la_cli(nombre, script, param):
+    """E-29 (F4): `vault_env_save --environment`, `vault_runbook_save --trigger`
+    y `vault_code_module --language` publicaban por MCP un enum que la CLI no
+    exige: el servidor rechazaba `production`, `Manual deploy` o `java`, que
+    la CLI acepta. Un `enum:` del catálogo vale solo si argparse tiene
+    `choices` para ese flag o la función valida ese vocabulario."""
+    respaldado = (param.replace("-", "_") in _flags_con_choices(script)
+                  or (nombre, param) in VALIDADOS_EN_LA_FUNCION)
+    assert respaldado, (nombre, param)

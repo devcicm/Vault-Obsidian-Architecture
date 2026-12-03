@@ -175,9 +175,12 @@ def criterio_de_arquitectura(rel: str, datos: Dict[str, Any]) -> List[str]:
 
 
 def _clave_de_historial(rel: str) -> str:
-    """El stem con el que `vault_undo` nombra las versiones de `rel`."""
-    p = Path(rel)
-    return f"{p.parent.as_posix().replace('/', '__')}__{p.stem}"
+    """El stem con el que `vault_undo` nombra las versiones de `rel`.
+
+    superseded_by: vault.kernel.historia.clave (D-H4, 2026-11-30): una sola regla.
+    """
+    from vault.kernel import historia
+    return historia.clave(Path(rel).as_posix())
 
 
 def _versiones_guardadas(raiz: Path) -> Dict[str, List[Tuple[datetime, int, Path]]]:
@@ -277,8 +280,8 @@ def _punto(inv: Inventario, valor: str) -> Dict[str, Any]:
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
         try:
             d = datetime.combine(date.fromisoformat(valor), time.max, tzinfo=UTC)
-        except ValueError:
-            raise ValueError(f"{valor}: no es una fecha")
+        except ValueError as exc:
+            raise ValueError(f"{valor}: no es una fecha") from exc
         return {"valor": valor, "fecha": d, "version": None, "release": None}
     v = _version(valor)
     if v is None:

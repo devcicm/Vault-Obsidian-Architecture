@@ -326,6 +326,14 @@
           "verify": {
             "type": "string",
             "description": "Verificar integridad de un backup existente"
+          },
+          "keep": {
+            "type": "string",
+            "description": "Rotar: conservar solo las N copias mas recientes (ensayo sin --apply)"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "Con --keep: borrar de verdad las copias sobrantes"
           }
         },
         "additionalProperties": false
@@ -566,6 +574,14 @@
           "layers": {
             "type": "boolean",
             "description": "Las 7 capas en JSON, sin generar el documento"
+          },
+          "check-no-crecen": {
+            "type": "boolean",
+            "description": "ninguna baseline de deuda trae firmas que --ref no tenía sin `admitidos`"
+          },
+          "ref": {
+            "type": "string",
+            "description": "con --check-no-crecen, contra qué commit se compara"
           }
         },
         "additionalProperties": false
@@ -632,6 +648,10 @@
               "duplicate"
             ]
           },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un defecto cerrado (AP-41)"
+          },
           "severity": {
             "type": "string",
             "description": "critical | high | medium | low",
@@ -686,12 +706,30 @@
           "agent": {
             "type": "string",
             "description": "Agente que registra (AP-16)"
+          },
+          "family": {
+            "type": "string",
+            "description": "Familia F1..F13 de la skill vault-mejora-continua (default: la previa). Devuelve la recurrencia; >=2 exige guard+test",
+            "enum": [
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5",
+              "F6",
+              "F7",
+              "F8",
+              "F9",
+              "F10",
+              "F11",
+              "F12",
+              "F13"
+            ]
           }
         },
         "required": [
           "project",
-          "title",
-          "symptom"
+          "title"
         ],
         "additionalProperties": false
       },
@@ -1010,14 +1048,7 @@
           },
           "language": {
             "type": "string",
-            "description": "Lenguaje: python, javascript, typescript, go, rust",
-            "enum": [
-              "python",
-              "javascript",
-              "typescript",
-              "go",
-              "rust"
-            ]
+            "description": "Lenguaje (p. ej. python, javascript, typescript, go, rust, java); sin distinguir mayúsculas"
           },
           "iso_type": {
             "type": "string",
@@ -1290,6 +1321,10 @@
           "reviewer": {
             "type": "string",
             "description": "Revisor humano de pareja (XP Nivel 3, SP-06)"
+          },
+          "ledger": {
+            "type": "string",
+            "description": "Anota la ronda en 00_System/.review-ledger.jsonl bajo esta clave (rama, PR): publica solo hallazgos nuevos y rechaza la ronda 4 (RSC-2)"
           }
         },
         "additionalProperties": false
@@ -1644,6 +1679,10 @@
           "force": {
             "type": "boolean",
             "description": "Omitir creacion de change-log"
+          },
+          "refuse-if-linked": {
+            "type": "boolean",
+            "description": "No borrar si otras notas la enlazan (evita enlaces rotos)"
           }
         },
         "required": [
@@ -2206,12 +2245,7 @@
           },
           "environment": {
             "type": "string",
-            "description": "Entorno: dev, staging, prod",
-            "enum": [
-              "dev",
-              "staging",
-              "prod"
-            ]
+            "description": "Entorno (p. ej. dev, staging, production, test, ci)"
           },
           "vars": {
             "type": "string",
@@ -2451,15 +2485,19 @@
             "description": "Procesar solo esta nota"
           },
           "only": {
-            "type": "string",
+            "type": "array",
             "description": "Filtrar por tipo de hallazgo (repetible); los valores los fija la CLI",
-            "enum": [
-              "empty",
-              "nested_open",
-              "nested_close",
-              "imbalance_open",
-              "imbalance_close"
-            ]
+            "items": {
+              "type": "string",
+              "enum": [
+                "empty",
+                "nested_open",
+                "nested_close",
+                "imbalance_open",
+                "imbalance_close"
+              ]
+            },
+            "x-repetible": true
           },
           "include-sandbox": {
             "type": "boolean",
@@ -2699,6 +2737,10 @@
           "agent": {
             "type": "string",
             "description": "Valor de agent para las notas que no lo llevan (default: VAULT_AGENT o el del escritor)"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -2740,6 +2782,10 @@
           "strict": {
             "type": "boolean",
             "description": "Exit 1 si queda frontmatter ilegible"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -3178,6 +3224,10 @@
           "apply": {
             "type": "boolean",
             "description": "Aplicar el pruning (sin esto solo dry-run)"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "additionalProperties": false
@@ -3276,7 +3326,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Fase del ciclo de vida del incidente (default: detected)",
+            "description": "Fase del ciclo de vida del incidente (default: la de la nota previa, o detected). La transición se valida contra la tabla AP-41",
             "enum": [
               "detected",
               "investigating",
@@ -3286,6 +3336,10 @@
               "closed",
               "post-mortem"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un incidente resuelto o cerrado (AP-41)"
           },
           "detected_at": {
             "type": "string",
@@ -3297,11 +3351,11 @@
           },
           "impact": {
             "type": "string",
-            "description": "Impacto en usuarios y negocio (markdown); vacío queda pendiente"
+            "description": "Impacto en usuarios y negocio (markdown); sin pasar conserva el previo, vacío queda pendiente"
           },
           "root_cause": {
             "type": "string",
-            "description": "Causa raíz (markdown); vacío queda pendiente de análisis"
+            "description": "Causa raíz (markdown); sin pasar conserva la previa, vacío queda pendiente de análisis"
           },
           "timeline": {
             "type": "string",
@@ -3347,6 +3401,51 @@
         "vault_slo_save",
         "vault_runbook_save"
       ]
+    },
+    "vault_infografia": {
+      "name": "vault_infografia",
+      "description": "Infografía HTML autónoma (sin red ni JavaScript) del estado del vault: notas por sección, tipos, estados, etiquetas, proyectos, actividad, grafo, calidad, bugs y banderas. Solo lee lo que el vault ya publica y nombra las fuentes ausentes.",
+      "group": "Salud del Vault",
+      "script": "vault_infografia.py",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Limita la infografía a las notas de un proyecto"
+          },
+          "max-sensitivity": {
+            "type": "string",
+            "description": "Tope CIA de los títulos que se nombran (default: internal)",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ]
+          },
+          "json": {
+            "type": "boolean",
+            "description": "Solo devuelve los datos, sin escribir"
+          }
+        },
+        "additionalProperties": false
+      },
+      "guards": [],
+      "side_effects": [
+        "Genera 02_Observability/infografia.html (o infografia-<proyecto>.html con --project)"
+      ],
+      "perfil_minimo": "operador",
+      "access_mode": "write",
+      "status": "active",
+      "exposed_via_mcp": true,
+      "execution_module": "vault_toolkit.operations.vault_infografia",
+      "related": [
+        "vault_graph",
+        "vault_quality_check",
+        "vault_quality_dashboard",
+        "vault_audit"
+      ],
+      "json_flag": true
     },
     "vault_infra_map": {
       "name": "vault_infra_map",
@@ -3655,6 +3754,37 @@
             "type": "boolean",
             "description": "Lista los vaults de la casa con su version y su git"
           },
+          "access-policy": {
+            "type": "string",
+            "description": "Politica de acceso entre baules de este vault (00_System/access-policy.json): show, init, validate, grant o revoke",
+            "enum": [
+              "show",
+              "init",
+              "validate",
+              "grant",
+              "revoke"
+            ]
+          },
+          "grant": {
+            "type": "string",
+            "description": "Con --access-policy grant: el grant en JSON (principal.vault, roles, max_sensitivity, secciones)"
+          },
+          "revoke-vault": {
+            "type": "string",
+            "description": "Con --access-policy revoke: el vault cuyo grant se retira"
+          },
+          "migrate-to": {
+            "type": "string",
+            "description": "Migra el vault a otra ruta con verificacion SHA-256; sin --execute solo planifica"
+          },
+          "execute": {
+            "type": "boolean",
+            "description": "Con --migrate-to: copia, verifica y actualiza el registro maestro (nunca borra el origen)"
+          },
+          "register": {
+            "type": "boolean",
+            "description": "Registra el vault en el registro maestro de la casa (registry.json); con --name es automatico"
+          },
           "sections-preset": {
             "type": "string",
             "description": "Preset opt-in de secciones estándar: completo, minimo o infraestructura"
@@ -3673,7 +3803,10 @@
       "guards": [],
       "side_effects": [
         "Crea carpetas, versiona, indexa, audit",
-        "Con --name: crea el vault en la casa y le hace su repositorio git"
+        "Con --name: crea el vault en la casa y le hace su repositorio git",
+        "Con --name o --register: escribe el vault en <VAULT_MASTER>/registry.json",
+        "Con --access-policy init|grant|revoke: escribe 00_System/access-policy.json (validada)",
+        "Con --migrate-to --execute: copia el vault a otra ruta y actualiza registry.json; no borra el origen"
       ],
       "perfil_minimo": "operador",
       "access_mode": "global",
@@ -4042,6 +4175,10 @@
               "detect",
               "dedup"
             ]
+          },
+          "dry-run": {
+            "type": "boolean",
+            "description": "Con merge o dedup: devuelve el plan (qué se crea, sobrescribe, renombra o borra) sin escribir"
           }
         },
         "additionalProperties": false
@@ -4149,6 +4286,10 @@
           "registrar-skip": {
             "type": "boolean",
             "description": "Mide el skip-path del onboarding (2.ª pasada, no escribe) y lo registra"
+          },
+          "registrar-huerfanos": {
+            "type": "string",
+            "description": "Mide los huérfanos de un vault en disco (solo lee) y los registra"
           },
           "registrar": {
             "type": "string",
@@ -4401,6 +4542,18 @@
             "type": "boolean",
             "description": "Analizar impacto sin ejecutar"
           },
+          "relink": {
+            "type": "boolean",
+            "description": "Reescribe un enlace roto de --in para que apunte a --to, sin mover nada"
+          },
+          "in": {
+            "type": "string",
+            "description": "Nota que tiene el enlace roto (con --relink)"
+          },
+          "link": {
+            "type": "string",
+            "description": "Destino escrito del enlace roto (con --relink)"
+          },
           "json": {
             "type": "boolean",
             "description": "Salida JSON"
@@ -4444,7 +4597,7 @@
           },
           "ncr_type": {
             "type": "string",
-            "description": "Clase de no conformidad (default: process)",
+            "description": "Clase de no conformidad (default: la previa, o process)",
             "enum": [
               "product",
               "process",
@@ -4485,11 +4638,11 @@
           },
           "immediate_action": {
             "type": "string",
-            "description": "Acción inmediata de contención (markdown); vacío queda pendiente"
+            "description": "Acción inmediata de contención (markdown); sin pasar conserva la previa, vacío queda pendiente"
           },
           "corrective_actions": {
             "type": "string",
-            "description": "Array JSON de acciones correctivas sobre la causa raíz; cada una sale como casilla por marcar"
+            "description": "Array JSON de acciones correctivas sobre la causa raíz; cada una sale como casilla por marcar. Sin pasar conserva las previas"
           },
           "target_date": {
             "type": "string",
@@ -4497,7 +4650,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado de la NCR (default: open)",
+            "description": "Estado de la NCR (default: el previo, o open). La transición se valida contra la tabla AP-41",
             "enum": [
               "open",
               "in_progress",
@@ -4505,6 +4658,10 @@
               "closed",
               "cancelled"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir una NCR cerrada o cancelada (AP-41)"
           },
           "owner": {
             "type": "string",
@@ -4805,6 +4962,10 @@
           "dry-run": {
             "type": "boolean",
             "description": "Simular sin escribir"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "Escribe solo si el plan actual tiene este plan_id (el que publicó --dry-run); si no, PLAN_CHANGED y no se escribe nada (RSC-1)."
           },
           "agent": {
             "type": "string",
@@ -5188,11 +5349,11 @@
           },
           "purpose": {
             "type": "string",
-            "description": "Finalidad del tratamiento (GDPR Art. 30)"
+            "description": "Finalidad del tratamiento (GDPR Art. 30); obligatoria en un tratamiento nuevo, sin pasar conserva la previa"
           },
           "legal_basis": {
             "type": "string",
-            "description": "Base legal del tratamiento (GDPR Art. 6)",
+            "description": "Base legal del tratamiento (GDPR Art. 6); obligatoria en un tratamiento nuevo",
             "enum": [
               "consent",
               "contract",
@@ -5236,13 +5397,17 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado de la actividad (default: active)",
+            "description": "Estado de la actividad (default: el previo, o active). La transición se valida contra la tabla AP-41",
             "enum": [
               "active",
               "under_review",
               "deprecated",
               "closed"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un tratamiento cerrado (AP-41)"
           },
           "agent": {
             "type": "string",
@@ -5251,9 +5416,7 @@
         },
         "required": [
           "project",
-          "title",
-          "purpose",
-          "legal_basis"
+          "title"
         ],
         "additionalProperties": false
       },
@@ -5410,6 +5573,10 @@
           "apply": {
             "type": "boolean",
             "description": "Con --heal: escribe (copia previa en .history/)"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "Con --heal: escribe solo si el ensayo actual tiene este plan_id; si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           },
           "title": {
             "type": "string",
@@ -5676,6 +5843,10 @@
               "type": "string"
             }
           },
+          "accept-plan": {
+            "type": "string",
+            "description": "Con --curate-apply: aplica solo si --curate-plan da hoy este plan_id; si no, PLAN_CHANGED y no escribe nada (RSC-1)"
+          },
           "resolve-flag": {
             "type": "string",
             "description": "SP-05: transicionar estado de una bandera (triaged|applied|dismissed)"
@@ -5917,7 +6088,7 @@
           },
           "restore": {
             "type": "string",
-            "description": "Ruta en cuarentena a devolver a su origen (obligatorio uno de: add | restore | list)"
+            "description": "Nota a devolver a su origen: su ruta en 20_Quarantine/ o la de origen que muestra list (obligatorio uno de: add | restore | list)"
           },
           "list": {
             "type": "boolean",
@@ -6127,6 +6298,10 @@
           "check-indices": {
             "type": "boolean",
             "description": "Exit 0 si cada entrada de los índices de dominio (.bugs-index.json, .code-index.json…) resuelve y el índice de requisitos está completo; solo lectura"
+          },
+          "repair-indices": {
+            "type": "boolean",
+            "description": "Retira de los índices de dominio las entradas fuera de su sección y las rotas con gemela viva (mismo docId); con --dry-run solo informa"
           }
         },
         "additionalProperties": false
@@ -6240,7 +6415,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Tipo de release (default: minor)",
+            "description": "Tipo de release (default: el previo, o minor)",
             "enum": [
               "major",
               "minor",
@@ -6251,7 +6426,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Estado del release (default: planned)",
+            "description": "Estado del release (default: el previo, o planned). La transición se valida contra la tabla AP-41",
             "enum": [
               "planned",
               "in_progress",
@@ -6260,17 +6435,21 @@
               "cancelled"
             ]
           },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un release cerrado (AP-41)"
+          },
           "changes": {
             "type": "string",
             "description": "Cambios en JSON"
           },
           "deploy_steps": {
             "type": "string",
-            "description": "Array JSON de pasos de despliegue, en orden"
+            "description": "Array JSON de pasos de despliegue, en orden; sin pasar conserva los previos"
           },
           "rollback_steps": {
             "type": "string",
-            "description": "Array JSON de pasos para revertir; vacío queda pendiente"
+            "description": "Array JSON de pasos para revertir; vacío queda pendiente, sin pasar conserva los previos"
           },
           "smoke_tests": {
             "type": "string",
@@ -6421,6 +6600,10 @@
               "optional"
             ]
           },
+          "decided_by": {
+            "type": "string",
+            "description": "ADR(s) que deciden el requisito, separados por coma (stem, ruta o [[enlace]]): se escribe relations.decided_by"
+          },
           "adopt-legacy": {
             "type": "boolean",
             "description": "Reconstruye el indice registrando una adopcion explicita para notas legadas sin historia"
@@ -6536,7 +6719,7 @@
           },
           "risk_type": {
             "type": "string",
-            "description": "Clase de riesgo (default: operational)",
+            "description": "Clase de riesgo (default: la previa, o operational)",
             "enum": [
               "security",
               "operational",
@@ -6549,7 +6732,7 @@
           },
           "likelihood": {
             "type": "integer",
-            "description": "Probabilidad 1–5 (default: 3); score = probabilidad × impacto",
+            "description": "Probabilidad 1–5 (default: la previa, o 3); score = probabilidad × impacto",
             "enum": [
               1,
               2,
@@ -6571,19 +6754,19 @@
           },
           "threat": {
             "type": "string",
-            "description": "Amenaza: evento o agente que puede explotar la vulnerabilidad"
+            "description": "Amenaza: evento o agente que puede explotar la vulnerabilidad; sin pasar conserva la previa"
           },
           "vulnerability": {
             "type": "string",
-            "description": "Debilidad que permite que la amenaza se materialice"
+            "description": "Debilidad que permite que la amenaza se materialice; sin pasar conserva la previa"
           },
           "affected_assets": {
             "type": "string",
-            "description": "Array JSON de activos afectados"
+            "description": "Array JSON de activos afectados; sin pasar conserva los previos"
           },
           "treatment": {
             "type": "string",
-            "description": "Tratamiento del riesgo (default: mitigate)",
+            "description": "Tratamiento del riesgo (default: el previo, o mitigate)",
             "enum": [
               "accept",
               "mitigate",
@@ -6593,17 +6776,21 @@
           },
           "controls": {
             "type": "string",
-            "description": "Array JSON de controles; cada uno sale como casilla por marcar"
+            "description": "Array JSON de controles; cada uno sale como casilla por marcar. Sin pasar conserva los previos"
           },
           "status": {
             "type": "string",
-            "description": "Estado del riesgo (default: open)",
+            "description": "Estado del riesgo (default: el previo, o open). La transición se valida contra la tabla AP-41",
             "enum": [
               "open",
               "in_treatment",
               "accepted",
               "closed"
             ]
+          },
+          "reopen_reason": {
+            "type": "string",
+            "description": "Motivo obligatorio para reabrir un riesgo cerrado (AP-41)"
           },
           "owner": {
             "type": "string",
@@ -6682,7 +6869,12 @@
             "type": "string",
             "description": "Tipo de bandera (con --flag / --flags)",
             "enum": [
-              ""
+              "",
+              "gap",
+              "stale",
+              "schema_drift",
+              "format_feedback",
+              "procedimiento"
             ]
           },
           "observed": {
@@ -6705,7 +6897,11 @@
             "type": "string",
             "description": "Filtrar banderas por estado (con --flags)",
             "enum": [
-              ""
+              "",
+              "open",
+              "triaged",
+              "applied",
+              "dismissed"
             ]
           }
         },
@@ -6798,12 +6994,7 @@
           },
           "trigger": {
             "type": "string",
-            "description": "Trigger: manual, alert, schedule",
-            "enum": [
-              "manual",
-              "alert",
-              "schedule"
-            ]
+            "description": "Cuándo se dispara el runbook (texto libre)"
           },
           "category": {
             "type": "string",
@@ -6876,6 +7067,10 @@
           "strict": {
             "type": "boolean",
             "description": "Exit 1 si alguna fase aplica o no se pudo medir"
+          },
+          "baseline": {
+            "type": "string",
+            "description": "Sobre JSON de una ejecución anterior: cierra la fase 12 con los deltas fase a fase"
           }
         },
         "additionalProperties": false
@@ -6924,6 +7119,10 @@
           "check": {
             "type": "boolean",
             "description": "Compara el rango del disco contra NORM_CATALOG; falla si desfasado (AP-47)"
+          },
+          "sync": {
+            "type": "boolean",
+            "description": "Reescribe solo los documentos con desfase de contenido (FLAG-004): lo que corre vault_fix_all; los demás conservan su marca temporal"
           }
         },
         "additionalProperties": false
@@ -6969,6 +7168,15 @@
           "incluir-historico": {
             "type": "boolean",
             "description": "Devuelve también las notas históricas (superseded_by, archived, deprecated, obsolete, revoked, fuentes archivadas, cuarentena). Por defecto solo verdad vigente; history_excluded cuenta lo que quedó fuera."
+          },
+          "max-sensitivity": {
+            "type": "string",
+            "description": "Tope de cia_sensitivity de las notas devueltas (public, internal, restricted); por MCP vale internal si no se da",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ]
           },
           "ranking": {
             "type": "string",
@@ -7561,6 +7769,10 @@
           "replace": {
             "type": "boolean",
             "description": "Sustituye una superseded_by distinta ya escrita"
+          },
+          "accept-plan": {
+            "type": "string",
+            "description": "escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply"
           }
         },
         "required": [
@@ -7728,6 +7940,10 @@
           "quality_characteristics": {
             "type": "string",
             "description": "Comma-separated ISO/IEC 25010:2023 characteristics or characteristic.subcharacteristic"
+          },
+          "coverage": {
+            "type": "number",
+            "description": "Porcentaje de cobertura (0-100) medido fuera de la tool, p. ej. de un informe de pytest-cov"
           },
           "quality_in_use": {
             "type": "string",
@@ -8009,6 +8225,9 @@
       "related": [
         "vault_token_counter",
         "vault_token_service"
+      ],
+      "write_flags": [
+        "reset"
       ]
     },
     "vault_toolkit_audit": {
@@ -8187,11 +8406,12 @@
           },
           "check": {
             "type": "string",
-            "description": "What to validate (default: all). cumplimiento: informe de qué contrato de versión cumple cada nota y qué le falta para el vigente",
+            "description": "What to validate (default: all). conflictos: notas con marcadores de conflicto de git (entra en all). cumplimiento: informe de qué contrato de versión cumple cada nota y qué le falta para el vigente",
             "enum": [
               "frontmatter",
               "structure",
               "indexes",
+              "conflictos",
               "all",
               "cumplimiento"
             ]
@@ -8262,11 +8482,11 @@
           },
           "title": {
             "type": "string",
-            "description": "Título de la nota (obligatorio uno de: title + content | scan-path)"
+            "description": "Título de la nota (obligatorio uno de: title | scan-path)"
           },
           "content": {
             "type": "string",
-            "description": "Contenido Markdown (solo por CLI: @file:ruta lee de un archivo) (obligatorio uno de: title + content | scan-path)"
+            "description": "Contenido Markdown (solo por CLI: @file:ruta lee de un archivo)"
           },
           "tags": {
             "type": "array",
@@ -8285,19 +8505,27 @@
           },
           "scan-path": {
             "type": "string",
-            "description": "Directory to scan for .md files and write each one to --folder (obligatorio uno de: title + content | scan-path)"
+            "description": "Directory to scan for .md files and write each one to --folder (obligatorio uno de: title | scan-path)"
           },
           "agent": {
             "type": "string",
             "description": "Agente que firma la nota (AP-16)"
           },
           "version-pinned": {
-            "type": "string",
-            "description": "Versión de paquete que la nota da por buena (repetible; AP-08)"
+            "type": "array",
+            "description": "Versión de paquete que la nota da por buena (repetible; AP-08)",
+            "items": {
+              "type": "string"
+            },
+            "x-repetible": true
           },
           "adr": {
             "type": "boolean",
             "description": "Escribe un ADR en 03_Decisions con el siguiente adr-NNN libre, en draft, y exige Contexto/Decisión/Consecuencias (AP-07)"
+          },
+          "project": {
+            "type": "string",
+            "description": "Proyecto registrado (solo 03_Decisions y 04_Sessions); sin él se deriva si el vault registra uno solo"
           },
           "shape": {
             "type": "string",
@@ -8341,8 +8569,7 @@
       "requires_one_of": [
         [
           [
-            "title",
-            "content"
+            "title"
           ],
           [
             "scan-path"
@@ -8372,7 +8599,8 @@
       "vault_validate",
       "vault_graph",
       "vault_graph_merge",
-      "vault_graph_inspect"
+      "vault_graph_inspect",
+      "vault_infografia"
     ],
     "Patrones": [
       "vault_pattern_save",
@@ -8757,6 +8985,16 @@
       "recovery": {
         "action": "manual",
         "hint": "El commit existe pero su árbol no se pudo extraer: comprobar el repo del vault (`git fsck`) y elegir otro commit con `vault_undo --commits`.",
+        "docs": null
+      }
+    },
+    "CONCURRENT_MODIFICATION": {
+      "category": "io",
+      "severity": "error",
+      "message": "La nota cambió en disco entre la lectura y la escritura (lost update evitado).",
+      "recovery": {
+        "action": "retry",
+        "hint": "Volver a leer la nota y repetir la escritura sobre su estado actual.",
         "docs": null
       }
     },
@@ -9297,6 +9535,16 @@
         "docs": null
       }
     },
+    "INVALID_CASES": {
+      "category": "validation",
+      "severity": "error",
+      "message": "agent/skills/<id>/evals/cases.yaml falta o no cumple el esquema del ADR-0004.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Cada caso lleva id, prompt, expect (lista no vacía), forbid (lista) y fixture.",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
+      }
+    },
     "INVALID_CATEGORY": {
       "category": "validation",
       "severity": "error",
@@ -9481,6 +9729,16 @@
         "docs": null
       }
     },
+    "INVALID_RUNS": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El registro de corridas del arnés externo no se puede leer como JSON.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Entregar un JSON con skill, model y runs (case, mode, reads, output).",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
+      }
+    },
     "INVALID_SEVERITY": {
       "category": "validation",
       "severity": "error",
@@ -9599,6 +9857,26 @@
         "action": "manual",
         "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
         "docs": null
+      }
+    },
+    "LINK_NOT_FOUND": {
+      "category": "not_found",
+      "severity": "error",
+      "message": "La nota no tiene ningún enlace roto al destino pedido.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Leer los enlaces rotos de la nota y pasar a --link el destino tal como está escrito (FLAG-003).",
+        "docs": null
+      }
+    },
+    "MERGE_CONFLICT_MARKERS": {
+      "category": "validation",
+      "severity": "error",
+      "message": "Hay notas con marcadores de conflicto de git (<<<<<<< ... >>>>>>>) sin resolver.",
+      "recovery": {
+        "action": "manual",
+        "hint": "`conflicts` lista cada nota y la línea donde empieza cada bloque. Resolver el conflicto es elegir una versión: lo decide una persona, editando la nota o con `git checkout --ours/--theirs`. Ver docs/CONCURRENCIA.md.",
+        "docs": "docs/CONCURRENCIA.md §Cómo trabajar"
       }
     },
     "MERMAID_INVALID": {
@@ -9850,6 +10128,16 @@
         "docs": null
       }
     },
+    "PLAN_CHANGED": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El plan cambió desde el ensayo aceptado; no se escribió nada.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)"
+      }
+    },
     "POISON_DETECTED": {
       "category": "governance",
       "severity": "error",
@@ -10047,6 +10335,16 @@
         "docs": null
       }
     },
+    "REVIEW_ROUNDS_EXCEEDED": {
+      "category": "validation",
+      "severity": "error",
+      "message": "La revisión ya tiene sus 3 rondas registradas; no se registró otra.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Cerrar la revisión con lo hallado o abrir otra clave de --ledger con orden del responsable.",
+        "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)"
+      }
+    },
     "ROUND_ALREADY_ACTIVE": {
       "category": "validation",
       "severity": "error",
@@ -10119,6 +10417,16 @@
         ],
         "hint": "Levantar el servicio con `start-service`, o comprobar el puerto si ya hay otro proceso escuchando.",
         "docs": null
+      }
+    },
+    "SKILL_MISMATCH": {
+      "category": "validation",
+      "severity": "error",
+      "message": "El registro de corridas es de otra skill; no se evaluó nada.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Pasar en --skill la misma skill que declara el registro.",
+        "docs": "docs/adr/0004-evaluacion-de-skills-con-y-sin-skill.md §Decisión"
       }
     },
     "SNAPSHOT_EXISTE": {
@@ -10211,6 +10519,20 @@
         "docs": null
       }
     },
+    "STANDARD_INCOMPATIBLE": {
+      "category": "validation",
+      "severity": "error",
+      "message": "La versión del estándar del vault no es compatible con esta versión del toolkit.",
+      "recovery": {
+        "action": "run_tool",
+        "tool": "vault_standard_upgrade",
+        "args": [
+          "--check"
+        ],
+        "hint": "Si el runtime es más reciente, actualiza el paquete instalado; si es más antiguo, ejecuta vault_standard_upgrade --check para ver la ruta de migración.",
+        "docs": "vault-obsidian-architecture.md §Versionado del estándar"
+      }
+    },
     "TAG_FIX_ERROR": {
       "category": "io",
       "severity": "warning",
@@ -10298,6 +10620,18 @@
       "recovery": {
         "action": "manual",
         "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+        "docs": null
+      }
+    },
+    "UPGRADE_INCOMPLETE": {
+      "category": "validation",
+      "severity": "error",
+      "message": "La migración de estándar corrió pero uno o más fixes fallaron: la versión no se sella.",
+      "recovery": {
+        "action": "run_tool",
+        "tool": "vault_standard_upgrade",
+        "args": [],
+        "hint": "Leer `fixes_failed[]` del envelope, resolver la causa de cada fix (script ausente, salida distinta de cero) y repetir el upgrade. Repetir es seguro: las carpetas ya creadas se saltan y los fixes son idempotentes; `applied_version` solo se sella cuando todos pasan.",
         "docs": null
       }
     },
@@ -10528,6 +10862,7 @@
       "vault_project",
       "vault_read",
       "vault_reindex",
+      "vault_ronda",
       "vault_search",
       "vault_section",
       "vault_standard_upgrade",

@@ -176,8 +176,13 @@ def vault_undo(
     rel_posix = note_path.relative_to(vault_root).as_posix()
     if version is None:
         target = versions[0]
-        if note_path.exists() and len(versions) > 1 and target.get("origen") == "git":
-            actual_txt = note_path.read_text(encoding="utf-8", errors="replace")
+        # CRUD-1 (2026-11-29): tras `vault_delete` la versión más reciente es
+        # el commit del borrado, donde el fichero ya no existe; elegirla
+        # devolvía FILE_READ_ERROR. Se toma la más reciente que tenga
+        # contenido y, si la nota existe, que difiera de la actual.
+        actual_txt = (note_path.read_text(encoding="utf-8", errors="replace")
+                      if note_path.exists() else None)
+        if target.get("origen") == "git" or actual_txt is None:
             for cand in versions:
                 txt = historia.contenido_de_version(
                     vault_root, rel_posix, cand.get("_entry") or cand, dir_historial=_history_dir()
@@ -201,6 +206,7 @@ def vault_undo(
         return emit_error(
             "vault_undo", "FILE_READ_ERROR",
             f"No se pudo reconstruir el contenido de la version '{target['filename']}'",
+            pista="Listar las versiones con --list y elegir una con --version.",
         )
 
     if not note_path.exists():

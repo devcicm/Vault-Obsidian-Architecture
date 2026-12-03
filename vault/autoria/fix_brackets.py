@@ -49,6 +49,7 @@ import re
 import shutil
 import sys
 from datetime import datetime, timezone
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -336,7 +337,7 @@ def _make_backup(files: List[Path]) -> Optional[Path]:
     """Copy all files to a timestamped backup dir. Returns path or None if empty."""
     if not files:
         return None
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    ts = _tiempo.compacto()
     # Dentro de la carpeta de respaldos declarada, no en la raíz: medido con C8
     # en una copia de /ans, cada --apply estrenaba una carpeta de raíz que el
     # audit contaba como CN-02. El prefijo se conserva porque los filtros que

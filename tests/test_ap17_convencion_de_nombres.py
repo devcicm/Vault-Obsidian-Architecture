@@ -44,6 +44,8 @@ from vault_audit import (  # noqa: E402
         ("AbstractTokenStore", "TokenStoreImpl"),
         # y en el orden inverso: el par no tiene lado
         ("RateLimitService", "IRateLimitService"),
+        # El ERD que `vault_relation_add` titula `<proyecto> ERD` (2026-11-30)
+        ("smart-pos-cr ERD", "smart-pos-cr"),
     ],
 )
 def test_contrato_e_implementacion_son_dos_notas(a, b):
@@ -60,6 +62,8 @@ def test_contrato_e_implementacion_son_dos_notas(a, b):
         ("HttpRouter", "HttpRouters"),
         # Un marcador NO justifica cualquier diferencia: aquí sobra 'Cache'
         ("IRateLimitService", "RateLimitCacheService"),
+        # `erd` exime solo al ERD de su proyecto, no a otro nombre parecido
+        ("smart-pos-cr ERD", "smart-pos ERD v2"),
     ],
 )
 def test_los_duplicados_de_verdad_siguen_saliendo(a, b):

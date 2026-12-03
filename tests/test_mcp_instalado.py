@@ -51,6 +51,13 @@ def _instalacion(destino: Path, *, sin=()) -> Path:
     for f in (RAIZ / "scripts").glob("*.py"):
         if f.stem not in fuera:
             shutil.copy2(f, impl / f.name)
+    # Package data de `vault_toolkit.normas` (pyproject): sin ella, `vigencia`
+    # no canoniza `status` y la búsqueda en vivo salta toda nota con estado.
+    normas = destino / "vault_toolkit" / "normas"
+    for patron in ("__init__.py", "*/norma.py", "*/porque.md", "*/guard.py", "*/heal.py"):
+        for f in (RAIZ / "normas").glob(patron):
+            (normas / f.relative_to(RAIZ / "normas")).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, normas / f.relative_to(RAIZ / "normas"))
     mcp = destino / "vault_toolkit" / "mcp"
     mcp.mkdir()
     for nombre in FICHEROS_DEL_SERVIDOR:
@@ -126,10 +133,7 @@ def test_instalado_frescura_de_contexto_y_busqueda_en_vivo(tmp_path, monkeypatch
 
     monkeypatch.delenv("VAULT_MCP_LIVE_SEARCH", raising=False)
     site = tmp_path / "site"
-    servidor = _instalacion(site)
-    # The real wheel ships the normative packages used by context packing.
-    shutil.copytree(RAIZ / "normas", site / "vault_toolkit" / "normas",
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    servidor = _instalacion(site)  # ya trae las normas, como la wheel real
     vault = _vault(tmp_path / "vault")
     carpeta = vault / "07_Knowledge"
     carpeta.mkdir()

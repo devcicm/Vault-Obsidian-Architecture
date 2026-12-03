@@ -137,6 +137,27 @@ def test_dry_run_declara_secciones_planificadas_y_excluidas(vault, proyecto):
     assert not list(vault.rglob("*.md")), "dry-run escribio notas"
 
 
+def test_dry_run_avisa_si_la_escritura_no_cabe_en_el_timeout(vault, proyecto, monkeypatch):
+    """El ensayo de BuilderX cupo en 60 s y la escritura real tardó 110 s.
+
+    El ensayo estima la duración de la escritura con el tamaño del plan y,
+    si supera `VAULT_TOOL_TIMEOUT`, lo dice antes de que la corrida muera.
+    """
+    import vault_errors
+
+    holgado = _onboard(proyecto, dry_run=True)
+    assert holgado["estimated_write_seconds"] >= 0
+    assert holgado["tool_timeout_seconds"] == vault_errors.TOOL_TIMEOUT_SECONDS
+    assert not [w for w in holgado["warnings"] if "VAULT_TOOL_TIMEOUT" in w]
+
+    monkeypatch.setattr(vault_onboard, "SEGUNDOS_POR_ENTRADA_DEL_PLAN", 1000.0)
+    monkeypatch.setattr(vault_errors, "TOOL_TIMEOUT_SECONDS", 60)
+    justo = _onboard(proyecto, dry_run=True)
+    avisos = [w for w in justo["warnings"] if "VAULT_TOOL_TIMEOUT=" in w]
+    assert justo["estimated_write_seconds"] > 60
+    assert len(avisos) == 1 and "--max-modules" in avisos[0], justo["warnings"]
+
+
 def test_fallo_de_reindex_declara_advertencia_y_conserva_notas(vault, proyecto, monkeypatch):
     import vault_reindex
     def fallo():
@@ -187,3 +208,23 @@ def test_contexto_de_onboarding_se_restaurara_tras_error(vault, proyecto, monkey
     with pytest.raises(RuntimeError, match="simulado"):
         _onboard(proyecto, dry_run=True)
     assert vault_onboard._CONTEXTO_ONBOARD.get() is antes
+
+
+def test_flag010_un_readme_copiado_del_estandar_no_alimenta_el_vault(vault, proyecto):
+    """FLAG-010: el README del estándar en la raíz del proyecto no es su descripción."""
+    (proyecto / "README.md").write_text(
+        "# Vault Obsidian Architecture\n\nEstandar abierto de memoria.\n\n"
+        "## Capas del estandar\n\nTexto.\n", encoding="utf-8")
+    res = _onboard(proyecto)
+    assert res["ok"], res
+    assert any("copia del README del estándar" in w for w in res.get("warnings", [])), res.get("warnings")
+    knowledge = vault / "07_Knowledge"
+    escritas = [p.name for p in knowledge.rglob("*.md")] if knowledge.exists() else []
+    assert not any("capas-del-estandar" in n for n in escritas), escritas
+
+
+def test_flag010_el_propio_estandar_si_usa_su_readme():
+    assert not vault_onboard._es_readme_del_estandar(
+        "Vault Obsidian Architecture", "vault-obsidian-architecture")
+    assert vault_onboard._es_readme_del_estandar("Vault Obsidian Architecture", "builderx")
+    assert not vault_onboard._es_readme_del_estandar("BuilderX", "builderx")

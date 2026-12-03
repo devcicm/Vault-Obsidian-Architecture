@@ -19,7 +19,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from typing import Sequence
+from typing import List, Sequence
 
 from ..kernel import rutas
 from ..kernel.contexto import VaultContext
@@ -204,9 +204,12 @@ class ServicioSnapshot:
         nuevo le toca snapshot nuevo: el dedup solo cierra el caso «no cambió
         nada desde la última copia».
         """
-        raiz_viva, _ = merkle_vivo(self._ctx.raiz)
+        ilegibles: List[str] = []
+        raiz_viva, _ = merkle_vivo(self._ctx.raiz, ilegibles=ilegibles)
         ultimo = (self._repo.registro_crudo().get("backups") or [None])[0]
-        if ultimo and ultimo.get("name"):
+        # T-2 (H-05): si hay ficheros ilegibles, la huella viva es incompleta y
+        # queda prohibido declarar `unchanged` por deduplicación.
+        if not ilegibles and ultimo and ultimo.get("name"):
             manifiesto_previo = (self._repo.ruta_de(ultimo["name"])
                                  / FICHERO_MANIFIESTO)
             try:
@@ -236,26 +239,48 @@ class ServicioSnapshot:
         ruta = self._repo.ruta_de(nombre)
         self._repo.raiz_backups.mkdir(parents=True, exist_ok=True)
 
+        def _copiar_tolerante(src: str, dst: str) -> None:
+            try:
+                shutil.copy2(src, dst)
+            except OSError:
+                try:
+                    rel = Path(src).relative_to(self._ctx.raiz).as_posix()
+                except ValueError:
+                    rel = str(src)
+                ilegibles.append(rel)
+
         copiados = 0
         for item in self._ctx.raiz.iterdir():
             if item.name.startswith(".") or item.name in NO_COPIAR:
                 continue
             destino = ruta / item.name
             if item.is_dir():
-                shutil.copytree(item, destino, dirs_exist_ok=True)
+                shutil.copytree(
+                    item,
+                    destino,
+                    dirs_exist_ok=True,
+                    copy_function=_copiar_tolerante,
+                )
                 copiados += sum(1 for p in destino.rglob("*") if p.is_file())
             else:
-                shutil.copy2(item, destino)
-                copiados += 1
+                try:
+                    shutil.copy2(item, destino)
+                    copiados += 1
+                except OSError:
+                    ilegibles.append(item.relative_to(self._ctx.raiz).as_posix())
 
         datos = inventario(ruta)
         raiz, cuenta = merkle_de(ruta)
         ahora = self._ctx.reloj.marca()
-        self._ctx.escritor.escribir_json(ruta / FICHERO_MANIFIESTO, {
+        ilegibles_unicos = sorted(set(ilegibles))
+        manifiesto_payload: dict = {
             "name": nombre, "label": slug, "createdAt": ahora, "vault": datos,
             "merkle_root": raiz, "merkle_file_count": cuenta,
             "merkle_algo": MERKLE_ALGO,
-        })
+        }
+        if ilegibles_unicos:
+            manifiesto_payload["unreadable"] = ilegibles_unicos
+        self._ctx.escritor.escribir_json(ruta / FICHERO_MANIFIESTO, manifiesto_payload)
 
         registro = self._repo.registro_crudo()
         registro.setdefault("backups", []).insert(0, Backup(
@@ -266,7 +291,7 @@ class ServicioSnapshot:
         ).a_envelope())
         self._repo.guardar_registro(registro)
 
-        return {
+        salida: dict = {
             "name": nombre,
             "path": str(ruta.relative_to(self._ctx.raiz)).replace("\\", "/") + "/",
             "manifest": datos,
@@ -275,6 +300,9 @@ class ServicioSnapshot:
             "merkle_algo": MERKLE_ALGO,
             "files_copied": copiados,
         }
+        if ilegibles_unicos:
+            salida["unreadable"] = ilegibles_unicos
+        return salida
 
     def verificar(self, nombre: str) -> dict:
         """Recomputa la huella y la compara con la sellada.
@@ -312,25 +340,81 @@ class ServicioSnapshot:
         algo = datos.get("merkle_algo", 1)
         ilegibles: list[str] = []
         actual, cuenta = merkle_de(ruta, algo, ilegibles)
-        intacto = actual == sellada and not ilegibles
+        omitidos_al_crear = [
+            str(x) for x in (datos.get("unreadable") or [])
+            if isinstance(x, str) and x
+        ]
+        ilegibles_totales = sorted(set(ilegibles) | set(omitidos_al_crear))
+        intacto = actual == sellada and not ilegibles_totales
+        if intacto:
+            estado = "OK — backup integro"
+        elif ilegibles:
+            estado = "CORRUPTO — ficheros ilegibles: " + ", ".join(ilegibles)
+        elif omitidos_al_crear:
+            estado = (
+                "INCOMPLETO — ficheros ilegibles al crear: "
+                + ", ".join(omitidos_al_crear)
+            )
+        else:
+            estado = "CORRUPTO — merkle_root no coincide"
         return {
-            # `ok` dice si la verificación pudo caracterizar el backup.
-            # Con ficheros ilegibles la respuesta es «no se pudo verificar»:
-            # un `ok: true` con `intact: false` se leía como un backup
-            # verificado (AP-51). El merkle y el estado siguen publicados.
-            "ok": not ilegibles,
+            # `ok` dice si la verificación pudo caracterizar el backup como completo.
+            # Con ficheros ilegibles —al crear o al verificar— la respuesta es
+            # «no se pudo certificar integridad completa» (AP-51).
+            "ok": not ilegibles_totales,
             "backup": nombre,
             "merkle_algo": algo,
             "intact": intacto,
+            "incomplete": bool(omitidos_al_crear),
             "stored_merkle_root": sellada,
             "current_merkle_root": actual,
             "stored_file_count": datos.get("merkle_file_count"),
             "current_file_count": cuenta,
-            "unreadable": ilegibles,
-            "status": "OK — backup integro" if intacto
-                      else ("CORRUPTO — ficheros ilegibles: " + ", ".join(ilegibles)
-                            if ilegibles
-                            else "CORRUPTO — merkle_root no coincide"),
+            "unreadable": ilegibles_totales,
+            "status": estado,
+        }
+
+
+    def rotar(self, conservar: int, aplicar: bool = False) -> dict:
+        """Deja solo las `conservar` copias más recientes del registro (G4).
+
+        Sin `aplicar` es un ensayo: dice qué copias se borrarían y no toca nada.
+        Solo entran las copias del registro; un directorio de `vault-backups/`
+        que el registro no conoce no lo creó esta tool y no se borra. La copia
+        más reciente se conserva siempre (`conservar >= 1`): es la que usa la
+        deduplicación de `crear` y la que `vault_restore` ofrece primero.
+        """
+        if conservar < 1:
+            raise ValueError("conservar debe ser 1 o más")
+        registro = self._repo.registro_crudo()
+        copias = [b for b in registro.get("backups", []) if isinstance(b, dict)]
+        copias.sort(key=lambda b: str(b.get("createdAt") or ""), reverse=True)
+        quedan, sobran = copias[:conservar], copias[conservar:]
+        borrables: List[dict] = []
+        omitidas: List[str] = []
+        for copia in sobran:
+            try:
+                self._repo.ruta_de(str(copia.get("name") or ""))
+            except ValueError:
+                omitidas.append(str(copia.get("name")))
+                quedan.append(copia)
+                continue
+            borrables.append(copia)
+        if aplicar and borrables:
+            for copia in borrables:
+                ruta = self._repo.ruta_de(copia["name"])
+                if ruta.exists():
+                    shutil.rmtree(ruta)
+            registro["backups"] = quedan
+            self._repo.guardar_registro(registro)
+        nombres = [c["name"] for c in borrables]
+        return {
+            "keep": conservar,
+            "total": len(copias),
+            "kept": [str(c.get("name")) for c in quedan],
+            "applied": aplicar,
+            ("removed" if aplicar else "would_remove"): nombres,
+            "skipped_invalid_names": omitidas,
         }
 
 

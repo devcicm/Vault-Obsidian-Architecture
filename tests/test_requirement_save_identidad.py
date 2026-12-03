@@ -49,3 +49,34 @@ def test_el_contador_no_reusa_el_id_de_una_entrada_podada(tmp_path):
     datos["requirements"] = [r for r in datos["requirements"] if r["req_id"] != "REQ-002"]
     indice.write_text(json.dumps(datos), encoding="utf-8")
     assert _guardar(raiz, "Tercero")[1]["req_id"] == "REQ-003"
+
+
+# --- M-P2-4 (revisión adversarial 2026-11-30) --------------------------------
+
+def test_m_p2_4_un_slug_igual_con_otro_titulo_no_reescribe(tmp_path):
+    raiz = copiar_vault(tmp_path / "vault", "demo")
+    rid = _guardar(raiz, "Exportar CSV")[1]["req_id"]
+    for variante in ("exportar csv", "Exportar: CSV"):
+        rc, r = _guardar(raiz, variante, "--priority", "nice-to-have")
+        assert rc == 1 and r["ok"] is False and rid in r["message"], r
+    fila = _run(raiz, "--list", "--project", "demo")[1]["requirements"][0]
+    assert fila["title"] == "Exportar CSV" and fila["priority"] == "must-have"
+
+
+def test_m_p2_4_un_aprobado_no_se_reescribe_por_titulo(tmp_path):
+    raiz = copiar_vault(tmp_path / "vault", "demo")
+    rid = _guardar(raiz, "Exportar CSV")[1]["req_id"]
+    for estado in ("reviewed", "approved"):
+        assert _guardar(raiz, "Exportar CSV", "--status", estado)[0] == 0
+    rc, r = _guardar(raiz, "Exportar CSV", "--status", "approved", "--priority", "nice-to-have")
+    assert rc == 1 and "--req-id" in r["message"], r
+    rc, r = _guardar(raiz, "Exportar CSV", "--status", "approved", "--req-id", rid)
+    assert rc == 0 and r["ok"] is True, r
+
+
+def test_m_p2_4_los_criterios_son_una_lista_de_textos(tmp_path):
+    raiz = copiar_vault(tmp_path / "vault", "demo")
+    for malo in ('{"a": 1}', '["ok", 3]', '[""]'):
+        rc, r = _guardar(raiz, "Exportar CSV", "--acceptance_criteria", malo)
+        assert rc == 1 and r["error_code"] == "INVALID_VALUE", r
+    assert _run(raiz, "--list")[1]["count"] == 0

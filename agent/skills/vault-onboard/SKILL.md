@@ -28,6 +28,9 @@ vault run vault_init --list          # the vaults of the home
 VAULT_ROOT=$HOME/.vault-master/mi-api vault run vault_onboard \
     --project mi-api --path /ruta/al/repo
 
+# Write exactly the plan you reviewed: pass the dry run's plan_id
+vault run vault_onboard --project mi-api --path /ruta/al/repo --accept-plan 3f9c0a1b2d4e5f60
+
 # Bound the git window explicitly; the cap is reported, never silent
 vault run vault_onboard --project mi-api --path /repo --max-commits 2000
 
@@ -50,6 +53,7 @@ owns them. This table must list exactly the flags of the argparse —
 | `--project` | Project name — becomes the slug under each section |
 | `--path` | Path to the code repository. **Read-only**: the tool never writes there |
 | `--dry-run` | Show the plan without writing |
+| `--accept-plan` | Write only if the current plan has this `plan_id` (the one `--dry-run` published). If the vault or the source changed since, it answers `PLAN_CHANGED` and writes nothing. Not combinable with `--dry-run` |
 | `--heal-legacy` | Maintenance pass: walks the whole vault and heals legacy frontmatter (quotes `title:` values containing `:`, fills required `status`/`tags`/`updatedAt`). Use it after upgrading a vault from an older standard version |
 | `--no-git` | Skip git archaeology entirely |
 | `--git-phases` | Maximum number of development phases reconstructed from the commit history |
@@ -59,7 +63,7 @@ owns them. This table must list exactly the flags of the argparse —
 | `--skip` | Two-digit section codes to leave alone (`07`, `13`, …). Any other value is rejected with exit 2, and the tool's help lists the accepted ones |
 | `--lang` | The project's programming language. When given it replaces detection from the manifest and file extensions |
 | `--agent` | Agent name recorded in the frontmatter |
-| `--mode` | Onboarding mode: `auto` (detects greenfield vs brownfield), `greenfield` (emits layered checklist without inventing notes), or `brownfield` |
+| `--mode` | Onboarding mode: `auto` (detects greenfield vs brownfield; the evidence and reason land in `mode_resolution`), `greenfield` (emits `greenfield_checklist` without inventing notes), or `brownfield` (emits `brownfield_checklist`: verify claims, `--deep-ast`, retroactive ADRs, sanación when prior notes exist, drift baseline). With prior notes in brownfield the measured, read-only sanación plan lands in `sanacion_plan` (`phases_apply`, `next`); otherwise `ran: false` with the reason. A forced mode that contradicts the evidence is reported in `warnings` |
 | `--deep-ast` | Enables deterministic AST analysis (`PAT-10`) for official patterns in `05_Patterns` and value-stream flows in `13_Flows` |
 | `--post-check` | After writing (non-dry-run), runs `vault_audit` (including `toReach100`) and takes an initial `vault_drift_detect --mode snapshot` |
 

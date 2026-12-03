@@ -264,6 +264,17 @@ _JS_SUFIJOS = {".mjs", ".js", ".cjs"}
 _JS_FUERA = {"node_modules", "build", "dist"}
 
 
+#: Literales de cadena JS (comillas simples, dobles y plantillas de una
+#: línea) con escapes. G-6: un `"http://..."` antes del `catch` en la misma
+#: línea se leía como comentario y el catch silencioso escapaba al guard.
+_LITERAL_JS = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`""")
+
+
+def _sin_literales_js(prefijo: str) -> str:
+    """El prefijo de línea con los literales de cadena vaciados."""
+    return _LITERAL_JS.sub('""', prefijo)
+
+
 def catch_silenciosos_js(raiz: Path = REPO_ROOT) -> List[Dict]:
     """AP-51 en la frontera JS: `catch` que se traga el fallo sin decir por qué.
 
@@ -288,7 +299,7 @@ def catch_silenciosos_js(raiz: Path = REPO_ROOT) -> List[Dict]:
         texto = path.read_text(encoding="utf-8", errors="replace")
         for m in _CATCH_JS.finditer(texto):
             inicio_linea = texto.rfind("\n", 0, m.start()) + 1
-            if "//" in texto[inicio_linea:m.start()]:
+            if "//" in _sin_literales_js(texto[inicio_linea:m.start()]):
                 continue  # una mención en un comentario, no código
             if "AP-51:" in m.group(1):
                 continue

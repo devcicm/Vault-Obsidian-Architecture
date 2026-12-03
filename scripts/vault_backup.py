@@ -13,6 +13,8 @@ Usage:
     python vault_backup.py
     python vault_backup.py --label "antes-de-migracion"
     python vault_backup.py --verify vault-2026-08-06-101500-antes-de-migracion
+    python vault_backup.py --keep 5            # ensayo de rotación
+    python vault_backup.py --keep 5 --apply    # borra las copias más antiguas
 """
 
 import argparse
@@ -21,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from vault_errors import emit_fallo, wrap_main
+from vault_errors import emit_error, emit_fallo, wrap_main
 from vault_io import write_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -57,6 +59,19 @@ def vault_backup_verify(backup_name: str, root=None) -> Dict[str, Any]:
         return emit_fallo("vault_backup", e)
 
 
+def vault_backup_rotate(keep: int, apply: bool = False, root=None) -> Dict[str, Any]:
+    """Rotación de copias (G4): ensayo por defecto, `apply` borra."""
+    cuerpo = ServicioSnapshot(construir(root)).rotar(keep, aplicar=apply)
+    return {"ok": True, **write_report(), **cuerpo}
+
+
+def _entero_positivo(valor: str) -> int:
+    n = int(valor)
+    if n < 1:
+        raise argparse.ArgumentTypeError("debe ser 1 o más")
+    return n
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Vault Backup Tool",
@@ -67,6 +82,8 @@ Ejemplos:
   python vault_backup.py --label "antes-de-migracion"
   python vault_backup.py --label "sprint-3-checkpoint"
   python vault_backup.py --verify vault-2026-08-06-101500-antes-de-migracion
+  python vault_backup.py --keep 5
+  python vault_backup.py --keep 5 --apply
 
 Notas:
   - VAULT_ROOT se detecta automaticamente desde la ubicacion del script
@@ -75,6 +92,9 @@ Notas:
   - --verify recomputa el arbol Merkle con el algoritmo que sella el manifiesto
   - files_copied dice cuantos ficheros se copiaron; created/updated/written
     cuentan solo lo que escribio el kernel de forma atomica
+  - --keep N rota: sin --apply solo lista would_remove; con --apply borra las
+    copias del registro mas antiguas que las N ultimas. Lo que el registro no
+    conoce no se borra
 """,
         allow_abbrev=False,
     )
@@ -84,8 +104,26 @@ Notas:
         metavar="BACKUP_NAME",
         help="Verificar integridad de un backup existente",
     )
+    parser.add_argument(
+        "--keep",
+        type=_entero_positivo,
+        metavar="N",
+        help="Rotar: conservar solo las N copias mas recientes (ensayo sin --apply)",
+    )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Con --keep: borrar de verdad las copias sobrantes",
+    )
     args = parser.parse_args()
-    if args.verify:
+    if args.apply and args.keep is None:
+        parser.error("--apply solo vale con --keep")
+    if args.keep is not None and (args.verify or args.label):
+        result = emit_error("vault_backup", "CONFLICTING_ARGS",
+                            "--keep rota copias; no se combina con --verify ni --label.")
+    elif args.keep is not None:
+        result = vault_backup_rotate(args.keep, args.apply)
+    elif args.verify:
         result = vault_backup_verify(args.verify)
     else:
         result = vault_backup(args.label)

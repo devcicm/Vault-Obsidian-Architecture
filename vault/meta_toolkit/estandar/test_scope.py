@@ -483,6 +483,9 @@ def main() -> int:
     parser.add_argument("--correr", action="store_true",
                         help="ejecuta el pytest del carril decidido (en `merge`, la suite "
                              "entera) y devuelve su exit code")
+    parser.add_argument("--sin-suite", action="store_true",
+                        help="con --correr: si el carril decidido es `merge`, no lanza la "
+                             "suite entera; la deja como puerta pendiente y sale con 3")
     args = parser.parse_args()
 
     if not (args.rutas or args.tool or args.changed is not None):
@@ -541,6 +544,16 @@ def main() -> int:
                   f"--con-lentos los mete): {', '.join(Path(t).stem for t in fuera)}")
     if not args.correr or (decision["carril"] == "dev" and not tests):
         return 0
+    if decision["carril"] == "merge" and args.sin_suite:
+        # Opt-in (DN-09). El selector escalaba en silencio a la suite entera
+        # cuando el cambio tocaba el kernel: 2026-11-30 se lanzó una suite que el
+        # responsable había pedido no correr (error de proceso F12). Con
+        # --sin-suite la escalada se dice y no se ejecuta; la salida 3 no se
+        # puede leer como verde: el cambio sigue sin verificar hasta `merge`.
+        print("carril merge: la suite entera queda como puerta pendiente "
+              "(--sin-suite); corre los tests acotados del cambio a mano",
+              file=sys.stderr)
+        return 3
     sys.stdout.flush()
     return subprocess.run([sys.executable, *command[1:]], cwd=str(REPO_ROOT)).returncode
 

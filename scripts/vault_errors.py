@@ -35,6 +35,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+from vault.kernel import tiempo as _tiempo  # noqa: E402
 
 # La configuración se lee del registro único, no con un default por punto
 # de uso. Ver `vault_entorno.py`.
@@ -177,6 +178,48 @@ def emit_error(
     return entry
 
 
+def con_plan_aceptado(
+    tool: str,
+    aceptado: str,
+    ensayar: Callable[[], Dict[str, Any]],
+    aplicar: Callable[[], Dict[str, Any]],
+    huella: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None,
+) -> Dict[str, Any]:
+    """Escribe solo si el plan actual es el que el agente aceptó (RSC-1, L3).
+
+    Repite el ensayo, calcula su huella (por defecto `huella_de_resultado`) y
+    la compara con `aceptado`. Si el ensayo falla con un `error_code`, devuelve
+    ese error. Si la huella no coincide, devuelve `PLAN_CHANGED` sin llamar a
+    `aplicar`. Si coincide, devuelve el resultado de `aplicar` con
+    `plan_accepted`.
+    """
+    from vault.kernel.huella_de_plan import huella_de_resultado
+
+    ensayo = ensayar()
+    if ensayo.get("error_code"):
+        return ensayo
+    actual = (huella or huella_de_resultado)(ensayo)
+    if actual != aceptado:
+        return {
+            **emit_error(tool, "PLAN_CHANGED",
+                         f"El plan aceptado ({aceptado}) no es el actual ({actual}).",
+                         pista="Repetir el ensayo, revisar el plan y aceptar su plan_id."),
+            "plan_expected": aceptado,
+            "plan_id": actual,
+            **({"plan_size": ensayo["plan_size"]} if "plan_size" in ensayo else {}),
+        }
+    return {**aplicar(), "plan_accepted": aceptado}
+
+
+def con_huella(resultado: Dict[str, Any]) -> Dict[str, Any]:
+    """El sobre de un ensayo con su `plan_id` (RSC-1, L3). Sin tocar los errores."""
+    if resultado.get("error_code"):
+        return resultado
+    from vault.kernel.huella_de_plan import huella_de_resultado
+
+    return {**resultado, "plan_id": huella_de_resultado(resultado)}
+
+
 def pagina_del_proyecto() -> Optional[str]:
     """The project's Homepage, read from the installed distribution metadata.
 
@@ -302,7 +345,7 @@ def emit_ok(tool: str, data: Dict[str, Any]) -> Dict[str, Any]:
     result = {
         "ok": True,
         "tool": tool,
-        "timestamp": datetime.now(timezone.utc).isoformat()[:19] + "Z",
+        "timestamp": _tiempo.instante_s(),
         **data,
     }
     log_trace(result)
@@ -382,7 +425,7 @@ def _inject_tool_envelope(
         data = json.loads(text)
         if isinstance(data, dict) and data.get("ok") is True and "tool" not in data:
             data["tool"] = tool_name
-            data["timestamp"] = datetime.now(timezone.utc).isoformat()[:19] + "Z"
+            data["timestamp"] = _tiempo.instante_s()
             log_trace(data)
         elif (isinstance(data, dict) and data.get("ok") is False
               and data.get("error_code") and problemas_de_forma(data)):
@@ -600,6 +643,22 @@ def _isolated_entry(payload: dict) -> int:
     return _wrap_main_local(fn, payload["tool"])
 
 
+#: H3 (2026-11-30): toda tool acepta `--quiet`. Con éxito (código 0) no
+#: imprime el envelope: quien llama solo mira el código de salida (scripts de
+#: shell, hooks). Un fallo se imprime siempre, porque callar un error es AP-37.
+#: Se quita de argv aquí, antes de argparse, así que ninguna tool lo declara y
+#: el catálogo MCP no cambia: por MCP el envelope es el contrato y no se calla.
+OPCION_SILENCIO = "--quiet"
+
+
+def _extraer_silencio() -> bool:
+    """Quita `--quiet` de `sys.argv` y dice si estaba."""
+    if OPCION_SILENCIO not in sys.argv[1:]:
+        return False
+    sys.argv = [sys.argv[0], *(a for a in sys.argv[1:] if a != OPCION_SILENCIO)]
+    return True
+
+
 def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
     """Run an importable callback in a contained process, never a timed thread.
 
@@ -647,6 +706,7 @@ def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
                            "The callback is not published under its importable name.")
         _write_output(json.dumps(error, ensure_ascii=False))
         return 1
+    silencio = _extraer_silencio()
     limit = timeout if timeout is not None else TOOL_TIMEOUT_SECONDS
     module_name = getattr(getattr(module, "__spec__", None), "name", None) or fn.__module__
     payload = {"module": module_name, "qualname": qualname,
@@ -667,17 +727,23 @@ def wrap_main(fn: Callable, tool_name: str, timeout: int = None) -> int:
         _write_output(json.dumps(error, ensure_ascii=False))
         return 130 if interrupted else 1
     except (IsolationUnavailable, OSError) as exc:
-        # H-06 + test_spawn_failure_is_sanitized_without_thread_fallback:
-        # reportar solo la clase de excepción (nunca str(exc), que puede contener
-        # rutas privadas del host) y conservar el detalle en el trace interno.
-        causa = type(exc).__name__
+        # H-02 / T-6 + test_spawn_failure_is_sanitized_without_thread_fallback:
+        # reportar la clase de excepción y, cuando `IsolationUnavailable` aporta un
+        # `public_reason` fijo del propio toolkit (ej. `pidfd support is required`),
+        # incluirlo sin exponer nunca `str(exc)` de excepciones del sistema con rutas.
+        motivo_publico = (
+            getattr(exc, "public_reason", "")
+            if isinstance(exc, IsolationUnavailable)
+            else ""
+        )
+        causa = f"{type(exc).__name__}: {motivo_publico}" if motivo_publico else type(exc).__name__
         error = emit_error(tool_name, "UNEXPECTED_ERROR",
                            "Process isolation or completion could not be verified; "
                            f"no thread fallback was used ({causa}). Inspect state before retrying.",
                            args={"reintentar": False, "causa": causa})
         _write_output(json.dumps(error, ensure_ascii=False))
         return 1
-    if result["stdout"]:
+    if result["stdout"] and not (silencio and result["code"] == 0):
         _write_output(result["stdout"].removesuffix("\n"))
     sys.stderr.write(result["stderr"])
     return result["code"]

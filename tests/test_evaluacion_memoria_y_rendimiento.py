@@ -1,6 +1,6 @@
 """Fase K: banco de evaluacion basado en evidencia, calibracion de pesos y benchmark CRUD.
 
-Fija el contrato verificable de `vault.consulta.evaluacion_memoria`:
+Fija el contrato verificable de `vault.meta_toolkit.estandar.evaluacion_memoria` (antes `vault.consulta`, ADR-0012 B2):
 - Evalua `pesos` vs `bm25` sobre un corpus etiquetado (incluyendo consultas sin
   respuesta y contradicciones declaradas con `contradicts:`) midiendo Recall@3,
   MRR, tasa de primer acierto y rechazo de consultas sin respuesta.
@@ -154,7 +154,7 @@ def _construir_vault_etiquetado(tmp_path: Path) -> Path:
 
 
 def test_evaluacion_pesos_vs_bm25_y_contradicciones(tmp_path):
-    from vault.consulta.evaluacion_memoria import (
+    from vault.meta_toolkit.estandar.evaluacion_memoria import (
         PERFILES_INTENTO,
         calibrar_pesos_por_intento,
         clasificar_estado_respuesta,
@@ -251,7 +251,7 @@ def test_evaluacion_pesos_vs_bm25_y_contradicciones(tmp_path):
 
 
 def test_banco_crud_escalado_100_notas_mide_p50_y_p95(tmp_path):
-    from vault.consulta.evaluacion_memoria import banco_crud_escalado
+    from vault.meta_toolkit.estandar.evaluacion_memoria import banco_crud_escalado
 
     def _escribir(raiz: Path, rel: str, contenido: str) -> None:
         destino = raiz / rel

@@ -94,7 +94,8 @@ def test_cada_valor_declara_su_origen(vault, monkeypatch):
     assert "updatedAt" not in campos
     assert campos["agent"] == {"value": "claude", "origin": "VAULT_AGENT"}
     assert campos["cia_integrity"]["value"] == cia_por_defecto()["cia_integrity"]
-    assert campos["tags"] == {"value": [], "origin": "por_defecto"}
+    # Sin `tags`, los del tipo de la nota: `[]` lo penalizaba el auditor (AP-26).
+    assert campos["tags"]["origin"] == "tipo_y_proyecto" and campos["tags"]["value"]
     assert campos["status"] == {"value": contrato.POR_DEFECTO["status"], "origin": "por_defecto"}
 
 

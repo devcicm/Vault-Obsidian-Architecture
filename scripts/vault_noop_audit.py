@@ -326,6 +326,9 @@ SIN_ESCRITURA_DECLARADA: Dict[str, str] = {
     "vault_diagram_export": "mi-api no tiene diagramas propios y la línea con --path solo devuelve la configuración de exportación",
     "vault_fuente_unica": "solo lectura por diseño (regla 7): mide divergencias de AP-05 y no escribe",
     "vault_history_compact": "la copia no tiene .history/ con versiones que compactar",
+    # El banco añade `--json` a toda línea (`vault_smoke`), y en esta tool
+    # `--json` es «solo los datos, sin escribir»: el HTML no se genera.
+    "vault_infografia": "el banco corre cada línea con --json, que en esta tool devuelve los datos sin escribir; la escritura del HTML la ejercita tests/test_vault_infografia.py",
     "vault_merge": "--detect es de solo lectura y la línea de fusión cita el marcador /path/to/other-vault, que no existe",
     "vault_migrate_docs": "el ejemplo corre en dry-run: informa del plan de migración sin aplicarlo",
     "vault_mermaid_check": "el sandbox no tiene diagramas rotos: --fix concluye en healed 0 sin tocar nada, --dry-run nunca escribe y el scan es de solo lectura",

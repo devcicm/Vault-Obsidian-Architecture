@@ -73,7 +73,14 @@ def test_hay_puertos_en_los_contextos_que_publican_api():
     # restore re-point the indexes through the owner of moving.
     # +2 on 2026-11-23 (Fase B CQRS, commit 7e0642de): `modo_acceso_tool` y
     # `herramientas_alcance_global` en `meta_toolkit` (contrato CQRS oficial).
-    assert len(PUERTOS) == 71
+    # +1 on 2026-11-29 (G-09, SP-03): `instantanea_sp03`, in Autoria.
+    # `vault_tags --rename`, `vault_propagate` and `vault_standard_upgrade`
+    # take the `vault_delta` baseline before a batch write; the crossing was
+    # already in the code, and the register now names it.
+    # +1 en faca0f30 (paridad de modos, SD-*): `acepta_modo_json`, en
+    # `meta_toolkit`. `cli/registry.py` y `vault_smoke` preguntan al catálogo
+    # si una tool acepta `--json` en vez de suponerlo; el cruce ya existía.
+    assert len(PUERTOS) == 73
     # `cli` queda fuera a propósito: es un adaptador de transporte y **nadie
     # importa de `cli/`**, así que no publica API. Exigirle un puerto obligaría
     # a inventar uno, que es justo lo contrario de lo que mide este fichero.

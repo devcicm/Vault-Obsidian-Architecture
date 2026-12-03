@@ -149,6 +149,20 @@ def count_norms() -> int:
     return len(NORM_CATALOG)
 
 
+def count_norms_enforced() -> int:
+    """Normas con guard, audit o ambos (P-4): `recommended` no se impone."""
+    from vault_norms_catalog import NORM_CATALOG
+
+    return sum(1 for n in NORM_CATALOG
+               if n.get("enforcement") in ("guard", "audit", "guard+audit"))
+
+
+def count_norms_recommended() -> int:
+    from vault_norms_catalog import NORM_CATALOG
+
+    return sum(1 for n in NORM_CATALOG if n.get("enforcement") == "recommended")
+
+
 def count_norms_family(prefix: str) -> Callable[[], int]:
     def _count() -> int:
         from vault_norms_catalog import NORM_CATALOG
@@ -240,6 +254,13 @@ def count_iso_coverage() -> int:
 def count_gates_total() -> int:
     """Puertas registradas en `vault_gate.PUERTAS`."""
     return len(vault_gate.PUERTAS)
+
+
+def count_design_patterns() -> int:
+    """Patrones de diseño y arquitectura en `vault.kernel.patrones_diseno.CATALOGO_PATRONES`."""
+    from vault.kernel.patrones_diseno import CATALOGO_PATRONES
+
+    return len(CATALOGO_PATRONES)
 
 
 #: A-03 del estudio vault-dev-codex: el conteo de la suite es un
@@ -380,6 +401,20 @@ COUNTED_FACTS: List[Dict] = [
             # hecho, y además histórico.
         ],
     },
+    # P-4: el README decía que «las 106 normas» tenían guard o audit, y 11 son
+    # `recommended`. Las dos cifras se derivan del campo `enforcement`.
+    {
+        "id": "norms_enforced",
+        "description": "Normas con enforcement guard, audit o guard+audit",
+        "value": count_norms_enforced,
+        "patterns": [r"(\d+)\s+de las \d+ normas del catálogo tienen guard o audit"],
+    },
+    {
+        "id": "norms_recommended",
+        "description": "Normas con enforcement `recommended`",
+        "value": count_norms_recommended,
+        "patterns": [r"(\d+)\s+restantes son `recommended`"],
+    },
     {
         "id": "norms_ap",
         "description": "Antipatrones AP-XX",
@@ -509,6 +544,14 @@ COUNTED_FACTS: List[Dict] = [
         ],
     },
     {
+        "id": "design_patterns",
+        "description": "Patrones de diseño y arquitectura en CATALOGO_PATRONES",
+        "value": count_design_patterns,
+        "patterns": [
+            r"(\d+)\s+patrones\s+en\s+\d+\s+categor[ií]as",
+        ],
+    },
+    {
         "id": "tests",
         "description": "Tests recolectados por pytest",
         "value": count_tests,
@@ -536,6 +579,7 @@ WATCHED_DOCS = [
     cita_repo(rutas.CLI, "README.md"),
     cita_repo(rutas.CLI, "COMMANDS.md"),
     cita_repo(rutas.DOCS, "SKILLS.md"),
+    cita_repo(rutas.DOCS, "MODO-AGENTICO-ORQUESTACION.md"),
     cita_repo(rutas.MCP, "PLAN.md"),
     cita_repo(rutas.SCRIPTS, "README.md"),
     cita_repo(rutas.DOCS, "product/overview.md"),

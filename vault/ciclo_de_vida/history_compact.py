@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import con_huella, con_plan_aceptado, emit_error, wrap_main
 from vault_io import get_vault_root
 from vault_lib import Config, utcnow
 
@@ -113,6 +113,14 @@ def vault_history_compact(
         apply: if True, actually delete the old versions
         dry_run: if True (default), only report without deleting
     """
+    # D-H7: `keep=0` borraba todo el historial de cada nota (incluida la única
+    # versión que `vault_undo` podía restaurar). El mínimo es una versión.
+    if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
+        return emit_error(
+            "vault_history_compact", "INVALID_VALUE",
+            f"--keep debe ser un entero >= 1 (recibido: {keep!r}); "
+            "borrar todo el historial no es una compactación",
+        )
     grouped = get_notes_with_history()
     if not grouped:
         return {
@@ -126,10 +134,11 @@ def vault_history_compact(
         }
 
     if note_path:
-        note_path_obj = _raiz() / note_path
-        folder = str(note_path_obj.parent.relative_to(_raiz())).replace("\\", "/")
-        stem = note_path_obj.stem
-        key = f"{folder.replace('/', '__')}__{stem}"
+        # D-H4: la misma clave que escribe el historial (`historia.clave`).
+        rel = str(note_path).replace("\\", "/")
+        key = historia.clave(rel)
+        if key not in grouped:
+            key = historia.clave_legada_propia(_history_dir(), rel) or key
         if key not in grouped:
             return emit_error(
                 "vault_history_compact", "HISTORY_NOT_FOUND",
@@ -140,6 +149,7 @@ def vault_history_compact(
     total_deleted = 0
     space_freed = 0
     deleted_files: List[Dict[str, Any]] = []
+    failed_files: List[Dict[str, Any]] = []
     notes_processed = 0
 
     for key, versions in grouped.items():
@@ -160,8 +170,11 @@ def vault_history_compact(
                         "note_key": key,
                         "size_bytes": v["size_bytes"],
                     })
-                except OSError:
-                    pass
+                except OSError as exc:
+                    # D-H7: antes `pass`: el informe decía "applied" con
+                    # versiones que seguían en disco.
+                    failed_files.append({"filename": v["filename"], "note_key": key,
+                                         "error": f"{type(exc).__name__}: {exc}"})
             else:
                 total_deleted += 1
                 space_freed += v["size_bytes"]
@@ -172,6 +185,19 @@ def vault_history_compact(
                 })
 
     action = "applied" if apply else "dry_run"
+    if failed_files:
+        return {
+            "ok": False,
+            "error_code": "FILE_WRITE_ERROR",
+            "error": f"No se pudieron borrar {len(failed_files)} versiones de .history/",
+            "action": "partial",
+            "keep": keep,
+            "total_versions_deleted": total_deleted,
+            "space_freed_bytes": space_freed,
+            "deleted_files": deleted_files[:50],
+            "failed_files": failed_files[:50],
+            "dry_run": False,
+        }
     return {
         "ok": True,
         "action": action,
@@ -218,14 +244,21 @@ Notas:
                         help="Solo procesar esta nota especifica")
     parser.add_argument("--apply", action="store_true",
                         help="Aplicar el pruning (sin esto solo hace dry-run)")
+    parser.add_argument("--accept-plan", dest="accept_plan", metavar="PLAN_ID",
+                        help="escribe solo si el ensayo actual tiene este plan_id (el que publicó el ensayo); si no, PLAN_CHANGED y no escribe nada (RSC-1). Implica --apply")
 
     args = parser.parse_args()
 
-    result = vault_history_compact(
-        keep=args.keep,
-        note_path=args.note_path,
-        apply=args.apply,
-    )
+    def correr(apply: bool) -> Dict[str, Any]:
+        return vault_history_compact(keep=args.keep, note_path=args.note_path, apply=apply)
+
+    if args.accept_plan:
+        result = con_plan_aceptado("vault_history_compact", args.accept_plan,
+                                   lambda: correr(False), lambda: correr(True))
+    elif args.apply:
+        result = correr(True)
+    else:
+        result = con_huella(correr(False))
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1
 

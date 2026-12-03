@@ -76,7 +76,7 @@ NATURALEZAS: Dict[str, Dict[str, Any]] = {
             "conviene tenerla nombrada y no deducida (regla 7)."
         ),
         "tools": [
-            "vault_arquitectura_en", "vault_context_pack", "vault_code_query", "vault_diff", "vault_graph",
+            "vault_arquitectura_en", "vault_context_pack", "vault_code_query", "vault_diff", "vault_graph", "vault_infografia",
             "vault_impact", "vault_knowledge_get", "vault_list",
             "vault_model_profile", "vault_pattern_list", "vault_preferences", "vault_query_parse",
             "vault_read", "vault_search", "vault_subgraph", "vault_token_counter",
@@ -127,4 +127,21 @@ NATURALEZAS: Dict[str, Dict[str, Any]] = {
             "vault_fix_all",
         ],
     },
+}
+
+#: G-10 (2026-11-29). Detectores de normas que ninguna puerta, CI ni
+#: `vault_audit` ejecuta, con el motivo. No es una exención: es la decisión
+#: escrita de que corren **a demanda**, porque miden el vault de un usuario
+#: (o un proyecto enlazado) y la puerta de este repo no abre vaults ajenos.
+#: La puerta es `tests/test_detectores_a_demanda.py`: un detector nuevo que
+#: nadie ejecuta tiene que aparecer aquí, y uno que ya ejecuta una puerta, no.
+DETECTORES_A_DEMANDA: Dict[str, str] = {
+    "vault_code_sync": "contrasta código y notas de un proyecto enlazado; sin proyecto no hay qué medir",
+    "vault_delta": "mide contra el snapshot SP-03 que toma la propia operación en lote",
+    "vault_foreign_check": "inspecciona un vault ajeno antes de sanarlo (vault_sanacion)",
+    "vault_graph_merge": "fusiona grafos tras exportar diagramas; vault_audit puntúa su salida (AP-32/AP-33)",
+    "vault_project": "audita los proyectos registrados del vault del usuario",
+    "vault_reindex": "regenera índices al reorganizar; el desfase lo ve su propio --check",
+    "vault_section_index": "reconstruye el índice de una sección al escribir en ella",
+    "vault_voice": "compone la voz y la cobertura AP-43/SP-07 de una tool concreta (--tool); se consulta a mano",
 }

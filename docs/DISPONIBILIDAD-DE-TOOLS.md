@@ -8,13 +8,13 @@ Responde tres preguntas sobre cada tool: **dónde se puede usar**, **si hay evid
 
 | Categoría | Cuántas | Dónde corre | Quién la usa |
 |---|---|---|---|
-| Operaciones del vault por CLI | 99 | `vault run <tool>` desde la wheel instalada; por MCP las que estén expuestas | agentes y personas con un vault |
+| Operaciones del vault por CLI | 100 | `vault run <tool>` desde la wheel instalada; por MCP las que estén expuestas | agentes y personas con un vault |
 | Operaciones del vault solo por MCP | 2 | servidor MCP (JavaScript nativo); `vault run` no las ejecuta | agentes por MCP |
 | Mantenimiento del estándar | 29 | solo en un checkout de este repo (`python scripts/<tool>.py`); la wheel no las instala | quien mantiene el estándar |
 | Internas | 20 | no son tools de un vault: librerías, registros o CLIs de diagnóstico del toolkit | nadie desde fuera |
 | Archivadas | 5 | no se ejecutan; cada una nombra su reemplazo | nadie |
 
-Las 130 activas son 99 + 2 + 29. Expuestas por el servidor MCP: **100**; las otras 30 se ejecutan por CLI o en el checkout.
+Las 131 activas son 100 + 2 + 29. Expuestas por el servidor MCP: **101**; las otras 30 se ejecutan por CLI o en el checkout.
 
 `vault tools list` dice lo mismo desde la wheel: `class: runtime` con `installed: true` es lo que corre; `class: maintenance` con `installed: false` es del checkout, y `vault run` la rechaza con `not_runtime_operation`.
 
@@ -66,6 +66,7 @@ Las 130 activas son 99 + 2 + 29. Expuestas por el servidor MCP: **100**; las otr
 | `vault_history_compact` | Versionado | sí | sí | OK |
 | `vault_impact` | Propagación | sí | no | OK |
 | `vault_incident_save` | Producción/SRE | sí | sí | OK |
+| `vault_infografia` | Salud del Vault | sí | sí | sin dato |
 | `vault_infra_map` | Infraestructura | sí | sí | OK |
 | `vault_infra_save` | Infraestructura | sí | sí | OK |
 | `vault_ingest` | Memoria de Contexto | sí | sí | OK |
@@ -192,7 +193,7 @@ Activas y funcionales, pero cambian o borran estado. Léelas antes de lanzarlas 
 | `vault_history_compact` | wheel (`vault run`) | Con `--apply` borra versiones de `.history/` (conserva las N más recientes); lo borrado no se recupera. |
 | `vault_mermaid_check` | wheel (`vault run`) | Con `--fix` (sin `--dry-run`) reescribe los `.md` cuyo bloque Mermaid corrige. |
 | `vault_migrate_rollback` | wheel (`vault run`) | Revierte una migración ya hecha; exige `confirm`. |
-| `vault_quarantine` | wheel (`vault run`) | Mueve la nota a `20_Quarantine/` y anota el movimiento en el libro append-only; `--restore` la devuelve. |
+| `vault_quarantine` | wheel (`vault run`) | Mueve la nota a `20_Quarantine/` y anota el movimiento en el libro append-only; `--restore` la devuelve (con la ruta en cuarentena o la de origen, si es inequívoca). |
 | `vault_restore` | wheel (`vault run`) | Sobrescribe archivos del vault con los de una copia; exige `confirm`. |
 | `vault_restore_base64` | MCP | Restaura a un directorio nuevo sin tocar el original; exige `--confirm true`. Cuidado con el espacio que ocupa, no con el original. |
 | `vault_undo` | wheel (`vault run`) | Por defecto restaura sin sobrescribir; con `--force` sobrescribe la nota actual. |
