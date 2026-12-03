@@ -144,16 +144,27 @@ def dueno_del_alias(ruta: Path) -> str | None:
     return _dueno_del_alias(ruta) if _candidato_a_alias(ruta) else None
 
 
-@lru_cache(maxsize=1)
 def _puente() -> Dict[str, Path]:
     """Alias de `scripts/` → fichero de su dueño. Se deriva del disco."""
+    return _puente_de(DIRECTORIO)
+
+
+@lru_cache(maxsize=4)
+def _puente_de(directorio: Path) -> Dict[str, Path]:
+    """La caché va por directorio: un `DIRECTORIO` sustituido un rato (la
+    disposición `_impl/` de la wheel en un test) no deja su puente vacío al
+    resto del proceso (CI del PR #8: `codigo_de` devolvía el alias)."""
     out: Dict[str, Path] = {}
-    for p in DIRECTORIO.glob("*.py"):
+    for p in directorio.glob("*.py"):
         dueno = _dueno_del_alias(p) if _candidato_a_alias(p) else None
         destino = _ruta_de_paquete(dueno) if dueno else None
         if destino is not None:
             out[p.stem] = destino
     return out
+
+
+# Quien limpiaba la caché de `_puente` la sigue limpiando aquí.
+_puente.cache_clear = _puente_de.cache_clear  # type: ignore[attr-defined]
 
 
 def fuente_de(modulo: str) -> Path:

@@ -188,21 +188,3 @@ def test_reanclaje_no_reancla_dos_veces_un_modulo_con_alias(tmp_path, monkeypatc
 
     assert mod.INDICE == nueva / "99_Index" / "x.json"
 
-
-def test_reanclaje_no_mueve_el_directorio_de_codigo_del_modulo(tmp_path, monkeypatch):
-    """Raíz anterior = el repo: `scripts/` es código, no vault (CI del PR #8)."""
-    import types
-
-    anterior = tmp_path / "repo"
-    codigo = anterior / "scripts"
-    codigo.mkdir(parents=True)
-    mod = types.ModuleType("vault_falso_codigo")
-    mod.__file__ = str(codigo / "vault_falso_codigo.py")
-    mod.DIRECTORIO = codigo
-    mod.DATOS = anterior / "00_System" / "x.json"
-    monkeypatch.setitem(sys.modules, "vault_falso_codigo", mod)
-
-    vault_raiz._reanclar_constantes(anterior, tmp_path / "otro")
-
-    assert mod.DIRECTORIO == codigo
-    assert mod.DATOS == tmp_path / "otro" / "00_System" / "x.json"

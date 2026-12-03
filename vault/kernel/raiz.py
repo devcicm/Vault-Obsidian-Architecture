@@ -502,13 +502,6 @@ def _reanclar_constantes(anterior: Path, nueva: Path) -> List[str]:
         if not (nombre_mod.startswith("vault_") or de_paquete):
             continue
         vistos.add(id(modulo))
-        # Una ruta dentro del directorio de código del propio módulo es código,
-        # no vault (`vault_grafo_import.DIRECTORIO` = `scripts/`). Si la raíz
-        # anterior era el repo o un ancestro suyo —`--root` al repo y vuelta, o
-        # el `/home/runner` de la CI—, reanclarla mandaba `scripts/` al vault y
-        # `_puente()` se quedaba sin alias para el resto del proceso.
-        fichero = getattr(modulo, "__file__", None)
-        codigo = Path(fichero).resolve().parent if fichero else None
         for nombre, valor in list(vars(modulo).items()):
             if modulo is _sys.modules[__name__] and nombre == "_ACTIVE_VAULT_ROOT":
                 continue  # estado activo, no una constante derivada del vault
@@ -524,8 +517,6 @@ def _reanclar_constantes(anterior: Path, nueva: Path) -> List[str]:
                 relativa = valor.relative_to(anterior)
             except ValueError:
                 continue  # no colgaba del vault: no es una ruta de vault
-            if codigo is not None and codigo in (valor.resolve(), *valor.resolve().parents):
-                continue
             setattr(modulo, nombre, nueva / relativa)
             tocados.append(f"{nombre_mod}.{nombre}")
     return tocados

@@ -336,3 +336,14 @@ def test_el_filtro_del_puente_no_pierde_ningun_alias_del_repo():
     G._puente.cache_clear()
     todos = {p.stem for p in G.DIRECTORIO.glob("*.py") if G._dueno_del_alias(p)}
     assert todos and set(G._puente()) == todos
+
+
+def test_un_directorio_sustituido_un_rato_no_envenena_el_puente(tmp_path, monkeypatch):
+    """CI del PR #8: el fixture `instalado` (disposición `_impl/` de la wheel)
+    llenaba la caché con un puente vacío y, restaurado `DIRECTORIO`, el resto
+    del proceso leía alias como si fueran su propio código."""
+    real = set(G._puente())
+    with monkeypatch.context() as m:
+        m.setattr(G, "DIRECTORIO", tmp_path / "_impl")
+        assert G._puente() == {}
+    assert real and set(G._puente()) == real
