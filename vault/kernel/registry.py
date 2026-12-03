@@ -21,7 +21,7 @@ nunca crea dependencias circulares.
 import json
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional
+from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Secciones canónicas — orden, nombre y descripción
