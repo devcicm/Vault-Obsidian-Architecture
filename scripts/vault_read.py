@@ -49,6 +49,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.direccion import (  # noqa: E402
+    buscar_seccion, direccion, partir_direccion, resolver_movida, secciones, texto_de_bloque)
 from vault.kernel import historia  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_robust  # noqa: E402
 from vault.kernel.safety import (  # noqa: E402
@@ -156,6 +158,13 @@ def vault_read(path: str, max_sensitivity: Optional[str] = None) -> Dict[str, An
 
     """
 
+    # RDD-22 (ADR-0018): `nota.md#Encabezado` es una dirección de memoria;
+    # se lee solo esa sección. Una ruta que de verdad contiene `#` gana.
+    ancla = None
+    if "#" in path and not (_raiz() / path).exists():
+        path, ancla = partir_direccion(path)
+    resuelta_por = None
+
     try:
         note_path = assert_within_vault(_raiz() / path, _raiz())
     except ValueError as exc:
@@ -175,7 +184,15 @@ def vault_read(path: str, max_sensitivity: Optional[str] = None) -> Dict[str, An
                 f"{', '.join(candidatos)}; give the path to pick one"),
                 "path": path, "candidates": candidatos}
         else:
-            return {**emit_error("vault_read", "NOTE_NOT_FOUND", f"Note not found: {path}"), "path": path}
+            # Regresión (RDD-22): una nota movida se sigue por la cadena de
+            # movimientos registrados, y se dice por dónde se llegó.
+            movida, cadena = resolver_movida(
+                path, _repo().leer_movimientos(), lambda r: (_raiz() / r).is_file())
+            if movida is None:
+                return {**emit_error("vault_read", "NOTE_NOT_FOUND", f"Note not found: {path}"), "path": path}
+            note_path = assert_within_vault(_raiz() / movida, _raiz())
+            resuelta_desde = path
+            resuelta_por = {"moves": cadena}
     else:
         resuelta_desde = None
 
@@ -255,6 +272,20 @@ def vault_read(path: str, max_sensitivity: Optional[str] = None) -> Dict[str, An
             "links": len(wiki_links),
         },
     }
+    if ancla is not None:
+        lista = secciones(content)
+        seccion = buscar_seccion(lista, ancla)
+        if seccion is None:
+            return {**emit_error(
+                "vault_read", "NOTE_NOT_FOUND",
+                f"Section '{ancla}' not found in {canonica}; pick one of 'sections'"),
+                "path": canonica, "section": ancla,
+                "sections": [s.ancla for s in lista if s.ruta]}
+        result["body"] = texto_de_bloque(content, seccion)
+        result["section"] = seccion.ancla
+        result["direccion"] = direccion(canonica, seccion)
+    if resuelta_por is not None:
+        result["resuelta_por"] = resuelta_por
     if resuelta_desde is not None:
         # El nombre pedido no era una ruta: se dice por qué se resolvió, para
         # que el agente no crea que `path` es el eco de su petición (AP-51).
@@ -294,7 +325,8 @@ Notas:
         allow_abbrev=False,
     )
 
-    parser.add_argument("--path", required=True, help="Relative path to note")
+    parser.add_argument("--path", required=True,
+                        help="Relative path to note; 'nota.md#Encabezado' reads only that section")
     parser.add_argument(
         "--max-sensitivity", choices=list(SENSITIVITY_ORDER), default=None,
         help="Tope máximo de cia_sensitivity permitido al leer (public, internal, restricted)",

@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.direccion import direccion, secciones  # noqa: E402
 from vault.kernel.normalizacion import STOPWORDS, fold_accents  # noqa: E402
 from vault.kernel.enumeracion import dentro_de_la_raiz  # noqa: E402
 from vault.kernel.safety import (  # noqa: E402
@@ -215,6 +216,40 @@ def score_note(note: Dict[str, Any], query: str, folder: Optional[str], tag: Opt
     return score
 
 
+#: RDD-22: cuántas notas de cabeza se parten en secciones con `--direcciones`,
+#: y cuántas secciones se devuelven por nota. La localización es perezosa:
+#: solo paga quien la pide, y solo sobre notas que BM25 ya eligió.
+NOTAS_CON_DIRECCION = 5
+SECCIONES_POR_NOTA = 3
+
+
+def _localizar(query: str, resultados: List[Dict[str, Any]]) -> None:
+    """Añade la dirección de memoria a cada resultado y sus mejores secciones a los primeros.
+
+    ADR-0018 (opción D): BM25 local sobre las secciones de la nota, con el
+    mismo tokenizador del índice. El índice no cambia de forma.
+    """
+    repo = _repo()
+    for n, resultado in enumerate(resultados):
+        ruta = resultado["path"]
+        resultado["direccion"] = direccion(ruta)
+        if n >= NOTAS_CON_DIRECCION:
+            continue
+        try:
+            texto = (repo.raiz / ruta).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lista = secciones(texto)
+        filas = [{"path": str(k), **repo.estadisticas_bm25(" ".join(s.ruta), s.cuerpo)}
+                 for k, s in enumerate(lista)]
+        puntos = repo.puntuar_bm25(query, filas)
+        mejores = sorted(puntos.items(), key=lambda kv: (-kv[1], int(kv[0])))[:SECCIONES_POR_NOTA]
+        resultado["secciones"] = [
+            {**direccion(ruta, lista[int(k)]), "score": v,
+             "extracto": " ".join(lista[int(k)].cuerpo.split())[:200]}
+            for k, v in mejores]
+
+
 def _pide_historia(folder: Optional[str]) -> bool:
     """Searching inside a section that holds history is asking for history."""
     if not folder:
@@ -340,7 +375,8 @@ def _carpeta_inexistente(folder: str) -> Dict[str, Any]:
 def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = None,
                  ranking: Optional[str] = None,
                  incluir_historico: bool = False,
-                 max_sensitivity: Optional[str] = None) -> Dict[str, Any]:
+                 max_sensitivity: Optional[str] = None,
+                 direcciones: bool = False) -> Dict[str, Any]:
 
     """
 
@@ -517,6 +553,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     # Return top 20
 
     results = scored_notes[:20]
+    if direcciones:
+        _localizar(query, results)
 
 
     return {
@@ -612,11 +650,17 @@ Notas:
                               f"por defecto {RANKING_POR_DEFECTO}"))
 
 
+    parser.add_argument("--direcciones", action="store_true",
+                        help=("añade la dirección de memoria de cada resultado "
+                              "(zona › estante › nota) y, en los primeros, sus mejores "
+                              "secciones con ancla y líneas (RDD-22)"))
+
     args = parser.parse_args()
 
     result = vault_search(args.query, args.folder, args.tag, ranking=args.ranking,
                           incluir_historico=args.incluir_historico,
-                          max_sensitivity=args.max_sensitivity)
+                          max_sensitivity=args.max_sensitivity,
+                          direcciones=args.direcciones)
 
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

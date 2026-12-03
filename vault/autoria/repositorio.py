@@ -156,6 +156,16 @@ class RepositorioAutoria:
 
         return RepositorioGrafo(self._ctx).bitacora_movimientos
 
+    def leer_movimientos(self) -> list:
+        """Every recorded move, oldest first (frozen `move-log.json`, then the log).
+
+        RDD-22: `vault_read` follows the chain to resolve a moved note. The
+        reader is Grafo's; Autoría asks for it, it does not reimplement it.
+        """
+        from ..grafo.repositorio import RepositorioGrafo
+
+        return RepositorioGrafo(self._ctx).leer_movimientos()
+
     def escribir_bitacora_movimientos(self, registros: list) -> None:
         from ..grafo.repositorio import RepositorioGrafo
 

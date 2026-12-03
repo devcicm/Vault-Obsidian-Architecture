@@ -82,7 +82,7 @@ Fronteras que hoy cruza (6), deuda declarada:
 | `vault_voice` | `vault_mcp_catalog` | Meta-toolkit |
 | `vault_write` | `vault_tags` | Índices |
 | `vault/autoria/repositorio.py` | `vault/indices` (7 imports) | Índices |
-| `vault/autoria/repositorio.py` | `vault/grafo` (4 imports) | Grafo |
+| `vault/autoria/repositorio.py` | `vault/grafo` (5 imports) | Grafo |
 
 ## Grafo
 

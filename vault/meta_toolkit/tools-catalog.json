@@ -7209,6 +7209,10 @@
               "pesos",
               "bm25"
             ]
+          },
+          "direcciones": {
+            "type": "boolean",
+            "description": "añade la dirección de memoria de cada resultado (zona › estante › nota) y, en los primeros, sus mejores secciones con ancla y líneas (RDD-22)"
           }
         },
         "required": [

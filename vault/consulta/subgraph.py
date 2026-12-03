@@ -42,6 +42,7 @@ from vault.grafo.lectura import (  # noqa: E402
 from vault.grafo.repositorio import RepositorioGrafo  # noqa: E402
 from vault.kernel.enumeracion import notas_en_disco  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.direccion import partir_direccion  # noqa: E402
 from vault.kernel.normativa.relaciones import RELACIONES_TIPADAS  # noqa: E402
 
 
@@ -269,8 +270,16 @@ def _matches_filters(
 
 
 def _resolve_seed(seed: str, nodes: Dict[str, Dict[str, Any]]) -> Optional[str]:
-    """Acepta ruta exacta, ruta sin extensión o título de nota."""
+    """Acepta ruta exacta, ruta sin extensión, título de nota o dirección de memoria.
+
+    Una dirección (`nota.md#Encabezado`, `[[nota#Encabezado]]`) se ancla en su
+    nota: el grafo enlaza notas, no secciones (RDD-22, ADR-0018).
+    """
     seed = seed.replace("\\", "/").strip()
+    if seed.startswith("[[") and seed.endswith("]]"):
+        seed = seed[2:-2].split("|", 1)[0]
+    if "#" in seed and seed not in nodes:
+        seed = partir_direccion(seed)[0].strip()
     if seed in nodes:
         return seed
     if f"{seed}.md" in nodes:

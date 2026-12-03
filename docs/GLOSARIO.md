@@ -48,12 +48,13 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Historial** | El registro cronológico de operaciones sobre el baúl | Fuente: `00_System/.change-log.jsonl` (una fila por operación: `action`, `path`, `reason`, `agent`, `timestamp`), escrita vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`) y, desde BUG-041, por `escribir_nota_de_dominio`. `00_System/change-log.md` es su vista legible, derivada. Es un **registro de operaciones** (§3.8). Antes decía solo `change-log.md` y `.flags.jsonl`; el `.md` no es la fuente |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
 | **Observabilidad** | Ver desde fuera la salud del baúl sin leer cada nota | `02_Observability`, `vault_metricas`, `quality-index.json`, `vault_audit`, puertas de `vault_gate` |
+| **Dirección de memoria** | Dónde vive un recuerdo, de lo general a lo particular: zona › estante › nota › sección › rango. Es la etiqueta de ubicación de 5S/Seiton («un lugar para cada cosa»): como un artículo en un rack, se dice en qué área, rack, nivel y hueco está. Una consulta devuelve direcciones, no solo notas, y se lee únicamente esa zona; se navega hacia atrás por referencias y hacia delante por el grafo (RDD-22, [ADR-0018](adr/0018-direccion-de-memoria.md)) | Derivada, no guardada: ruta de sección + subcarpetas + encabezados. `vault/kernel/direccion.py`; `vault_search --direcciones`, `vault_read --path "nota.md#Encabezado"`, resolución por `move-log.json` y `superseded_by`, `vault_subgraph --seeds` acepta direcciones |
 
 ## 3. Vocabulario ampliado (por familias)
 
 Palabras que el repo ya usa a diario (la cifra es cuántas veces aparece en
 `vault/`, `scripts/`, `normas/`, `agent/`, `docs/`, `mcp/nodejs` y el manifiesto,
-medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
+medido el 2026-12-02) y que completan los 25 conceptos de la sección 2.
 
 ### 3.1 Trabajo y tiempo
 
@@ -251,6 +252,7 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
 | Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Aceptado (B) |
 | `created` como alias de `createdAt` (RDD-1) | [ADR-0017](adr/0017-created-como-alias-de-createdat.md) | Aceptado (B) |
+| Dirección de memoria (RDD-22) | [ADR-0018](adr/0018-direccion-de-memoria.md) | Aceptado (D) |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
