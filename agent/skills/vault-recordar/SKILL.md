@@ -61,6 +61,7 @@ vault run vault_context_pack --query "event queue decisions" --incluir-historico
 | `--explain` | Include the rerank signals per note |
 | `--incluir-historico` | Also return history, penalized, instead of current truth only |
 | `--max-sensitivity` | Exclude notes whose `cia_sensitivity` exceeds `public`, `internal`, or `restricted` |
+| `--topic` | Only notes whose `topic:` field names one of these topics (ADR-0020); the rest are counted in `topic_excluded` |
 
 ## Output contract
 

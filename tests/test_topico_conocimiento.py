@@ -53,6 +53,7 @@ def _fm(ruta: Path) -> dict:
 # ── F0 ───────────────────────────────────────────────────────────────────────
 
 def test_rebuild_conserva_el_vocabulario_canonico(vault):
+    """BUG-046: el rebuild reescribía el registro sin `canonical_tags`."""
     import vault_tags
 
     r = vault_tags.vault_tags_rebuild()

@@ -469,7 +469,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | `scripts/excepcion-declarada-baseline.json` | AP-61 — la excepción declarada no es la que escapa | 0 | ≤ 0 para 2027-06-30 · cada 180 d · gobernanza → **cumple** | 0 → 0 (plana, Δ+0) |
 | `scripts/silencio-baseline.json` | AP-37 / RDD-23 — except que omite sin un campo que lo diga (ADR-0019) | 123 | ≤ 0 para 2027-06-30 · cada 90 d · gobernanza → **en_plazo** | 364 → 312 → 267 → 225 → 175 → 123 (encoge, Δ-241) |
 | `scripts/recursos-baseline.json` | AP-62 — el consumidor cruza para leer un recurso y paga el fan-out | 2 | ≤ 0 para 2027-03-31 · cada 90 d · meta_toolkit — vault_recursos → **en_plazo** | 2 → 2 (plana, Δ+0) |
-| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 22 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **en_plazo** | 16 → 15 → 15 → 20 → 19 → 22 (encoge, Δ-155) |
+| `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 21 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **en_plazo** | 15 → 15 → 20 → 19 → 22 → 21 (encoge, Δ-156) |
 | `scripts/tests-higiene-baseline.json` | AP-69 — el test que construye a mano lo que tests/apoyo.py o el conftest ya dan | 488 | ≤ 432 para 2027-03-31 · cada 30 d · meta_toolkit — vault_tests_higiene → **en_plazo** | 500 → 495 → 494 → 491 → 490 → 488 (encoge, Δ-376) |
 | `scripts/clones-baseline.json` | CN-05 — cuerpos duplicados que no se pueden fusionar sin cruzar una frontera | 0 | ≤ 2 para 2027-03-31 · cada 90 d · meta_toolkit ? vault_clones → **cumple** | 4 → 3 → 1 → 0 (encoge, Δ-4) |
 
