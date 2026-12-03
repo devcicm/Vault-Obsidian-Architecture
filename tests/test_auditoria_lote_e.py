@@ -105,3 +105,97 @@ def test_una_fila_sin_huella_no_se_reutiliza(vivo):
     indice.write_text(json.dumps(datos), encoding="utf-8")
 
     assert search.vault_search("espectro")["reused_index_rows"] == 0
+
+
+# ── ESC-5: rotación de `change-log.md` por tamaño ───────────────────────────
+
+@pytest.fixture
+def bitacora(tmp_path, monkeypatch):
+    import vault_io
+
+    for carpeta in ("00_System", "07_Knowledge", "99_Index"):
+        (tmp_path / carpeta).mkdir()
+    monkeypatch.setenv("VAULT_ROOT", str(tmp_path))
+    monkeypatch.setenv("VAULT_AGENT", "test")
+    vault_io.set_vault_root(tmp_path)
+    return tmp_path
+
+
+def _apuntar(n, desde=0):
+    import vault_change_log
+
+    for i in range(desde, desde + n):
+        assert vault_change_log.vault_change_log_add(
+            "updated", f"07_Knowledge/n{i}.md", f"motivo {i}", agent="test")["ok"]
+
+
+def _filas(ruta):
+    return [f for f in ruta.read_text(encoding="utf-8").split("\n")
+            if f.startswith("| 2") or f.startswith("| sin")]
+
+
+def test_bajo_el_umbral_no_se_rota(bitacora):
+    _apuntar(5)
+    assert not (bitacora / "00_System" / "change-log-archivo").exists()
+    assert len(_filas(bitacora / "00_System" / "change-log.md")) == 5
+
+
+def test_pasado_el_umbral_las_filas_viejas_van_al_archivo_y_ninguna_se_pierde(bitacora, monkeypatch):
+    import vault_change_log
+
+    monkeypatch.setattr(vault_change_log, "MD_ROTAR_BYTES", 600)
+    monkeypatch.setattr(vault_change_log, "MD_CONSERVAR_FILAS", 3)
+
+    _apuntar(10)
+
+    log = bitacora / "00_System" / "change-log.md"
+    archivo = bitacora / "00_System" / "change-log-archivo"
+    recientes = _filas(log)
+    archivadas = [f for p in sorted(archivo.glob("*.md")) for f in _filas(p)]
+    assert len(recientes) <= 4 and "n9.md" in recientes[-1]
+    assert len(archivadas) + len(recientes) == 10
+    assert len(set(archivadas) | set(recientes)) == 10
+    assert log.read_text(encoding="utf-8").startswith(vault_change_log.MD_HEADER)
+    # La JSONL, fuente de consulta, no se toca.
+    assert len(vault_change_log.leer_historial_completo()) == 10
+
+
+def test_una_rotacion_interrumpida_no_duplica_filas_en_el_archivo(bitacora, monkeypatch):
+    import vault_change_log
+
+    _apuntar(6)
+    log = bitacora / "00_System" / "change-log.md"
+    antes = log.read_text(encoding="utf-8")
+    # Primera rotación: el archivo se escribe y el log no llega a reescribirse.
+    original = vault_change_log.atomic_write_text
+    monkeypatch.setattr(vault_change_log, "atomic_write_text",
+                        lambda ruta, texto: None if ruta == log else original(ruta, texto))
+    vault_change_log.rotar_md_si_excede(limite=0, conservar=2)
+    assert log.read_text(encoding="utf-8") == antes
+    monkeypatch.setattr(vault_change_log, "atomic_write_text", original)
+
+    vault_change_log.rotar_md_si_excede(limite=0, conservar=2)
+
+    archivadas = [f for p in (bitacora / "00_System" / "change-log-archivo").glob("*.md")
+                  for f in _filas(p)]
+    assert len(archivadas) == 4 == len(set(archivadas))
+    assert len(_filas(log)) == 2
+
+
+def test_el_archivo_entra_en_el_indice_de_busqueda(bitacora, monkeypatch):
+    import vault_change_log
+
+    monkeypatch.setattr(vault_change_log, "MD_ROTAR_BYTES", 600)
+    monkeypatch.setattr(vault_change_log, "MD_CONSERVAR_FILAS", 3)
+    _apuntar(10)
+
+    indice = json.loads((bitacora / "99_Index" / "search-index.json").read_text(encoding="utf-8"))
+    rutas = {n["path"] for n in indice["notes"]}
+    assert any(r.startswith("00_System/change-log-archivo/") for r in rutas)
+
+
+def test_mes_de_fila():
+    import vault_change_log as cl
+
+    assert cl._mes_de_fila("| 2026-12-03T10:00:00 | `x` |") == "2026-12"
+    assert cl._mes_de_fila("| basura | `x` |") == "sin-fecha"

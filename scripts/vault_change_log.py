@@ -227,7 +227,7 @@ def _append_md_log(entry: Dict[str, Any]) -> bool:
             except OSError:
                 if marker:
                     raise
-        if marker and marker in existing:
+        if marker and (marker in existing or _marcador_archivado(marker)):
             return False
         if "| Timestamp |" not in existing:
             atomic_write_text(_log_md(), MD_HEADER + row + "\n")
@@ -240,8 +240,117 @@ def _append_md_log(entry: Dict[str, Any]) -> bool:
         return True
 
     append_line(_log_md(), row)
+    archivados = rotar_md_si_excede()
+    if archivados:
+        _indexar_archivos(archivados)
     _refrescar_busqueda_del_log()
     return True
+
+
+#: Past this size `change-log.md` moves its oldest rows to the archive (ESC-5).
+#: The fingerprint of the log hashes the whole file on every refresh; a log
+#: that only grows made each logged operation O(history).
+MD_ROTAR_BYTES = 1 << 20
+
+#: Rows kept in `change-log.md` after a rotation: the recent history an agent
+#: reads in Obsidian without opening the archive.
+MD_CONSERVAR_FILAS = 500
+
+#: Folder, inside the system folder, that receives rotated rows: one file per
+#: month of the row's timestamp. Nothing is deleted; the JSONL is untouched.
+DIR_ARCHIVO = "change-log-archivo"
+
+_SEPARADOR_MD = "|---|---|---|---|---|---|\n"
+
+
+def _dir_archivo() -> Path:
+    return _system_dir() / DIR_ARCHIVO
+
+
+def _mes_de_fila(fila: str) -> str:
+    """`AAAA-MM` of a table row's timestamp cell; `sin-fecha` when it has none."""
+    mes = fila.lstrip("|").split("|", 1)[0].strip()[:7]
+    if len(mes) == 7 and mes[4] == "-" and (mes[:4] + mes[5:]).isdigit():
+        return mes
+    return "sin-fecha"
+
+
+def _archivar(mes: str, lote: List[str]) -> Optional[Path]:
+    """Append to `<mes>.md` the rows it does not hold yet; the file written or None."""
+    destino = _dir_archivo() / f"{mes}.md"
+    previo = destino.read_text(encoding="utf-8") if destino.exists() else ""
+    ya = set(previo.split("\n"))
+    nuevas = [f for f in lote if f not in ya]
+    if not nuevas:
+        return None
+    base = previo if "| Timestamp |" in previo else MD_HEADER.replace(
+        "# Change Log\n", f"# Change Log — archivo {mes}\n", 1)
+    if not base.endswith("\n"):
+        base += "\n"
+    atomic_write_text(destino, base + "\n".join(nuevas) + "\n")
+    return destino
+
+
+def rotar_md_si_excede(limite: Optional[int] = None,
+                       conservar: Optional[int] = None) -> List[Path]:
+    """Move the oldest rows of `change-log.md` to the monthly archive files.
+
+    Runs under the log lock (the caller holds it). The archive is written
+    first and the log rewritten after, atomically: a crash in between leaves
+    rows in both places, and the next rotation skips the rows the archive
+    already holds, so it never writes one twice. Rows only move, never go.
+    Returns the archive files written; [] when nothing rotated.
+    """
+    limite = MD_ROTAR_BYTES if limite is None else limite
+    conservar = MD_CONSERVAR_FILAS if conservar is None else conservar
+    log = _log_md()
+    try:
+        if log.stat().st_size <= limite:
+            return []
+        texto = log.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    cabecera, separador, cuerpo = texto.partition(_SEPARADOR_MD)
+    filas = [f for f in cuerpo.split("\n") if f.startswith("|")]
+    if not separador or len(filas) <= conservar:
+        return []
+    corte = len(filas) - conservar
+
+    por_mes: Dict[str, List[str]] = {}
+    for fila in filas[:corte]:
+        por_mes.setdefault(_mes_de_fila(fila), []).append(fila)
+    _dir_archivo().mkdir(parents=True, exist_ok=True)
+    escritos = [p for p in (_archivar(mes, lote) for mes, lote in sorted(por_mes.items())) if p]
+
+    atomic_write_text(log, cabecera + separador + "\n".join(filas[corte:]) + "\n")
+    return escritos
+
+
+def _marcador_archivado(marker: str) -> bool:
+    """A requirement row whose marker already rotated out is still recorded."""
+    carpeta = _dir_archivo()
+    if not carpeta.is_dir():
+        return False
+    for archivo in carpeta.glob("*.md"):
+        try:
+            if marker in archivo.read_text(encoding="utf-8"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _indexar_archivos(archivos: List[Path]) -> None:
+    """The archive files are notes too: put them in the search index. Never raises."""
+    from vault_errors import emit_error
+    from vault_io import _regenerador_de_indices
+
+    try:
+        regenerador = _regenerador_de_indices()
+        if regenerador is not None:
+            regenerador.refrescar_busqueda(archivos)
+    except Exception as exc:
+        emit_error("vault_change_log", "AUTO_INDEX_ERROR", f"{type(exc).__name__}")
 
 
 def sembrar_bitacora() -> Dict[str, Any]:
