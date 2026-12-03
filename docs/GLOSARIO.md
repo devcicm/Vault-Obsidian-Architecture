@@ -48,13 +48,14 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Historial** | El registro cronológico de operaciones sobre el baúl | Fuente: `00_System/.change-log.jsonl` (una fila por operación: `action`, `path`, `reason`, `agent`, `timestamp`), escrita vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`) y, desde BUG-041, por `escribir_nota_de_dominio`. `00_System/change-log.md` es su vista legible, derivada. Es un **registro de operaciones** (§3.8). Antes decía solo `change-log.md` y `.flags.jsonl`; el `.md` no es la fuente |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
 | **Observabilidad** | Ver desde fuera la salud del baúl sin leer cada nota | `02_Observability`, `vault_metricas`, `quality-index.json`, `vault_audit`, puertas de `vault_gate` |
+| **Transparencia** | Que se vea lo que pasa en el baúl, sin nada en silencio: qué se **sabe** (conocimiento), qué se **hizo** (operaciones) y qué **datos** se tocaron, se omitieron o se ocultaron, y por qué. Va más allá de la observabilidad (la salud vista desde fuera) y de la trazabilidad (ir del efecto a la causa): cada respuesta explica cómo llegó a lo que devuelve y qué no pudo comprobar (RDD-23) | Conocimiento: marcadores epistémicos (Observado, Inferencia, Propuesta, Decisión, Sin verificar) y `origin`. Operaciones: `00_System/.change-log.jsonl`, `vault_says`, `resuelta_por`, `resolved_from` y `vigente_en` en `vault_read`. Datos: `incomplete`/`skipped` en `vault_search`, `frontmatter_error`, `poison_warning`, `PERMISSION_DENIED` que nombra el nivel CIA |
 | **Dirección de memoria** | Dónde vive un recuerdo, de lo general a lo particular: zona › estante › nota › sección › rango. Es la etiqueta de ubicación de 5S/Seiton («un lugar para cada cosa»): como un artículo en un rack, se dice en qué área, rack, nivel y hueco está. Una consulta devuelve direcciones, no solo notas, y se lee únicamente esa zona; se navega hacia atrás por referencias y hacia delante por el grafo (RDD-22, [ADR-0018](adr/0018-direccion-de-memoria.md)) | Derivada, no guardada: ruta de sección + subcarpetas + encabezados. `vault/kernel/direccion.py`; `vault_search --direcciones`, `vault_read --path "nota.md#Encabezado"`, resolución por `move-log.json` y `superseded_by`, `vault_subgraph --seeds` acepta direcciones |
 
 ## 3. Vocabulario ampliado (por familias)
 
 Palabras que el repo ya usa a diario (la cifra es cuántas veces aparece en
 `vault/`, `scripts/`, `normas/`, `agent/`, `docs/`, `mcp/nodejs` y el manifiesto,
-medido el 2026-12-02) y que completan los 25 conceptos de la sección 2.
+medido el 2026-12-02) y que completan los 26 conceptos de la sección 2.
 
 ### 3.1 Trabajo y tiempo
 
