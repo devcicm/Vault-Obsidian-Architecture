@@ -139,7 +139,8 @@ def test_ningun_modulo_implementa_su_propio_slug():
         if py.name in _DELEGACION_JUSTIFICADA:
             continue
         cuerpo = ast.dump(nodo)
-        delega = "slugify_strict" in cuerpo or "slugify" in cuerpo.replace(f"'{nodo.name}'", "")
+        delega = ("slugify_strict" in cuerpo or "slug_acotado" in cuerpo  # BUG-040
+                  or "slugify" in cuerpo.replace(f"'{nodo.name}'", ""))
         if not delega or "re.sub" in ast.unparse(nodo):
             culpables.append(f"{py.name}:{nodo.lineno}")
     assert not culpables, (

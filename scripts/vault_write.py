@@ -86,7 +86,7 @@ from vault_lib import (
     resolver_destino_wikilink,   # dueño único de cómo se resuelve (AP-57)
     read_frontmatter,
     separar_frontmatter,
-    slugify_strict,              # dueño único del slug (CN-01, v40.35)
+    slug_acotado,                # dueño único del slug y su límite (CN-01, BUG-040)
     utcnow,
     strip_code_blocks,
     Config,
@@ -344,7 +344,7 @@ def slugify(title: str) -> str:
     estricto; entonces se usa el viejo, que es el nombre que esa nota tendría
     ya, en vez de inventar uno.
     """
-    slug = slugify_strict(title)[:200].strip("-")
+    slug = slug_acotado(title, "nota")
     return slug or _slug_heredado(title)
 
 

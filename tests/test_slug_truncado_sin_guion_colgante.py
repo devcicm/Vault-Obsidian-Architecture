@@ -28,8 +28,14 @@ def _cortadores_en_el_codigo():
 
 
 def test_la_lista_medida_cubre_a_todos_los_escritores_que_cortan():
-    encontrados = _cortadores_en_el_codigo()
-    assert set(CORTADORES) <= set(encontrados), encontrados
+    """Desde BUG-040 (2026-12-02) ninguno corta por su cuenta: delegan el corte
+    y su `.strip("-")` en `slug_acotado`, y `tests/test_slug_acotado.py` lo
+    vigila para todo `scripts/`. Lo que esta lista mide ahora es la delegación.
+    """
+    assert _cortadores_en_el_codigo() == []
+    for script in CORTADORES:
+        fuente = gi.codigo_de(SCRIPTS / f"{script}.py").read_text(encoding="utf-8")
+        assert 'slug_acotado(' in fuente and '"dominio"' in fuente, script
 
 
 @pytest.mark.parametrize("script", _cortadores_en_el_codigo())

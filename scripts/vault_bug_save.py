@@ -56,7 +56,7 @@ from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault.kernel.errores import envelope_de_fallo
 from vault.kernel.fallos import FalloDeDominio
 from vault.kernel.proyectos import leer_registro
-from vault_lib import yaml_scalar, slugify_strict, utcnow
+from vault_lib import yaml_scalar, slug_acotado, utcnow
 
 
 #: Fases del defecto. El nombre es la subcarpeta: la fase y la ubicación no
@@ -122,7 +122,7 @@ def slugify(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
     # aquí divergía del resto: unas borraban los acentos, otras los dejaban
     # en el nombre de fichero. Una sola fuente, un solo nombre de nota.
-    return slugify_strict(text)[:60].strip("-")
+    return slug_acotado(text, "dominio")
 
 
 # superseded_by: vault_io.indice_compartido

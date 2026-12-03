@@ -39,7 +39,7 @@ from vault_io import (
     write_report,
     xp_level_declarado,
 )
-from vault_lib import slugify_strict, utcnow
+from vault_lib import slug_acotado, slugify_strict, utcnow
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -138,7 +138,7 @@ def _guardar_reporte_vault(
     now = utcnow()
     fecha = now[:10]
     proj_slug = slugify_strict(res.get("project") or Path(res["repo"]).name or "repo")
-    scope_slug = slugify_strict(res.get("review_scope") or "review")[:32]
+    scope_slug = slug_acotado(res.get("review_scope") or "review", "revision")
     rel_path = Path("19_Audits") / "code-review" / f"{fecha}-{proj_slug}-{scope_slug}.md"
     abs_path = raiz / rel_path
     assert_within_vault(abs_path, raiz)
@@ -175,7 +175,7 @@ def _guardar_html_vault(
 ) -> str:
     """Guarda el visor web HTML clicable en `19_Audits/previews/` respetando AP-36."""
     proj_slug = slugify_strict(res.get("project") or Path(res["repo"]).name or "repo")
-    scope_slug = slugify_strict(res.get("review_scope") or "review")[:32]
+    scope_slug = slug_acotado(res.get("review_scope") or "review", "revision")
     rel_path = Path("19_Audits") / "previews" / f"{proj_slug}-{scope_slug}-review.html"
     abs_path = raiz / rel_path
     assert_within_vault(abs_path, raiz)

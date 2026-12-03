@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 __all__ = [
     "UNIONES_ORTOGRAFICAS", "es_union_ortografica",
     "fold_accents", "plegar_diacriticos_latinos", "slugify", "slugify_strict",
+    "LIMITE_SLUG", "slug_acotado",
     "clave_de_equivalencia", "equivalentes", "clave_de_nombre",
 ]
 
@@ -92,6 +93,30 @@ def slugify(text: str) -> str:
 def slugify_strict(text: str) -> str:
     """Clave de ruta estricta: sin guiones colgando ni dobles."""
     return re.sub(r"-{2,}", "-", slugify(text)).strip("-")
+
+
+#: BUG-040: la longitud máxima del slug es parte de la fuente única. Hasta
+#: 2026-12-02 cada tool truncaba por su cuenta (60, 32, 200 o nada) y nada
+#: decía cuál era el límite de quién. Cada familia conserva el que ya usaba:
+#: cambiarlo renombraría notas escritas, y re-guardarlas las duplicaría.
+#: `tests/test_slug_acotado.py` fija el límite de cada tool.
+LIMITE_SLUG: Dict[str, Optional[int]] = {
+    "dominio": 60,     # bug, incident, ncr, risk, privacy, bibliography
+    "revision": 32,    # alcance de vault_code_review
+    "nota": 200,       # vault_write y la búsqueda por título de vault_read
+    "registro": None,  # slo y release: sin truncar
+}
+
+
+def slug_acotado(text: str, familia: str) -> str:
+    """Slug estricto truncado al límite de su familia (``LIMITE_SLUG``).
+
+    El corte nunca deja un guion colgando (BUG-004): truncar después de
+    ``slugify_strict`` podía cortar justo tras un guion.
+    """
+    limite = LIMITE_SLUG[familia]
+    slug = slugify_strict(text)
+    return slug if limite is None else slug[:limite].strip("-")
 
 
 def clave_de_equivalencia(valor: Any) -> Optional[str]:

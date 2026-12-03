@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Optional
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
-from vault_lib import yaml_scalar, slugify_strict, utcnow
+from vault_lib import yaml_scalar, slug_acotado, utcnow
 from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
 from vault.kernel.registry import OWNER_SIN_ASIGNAR
 from vault.autoria.nota_de_dominio import (
@@ -90,7 +90,7 @@ def _slug(text: str) -> str:
     # Delega en el slug canónico (`vault_lib.slugify`). La copia que había
     # aquí divergía del resto: unas borraban los acentos, otras los dejaban
     # en el nombre de fichero. Una sola fuente, un solo nombre de nota.
-    return slugify_strict(text)[:60].strip("-")
+    return slug_acotado(text, "dominio")
 
 
 def _ncr_id(date_str: str) -> str:
