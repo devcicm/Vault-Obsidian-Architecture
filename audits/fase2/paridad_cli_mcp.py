@@ -211,7 +211,30 @@ def _verificar_huellas_del_indice(texto: str, raiz: Path) -> str:
             continue
         if real == huella:
             fila["content_hash"] = HUELLA_VERIFICADA
+    for fila in notas:
+        if isinstance(fila, dict) and isinstance(fila.get("terms"), dict):
+            fila["terms"] = _terminos_sin_reloj(fila["terms"])
     return json.dumps(datos, ensure_ascii=False, indent=2)
+
+
+#: BM25 tokenizes an ISO timestamp `2026-12-03T06:08:15` into `2026`, `12`,
+#: `03t06`, `08`, `15`; the short ones are dropped, `03t06` (day + hour)
+#: stays as a term. Two runs on either side of an hour boundary then publish
+#: different terms for identical content: the CI flaked on it at 06:00 UTC.
+TERMINO_DE_RELOJ = re.compile(r"\d{2}t\d{2}")
+
+
+def _terminos_sin_reloj(terminos: Dict[str, Any]) -> Dict[str, Any]:
+    """Fold the day+hour fragments into one token, adding their counts; every
+    other term keeps its key and value, so a real term change still diverges."""
+    salida: Dict[str, Any] = {}
+    for termino, valor in terminos.items():
+        clave = "<TS-TERMINO>" if TERMINO_DE_RELOJ.fullmatch(str(termino)) else termino
+        if clave in salida and isinstance(valor, (int, float)) and isinstance(salida[clave], (int, float)):
+            salida[clave] += valor
+        else:
+            salida[clave] = valor
+    return dict(sorted(salida.items()))
 
 
 def _huellas(raiz: Path) -> Dict[str, str]:

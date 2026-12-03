@@ -139,3 +139,32 @@ def test_mcp_children_are_pinned_to_the_measured_venv_interpreter(tmp_path):
     pinned = verificador.mcp_env(env, python)
     assert pinned == {**env, "VAULT_MCP_PYTHON": str(python)}
     assert "VAULT_MCP_PYTHON" not in env
+
+
+def _cambiar_hora_de_los_terminos(raiz: Path) -> None:
+    """Lo que publica un reindex una hora más tarde: `03t06` pasa a `03t07`."""
+    ruta = raiz / INDICE
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    for fila in datos["notes"]:
+        terminos = fila.get("terms") or {}
+        fila["terms"] = {(f"{k[:3]}{(int(k[3:]) + 1) % 24:02d}"
+                          if len(k) == 5 and k[:2].isdigit() and k[2] == "t" and k[3:].isdigit()
+                          else k): v for k, v in terminos.items()}
+    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def test_indexing_on_either_side_of_an_hour_boundary_keeps_the_fingerprint(tmp_path):
+    """The CI flaked at 06:00 UTC: BM25 keeps `03t06` (day + hour) as a term."""
+    cli = _vault_indexado(tmp_path / "cli", "2026-11-18T19:11:12+00:00")
+    mcp = _vault_indexado(tmp_path / "mcp", "2026-11-18T19:11:19+00:00")
+    antes = (mcp / INDICE).read_text(encoding="utf-8")
+    _cambiar_hora_de_los_terminos(mcp)
+    assert (mcp / INDICE).read_text(encoding="utf-8") != antes, "no había término horario"
+    assert verificador._huellas(cli)[INDICE] == verificador._huellas(mcp)[INDICE]
+
+
+def test_a_real_term_change_still_diverges(tmp_path):
+    cli = _vault_indexado(tmp_path / "cli", "2026-11-18T19:11:12+00:00")
+    mcp = _vault_indexado(tmp_path / "mcp", "2026-11-18T19:11:19+00:00")
+    _reescribir_indice(mcp, lambda fila: fila.setdefault("terms", {}).update(inventado=7))
+    assert verificador._huellas(cli)[INDICE] != verificador._huellas(mcp)[INDICE]
