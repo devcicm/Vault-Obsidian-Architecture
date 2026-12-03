@@ -327,6 +327,9 @@ abajo, en «Cuatro cosas que el registro no puede decirte».
 - [ ] `python scripts/vault_excepcion_declarada.py --check --strict`
       Ningún handler captura la excepción que una librería declara dejando escapar la que lanza de verdad (AP-61).
       *Se arregla con:* delegar en el dueño que ya la contuvo —para el frontmatter, vault_lib.parse_frontmatter— o nombrar la excepción citando al dueño; ampliar la tupla en trece sitios sin dueño es AP-57 cometido al arreglar AP-61
+- [ ] `python scripts/vault_silencio.py --check --strict`
+      Ningún except nuevo omite algo sin decirlo: o deja rastro en el sobre o declara `# silencio: <motivo>` (RDD-23, ADR-0019).
+      *Se arregla con:* escribir un campo del sobre (unreadable_notes, skipped, incomplete, <norma>_warning o un aviso en warnings) o declarar `# silencio: limpieza|default` si el silencio es legítimo; congelar deuda nueva exige --admitir-nuevos y la lista
 - [ ] `python scripts/vault_recursos.py --check --strict`
       Ningún consumidor cruza una frontera de contexto para leer un recurso que no necesita el fan-out del productor (AP-62).
       *Se arregla con:* partir el productor en catálogo y motor y repuntar a los consumidores al dueño; partir el fichero solo no mueve la cifra —lo enseñó v40.27—, y reclasificar el productor al núcleo sin medirle el fan-out lo vería AP-59

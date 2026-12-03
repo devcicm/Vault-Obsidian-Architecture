@@ -35,7 +35,7 @@ def test_q_perfiles_de_token_incluyen_ejecutor_con_cero_tools_nuevas():
     assert vault_norms_catalog.norma_por_codigo("SP-05") is not None
     assert vault_mcp_catalog.PERFILES_DE_TOKEN == ("lector", "ejecutor", "operador")
     # Catálogo sin inflación (Opción A)
-    assert len(vault_mcp_catalog.TOOLS_CATALOG) == 131  # +vault_infografia
+    assert len(vault_mcp_catalog.TOOLS_CATALOG) == 132  # +vault_infografia, +vault_silencio
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_ronda"]) == "ejecutor"
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_log_error"]) == "ejecutor"
     assert vault_mcp_catalog.perfil_minimo(vault_mcp_catalog.TOOLS_CATALOG["vault_write"]) == "operador"
