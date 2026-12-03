@@ -82,7 +82,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-03** — Stubs sin política de expansión | audit | — | `test_normas_de_audit_ejercitadas.py`, `test_pat2_stub_con_plazo.py` |
 | **AP-04** — Features aspiracionales documentadas como implementadas | audit | — | `test_parte_a_normas.py` |
 | **AP-05** — Múltiples fuentes de verdad para el mismo dato | audit | `fuente_unica` | `test_ap05_fuente_unica.py`, `test_ap46_editores.py`, `test_audiencia_normas_fase_m0.py`, `test_blueprint.py`, `test_js_native_frontera.py`, `test_norms_coherence.py` |
-| **AP-06** — Templates sin instancias reales | audit | `framework` | — |
+| **AP-06** — Templates sin instancias reales | audit | `framework` | `test_normas_cubiertas_solo_por_puerta.py` |
 | **AP-07** — ADRs incompletos | guard+audit | `framework` | `test_ap07_criterio_adr.py`, `test_ap64_responsable.py`, `test_parte_a_normas.py`, `test_vault_norms_audit.py` |
 | **AP-08** — Documentación anclada a versiones obsoletas | audit | — | `test_ap08_version_pinned.py`, `test_ap08_vigencia.py`, `test_parte_a_normas.py` |
 | **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_extensiones_normas_y_tools.py`, `test_vault_norms_audit.py` |
@@ -104,7 +104,7 @@ rojo, y una puerta en rojo se desactiva.
 | **PAT-3** — Duplicate chain resolution | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-4** — Phased audit execution | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-5** — Frontmatter as provenance chain | recommended | — | `test_context_memory.py` |
-| **AP-23** — Note complexity ceiling — nota demasiado larga | audit | `framework` | — |
+| **AP-23** — Note complexity ceiling — nota demasiado larga | audit | `framework` | `test_normas_cubiertas_solo_por_puerta.py` |
 | **AP-24** — Bracket imbalance — corchetes sin pareja, anidados o invertidos | guard+audit | — | `test_normas_caras.py`, `test_norms_coherence.py`, `test_vault_norms.py` |
 | **AP-25** — Mermaid diagram syntax errors — nodos/tipos no definidos | audit | — | `test_manifiesto_pasa_ap25.py`, `test_mermaid_sanacion.py`, `test_skills_catalogo.py`, `test_vault_norms.py` |
 | **AP-26** — Missing tags — nota de contenido sin tags | guard+audit | — | `test_adr0010_subtipo_ganchos_excepciones.py`, `test_context_memory.py` |
@@ -147,7 +147,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-63** — El nombre de un proyecto como texto libre | guard+audit | — | `test_project_registrado.py`, `test_vault_project.py` |
 | **AP-64** — Decisión cerrada sin responsable | guard+audit | `framework` | `test_ap64_responsable.py`, `test_iso42005_impacto.py`, `test_normas_paquete.py`, `test_norms_coherence.py`, `test_parte_a_normas.py` |
 | **AP-65** — Decisión de IA de impacto alto sin evaluación de impacto | audit | `framework` | `test_iso42005_impacto.py`, `test_normas_caras.py`, `test_normas_paquete.py` |
-| **AP-66** — El coste crece con lo que no es trabajo | guard | `arquitectura` | — |
+| **AP-66** — El coste crece con lo que no es trabajo | guard | `arquitectura` | `test_normas_cubiertas_solo_por_puerta.py` |
 | **AP-67** — El material que el agente opera, sin nota que lo apunte | guard+audit | — | `test_ap67_conocimiento_del_material.py` |
 | **AP-68** — El git que ejecuta el toolkit, sin dueño | guard | `procesos_git` | `test_audiencia_normas_fase_m0.py`, `test_procesos_git.py` |
 | **AP-69** — El test que construye a mano lo que ya tiene apoyo | guard | `tests_higiene` | `test_ap69_sin_version_publicada.py`, `test_audiencia_normas_fase_m0.py` |
@@ -182,7 +182,7 @@ rojo, y una puerta en rojo se desactiva.
 | **CN-02** — Numbered folder structure — secciones numeradas como únicos destinos | guard+audit | `framework` | `test_blueprint.py`, `test_fix_brackets_ruta.py`, `test_raiz_no_seccion.py`, `test_vault_norms.py`, `test_vault_norms_audit.py` |
 | **CN-03** — Standard status vocabulary — vocabulario canónico de meta.status | audit | `framework` | `test_calidad_no_castiga_el_vocabulario_canonico.py`, `test_norms_coherence.py`, `test_vault_norms.py`, `test_vault_norms_audit.py`, `test_vault_sanacion.py` |
 | **CN-04** — Note opens with its title — la nota abre con su título como H1 | guard | — | `test_cn01_cn04_audit_informativo.py`, `test_cn04_escritores_con_titulo.py`, `test_cn04_nota_abre_con_titulo.py`, `test_saves_escalonados.py` |
-| **CN-05** — One body, one owner — un cuerpo, un dueño | guard | `clones` | — |
+| **CN-05** — One body, one owner — un cuerpo, un dueño | guard | `clones` | `test_normas_cubiertas_solo_por_puerta.py` |
 
 ## Capa 5 — Tools → grupos → contrato
 
