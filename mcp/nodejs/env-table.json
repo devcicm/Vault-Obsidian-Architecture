@@ -216,7 +216,7 @@
       "type": "bandera",
       "default": false,
       "context": "consulta",
-      "purpose": "Busqueda de `vault_search` sobre el markdown visible en cada consulta, no sobre el indice del servidor MCP (que se carga al arrancar y no se recarga al escribir). La fija el `.mjs` al invocar la tool; la CLI no la usa."
+      "purpose": "Busqueda de `vault_search` sobre el markdown visible en cada consulta, no sobre el indice del servidor MCP (que se carga al arrancar y no se recarga al escribir). El inventario es el disco; una nota cuyos bytes coinciden con la huella de su fila en `search-index.json` reutiliza esa fila en vez de reparsearse (`reused_index_rows`). La fija el `.mjs` al invocar la tool; la CLI no la usa."
     },
     {
       "name": "VAULT_MCP_PERFIL",

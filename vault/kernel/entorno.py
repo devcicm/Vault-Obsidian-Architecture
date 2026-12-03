@@ -346,8 +346,11 @@ VARIABLES: Dict[str, Variable] = {
             "VAULT_MCP_LIVE_SEARCH", "bandera", False, "consulta",
             "Busqueda de `vault_search` sobre el markdown visible en cada "
             "consulta, no sobre el indice del servidor MCP (que se carga al "
-            "arrancar y no se recarga al escribir). La fija el `.mjs` al "
-            "invocar la tool; la CLI no la usa.",
+            "arrancar y no se recarga al escribir). El inventario es el disco; "
+            "una nota cuyos bytes coinciden con la huella de su fila en "
+            "`search-index.json` reutiliza esa fila en vez de reparsearse "
+            "(`reused_index_rows`). La fija el `.mjs` al invocar la tool; la "
+            "CLI no la usa.",
             convertir=_bandera,
         ),
         # v41.2. Vacía es el catálogo entero, que es lo que recibía todo

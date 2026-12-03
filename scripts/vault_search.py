@@ -25,6 +25,8 @@ Usage:
 
 import argparse
 
+import hashlib
+
 import json
 
 import os
@@ -58,9 +60,44 @@ from vault.kernel.vigencia import (  # noqa: E402
     ciclo_de_vida, es_seccion_historica, motivo_de_fila, motivo_historico)
 
 
+#: Campos de la fila que la búsqueda en vivo toma del índice cuando la nota no
+#: cambió desde la última indexación (ESC-1). Son los que `_notas_visibles_en_vivo`
+#: calcula, con la misma normalización (`reconstruccion.fila`): la CIA no está
+#: y `_sensibilidad` la lee solo de las coincidencias.
+_CAMPOS_HEREDADOS = ("title", "preview", "tags", "updatedAt", "topic",
+                     "terms", "length", "lifecycle")
+
+
+def _filas_indexadas(root: Path) -> Dict[str, Dict[str, Any]]:
+    """Filas con huella del índice, por ruta. Un índice ausente o roto no es un
+    error aquí: la búsqueda en vivo parsea entonces cada nota, como antes."""
+    try:
+        datos = json.loads(_index_file().read_text(encoding="utf-8"))
+        filas = datos.get("notes", []) if isinstance(datos, dict) else []
+    except (OSError, UnicodeError, ValueError):
+        return {}
+    return {str(f["path"]): f for f in filas
+            if isinstance(f, dict) and f.get("path")
+            and isinstance(f.get("content_hash"), str) and len(f["content_hash"]) == 64
+            and all(c in f for c in _CAMPOS_HEREDADOS)}
+
+
+def _fila_heredada(fila: Dict[str, Any], crudo: bytes) -> Optional[Dict[str, Any]]:
+    """La fila del índice si sus bytes siguen siendo los indexados (ESC-1)."""
+    if hashlib.sha256(crudo).hexdigest() != fila["content_hash"]:
+        return None
+    return {"path": fila["path"], **{c: fila[c] for c in _CAMPOS_HEREDADOS}, "_heredada": True}
+
+
 def _notas_visibles_en_vivo(root: Path):
-    """Read current visible Markdown for MCP; do not follow symlinks or history."""
+    """Read current visible Markdown for MCP; do not follow symlinks or history.
+
+    ESC-1: el inventario sigue siendo el disco —raíz, notas sin indexar y
+    borradas incluidas—, pero una nota cuyos bytes coinciden con la huella del
+    índice reutiliza su fila: solo se parsea (YAML + BM25) lo nuevo o cambiado.
+    """
     notes, skipped = [], []
+    indexadas = _filas_indexadas(root)
     def onerror(exc):
         skipped.append(str(exc))
     for directory, dirs, files in os.walk(root, followlinks=False, onerror=onerror):
@@ -75,7 +112,13 @@ def _notas_visibles_en_vivo(root: Path):
             if path.is_symlink() or not dentro_de_la_raiz(path, root):
                 continue
             try:
-                text = path.read_text(encoding='utf-8')
+                relativa = path.relative_to(root).as_posix()
+                crudo = path.read_bytes()
+                heredada = _fila_heredada(indexadas[relativa], crudo) if relativa in indexadas else None
+                if heredada is not None:
+                    notes.append(heredada)
+                    continue
+                text = crudo.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
                 meta = parse_frontmatter(text) or {}
                 tags = meta.get('tags') or []
                 if isinstance(tags, str):
@@ -584,7 +627,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
 
         "query": query,
 
-        **({"source": "live_visible_markdown", "incomplete": bool(skipped), "skipped": skipped} if live else {}),
+        **({"source": "live_visible_markdown", "incomplete": bool(skipped), "skipped": skipped,
+            "reused_index_rows": sum(1 for n in notes if n.get("_heredada"))} if live else {}),
         **({"index_coherence": coherencia} if not live else {}),
         **({"warnings": avisos + (
             ["No se pudo confirmar la frescura del índice de búsqueda; revisa vault_reindex"]
