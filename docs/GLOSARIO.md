@@ -87,6 +87,7 @@ medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
 | **Curación** | Consolidar banderas y contradicciones | `vault_propagate --curate-plan/--curate-apply`, `vault/ciclo_de_vida/curacion.py` | 230 |
 | **Cuarentena** | Aislar un recuerdo dudoso sin perderlo | `vault_quarantine`, `vault/durabilidad/cuarentena.py`; carpeta `20_Quarantine/` con su `.quarantine-ledger.json` (sección sensible por defecto) | 431 |
 | **Bandera** | Señal de algo por revisar (`FLAG-NNN`) | `.flags.jsonl` (`vault/kernel/banderas.py`, SP-05) | 272 |
+| **Candidato a automatizar (RSC-6)** | Procedimiento repetido a mano tres veces sobre un mismo destino | Bandera `procedimiento` (`TIPOS_BANDERA`); con 3 o más sin contar las `dismissed`, `vault_propagate --curate-plan` lo lista en `automation_candidates` | 16 |
 | **Contradicción** | Dos recuerdos que afirman cosas opuestas | `vault_propagate --mark-contradicts` (PAT-7) | 178 |
 | **Huérfano** | Recuerdo sin relaciones en el grafo | `vault_graph` (`orphans`) | 442 |
 | **Enlace roto** | Relación que apunta a un nodo inexistente | `vault_graph` (`brokenLinks`, AP-14), auditoría de enlaces | 146 |
@@ -248,6 +249,7 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | Memoria y recuerdo en el manifiesto (B9) | [ADR-0013](adr/0013-memoria-y-recuerdo-en-el-manifiesto.md) | Aceptado (A) |
 | Custodia y confidencialidad (B11) | [ADR-0014](adr/0014-custodia-y-confidencialidad.md) | Aceptado (A + C) |
 | RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
+| Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Propuesto, pendiente del responsable |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).
@@ -267,3 +269,9 @@ términos. El glosario los enlaza; no los copia.
 | [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | Hallazgos `G-01..G-12` entre lo declarado y lo cumplido | Manual, todos cerrados |
 | [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias de error `F1..F13`, ranking y umbral de escalamiento | Manual |
 | [PLAN-DE-CIERRE.md](PLAN-DE-CIERRE.md) | Solución, test, carril y dependencias de cada pendiente del RDD | Manual, propuesto el 2026-12-02 |
+| [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de capas y dependencias | Manual, ratificada el 2026-10-28 |
+| [Catálogo de quality gates](../audits/fase2/catalogo-qg.yaml) · [Política de certificación](../audits/fase2/POLITICA-CERTIFICACION-PRODUCTO.md) | Puertas de decisión `QG-NN` y cómo se certifica el producto | Manual, ratificada el 2026-10-30 |
+| [Pirámide de validación](../audits/architecture/PIRAMIDE-VALIDACION.md) | Niveles L0–L3 por tiempo por caso | Derivado de `piramide_validacion.py` sobre un JUnit real |
+| [Contrato de context-pack](CONTRATO-CONTEXT-PACK.md) · [Contrato de descubrimiento](CONTRATO-DESCUBRIMIENTO.md) | Presupuesto de contexto; descubrimiento de tools por MCP | Manual |
+| [HOTFIX.md](HOTFIX.md) · [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) · [CONCURRENCIA.md](CONCURRENCIA.md) · [FORK.md](FORK.md) | Corrección de una versión publicada, evidencia de release, varios agentes, extensión sin fork | Manual |
+| `scripts/*-baseline.json` | Deuda aceptada por puerta; solo encoge (puerta `baselines_no_crecen`) | Datos que escribe cada puerta |

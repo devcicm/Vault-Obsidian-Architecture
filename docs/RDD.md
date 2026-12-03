@@ -233,12 +233,20 @@ reglas de medida.
 | [MAPA-CONTEOS-Y-REGISTROS.md](MAPA-CONTEOS-Y-REGISTROS.md) | El registro canónico de cada cifra y el test que la fija | Sostiene RDD-11 (fuente única) |
 | [INVENTARIO-DE-PROCESOS.md](INVENTARIO-DE-PROCESOS.md) | Veredicto de cierre de cada proceso con etapas | Sin requisito equivalente |
 | [AUDITORIA-DE-GOBIERNO.md](AUDITORIA-DE-GOBIERNO.md) | `G-01..G-12`, todos cerrados | Antecedente de RDD-5 a RDD-7 |
-| [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias `F1..F13` y umbral de escalamiento `>= 2` | Sin requisito equivalente |
+| [Lecciones por familia](auditorias/2026-11-29-lecciones-por-familia.md) | Familias `F1..F13` y umbral de escalamiento `>= 2` | RDD-21 lo mide |
+| RSC-6 (`vault/kernel/banderas.py`) | Un procedimiento repetido a mano tres veces sobre un destino (bandera `procedimiento`, sin contar las `dismissed`) pasa a `automation_candidates` en `vault_propagate --curate-plan` | Sin requisito equivalente; directriz del ciclo de curación (`SP-05`) |
+| [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de capas y dependencias, ratificados el 2026-10-28 (DEC-01) | Marco de RDD-11 y de las puertas `arquitectura` y `kernel` |
+| [Catálogo de quality gates](../audits/fase2/catalogo-qg.yaml) · [Política de certificación](../audits/fase2/POLITICA-CERTIFICACION-PRODUCTO.md) | Puertas de decisión `QG-NN` sobre las puertas técnicas; certificación en runtime limpio y sandbox canónico (ratificada el 2026-10-30) | Sin requisito equivalente |
+| [Pirámide de validación](../audits/architecture/PIRAMIDE-VALIDACION.md) | Niveles L0–L3 por mediana de tiempo por caso, medidos sobre un JUnit real | Sostiene los carriles `dev` y `merge` |
+| [Contrato de context-pack](CONTRATO-CONTEXT-PACK.md) · [Contrato de descubrimiento](CONTRATO-DESCUBRIMIENTO.md) | Presupuesto de contexto y descubrimiento de tools por MCP | Sin requisito equivalente |
+| [HOTFIX.md](HOTFIX.md) · [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) | Camino de corrección de una versión publicada y evidencia ligada al candidato | Sin requisito equivalente |
+| [CONCURRENCIA.md](CONCURRENCIA.md) · [FORK.md](FORK.md) | Varios agentes sobre un vault; extender antes que hacer un fork | Sin requisito equivalente |
+| `scripts/*-baseline.json` (18) | Deuda aceptada por puerta, que solo puede encoger | La puerta `baselines_no_crecen` lo vigila; RDD-18 |
 
 **Requisitos propuestos** (Propuesta: no decididos; cada uno necesita un ADR):
 
 | ID | Prio | Requisito | Aceptación |
 |---|---|---|---|
 | RDD-19 | S | `vault_metricas` publica las brechas de `medir_brechas()` como métricas calculadas, con techo y dirección «baja» | `vault_metricas --check` incluye B1, B3, B4 y B5, y METRICAS.md las lista. Salda RDD-17 |
-| RDD-20 | C | Cada proceso con etapas tiene un veredicto medido y un test de cierre | Ningún proceso `roto` en el inventario de procesos sin entrada de deuda |
-| RDD-21 | C | Una familia de error que llega a dos casos tiene guard y test (ya lo exige la skill `vault-mejora-continua`; falta medirlo) | El ranking de lecciones sin familias `>= 2` «sin guard» |
+| RDD-20 | C | Cada proceso con etapas tiene un veredicto medido y un test de cierre | Ningún proceso `roto` en el inventario de procesos sin entrada de deuda. Propuesto como [ADR-0016](adr/0016-veredicto-medido-por-proceso.md), pendiente del responsable |
+| RDD-21 | C | Una familia de error que llega a dos casos tiene guard y test (ya lo exige la skill `vault-mejora-continua`, etapa 3) | El ranking de lecciones sin familias `>= 2` «sin guard». **Medido el 2026-12-02** en vault-dev-codex (27 bugs con `family:`): cinco familias llegan a dos casos o más. F1 (3), F2 (2), F4 (10) y F12 (2) tienen guard de familia (puertas de la wheel, AP-51/AP-52, AP-47 con `tests/test_paridad_de_modos.py`, AP-44). **F10 (6 casos) no lo tiene**: DN-01 es una casilla del cierre de sesión, no un guard ejecutable. Además, 5 de los 27 bugs no citan un test en `verified_by` |
