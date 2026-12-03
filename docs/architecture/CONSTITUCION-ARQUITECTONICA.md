@@ -176,7 +176,7 @@ Reglas de la secuencia:
 |---|---|
 | §A–F (identidad, promesas, premisas, invariantes) | `vault-obsidian-architecture.md` (manifiesto) |
 | §E (invariantes) | `normas/` (97 paquetes con guard) y sus verificadores |
-| §F (gobierno) | `scripts/vault_gate.py` (29 puertas) y `vault_arch.py` |
+| §F (gobierno) | `scripts/vault_gate.py` (31 puertas) y `vault_arch.py` |
 | Inventario maestro | `scripts/vault_arch.py:CONTEXTS`, `vault_mcp_catalog.TOOLS_CATALOG` |
 | Grafo de trazabilidad | `scripts/arch-baseline.json` (baseline de cruces) |
 | Fichas de divergencias | `audits/fase2/reconciliar_archify.py` + snapshot `.archify/` |

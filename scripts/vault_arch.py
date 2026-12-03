@@ -2813,10 +2813,6 @@ def copias_de_vocabulario() -> list[dict]:
     return hallazgos
 
 
-def _clave_copia_de_vocabulario(x: dict) -> str:
-    return f"{x['module']}:{x['vocabulary']}"
-
-
 def _clave_fuera_de_puerto(x: dict) -> str:
     return f"{x['module']} -> {x['symbol']}"
 

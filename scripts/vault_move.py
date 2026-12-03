@@ -90,10 +90,6 @@ def _system_dir() -> Path:
     return _repo().dir_sistema
 
 
-def _index_dir() -> Path:
-    return _repo().dir_indices
-
-
 def _search_index() -> Path:
     return _repo().indice_busqueda
 

@@ -1881,11 +1881,6 @@ def _objetivo(ruta: Path, clave: str, norma: str) -> str:
             f"{o['cadencia_dias']} d · {o['dueno']} → **{e['estado']}**")
 
 
-def _pendiente(ruta: Path, clave: str, norma: str) -> str:
-    """La celda de `Pendiente`: derivada de git, nunca escrita en el fichero."""
-    return _celda_pendiente(vault_baseline.pendiente(ruta, clave, norma))
-
-
 def _celda_pendiente(p: Dict[str, Any]) -> str:
     """La celda a partir de la pendiente ya derivada (`vault_baseline.pendientes`)."""
     if not p["disponible"]:

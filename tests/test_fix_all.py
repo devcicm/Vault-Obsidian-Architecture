@@ -134,6 +134,9 @@ def test_los_pasos_en_el_orden_canonico():
         "metricas",
         "arquitectura",
         "servicio",
+        # DISP-5: PUERTAS/CARRILES y ENTORNO se regeneran aquí, no a mano.
+        "puertas",
+        "entorno",
         "blueprint",
         "doc_counts",
         "doc_sync",

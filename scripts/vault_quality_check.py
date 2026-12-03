@@ -188,14 +188,6 @@ def _get_content_notes(scope: Optional[str] = None) -> List[Path]:
     return notes
 
 
-def _get_all_notes() -> List[Path]:
-    return [
-        n
-        for n in _raiz().rglob("*.md")
-        if not _is_skipped(n)
-    ]
-
-
 def _read_frontmatter_raw(path: Path) -> Tuple[Dict[str, str], str]:
     """Returns (frontmatter_dict, body_text).
 

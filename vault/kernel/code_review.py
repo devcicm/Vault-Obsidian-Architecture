@@ -15,12 +15,10 @@ archivos fuente:
 from __future__ import annotations
 
 import ast
-import io
 import json
 import re
 import shutil
 import subprocess
-import tokenize
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -231,43 +229,6 @@ def _simbolos_con_rangos(content: str, file_path: Path) -> List[Dict[str, Any]]:
                 }
             )
     return out_gen
-
-
-def _lineas_codigo_real_python(content: str) -> Set[int]:
-    """Devuelve numeros de linea Python que contienen tokens ejecutables (excluye comentarios y docstrings)."""
-    doc_lines: Set[int] = set()
-    try:
-        tree = ast.parse(content)
-        for nodo in ast.walk(tree):
-            if isinstance(nodo, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                if nodo.body and isinstance(nodo.body[0], ast.Expr):
-                    val = nodo.body[0].value
-                    if isinstance(val, ast.Constant) and isinstance(val.value, str):
-                        s = getattr(val, "lineno", 0)
-                        e = getattr(val, "end_lineno", s) or s
-                        for ln in range(s, e + 1):
-                            doc_lines.add(ln)
-    except SyntaxError:  # silencio: default
-        pass
-
-    code_lines: Set[int] = set()
-    try:
-        tokens = tokenize.generate_tokens(io.StringIO(content).readline)
-        for tok in tokens:
-            if tok.type in (
-                tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE,
-                tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.ENCODING,
-            ):
-                continue
-            ln = tok.start[0]
-            if ln not in doc_lines:
-                code_lines.add(ln)
-    except (tokenize.TokenError, IndentationError):
-        for idx, line in enumerate(content.splitlines(), 1):
-            st = line.strip()
-            if st and not st.startswith("#") and idx not in doc_lines:
-                code_lines.add(idx)
-    return code_lines
 
 
 def _es_linea_comentario_generico(line: str) -> bool:

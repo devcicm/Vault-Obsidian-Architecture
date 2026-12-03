@@ -22,7 +22,7 @@ vaults. Es spec + toolkit. Confundir ambas cosas es el error más caro que se pu
 | `vault-obsidian-architecture.md` | **El manifiesto.** Representación pública del estándar (~13.000 líneas). Fuente normativa. |
 | `scripts/*.py` | ~175 scripts, 132 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
 | `scripts/README.md` | Referencia de tools por grupo, con ejemplos de CLI. |
-| `tests/` | Suite pytest (9218 tests). Toda norma con guard debe tener test. |
+| `tests/` | Suite pytest (9224 tests). Toda norma con guard debe tener test. |
 | `normas/` | Normas como paquete (`normas/<código>/`: `norma.py`, `porque.md`, `guard.py`, `heal.py`, `test_*.py`). Las carga `vault_norms_catalog` en su sitio del catálogo; la forma la vigila `--check-framework`. Desde m186 toda norma vive aquí (cuántas, `NORMAS_EN_PAQUETE`). `guard.py`/`heal.py` son derivados —apuntan a la función dueña; los sanadores salen de `vault_norms_catalog.SANADORES`— y se regeneran con `vault_norms_engine.escribir_caras_derivadas`, no a mano. |
 | `cli/` | CLI consolidada + `safety.py` (guards anti-poison, `scan_content`). |
 | `mcp/nodejs/` | Servidor MCP monolítico + `tools-catalog.json` (sincronizado desde Python). |
@@ -229,10 +229,10 @@ manual.
 
 - [ ] Pre-commit hook instalado: `git config core.hooksPath .githooks`
 - [ ] Carril `dev` en cada commit de la rama:
-      `python scripts/vault_test_scope.py --changed --correr` y
+      `python scripts/vault_test_scope.py --changed --correr --sin-suite` y
       `python scripts/vault_gate.py --strict --nivel rapida`.
 - [ ] Carril `merge` antes de integrar en `main`: `python scripts/vault_gate.py --strict`
-      → todas verdes, y `python -m pytest tests/ -q -n 4 --tb=short` en verde.
+      → todas verdes, y `python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider` en verde.
 - [ ] Las dos, **en serie y no a la vez**. Las comparten el sandbox: `vault_toolkit_audit`
       copia `vault-sandbox/` por cada línea de ejemplo de cada tool del catálogo, y si la suite
       está escribiendo ahí en ese momento la auditoría ve estado transitorio y publica
