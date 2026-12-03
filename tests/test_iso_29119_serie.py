@@ -131,7 +131,8 @@ def test_test_save_without_the_new_fields_keeps_its_previous_frontmatter(tmp_pat
     fm = _frontmatter(raiz, r.envelope["path"])
     assert set(fm) == {"id", "test_id", "title", "project", "test_type", "type", "status",
                        "test_result", "related_requirement", "createdAt", "updatedAt", "tags",
-                       "cia_integrity", "cia_availability", "cia_sensitivity", "agent"}
+                       "cia_integrity", "cia_availability", "cia_sensitivity", "agent",
+                       "owner", "origin"}  # bloque de identidad (ADR-0007)
     again = _prueba(raiz, "Login ok", "unit", "--related_requirement", "REQ-001", "--status", "pass")
     assert again.envelope["action"] == "unchanged"
 

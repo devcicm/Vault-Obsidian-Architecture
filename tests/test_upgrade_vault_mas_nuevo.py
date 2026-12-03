@@ -29,9 +29,11 @@ def _mas_nueva():
     return f"v{mayor}.{int(menor or 0) + 1}"
 
 
+# Función pura: la referencia es arbitraria, no la versión corriente (que se
+# deriva de `CURRENT_VERSION`, test_version_coherence).
 @pytest.mark.parametrize("v, ref, esperado", [
-    ("v99.0", "v41.27", True), ("v41.28", "v41.27", True), ("v41.27", "v41.27", False),
-    ("v41.3", "v41.27", False), ("v41", "v41.27", False), ("basura", "v41.27", False),
+    ("v99.0", "v7.12", True), ("v7.13", "v7.12", True), ("v7.12", "v7.12", False),
+    ("v7.3", "v7.12", False), ("v7", "v7.12", False), ("basura", "v7.12", False),
 ])
 def test_la_comparacion_cuenta_la_menor(v, ref, esperado):
     assert vsu._es_mas_nueva(v, ref) is esperado

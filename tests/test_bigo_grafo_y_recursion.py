@@ -99,7 +99,13 @@ def _grafo_mixto(n, semilla=0):
     import random
 
     r = random.Random(semilla)
-    predicados = list(VS.PREDICATE_WEIGHT)
+    # Un predicado por peso distinto: el grafo no cambia cuando la tabla gana
+    # otra relación del mismo peso (c33c6f5b añadió `validates` y, con la
+    # misma semilla, `choice` sorteaba otro grafo sin reexpansión).
+    por_peso = {}
+    for predicado, peso in VS.PREDICATE_WEIGHT.items():
+        por_peso.setdefault(peso, predicado)
+    predicados = [por_peso[p] for p in sorted(por_peso, reverse=True)]
     nodes = [{"path": f"07_K/n{i}.md", "title": f"n{i}", "class": "note",
               "status": "active", "tags": []} for i in range(n)]
     edges = []
