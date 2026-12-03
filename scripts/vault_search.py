@@ -235,9 +235,11 @@ def _localizar(query: str, resultados: List[Dict[str, Any]]) -> None:
         resultado["direccion"] = direccion(ruta)
         if n >= NOTAS_CON_DIRECCION:
             continue
+        # Una ruta del índice que escapa de la raíz no se lee (AP-36).
         try:
-            texto = (repo.raiz / ruta).read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            nota = assert_within_vault(repo.raiz / ruta, repo.raiz)
+            texto = nota.read_text(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
             continue
         lista = secciones(texto)
         filas = [{"path": str(k), **repo.estadisticas_bm25(" ".join(s.ruta), s.cuerpo)}

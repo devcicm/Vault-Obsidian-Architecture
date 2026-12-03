@@ -115,6 +115,27 @@ def get_history_versions(note_path: Path) -> List[str]:
     return [v["filename"] for v in historia.versiones(_history_dir(), rel)][:10]
 
 
+def _vigente_en(meta) -> Optional[str]:
+    """La ruta de la nota que sustituye a esta (`superseded_by:`), si existe."""
+    destino = meta.get("superseded_by") if isinstance(meta, dict) else None
+    if not isinstance(destino, str) or not destino.strip():
+        return None
+    nombre = destino.strip().strip("[]").split("|", 1)[0]
+    nombre = partir_direccion(nombre)[0].strip()
+    if not nombre:
+        return None
+    raiz = _raiz().resolve()
+    for candidata in (nombre, f"{nombre}.md"):
+        try:
+            ruta = assert_within_vault(raiz / candidata, raiz)
+        except ValueError:
+            return None
+        if ruta.is_file():
+            return ruta.relative_to(raiz).as_posix()
+    ruta, _ = _resolver_por_nombre(nombre)
+    return ruta.resolve().relative_to(raiz).as_posix() if ruta is not None else None
+
+
 def _resolver_por_nombre(nombre: str):
     """`(ruta, candidatos)` resolviendo `nombre` como destino de Obsidian.
 
@@ -286,6 +307,11 @@ def vault_read(path: str, max_sensitivity: Optional[str] = None) -> Dict[str, An
         result["direccion"] = direccion(canonica, seccion)
     if resuelta_por is not None:
         result["resuelta_por"] = resuelta_por
+    vigente = _vigente_en(meta)
+    if vigente is not None:
+        # Regresión (RDD-22): la nota sustituida se sigue leyendo
+        # (no-derogación), y se dice dónde está la vigente.
+        result["vigente_en"] = vigente
     if resuelta_desde is not None:
         # El nombre pedido no era una ruta: se dice por qué se resolvió, para
         # que el agente no crea que `path` es el eco de su petición (AP-51).

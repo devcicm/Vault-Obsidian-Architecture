@@ -10,7 +10,7 @@ cosa»), cada recuerdo tiene una etiqueta de ubicación:
 - **Estante**: las subcarpetas bajo la zona.
 - **Nota**: el archivo `.md`.
 - **Sección**: la ruta de encabezados ATX. Su ancla es la de Obsidian
-  (`[[nota#Encabezado]]`).
+  (`[[ruta/nota#Encabezado]]`).
 - **Rango**: las líneas del archivo. Es una pista volátil: cambia al editar.
 
 La dirección se **deriva** de la ruta y de los encabezados; no se guarda en el
@@ -190,15 +190,17 @@ def direccion(ruta_rel: str, seccion: Optional[Seccion] = None) -> Dict[str, obj
     zona = partes[0] if len(partes) > 1 else ""
     estante = list(partes[1:-1])
     nota = partes[-1] if partes else ""
-    stem = PurePosixPath(nota).stem
+    # El enlace lleva la ruta sin `.md`: dos notas con el mismo nombre en
+    # estantes distintos no comparten dirección (Obsidian lo resuelve igual).
+    destino = str(PurePosixPath(*partes).with_suffix("")) if partes else ""
     niveles = [p for p in [zona, *estante, nota] if p]
     salida: Dict[str, object] = {"zona": zona, "estante": estante, "nota": nota}
     if seccion is not None and seccion.ruta:
         niveles += [f"{'#' * nv} {t}" for nv, t in zip(seccion.niveles, seccion.ruta)]
         salida.update(seccion=list(seccion.ruta), ancla=seccion.ancla,
-                      enlace=f"[[{stem}#{seccion.ancla}]]")
+                      enlace=f"[[{destino}#{seccion.ancla}]]")
     else:
-        salida["enlace"] = f"[[{stem}]]"
+        salida["enlace"] = f"[[{destino}]]"
     texto = SEPARADOR.join(niveles)
     if seccion is not None:
         salida["lineas"] = [seccion.inicio, seccion.fin]

@@ -62,7 +62,7 @@ def test_la_direccion_va_de_la_zona_al_rango():
     d = direccion("07_Knowledge/almacen/racks/nota.md", seccion)
 
     assert d["zona"] == "07_Knowledge" and d["estante"] == ["almacen", "racks"]
-    assert d["enlace"] == "[[nota#Recepción#Ubicación#Decisión]]"
+    assert d["enlace"] == "[[07_Knowledge/almacen/racks/nota#Recepción#Ubicación#Decisión]]"
     assert d["texto"] == ("07_Knowledge › almacen › racks › nota.md › # Recepción › "
                           "## Ubicación › ### Decisión · L13–14")
     assert partir_direccion("a/b.md#Decisión") == ("a/b.md", "Decisión")
@@ -107,7 +107,7 @@ def test_search_con_direcciones_senala_la_seccion_y_sin_bandera_no_cambia(vault)
     assert con["ok"] and [r["path"] for r in con["results"]] == ["07_Knowledge/almacen/nota.md"]
     primera = con["results"][0]["secciones"][0]
     assert primera["ancla"] == "Recepción#Ubicación"
-    assert primera["enlace"] == "[[nota#Recepción#Ubicación]]"
+    assert primera["enlace"] == "[[07_Knowledge/almacen/nota#Recepción#Ubicación]]"
     assert "rack tres" in primera["extracto"]
     assert con["results"][0]["direccion"]["zona"] == "07_Knowledge"
     assert "secciones" not in sin["results"][0] and "direccion" not in sin["results"][0]
@@ -137,9 +137,22 @@ def test_read_de_una_ruta_movida_la_resuelve_y_dice_por_donde(vault):
     assert "hueco cuatro" in r["body"]
 
 
+def test_una_nota_sustituida_se_lee_y_dice_donde_esta_la_vigente(vault):
+    import vault_read
+
+    escribir_nota(vault, "07_Knowledge/antigua.md",
+                  {"title": "Antigua", "superseded_by": "[[07_Knowledge/almacen/nota]]"}, "# Vieja\n")
+    r = vault_read.vault_read("07_Knowledge/antigua.md")
+
+    assert r["ok"] and r["path"] == "07_Knowledge/antigua.md"
+    assert r["vigente_en"] == "07_Knowledge/almacen/nota.md"
+    assert "vigente_en" not in vault_read.vault_read("07_Knowledge/otra.md")
+
+
 def test_subgraph_acepta_una_direccion_como_semilla():
     from vault.consulta.subgraph import _resolve_seed
 
     nodos = {"07_Knowledge/almacen/nota.md": {"title": "Almacén"}}
     assert _resolve_seed("07_Knowledge/almacen/nota.md#Ubicación", nodos) == "07_Knowledge/almacen/nota.md"
     assert _resolve_seed("[[nota#Ubicación|alias]]", nodos) == "07_Knowledge/almacen/nota.md"
+    assert _resolve_seed("[[07_Knowledge/almacen/nota#Ubicación]]", nodos) == "07_Knowledge/almacen/nota.md"

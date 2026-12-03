@@ -38,9 +38,9 @@ La dirección tiene cinco niveles, de lo general a lo particular:
 | Rango | Posición | Líneas `L40–72`. Pista volátil: cambia al editar la nota |
 
 - `vault/kernel/direccion.py` es una hoja del núcleo, sin dependencias de dominio. Parte el cuerpo en secciones y respeta los bloques de código (```` ``` ```` y `~~~`).
-- `vault_search --direcciones` añade a cada resultado sus mejores secciones, con la dirección y el enlace `[[nota#Encabezado]]`. Sin la bandera, la salida no cambia.
+- `vault_search --direcciones` añade a cada resultado sus mejores secciones, con la dirección y el enlace `[[ruta/nota#Encabezado]]` (con ruta, para que dos notas homónimas no compartan dirección). Sin la bandera, la salida no cambia.
 - `vault_read --path "nota.md#Encabezado"` devuelve solo esa sección y su dirección.
-- **Regresión:** una ruta que ya no existe se resuelve siguiendo `move-log.json` y `superseded_by`. La respuesta dice cómo con `resuelta_por`. `vault_subgraph --seeds` acepta direcciones (se quita el ancla) y `--direction in` da las referencias entrantes.
+- **Regresión:** una ruta que ya no existe se resuelve siguiendo `move-log.json`, y la respuesta dice cómo con `resuelta_por`. Una nota con `superseded_by` se sigue leyendo (no-derogación) y la respuesta añade `vigente_en` con la ruta de la que la sustituye. `vault_subgraph --seeds` acepta direcciones (se quita el ancla) y `--direction in` da las referencias entrantes.
 
 ## Consecuencias
 
