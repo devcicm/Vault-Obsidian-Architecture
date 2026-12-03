@@ -7,13 +7,13 @@
     "req_id": "REQ-001",
     "timestamp": "<FECHA>",
     "tool": "vault_requirement_save",
-    "touched": 11,
+    "touched": 15,
     "transition_logged": true,
     "unchanged": "<BEST-EFFORT>",
     "updated": "<BEST-EFFORT>",
     "vault_says": {
       "focus": "SP-06",
-      "message": "Acabas de cambiar lo que soy. 10 notas en disco, y eso queda en mi historial. Recuerda SP-06 — Madurez progresiva XP y disciplina Augmented Coding (opt-in): Declarar `xp_level` (1..4) en `00_System/reglas.json` solo cuando el proyecto adopta progresivamente XP; clasificar historias con `vault_requirement_save --buffer critical|optional`; registrar evidencia de tests en `15_Tests/` antes de cerrar requisitos; revisar diffs incrementales con `vault_code_review --reviewer <persona>` y emitir cláusula compacta en adaptadores con `vault_preferences --adapters`.",
+      "message": "Acabas de cambiar lo que soy. 13 notas en disco, y eso queda en mi historial. Recuerda SP-06 — Madurez progresiva XP y disciplina Augmented Coding (opt-in): Declarar `xp_level` (1..4) en `00_System/reglas.json` solo cuando el proyecto adopta progresivamente XP; clasificar historias con `vault_requirement_save --buffer critical|optional`; registrar evidencia de tests en `15_Tests/` antes de cerrar requisitos; revisar diffs incrementales con `vault_code_review --reviewer <persona>` y emitir cláusula compacta en adaptadores con `vault_preferences --adapters`.",
       "moment": "wrote",
       "next": "python scripts/vault_norms.py --audit",
       "norms": [

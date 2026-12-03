@@ -13,12 +13,12 @@
     "status": "detected",
     "timestamp": "<FECHA>",
     "tool": "vault_incident_save",
-    "touched": 6,
+    "touched": 10,
     "unchanged": "<BEST-EFFORT>",
     "updated": "<BEST-EFFORT>",
     "vault_says": {
       "focus": "AP-41",
-      "message": "Acabas de cambiar lo que soy. 6 notas en disco, y eso queda en mi historial. Recuerda AP-41 — Máquina de estados declarada sin verificar: vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho. Los `*_save` con estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en disco: el salto ilegal sale como `illegal_status_transition` sin escribir y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02).",
+      "message": "Acabas de cambiar lo que soy. 9 notas en disco, y eso queda en mi historial. Recuerda AP-41 — Máquina de estados declarada sin verificar: vault_write lee el `status` de la nota en disco antes de sobrescribirla y rechaza la transición que no está en STATUS_TRANSITIONS, citando los destinos válidos. Una actualización que no menciona `status` conserva el estado previo en vez de caer al default 'draft'. Las transiciones ya ocurridas se reportan desde .history/ con vault_norms --audit: se anotan, no se reescriben, porque el estado actual es un hecho. Los `*_save` con estado de dominio (incidente, NCR, bug, riesgo, release, privacidad) juzgan su salto contra DOMAIN_STATUS_TRANSITIONS con la nota previa en disco: el salto ilegal sale como `illegal_status_transition` sin escribir y reabrir lo cerrado exige `--reopen_reason` (PR-G2, G-02).",
       "moment": "wrote",
       "next": "python scripts/vault_norms.py --audit",
       "norms": [
