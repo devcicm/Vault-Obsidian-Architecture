@@ -292,7 +292,7 @@ def _leer_cadena(fichero: Path) -> Dict[str, Any]:
             continue
         try:
             ultimo_seq = max(ultimo_seq, int(obj.get("seq", -1)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):  # silencio: default
             pass
         kind = obj.get("kind")
         if kind == "base":
@@ -527,5 +527,5 @@ def contenido_de_version(
         return None
     try:
         return ruta.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    except OSError:  # silencio: default
         return None

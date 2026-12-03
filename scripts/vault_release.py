@@ -81,7 +81,7 @@ def _vieja_efectiva(raiz: Path) -> str:
                       p.read_text(encoding="utf-8"))
         if m:
             return m.group(1)
-    except OSError:
+    except OSError:  # silencio: default
         pass
     return CURRENT_VERSION
 

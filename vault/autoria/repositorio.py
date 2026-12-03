@@ -15,10 +15,10 @@ nada lo notara.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from ..kernel.contexto import VaultContext
+from ..kernel.escritura import leer_json_dict
 
 CARPETA_SISTEMA = "00_System"
 CARPETA_INDICES = "99_Index"
@@ -119,6 +119,25 @@ class RepositorioAutoria:
 
         return normalizar_etiqueta(crudo)
 
+    def formas_de_topico(self, crudo) -> list:
+        """Los tópicos de una nota en la forma con que Índices los guarda (ADR-0020)."""
+        from ..indices.vocabulario import normalizar_topicos
+
+        return normalizar_topicos(crudo)
+
+    def revisar_topicos(self, crudo) -> tuple:
+        """`(tópicos normalizados, aviso)` contra el vocabulario del vault (ADR-0020).
+
+        Un tópico fuera del vocabulario se admite y se avisa (AP-39).
+        """
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import normalizar_topicos, revisar_topicos, topicos_canonicos
+
+        topicos = normalizar_topicos(crudo)
+        if not topicos:
+            return topicos, None
+        return topicos, revisar_topicos(topicos, topicos_canonicos(RepositorioIndices(self._ctx)))
+
     def puntuar_bm25(self, consulta: str, filas) -> dict:
         """BM25 scores per path, with the statistics Índices stored (AP-57).
 
@@ -155,6 +174,16 @@ class RepositorioAutoria:
         from ..grafo.repositorio import RepositorioGrafo
 
         return RepositorioGrafo(self._ctx).bitacora_movimientos
+
+    def leer_movimientos(self) -> list:
+        """Every recorded move, oldest first (frozen `move-log.json`, then the log).
+
+        RDD-22: `vault_read` follows the chain to resolve a moved note. The
+        reader is Grafo's; Autoría asks for it, it does not reimplement it.
+        """
+        from ..grafo.repositorio import RepositorioGrafo
+
+        return RepositorioGrafo(self._ctx).leer_movimientos()
 
     def escribir_bitacora_movimientos(self, registros: list) -> None:
         from ..grafo.repositorio import RepositorioGrafo
@@ -194,8 +223,4 @@ class RepositorioAutoria:
         return str(Path(ruta).relative_to(self.raiz)).replace("\\", "/")
 
     def leer_json(self, ruta: Path) -> dict:
-        try:
-            datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
-            return {}
-        return datos if isinstance(datos, dict) else {}
+        return leer_json_dict(ruta)

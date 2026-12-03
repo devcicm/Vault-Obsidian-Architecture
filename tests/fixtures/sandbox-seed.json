@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "topic_vocabulary": ["mcp", "parser", "transport"],
   "parser_notes": [
     {
       "path": "03_Decisions/adr-001-mcp-transport.md",

@@ -81,11 +81,6 @@ def index_coherence(root=None) -> Dict[str, Any]:
     return coherencia_indice(_repo(root))
 
 
-def _check_index(root=None) -> bool:
-    """True si el índice refleja el disco. Ver `index_coherence()`."""
-    return bool(index_coherence(root)["ok"])
-
-
 def vault_reindex(
     dry_run: bool = False, rebuild_graph: bool = False, root=None
 ) -> Dict[str, Any]:

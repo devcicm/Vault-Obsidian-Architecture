@@ -464,7 +464,7 @@ def _sha_del_fichero(path: Path) -> str:
     """Hash del contenido tal y como está en disco, o "" si no se puede leer."""
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
+    except OSError:  # silencio: default
         return ""
 
 
@@ -553,7 +553,7 @@ def _load_notes_for_classify(root: Path) -> dict[str, dict[str, Any]]:
     for md in sorted(root.rglob("*.md")):
         try:
             rel = md.relative_to(root)
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         rel_str = str(rel).replace("\\", "/")
         parts = rel.parts
@@ -954,7 +954,7 @@ def wizard_pick(
 
     try:
         choice = stdin.readline().strip().lower()
-    except (EOFError, KeyboardInterrupt):
+    except (EOFError, KeyboardInterrupt):  # silencio: default
         return None
     if not choice:
         return {"action": "skip"}
@@ -973,7 +973,7 @@ def wizard_pick(
                     "stem": candidates[idx]["stem"],
                     "path": candidates[idx]["path"],
                 }
-        except ValueError:
+        except ValueError:  # silencio: default
             pass
     stdout.write("  (invalid choice — skipping)\n")
     return {"action": "skip"}

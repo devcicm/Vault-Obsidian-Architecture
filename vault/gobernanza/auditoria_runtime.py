@@ -180,7 +180,7 @@ def auditar_runtime(
                     "99_Index/search-index.json",
                     f"{detalle} Remedio: `vault_reindex`.",
                 )
-        except ImportError:
+        except ImportError:  # silencio: default
             pass  # sin la tool no hay nada que contrastar
 
     # ── Cargar notas una sola vez ─────────────────────────────────────────────
@@ -227,7 +227,7 @@ def auditar_runtime(
 
         try:
             fm, body = parse_frontmatter_with_body(raw)
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError):  # silencio: default
             continue
         notes[rel] = {"fm": fm or {}, "body": body}
 
@@ -396,7 +396,7 @@ def auditar_runtime(
                 f"en la bitácora ({muestra}) — vocabulario introducido sin dejar rastro "
                 f"de quién ni cuándo. Correr vault_tags --backfill-ledger para anotarlos.",
             )
-    except ImportError:
+    except ImportError:  # silencio: default
         pass
 
     # AP-40, AP-42 y AP-43 observan el estándar, no este runtime.
@@ -590,7 +590,7 @@ def auditar_runtime(
                 f"vault y se está usando {root} como si lo fuera. Los artefactos caerían "
                 "fuera de todo vault-*. Crea 'vault-<nombre>/' o exporta VAULT_ROOT.",
             )
-    except ImportError:
+    except ImportError:  # silencio: default
         pass
 
     # ── AP-10: migración sin plan de rollback ─────────────────────────────────
@@ -631,7 +631,7 @@ def auditar_runtime(
                         logged = {
                             str(e.get("path", "")) for e in bitacora.leer_bitacora_cambios().entradas
                         }
-                    except (json.JSONDecodeError, TypeError):
+                    except (json.JSONDecodeError, TypeError):  # silencio: default
                         pass
                 for d in deleted:
                     if d not in logged:

@@ -97,6 +97,7 @@ def _run(root: Path, script: str, *args: str) -> None:
 
 def _write_seed(root: Path) -> None:
     seed = _seed()
+    _declarar_vocabulario(root, seed.get("topic_vocabulary", []))
     for note in seed["parser_notes"]:
         target = root / note["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +113,26 @@ def _write_seed(root: Path) -> None:
     for number in range(health["frontmatterless_notes"]):
         target = root / "07_Knowledge" / f"fixture-raw-{number:02d}.md"
         target.write_bytes((f"Synthetic fixture note {number} without frontmatter.\n").encode("utf-8"))
+
+
+def _declarar_vocabulario(root: Path, topicos: list[str]) -> None:
+    """El sandbox declara los tópicos que usan sus notas (ADR-0020).
+
+    La siembra de `vault_init` ya no trae valores de un entorno concreto
+    (`topic: []`); sin esto, las tags de la semilla (`mcp`, `parser`,
+    `transport`) no son canónicas ni constan en la bitácora y la auditoría
+    `--strict` de la CI da AP-39. El vocabulario es dato del vault, no del
+    estándar: vive en la semilla del sandbox.
+    """
+    if not topicos:
+        return
+    ruta = root / "00_System" / "tag-registry.json"
+    registro = json.loads(ruta.read_text(encoding="utf-8"))
+    facetas = registro.setdefault("canonical_tags", {})
+    actuales = facetas.get("topic", [])
+    facetas["topic"] = sorted(set(actuales) | set(topicos))
+    ruta.write_text(json.dumps(registro, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
 
 
 def clean(root: Path | None = None, *, preserve_contract: bool = True) -> None:

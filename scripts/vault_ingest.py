@@ -463,7 +463,7 @@ def _nota_de_fuente(text: str, source: str, origin: str, agent: str) -> str:
     return cabecera + "\n\n" + text
 
 
-def _indice_del_vault() -> Dict[str, List[str]]:
+def _indice_del_vault(ilegibles: Optional[List[str]] = None) -> Dict[str, List[str]]:
     """Names every note answers to (file name and `aliases:`), Obsidian's way.
 
     The enumeration and the resolver are the kernel's (AP-57): the same
@@ -482,6 +482,8 @@ def _indice_del_vault() -> Dict[str, List[str]]:
         try:
             alias = (parse_frontmatter(ruta.read_text(encoding="utf-8")) or {}).get("aliases")
         except (OSError, UnicodeDecodeError):
+            if ilegibles is not None:  # RDD-23: sus alias no entran al índice
+                ilegibles.append(rel)
             continue
         if isinstance(alias, str):
             alias = [alias]
@@ -494,6 +496,7 @@ def _paginas_afectadas(
     entities: Dict[str, List[str]],
     proposals: List[Dict[str, Any]],
     source: str,
+    ilegibles: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Karpathy's ingest step 2: the existing pages this source touches.
 
@@ -507,7 +510,7 @@ def _paginas_afectadas(
     """
     from vault_lib import resolver_wikilink
 
-    indice = _indice_del_vault()
+    indice = _indice_del_vault(ilegibles)
     propias = {n["path"] for n in proposals}
     fecha = utcnow()[:10]
     filas: List[Dict[str, Any]] = []
@@ -568,8 +571,13 @@ def _aplicar_paginas(paginas: List[Dict[str, Any]]) -> bool:
     return all(f.get("applied") for f in paginas)
 
 
-def _notas_del_paquete(pack: Dict[str, Any]) -> List[str]:
-    """The pack's included notes that exist in this vault, in pack order."""
+def _notas_del_paquete(pack: Dict[str, Any],
+                       descartadas: Optional[List[str]] = None) -> List[str]:
+    """The pack's included notes that exist in this vault, in pack order.
+
+    RDD-23: a cited note that escapes the vault or is not here is recorded in
+    `descartadas`, so the envelope says the synthesis lost a source.
+    """
     rutas: List[str] = []
     for fila in pack.get("included") or []:
         ruta = fila.get("path") if isinstance(fila, dict) else None
@@ -579,8 +587,13 @@ def _notas_del_paquete(pack: Dict[str, Any]) -> List[str]:
         try:
             assert_within_vault(destino, _raiz())
         except ValueError:
+            if descartadas is not None:
+                descartadas.append(ruta)
             continue
-        if destino.is_file() and ruta not in rutas:
+        if not destino.is_file():
+            if descartadas is not None:
+                descartadas.append(ruta)
+        elif ruta not in rutas:
             rutas.append(ruta)
     return rutas
 
@@ -795,13 +808,14 @@ def vault_ingest(
 
     # ── etapa 2: segmentación y entidades ────────────────────────────────────
     citadas: Optional[List[str]] = None
+    descartadas: List[str] = []
     if pack is not None:
         # PAT-8: a good answer is compiled back into the wiki as a page that
         # cites what it was built from; it stays `draft` until a person reviews it.
         # A saved answer is one page: segmenting it would split the synthesis
         # the agent just wrote. Its provenance is the pack, so the pack's
         # notes have to exist here; citing nothing is not a synthesis.
-        citadas = _notas_del_paquete(pack)
+        citadas = _notas_del_paquete(pack, descartadas)
         if not citadas:
             return emit_error(
                 "vault_ingest", "INVALID_INPUT",
@@ -848,8 +862,9 @@ def vault_ingest(
     from vault.kernel.fallos import FalloDeDominio
 
     paginas_omitidas: Optional[str] = None
+    ilegibles: List[str] = []
     try:
-        paginas = _paginas_afectadas(entities, proposals, source)
+        paginas = _paginas_afectadas(entities, proposals, source, ilegibles)
     except FalloDeDominio as exc:
         paginas, paginas_omitidas = [], exc.causa
 
@@ -972,6 +987,9 @@ def vault_ingest(
         "fanout_plan": fanout_plan,
         "conflict_candidates": conflict_candidates,
         **({"affected_pages_skipped": paginas_omitidas} if paginas_omitidas else {}),
+        # RDD-23: lo que no se pudo leer o citar se dice, no se calla.
+        **({"unreadable_notes": sorted(ilegibles)} if ilegibles else {}),
+        **({"pack_notes_dropped": descartadas} if descartadas else {}),
         # The pass id the notes and the log row share (AP-74), and the pattern
         # a saved answer follows (PAT-8).
         "ingest_pass": pasada,

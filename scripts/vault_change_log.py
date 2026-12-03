@@ -274,20 +274,15 @@ def _refrescar_busqueda_del_log() -> None:
 
     00_System has no section hook, so without this every append left the
     search index reporting the log as modified (index_stale).
-    """
-    from vault_io import _regenerador_de_indices
 
-    try:
-        regenerador = _regenerador_de_indices()
-        if regenerador is None:
-            emit_error("vault_change_log", "AUTO_INDEX_ERROR",
-                       "Search index refresh unavailable for the change log.")
-            return
-        regenerador.refrescar_busqueda([], existentes=[_log_md()])
-    except Exception as exc:
-        # AP-51: the failure is traced with its reason; the log entry itself
-        # is already durable and the coherence check will report the row.
-        emit_error("vault_change_log", "AUTO_INDEX_ERROR", f"{type(exc).__name__}")
+    The fingerprint hashes the whole log. Inside `escrituras_en_lote` the
+    refresh is left to the batch close, once for every append (ESC-5); the
+    failure handling is the owner's, `vault_io._refrescar_busqueda_sin_seccion`.
+    """
+    from vault_io import _refrescar_busqueda_sin_seccion, diferir_busqueda_sin_seccion
+
+    if not diferir_busqueda_sin_seccion(_log_md()):
+        _refrescar_busqueda_sin_seccion([_log_md()])
 
 
 def _run_propagation(path: str, strategy: str) -> Dict[str, Any]:

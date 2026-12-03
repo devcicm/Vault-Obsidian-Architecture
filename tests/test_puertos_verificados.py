@@ -80,7 +80,11 @@ def test_hay_puertos_en_los_contextos_que_publican_api():
     # +1 en faca0f30 (paridad de modos, SD-*): `acepta_modo_json`, en
     # `meta_toolkit`. `cli/registry.py` y `vault_smoke` preguntan al catálogo
     # si una tool acepta `--json` en vez de suponerlo; el cruce ya existía.
-    assert len(PUERTOS) == 73
+    # +2 en 29140903 (ADR-0020, tópico del conocimiento): `revisar_topicos` (Índices) y
+    # `formas_de_topico`. Autoría revisa el tópico contra el vocabulario de
+    # Índices y la búsqueda lee sus formas desde Autoría; los cruces pasan por
+    # los puertos declarados.
+    assert len(PUERTOS) == 75
     # `cli` queda fuera a propósito: es un adaptador de transporte y **nadie
     # importa de `cli/`**, así que no publica API. Exigirle un puerto obligaría
     # a inventar uno, que es justo lo contrario de lo que mide este fichero.

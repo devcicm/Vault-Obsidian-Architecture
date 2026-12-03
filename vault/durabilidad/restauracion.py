@@ -63,7 +63,7 @@ class ServicioRestauracion:
     def _notas_del_manifiesto(self, ruta: Path) -> int:
         try:
             datos = json.loads((ruta / FICHERO_MANIFIESTO).read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError, OSError):
+        except (FileNotFoundError, json.JSONDecodeError, OSError):  # silencio: default
             return 0
         return datos.get("vault", {}).get("totals", {}).get("notes", 0)
 

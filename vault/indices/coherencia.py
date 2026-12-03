@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import hashlib
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 
 from .enumeracion import notas_en_disco
 from .repositorio import RepositorioIndices
@@ -27,6 +27,39 @@ from .repositorio import RepositorioIndices
 #: Cuántas rutas se listan en el informe. El resto se cuenta pero no se enumera:
 #: un envelope con 300 rutas no lo lee nadie, y el conteo es lo accionable.
 MUESTRA = 20
+
+#: Huella SHA-256 por fichero, con la identidad de `stat` con la que se midió
+#: (ESC-2/9, auditoría del 2026-12-03). `vault_search` comprueba la coherencia
+#: en cada consulta y `vault_context_pack` hace hasta tres: cada una hasheaba
+#: el vault entero. Con la misma `(ino, size, mtime_ns, ctime_ns)` el fichero
+#: no se ha reescrito y la huella se reutiliza; cualquier cambio de `stat` la
+#: invalida. Es la identidad que ya usaba la comprobación de lectura
+#: concurrente (en Windows `ctime` es la creación: decide `mtime_ns`, y la
+#: escritura atómica cambia además el inodo). Vive en el proceso.
+_HUELLAS: Dict[str, Tuple[Tuple[int, int, int, int], str]] = {}
+#: Tope de la caché: un vault mayor la vacía y vuelve a llenarla.
+_MAX_HUELLAS = 50_000
+
+
+def _identidad(st) -> Tuple[int, int, int, int]:
+    return (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _huella(ruta) -> Optional[str]:
+    """SHA-256 del fichero, o `None` si cambió mientras se leía."""
+    clave = str(ruta)
+    antes = _identidad(ruta.stat())
+    guardada = _HUELLAS.get(clave)
+    if guardada and guardada[0] == antes:
+        return guardada[1]
+    contenido = ruta.read_bytes()
+    if _identidad(ruta.stat()) != antes:
+        return None
+    huella = hashlib.sha256(contenido).hexdigest()
+    if len(_HUELLAS) >= _MAX_HUELLAS:
+        _HUELLAS.clear()
+    _HUELLAS[clave] = (antes, huella)
+    return huella
 
 
 def coherencia_indice(repo: RepositorioIndices) -> Dict[str, Any]:
@@ -82,16 +115,13 @@ def coherencia_indice(repo: RepositorioIndices) -> Dict[str, Any]:
     for relativa in sorted(en_disco & indexadas):
         ruta = raiz / relativa
         try:
-            antes = ruta.stat()
-            contenido = ruta.read_bytes()
-            despues = ruta.stat()
-            if (antes.st_ino, antes.st_size, antes.st_mtime_ns, antes.st_ctime_ns) != (
-                    despues.st_ino, despues.st_size, despues.st_mtime_ns, despues.st_ctime_ns):
+            actual = _huella(ruta)
+            if actual is None:
                 incompleto = True
                 continue
             huella = entradas[relativa].get("content_hash")
             if isinstance(huella, str) and len(huella) == 64:
-                if hashlib.sha256(contenido).hexdigest() != huella:
+                if actual != huella:
                     modificadas.append(relativa)
         except (OSError, UnicodeError):
             incompleto = True

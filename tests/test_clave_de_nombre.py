@@ -48,19 +48,21 @@ def test_ap17_vault_io_usa_la_misma_clave(a, b):
         assert vault_io.normalize_stem(x) == clave_de_nombre(x), x
 
 
-def test_ap17_el_respaldo_de_vault_lib_coincide_con_el_nucleo():
-    import re
-    import unicodedata
+def test_ap17_vault_lib_reexporta_el_nucleo_sin_respaldo():
+    """Lote B (MP-1): el respaldo de `vault_lib` era inalcanzable y se quitó.
+
+    Lo que se exige ahora es que no vuelva: `vault_lib` reexporta las funciones
+    del núcleo y no define las suyas.
+    """
+    import vault_lib
+    from vault.kernel import normalizacion
 
     fuente = gi.codigo_de(REPO / "scripts" / "vault_lib.py").read_text(encoding="utf-8")
-    defs = [n for n in ast.parse(fuente).body
+    defs = [n.name for n in ast.parse(fuente).body
             if isinstance(n, ast.FunctionDef) and n.name in ("fold_accents", "clave_de_nombre")]
-    assert len(defs) == 2
-    ns = {"re": re, "unicodedata": unicodedata, "Any": object}
-    exec(compile(ast.Module(body=defs, type_ignores=[]), "respaldo", "exec"), ns)
-    for a, b in DISTINTOS + IGUALES:
-        for x in (a, b):
-            assert ns["clave_de_nombre"](x) == clave_de_nombre(x), x
+    assert defs == []
+    assert vault_lib.clave_de_nombre is normalizacion.clave_de_nombre
+    assert vault_lib.fold_accents is normalizacion.fold_accents
 
 
 #: La copia típica: quitar guiones y luego guiones bajos encadenando `.replace`.

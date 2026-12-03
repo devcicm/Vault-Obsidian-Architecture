@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.kernel import construir  # noqa: E402
+from vault.kernel.direccion import direccion, secciones  # noqa: E402
 from vault.kernel.normalizacion import STOPWORDS, fold_accents  # noqa: E402
 from vault.kernel.enumeracion import dentro_de_la_raiz  # noqa: E402
 from vault.kernel.safety import (  # noqa: E402
@@ -85,6 +86,7 @@ def _notas_visibles_en_vivo(root: Path):
                               'title': titulo,
                               'preview': cuerpo.strip()[:200].replace('\n', ' '),
                               'tags': tags, 'updatedAt': meta.get('updatedAt') or meta.get('createdAt') or '',
+                              'topic': _repo(root).formas_de_topico(meta.get('topic')),
                               **_repo(root).estadisticas_bm25(str(titulo), cuerpo),
                               'lifecycle': ciclo_de_vida(meta),
                               'cia_sensitivity': sensibilidad_efectiva(text)})
@@ -131,6 +133,11 @@ RANKINGS = ("pesos", "bm25")
 #: if the agent bench recall (`recall_pack_ajeno`) does not regress. The
 #: numbers are in `scripts/README.md` (vault_search) and the feature log.
 RANKING_POR_DEFECTO = "pesos"
+
+
+def formas_de_topico(crudo: Any) -> List[str]:
+    """Tópicos en la forma del índice (ADR-0020); un solo dueño para search y context_pack."""
+    return _repo().formas_de_topico(crudo)
 
 
 def _pasa_filtros(note: Dict[str, Any], folder: Optional[str], tag: Optional[str]) -> bool:
@@ -213,6 +220,46 @@ def score_note(note: Dict[str, Any], query: str, folder: Optional[str], tag: Opt
 
 
     return score
+
+
+#: RDD-22: cuántas notas de cabeza se parten en secciones con `--direcciones`,
+#: y cuántas secciones se devuelven por nota. La localización es perezosa:
+#: solo paga quien la pide, y solo sobre notas que BM25 ya eligió.
+NOTAS_CON_DIRECCION = 5
+SECCIONES_POR_NOTA = 3
+
+
+def _localizar(query: str, resultados: List[Dict[str, Any]]) -> None:
+    """Añade la dirección de memoria a cada resultado y sus mejores secciones a los primeros.
+
+    ADR-0018 (opción D): BM25 local sobre las secciones de la nota, con el
+    mismo tokenizador del índice. El índice no cambia de forma.
+    """
+    repo = _repo()
+    for n, resultado in enumerate(resultados):
+        ruta = resultado["path"]
+        resultado["direccion"] = direccion(ruta)
+        if n >= NOTAS_CON_DIRECCION:
+            continue
+        # Una ruta del índice que escapa de la raíz no se lee (AP-36).
+        try:
+            nota = assert_within_vault(repo.raiz / ruta, repo.raiz)
+            texto = nota.read_text(encoding="utf-8", errors="replace")
+        except ValueError:
+            resultado["secciones_error"] = "ruta fuera de la raíz: no se lee"  # RDD-23
+            continue
+        except OSError as exc:
+            resultado["secciones_error"] = f"nota ilegible: {type(exc).__name__}"  # RDD-23
+            continue
+        lista = secciones(texto)
+        filas = [{"path": str(k), **repo.estadisticas_bm25(" ".join(s.ruta), s.cuerpo)}
+                 for k, s in enumerate(lista)]
+        puntos = repo.puntuar_bm25(query, filas)
+        mejores = sorted(puntos.items(), key=lambda kv: (-kv[1], int(kv[0])))[:SECCIONES_POR_NOTA]
+        resultado["secciones"] = [
+            {**direccion(ruta, lista[int(k)]), "score": v,
+             "extracto": " ".join(lista[int(k)].cuerpo.split())[:200]}
+            for k, v in mejores]
 
 
 def _pide_historia(folder: Optional[str]) -> bool:
@@ -340,7 +387,9 @@ def _carpeta_inexistente(folder: str) -> Dict[str, Any]:
 def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = None,
                  ranking: Optional[str] = None,
                  incluir_historico: bool = False,
-                 max_sensitivity: Optional[str] = None) -> Dict[str, Any]:
+                 max_sensitivity: Optional[str] = None,
+                 direcciones: bool = False,
+                 topic: Optional[str] = None) -> Dict[str, Any]:
 
     """
 
@@ -440,6 +489,11 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     # Score all notes
 
     avisos: List[str] = []
+    # ADR-0020: `--topic` filtra por el campo declarado, en la forma del índice.
+    topicos_pedidos = set(_repo().formas_de_topico(topic)) if topic else set()
+    if topicos_pedidos and notes and not any("topic" in n for n in notes):
+        avisos.append("índice sin tópicos (anterior a ADR-0020); --topic no encuentra "
+                      "nada hasta ejecutar vault_reindex")
     usado = ranking
     puntos_bm25: Dict[str, float] = {}
     if ranking == "bm25":
@@ -457,6 +511,9 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     filas = {n.get("path", ""): n for n in notes}
 
     for note in notes:
+
+        if topicos_pedidos and not topicos_pedidos & set(note.get("topic") or []):
+            continue
 
         if usado == "bm25":
             score = (puntos_bm25.get(note.get("path", ""), 0)
@@ -517,6 +574,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
     # Return top 20
 
     results = scored_notes[:20]
+    if direcciones:
+        _localizar(query, results)
 
 
     return {
@@ -536,6 +595,8 @@ def vault_search(query: str, folder: Optional[str] = None, tag: Optional[str] = 
         "folder": folder,
 
         "tag": tag,
+
+        **({"topic": sorted(topicos_pedidos)} if topic else {}),
 
         "total": len(results),
 
@@ -598,6 +659,7 @@ Notas:
     parser.add_argument("--folder", help="Restrict to folder")
 
     parser.add_argument("--tag", help="Filter by tag")
+    parser.add_argument("--topic", help="Filtra por el tópico declarado en `topic:` (ADR-0020)")
 
     parser.add_argument("--incluir-historico", action="store_true",
                         help=("devuelve también lo histórico (superseded_by, archived, "
@@ -612,11 +674,17 @@ Notas:
                               f"por defecto {RANKING_POR_DEFECTO}"))
 
 
+    parser.add_argument("--direcciones", action="store_true",
+                        help=("añade la dirección de memoria de cada resultado "
+                              "(zona › estante › nota) y, en los primeros, sus mejores "
+                              "secciones con ancla y líneas (RDD-22)"))
+
     args = parser.parse_args()
 
     result = vault_search(args.query, args.folder, args.tag, ranking=args.ranking,
                           incluir_historico=args.incluir_historico,
-                          max_sensitivity=args.max_sensitivity)
+                          max_sensitivity=args.max_sensitivity,
+                          direcciones=args.direcciones, topic=args.topic)
 
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -33,14 +33,14 @@ Se adopta la **opción C**:
 
 1. `scripts/vault_regex.py` re-exporta desde `vault.kernel.regex` (`from vault.kernel.regex import *`).
 2. `pyproject.toml` declara `package-dir = {"vault_toolkit._impl": "scripts"}` para que `_impl/vault_regex.py` en la wheel sea el mismo fichero fuente.
-3. `vault/kernel/regex.py` es el dueño de `RE_WIKILINK`, `PATRON_WIKILINK`, `strip_code_blocks` y cualquier otra常量 de regex.
+3. `vault/kernel/regex.py` es el dueño de `RE_WIKILINK`, `PATRON_WIKILINK`, `strip_code_blocks` y cualquier otra constante de regex.
 4. `vault/consulta/safety.py` reside en `vault/consulta/` (no en `_impl`) y contiene las definiciones de anti-poisoning usadas por `cli/safety.py` y `vault_ingest`.
 5. `vault_toolkit/_impl/` recibe una copia de `scripts/` durante el build de la wheel, con `_impl/vault_io.py` como stub que delega al `vault_io` del package instalado.
 
 ## Consecuencias
 
-- **Positivas:** El dueño de un símbolo (AP-50/AP-57) es unambiguous; los imports funcionan igual en source y wheel.
-- **Negativas:** El散 directorios `scripts/` y `_impl` deben mantenerse sincronizados; un cambio en `scripts/` sin rebuild no se refleja en la wheel instalada.
+- **Positivas:** El dueño de un símbolo (AP-50/AP-57) es inequívoco; los imports funcionan igual en source y wheel.
+- **Negativas:** Los directorios `scripts/` y `_impl` deben mantenerse sincronizados; un cambio en `scripts/` sin rebuild no se refleja en la wheel instalada.
 - **Mitigación:** El pre-commit hook regenera `_impl/` desde `scripts/` en cada commit, y `clean_install_gate` verifica que la wheel contiene lo esperado.
 
 ## Notas

@@ -5,7 +5,7 @@
 > falla si diverge. Lo escrito a mano aquí se pierde: el porqué se corrige
 > en el docstring de la tool.
 
-Puertas: 30. Verde en todas no es verde en la suite.
+Puertas: 31. Verde en todas no es verde en la suite.
 
 ## `framework`
 
@@ -291,6 +291,17 @@ Este repo se audita a sí mismo y publica lo que encuentra. Lo que no tenía gua
 **vault_excepcion_declarada — el guard cae con el dato que vino a medir (AP-61).**
 
 `RecursionError` **no hereda de `yaml.YAMLError`**. El parser de PyYAML es recursivo y el frontmatter es dato externo, así que `x: [[[[[…` —doce caracteres de escribir— desborda la pila DENTRO de `safe_load`. Un `except yaml.YAMLError` alrededor de esa llamada parece contener el fallo y no lo contiene: la excepción sube entera y **una sola nota hostil tumba el barrido completo del vault**, no la lectura de esa nota.
+
+## `silencio`
+
+- **Comando:** `python scripts/vault_silencio.py --check --strict`
+- **Mide:** Ningún except nuevo omite algo sin decirlo: o deja rastro en el sobre o declara `# silencio: <motivo>` (RDD-23, ADR-0019).
+- **Nivel:** `rapida`
+- **Se arregla con:** escribir un campo del sobre (unreadable_notes, skipped, incomplete, <norma>_warning o un aviso en warnings) o declarar `# silencio: limpieza|default` si el silencio es legítimo; congelar deuda nueva exige --admitir-nuevos y la lista
+
+**vault_silencio — nada se omite sin un campo que lo diga (RDD-23, ADR-0019).**
+
+RDD-23 pide que ninguna tool resuelva, omita ni oculte algo en silencio. El barrido que lo midió (2026-12-03) contó 308 `except` cuyo cuerpo solo hace `pass`, `continue` o `return` vacío. Seis eran opacos de verdad: `vault_move --impact` contaba de menos los enlaces entrantes al saltar una nota ilegible, `vault_context_pack` perdía alias y `contradicts`, `vault_ingest` tiraba citas del paquete. Los seis se corrigieron con un campo (`unreadable_notes`, `pack_notes_dropped`, `ap25_warning`…). Este guard impide que entre un séptimo.
 
 ## `recursos`
 

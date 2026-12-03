@@ -16,8 +16,8 @@
 
 1. **Este repositorio es el estándar (especificación + toolkit), no un vault.** Toda ejecución de pruebas corre contra `vault-sandbox/`.
 2. **Un solo servicio:** dar a un agente LLM memoria documental persistente, auditable y gobernada sobre **Markdown plano + JSON/JSONL + Git**, sin base de datos, sin embeddings y sin servicios externos.
-3. **Tres capacidades:** `escritura → gobernanza` (91 tools), `consulta → contexto` (10 tools) y `gobernanza del estándar` (29 tools, fuera de la wheel).
-4. **Cero inflación de superficie (Opción A):** las capacidades nuevas (`SPEC-01..04`, Fases H/Q/R) se integran como endurecimiento y subcomandos sobre el catálogo vigente de **130 tools / 37 grupos (100 expuestas en MCP)**.
+3. **Tres capacidades:** `escritura → gobernanza` (92 tools), `consulta → contexto` (10 tools) y `gobernanza del estándar` (30 tools, fuera de la wheel).
+4. **Cero inflación de superficie (Opción A):** las capacidades nuevas (`SPEC-01..04`, Fases H/Q/R) se integran como endurecimiento y subcomandos sobre el catálogo vigente de **130 tools / 37 grupos (101 expuestas en MCP)**.
 
 ---
 
@@ -28,12 +28,12 @@ flowchart TB
     EXT["Consumidor externo (Agente LLM / Humano)"]
 
     subgraph C5["Capa 5 — Transporte, Seguridad MCP y CLI"]
-        MCP["MCP Node.js (100 tools · RBAC lector/ejecutor/operador · SP-04/SP-05)"]
+        MCP["MCP Node.js (101 expuestas · RBAC lector/ejecutor/operador · SP-04/SP-05)"]
         CLI["CLI consolidada (cli/ · safety -> kernel · 8 módulos)"]
     end
 
     subgraph C6["Capa 6 — Meta-Gobernanza del Estándar (fuera de la wheel)"]
-        META["meta_toolkit (40 mód · 29 tools · 29 puertas vault_gate · 12 pasos fix_all)"]
+        META["meta_toolkit (40 mód · 31 puertas vault_gate · 15 pasos fix_all)"]
     end
 
     subgraph C4["Capa 4 — Orquestación de Ciclo de Vida y Composición"]
@@ -42,7 +42,7 @@ flowchart TB
     end
 
     subgraph C3["Capa 3 — Gobernanza y Consulta"]
-        GOV["gobernanza (14 mód · 21 puertos · 100 normas · audit · secret_scan)"]
+        GOV["gobernanza (14 mód · 21 puertos · 106 normas · audit · secret_scan)"]
         CONS["consulta (11 mód · 7 puertos · query_parse · subgraph · context_pack · ingest · preferences)"]
     end
 
@@ -93,8 +93,8 @@ flowchart TB
 | **Capa 2 — Dominio Base** | Escritura gobernada, grafo de código, índices BM25 y durabilidad | `autoria` (47), `grafo` (16), `indices` (7), `durabilidad` (4) | 71 tools Python · 28 puertos | `vault_ronda` (`--flag`, bloqueo `ejecutor`), `vault_requirement_save` (`--buffer`, gate TDD), `vault_code_review` (`ADR_INVARIANT_TOUCHED`, `SP-06`), `vault_infra_save` (`data_source`) | Solo cruza por puertos declarados (`off_port = 0`) | `vault_arch`, `vault_criterios`, `vault_fuente_unica`, `vault_error_contract` |
 | **Capa 3 — Gobernanza y Consulta** | Auditoría normativa y ensamblado de contexto sin BD ni embeddings | `gobernanza` (14), `consulta` (11) | 20 tools · 28 puertos | `vault_context_pack` (`--max-sensitivity`, `PAT-7`, `scan_poison`), `vault_ingest` (`SSRF`, `conflict_candidates`, `fanout_plan`), `vault_preferences` (`--adapters` + `SP-06`) | Lee Capas 1–2; `consulta` prohíbe BD/embeddings/red por defecto | `vault_norms`, `vault_norms_coherence`, `vault_audit`, `vault_quality_check` |
 | **Capa 4 — Ciclo de Vida y Composición** | Orquestación batch, sanación, onboarding y cableado runtime | `ciclo_de_vida` (10) + `vault/runtime.py` + `vault/kernel/adaptadores.py` | 10 tools · 3 puertos + 5 productores | `vault/ciclo_de_vida/curacion.py` (`--curate-plan`, `--curate-apply`, `--mark-contradicts` vía `BitacoraCambios`) | Cablea Capas 1–3 usando puertos del kernel (0 cruces nuevos) | `vault_arch`, `vault_error_contract`, `vault_blueprint` |
-| **Capa 5 — Transporte, RBAC y CLI** | Exposición MCP/CLI, autenticación HTTP/stdio y 2 tools JS nativas | `cli` (8) + `mcp/nodejs/vault-mcp-server.mjs` + `vault_toolkit/` | 2 tools JS nativas · 100 MCP expuestas · RBAC `lector`/`ejecutor`/`operador` | `VAULT_MCP_ROL` fail-closed, protección `vault_registry`, bloqueo `ejecutor` en `vault_ronda --abrir/--cerrar`, paridad `secret_scan` | Traduce transporte; **no inventa política de dominio** (`AP-48`, `AP-57`) | `vault_mcp_catalog --check/--check-contracts`, `vault_blame_audit`, `vault_arch --sync-env` |
-| **Capa 6 — Meta-Gobernanza** | Verificación del estándar, puertas, baselines y docs derivados | `meta_toolkit` (40) + `.archify/` + `audits/` | 27 tools en `meta_toolkit` (29 en Grupo 35) · 8 puertos | `vault_fix_all` (12 pasos incl. `vault_servicio --doc`), `SP-05`/`SP-06` en catálogo (100 normas) | **Excluida de la wheel**; jamás escribe notas de un vault real | `vault_gate --strict` (29 puertas), `vault_servicio`, `vault_doc_counts`, `vault_doc_sync` |
+| **Capa 5 — Transporte, RBAC y CLI** | Exposición MCP/CLI, autenticación HTTP/stdio y 2 tools JS nativas | `cli` (8) + `mcp/nodejs/vault-mcp-server.mjs` + `vault_toolkit/` | 2 tools JS nativas · 101 MCP expuestas · RBAC `lector`/`ejecutor`/`operador` | `VAULT_MCP_ROL` fail-closed, protección `vault_registry`, bloqueo `ejecutor` en `vault_ronda --abrir/--cerrar`, paridad `secret_scan` | Traduce transporte; **no inventa política de dominio** (`AP-48`, `AP-57`) | `vault_mcp_catalog --check/--check-contracts`, `vault_blame_audit`, `vault_arch --sync-env` |
+| **Capa 6 — Meta-Gobernanza** | Verificación del estándar, puertas, baselines y docs derivados | `meta_toolkit` (40) + `.archify/` + `audits/` | 27 tools en `meta_toolkit` (29 en Grupo 35) · 8 puertos | `vault_fix_all` (15 pasos incl. `vault_servicio --doc`), `SP-05`/`SP-06` en catálogo (106 normas) | **Excluida de la wheel**; jamás escribe notas de un vault real | `vault_gate --strict` (31 puertas), `vault_servicio`, `vault_doc_counts`, `vault_doc_sync` |
 
 ---
 

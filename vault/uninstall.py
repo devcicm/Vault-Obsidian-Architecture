@@ -96,7 +96,7 @@ def _uninstall_mcp() -> int:
             return 1
     try:
         manifiesto.unlink(missing_ok=True)
-    except OSError:
+    except OSError:  # silencio: limpieza
         pass
     if datos.get("script"):
         print(f"  (era el lanzador de {datos['script']})")

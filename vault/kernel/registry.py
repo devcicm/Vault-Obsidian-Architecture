@@ -300,6 +300,7 @@ DERIVED_ARTIFACTS: Dict[str, str] = {
     "00_System/change-log.md": "vault_change_log",
     "00_System/tool-contracts.md": "vault_compact_contracts",
     "99_Index/tag-index.md": "vault_tags",
+    "99_Index/topic-index.md": "vault_tags",
 }
 
 
@@ -1668,7 +1669,7 @@ def motivo_de_destino_invalido(folder: str, raiz: Path, nueva: bool = True) -> O
         if nueva:
             try:
                 deshabilitadas = leer_secciones_deshabilitadas(raiz)
-            except ValueError:
+            except ValueError:  # silencio: default
                 # Contrato existente (test_secciones_propias_consumidores):
                 # un `secciones.json` roto bloquea secciones propias y falla en
                 # `vault_section`/`secciones_del_vault`, pero no impide escribir

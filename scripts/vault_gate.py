@@ -327,6 +327,18 @@ PUERTAS: List[Dict[str, Any]] = [
                "cometido al arreglar AP-61",
     },
     {
+        "id": "silencio",
+        "nivel": "rapida",
+        "eje": "seguridad",
+        "cmd": ["vault_silencio.py", "--check", "--strict"],
+        "mide": "Ningún except nuevo omite algo sin decirlo: o deja rastro en "
+                "el sobre o declara `# silencio: <motivo>` (RDD-23, ADR-0019)",
+        "fix": "escribir un campo del sobre (unreadable_notes, skipped, "
+               "incomplete, <norma>_warning o un aviso en warnings) o declarar "
+               "`# silencio: limpieza|default` si el silencio es legítimo; "
+               "congelar deuda nueva exige --admitir-nuevos y la lista",
+    },
+    {
         "id": "recursos",
         "nivel": "rapida",
         "eje": "arquitectura",

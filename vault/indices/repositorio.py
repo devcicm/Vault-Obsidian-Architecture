@@ -13,10 +13,10 @@ sitio hubo que acordarse de los cuatro.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from ..kernel.contexto import VaultContext
+from ..kernel.escritura import leer_json_dict
 
 #: Nombres de fichero del contexto. Se declaran aquí y no en cada servicio
 #: porque son contrato con quien los lee desde fuera (Obsidian, el MCP, otro
@@ -29,6 +29,8 @@ FICHERO_BUSQUEDA = "search-index.json"
 FICHERO_HASHES = "hash-index.json"
 FICHERO_INDICE_MAESTRO = "index.md"
 FICHERO_INDICE_ETIQUETAS = "tag-index.md"
+#: ADR-0020 F3: una entrada por tópico con sus notas; derivado por `vault_tags`.
+FICHERO_INDICE_TOPICOS = "topic-index.md"
 FICHERO_REGISTRO_CARPETAS = "custom-folders.json"
 FICHERO_REGISTRO_ETIQUETAS = "tag-registry.json"
 FICHERO_BITACORA_ETIQUETAS = "tag-ledger.json"
@@ -97,6 +99,10 @@ class RepositorioIndices:
         return self._ctx.ruta(CARPETA_INDICES, FICHERO_INDICE_ETIQUETAS)
 
     @property
+    def indice_topicos(self) -> Path:
+        return self._ctx.ruta(CARPETA_INDICES, FICHERO_INDICE_TOPICOS)
+
+    @property
     def registro_carpetas(self) -> Path:
         return self._ctx.ruta(CARPETA_SISTEMA, FICHERO_REGISTRO_CARPETAS)
 
@@ -141,8 +147,4 @@ class RepositorioIndices:
         silenciar el desfase: `coherencia_indice()` distingue `index_missing` de
         `index_corrupt` precisamente para que la degradación se vea (AP-37).
         """
-        try:
-            datos = json.loads(ruta.read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
-            return {}
-        return datos if isinstance(datos, dict) else {}
+        return leer_json_dict(ruta)

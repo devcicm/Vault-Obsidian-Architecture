@@ -61,7 +61,7 @@ def es_ruta_de_master(ruta: "str | Path") -> bool:
     """¿La ruta vive dentro de la casa de los vaults?"""
     try:
         return Path(ruta).expanduser().resolve().is_relative_to(master_home().resolve())
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return False
 
 

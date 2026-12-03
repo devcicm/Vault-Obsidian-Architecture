@@ -168,6 +168,32 @@ PASOS: List[Dict[str, Any]] = [
         "por_que": "regenera docs/GOBIERNO.md desde los registros de capacidades, naturalezas y normas",
     },
     {
+        # DISP-5 (auditoría 2026-12-03): `docs/PUERTAS.md`, `docs/CARRILES.md`
+        # y el bloque de puertas de `AGENTS.md` son derivados de
+        # `vault_gate.PUERTAS`, pero ningún paso los regeneraba: el pre-commit
+        # no los ponía al día y CLAUDE.md decía que sí.
+        "nombre": "puertas",
+        "insumos": (_carpeta(rutas.SCRIPTS), "AGENTS.md",
+                    rutas.cita_repo(rutas.DOCS, "PUERTAS.md"),
+                    rutas.cita_repo(rutas.DOCS, "CARRILES.md")),
+        "salidas": ("AGENTS.md", rutas.cita_repo(rutas.DOCS, "PUERTAS.md"),
+                    rutas.cita_repo(rutas.DOCS, "CARRILES.md")),
+        "script": "vault_gate.py",
+        "args": ["--fix-doc"],
+        "por_que": "regenera docs/PUERTAS.md, docs/CARRILES.md y el checklist de AGENTS.md desde vault_gate",
+    },
+    {
+        # DISP-5: `docs/ENTORNO.md` es la proyección del registro de entorno
+        # (`vault/kernel/entorno.py`) y tampoco tenía paso.
+        "nombre": "entorno",
+        "insumos": (_carpeta(rutas.VAULT), _carpeta(rutas.SCRIPTS),
+                    rutas.cita_repo(rutas.DOCS, "ENTORNO.md")),
+        "salidas": (rutas.cita_repo(rutas.DOCS, "ENTORNO.md"),),
+        "script": "vault_entorno.py",
+        "args": ["--doc"],
+        "por_que": "regenera docs/ENTORNO.md desde el registro de variables de entorno",
+    },
+    {
         "nombre": "blueprint",
         "insumos": None,
         "salidas": (rutas.cita_repo(rutas.DOCS, "BLUEPRINT.md"),),
@@ -234,8 +260,11 @@ DEPENDENCIAS_PASOS: Dict[str, Tuple[str, ...]] = {
     "metricas": (),
     "arquitectura": ("tools_catalog", "env_table"),
     "servicio": ("tools_catalog",),
+    "puertas": (),
+    "entorno": (),
     "blueprint": ("tools_catalog", "field_compat", "arquitectura", "servicio"),
-    "doc_counts": ("tools_catalog", "operations", "arquitectura", "servicio", "blueprint"),
+    "doc_counts": ("tools_catalog", "operations", "arquitectura", "servicio", "blueprint",
+                   "puertas", "entorno"),
     "doc_sync": ("tools_catalog",),
     "sdd": ("tools_catalog", "metricas", "blueprint", "doc_counts"),
     "caras_de_norma": ("tools_catalog", "blueprint", "doc_counts", "doc_sync"),
@@ -336,7 +365,7 @@ def ficheros_en_staging() -> Optional[List[str]]:
             REPO_ROOT, ["diff", "--cached", "--name-only", "-z"],
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return None
     if r.returncode != 0:
         return None

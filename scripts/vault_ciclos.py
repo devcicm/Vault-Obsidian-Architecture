@@ -229,7 +229,7 @@ def ciclos_del_dominio() -> List[str]:
         paquete = clave[:-3].replace("/", ".").removesuffix(".__init__")
         try:
             arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for nodo in ast.walk(arbol):
             destinos: Set[str] = set()

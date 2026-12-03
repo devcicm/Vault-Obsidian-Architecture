@@ -20,9 +20,9 @@ vaults. Es spec + toolkit. Confundir ambas cosas es el error más caro que se pu
 | Ruta | Qué es |
 |---|---|
 | `vault-obsidian-architecture.md` | **El manifiesto.** Representación pública del estándar (~13.000 líneas). Fuente normativa. |
-| `scripts/*.py` | ~174 scripts, 131 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
+| `scripts/*.py` | ~175 scripts, 132 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
 | `scripts/README.md` | Referencia de tools por grupo, con ejemplos de CLI. |
-| `tests/` | Suite pytest (9155 tests). Toda norma con guard debe tener test. |
+| `tests/` | Suite pytest (9255 tests). Toda norma con guard debe tener test. |
 | `normas/` | Normas como paquete (`normas/<código>/`: `norma.py`, `porque.md`, `guard.py`, `heal.py`, `test_*.py`). Las carga `vault_norms_catalog` en su sitio del catálogo; la forma la vigila `--check-framework`. Desde m186 toda norma vive aquí (cuántas, `NORMAS_EN_PAQUETE`). `guard.py`/`heal.py` son derivados —apuntan a la función dueña; los sanadores salen de `vault_norms_catalog.SANADORES`— y se regeneran con `vault_norms_engine.escribir_caras_derivadas`, no a mano. |
 | `cli/` | CLI consolidada + `safety.py` (guards anti-poison, `scan_content`). |
 | `mcp/nodejs/` | Servidor MCP monolítico + `tools-catalog.json` (sincronizado desde Python). |
@@ -229,10 +229,10 @@ manual.
 
 - [ ] Pre-commit hook instalado: `git config core.hooksPath .githooks`
 - [ ] Carril `dev` en cada commit de la rama:
-      `python scripts/vault_test_scope.py --changed --correr` y
+      `python scripts/vault_test_scope.py --changed --correr --sin-suite` y
       `python scripts/vault_gate.py --strict --nivel rapida`.
 - [ ] Carril `merge` antes de integrar en `main`: `python scripts/vault_gate.py --strict`
-      → todas verdes, y `python -m pytest tests/ -q -n 4 --tb=short` en verde.
+      → todas verdes, y `python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider` en verde.
 - [ ] Las dos, **en serie y no a la vez**. Las comparten el sandbox: `vault_toolkit_audit`
       copia `vault-sandbox/` por cada línea de ejemplo de cada tool del catálogo, y si la suite
       está escribiendo ahí en ese momento la auditoría ve estado transitorio y publica
@@ -327,6 +327,9 @@ abajo, en «Cuatro cosas que el registro no puede decirte».
 - [ ] `python scripts/vault_excepcion_declarada.py --check --strict`
       Ningún handler captura la excepción que una librería declara dejando escapar la que lanza de verdad (AP-61).
       *Se arregla con:* delegar en el dueño que ya la contuvo —para el frontmatter, vault_lib.parse_frontmatter— o nombrar la excepción citando al dueño; ampliar la tupla en trece sitios sin dueño es AP-57 cometido al arreglar AP-61
+- [ ] `python scripts/vault_silencio.py --check --strict`
+      Ningún except nuevo omite algo sin decirlo: o deja rastro en el sobre o declara `# silencio: <motivo>` (RDD-23, ADR-0019).
+      *Se arregla con:* escribir un campo del sobre (unreadable_notes, skipped, incomplete, <norma>_warning o un aviso en warnings) o declarar `# silencio: limpieza|default` si el silencio es legítimo; congelar deuda nueva exige --admitir-nuevos y la lista
 - [ ] `python scripts/vault_recursos.py --check --strict`
       Ningún consumidor cruza una frontera de contexto para leer un recurso que no necesita el fan-out del productor (AP-62).
       *Se arregla con:* partir el productor en catálogo y motor y repuntar a los consumidores al dueño; partir el fichero solo no mueve la cifra —lo enseñó v40.27—, y reclasificar el productor al núcleo sin medirle el fan-out lo vería AP-59

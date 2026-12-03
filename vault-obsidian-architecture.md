@@ -4087,7 +4087,7 @@ Lo ingerido entra con `status: draft` y `cia_integrity: low`, de modo que el rer
 
 ### Grupo 35 — Normas
 
-> **Propósito:** gobernar **el estándar**, no la memoria documental de nadie (ver la entrada v40.9 de la tabla de versiones). Son 30 tools: el registro de normas (`vault_norms`), las puertas (`vault_gate`, `vault_arch`, `vault_blueprint`, `vault_doc_sync`, `vault_doc_counts`, `vault_doc_staleness`, `vault_changelog_check`, `vault_produccion`, `vault_servicio`, `vault_metricas`, `vault_esquema`, `vault_kernel`, `vault_recursos`, `vault_procesos_git`, `vault_tests_higiene`, `vault_ciclos`, `vault_clones`, `vault_criterios`, `vault_norms_coherence`, `vault_excepcion_declarada`), los audits con baseline que solo encoge (`vault_noop_audit`, `vault_blame_audit`, `vault_error_contract`, `vault_toolkit_audit`), la contrastación con vaults ajenos (`vault_foreign_check`) y el resto del meta-toolkit (`vault_fix_all`, `vault_smoke`, `vault_code_tag`, `vault_voice`). **No tocan las notas de nadie**: comprueban que este repositorio cumple lo que publica. Referencia de CLI: `scripts/README.md`, «Grupo 35».
+> **Propósito:** gobernar **el estándar**, no la memoria documental de nadie (ver la entrada v40.9 de la tabla de versiones). Son 30 tools: el registro de normas (`vault_norms`), las puertas (`vault_gate`, `vault_arch`, `vault_blueprint`, `vault_doc_sync`, `vault_doc_counts`, `vault_doc_staleness`, `vault_changelog_check`, `vault_produccion`, `vault_servicio`, `vault_metricas`, `vault_esquema`, `vault_kernel`, `vault_recursos`, `vault_procesos_git`, `vault_tests_higiene`, `vault_ciclos`, `vault_clones`, `vault_criterios`, `vault_norms_coherence`, `vault_excepcion_declarada`, `vault_silencio`), los audits con baseline que solo encoge (`vault_noop_audit`, `vault_blame_audit`, `vault_error_contract`, `vault_toolkit_audit`), la contrastación con vaults ajenos (`vault_foreign_check`) y el resto del meta-toolkit (`vault_fix_all`, `vault_smoke`, `vault_code_tag`, `vault_voice`). **No tocan las notas de nadie**: comprueban que este repositorio cumple lo que publica. Referencia de CLI: `scripts/README.md`, «Grupo 35».
 
 ---
 
@@ -4344,7 +4344,7 @@ El vault en `{data-dir}/vault/` puede abrirse **directamente** en Obsidian deskt
 
 ## MCP Server Monolith — Servicio Directo para IAs (v37)
 
-El vault ahora expone sus 131 herramientas como un **servidor MCP monolítico** que las IAs pueden consumir directamente sin registro en harness. El archivo `mcp/nodejs/vault-mcp-server.mjs` implementa:
+El vault ahora expone sus 132 herramientas como un **servidor MCP monolítico** que las IAs pueden consumir directamente sin registro en harness. El archivo `mcp/nodejs/vault-mcp-server.mjs` implementa:
 
 ### Transporte dual
 - **Modo stdio:** el cliente MCP lanza `node mcp/nodejs/vault-mcp-server.mjs` como proceso hijo
@@ -4355,9 +4355,9 @@ El vault ahora expone sus 131 herramientas como un **servidor MCP monolítico** 
 | Capa | Función | Estrategias reutilizadas |
 |------|---------|--------------------------|
 | **MCP Protocol** | JSON-RPC 2.0 nativo (initialize, tools/list, tools/call, resources) | Cero dependencias npm |
-| **Tool Registry** | 131 herramientas con inputSchema completo | `vault_mcp_catalog.py` TOOLS_CATALOG |
+| **Tool Registry** | 132 herramientas con inputSchema completo | `vault_mcp_catalog.py` TOOLS_CATALOG |
 | **JS-native backend** | 2 tools rápidas en JavaScript puro | `vault_graph_inspect`, `vault_graph`, `vault_read`, backup/restore *(superseded_by: AP-48 — una tool no tiene a la vez backend en Node y script Python; la lista viva es `vault_mcp_catalog.NATIVE_JS_TOOLS`)* |
-| **Python backend** | 129 tools via subprocess a `scripts/*.py` | Todas las tools existentes |
+| **Python backend** | 130 tools via subprocess a `scripts/*.py` | Todas las tools existentes |
 | **Guard Chain** | 9 validadores pre-escritura en secuencia | `vault_write`, `vault_regex`, `vault_secret_scan` |
 | **File Watcher** | Detección de cambios en vault via `fs.watch` + SHA-256 | `vault_delta`, `vault_drift_detect` |
 | **Traceability** | Log inmutable de mutaciones (JSON + MD) | `vault_change_log`, `vault_mcp_context` |

@@ -360,7 +360,7 @@ def _huellas_guardadas(ruta: Optional[Path], clave: str) -> Dict[str, str]:
         return {}
     try:
         datos = json.loads(ruta.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):  # silencio: default
         return {}
     if not isinstance(datos, dict) or datos.get("clave") != clave:
         return {}

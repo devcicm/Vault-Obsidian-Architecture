@@ -107,6 +107,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Etiquetas separadas por espacio",
                 "validators": [],
             },
+            "topic": {
+                "type": "list",
+                "required": False,
+                "description": "Tópico(s) de qué trata la nota (ADR-0020); uno fuera del vocabulario se escribe y avisa en topic_warning",
+                "validators": [],
+            },
             "meta": {
                 "type": "json",
                 "required": False,
@@ -188,6 +194,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "type": "string",
                 "required": False,
                 "description": "Filtrar por carpeta",
+                "validators": [],
+            },
+            "topic": {
+                "type": "string",
+                "required": False,
+                "description": "Solo notas cuyo campo topic: declarado incluye este tópico (ADR-0020)",
                 "validators": [],
             },
             "ranking": {
@@ -1973,9 +1985,15 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Tags separados por espacio",
                 "validators": [],
             },
+            "topic": {
+                "type": "string",
+                "required": False,
+                "description": "Tópico(s) de qué trata el conocimiento (ADR-0020); fuera del vocabulario avisa en topic_warning",
+                "validators": [],
+            },
         },
         "guards": [],
-        "side_effects": ["Crea nota en 07_Knowledge/{topic}/"],
+        "side_effects": ["Crea nota en 07_Knowledge/<carpeta de la categoría>/ (CATEGORY_FOLDERS); el tópico no decide la carpeta (ADR-0020)"],
         "example": 'python vault_knowledge_save.py --category "concept" --title "Clean Architecture" --content "# Clean Architecture" --tags "architecture clean"',
         "related": ["vault_knowledge_get", "vault_search"],
     },
@@ -3818,6 +3836,59 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
         "related": ["vault_blame_audit", "vault_error_contract", "vault_criterios",
                     "vault_gate"],
     },
+    "vault_silencio": {
+        "name": "vault_silencio",
+        "script": "vault_silencio.py",
+        "group": "Normas",
+        "purpose": (
+            "RDD-23 (ADR-0019): un except cuyo cuerpo solo hace pass, continue "
+            "o return vacio omite algo sin decirlo. El barrido de 2026-12-03 "
+            "conto 308 y seis eran opacos de verdad: vault_move --impact "
+            "contaba de menos los enlaces entrantes al saltar una nota "
+            "ilegible. Cada except silencioso deja rastro en el sobre o "
+            "declara '# silencio: limpieza|default'; la baseline solo encoge."
+        ),
+        "params": {
+            "check": {
+                "type": "boolean",
+                "required": False,
+                "description": "Recorre los except silenciosos sin motivo declarado",
+                "validators": [],
+            },
+            "strict": {
+                "type": "boolean",
+                "required": False,
+                "description": "Exit 1 si aparece un except silencioso nuevo",
+                "validators": [],
+            },
+            "freeze": {
+                "type": "boolean",
+                "required": False,
+                "description": "Recongela la baseline; solo encoge",
+                "validators": [],
+            },
+            "admitir-nuevos": {
+                "type": "boolean",
+                "required": False,
+                "description": "Permite congelar sitios sin precedente, y los lista",
+                "validators": [],
+            },
+        },
+        "guards": [
+            "No prueba que el motivo declarado sea cierto: un '# silencio: "
+            "default' sobre un opaco real se ve en revision, no aqui",
+            "Solo ve la forma comun del hueco (cuerpo vacio); un except que "
+            "asigna un default y sigue queda fuera",
+            "Baseline que solo encoge, nacida con los 364 sitios de 2026-12-03",
+        ],
+        "side_effects": [cita_repo(rutas.SCRIPTS, "silencio-baseline.json")],
+        "example": (
+            "python vault_silencio.py --check\n"
+            "python vault_silencio.py --check --strict\n"
+            "python vault_silencio.py --freeze"
+        ),
+        "related": ["vault_excepcion_declarada", "vault_noop_audit", "vault_gate"],
+    },
     "vault_kernel": {
         "name": "vault_kernel",
         "script": "vault_kernel.py",
@@ -5019,6 +5090,9 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                                   "validators": []},
             "format": {"type": "string", "required": False,
                        "description": "json | markdown (default: json)", "validators": []},
+            "topic": {"type": "string", "required": False,
+                      "description": "Solo notas cuyo topic: declarado incluye este tópico; topic_excluded cuenta las que deja fuera (ADR-0020)",
+                      "validators": []},
         },
         "guards": ["El presupuesto recorta notas enteras: nunca entrega media nota como entera",
                    "Requiere 99_Index/search-index.json y graph.json"],
@@ -5178,6 +5252,7 @@ GROUPS: Dict[str, List[str]] = {
         "vault_clones",
         "vault_kernel",
         "vault_excepcion_declarada",
+        "vault_silencio",
         "vault_recursos",
         "vault_procesos_git",
         "vault_tests_higiene",
@@ -5309,7 +5384,7 @@ def posicionales_obligatorios(script: str) -> List[str]:
         return []
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return []
 
     fuera: List[str] = []
@@ -5443,7 +5518,7 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
     ruta = vault_grafo_import.fuente_de(ruta.stem)
     try:
         llamadas = flags_cli.declaraciones(ruta.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return {}
 
     params: Dict[str, Dict[str, Any]] = {}
@@ -5919,7 +5994,7 @@ def _js_native_del_servidor():
     ruta = REPO_ROOT / rutas.MCP / "nodejs" / "vault-mcp-server.mjs"
     try:
         texto = ruta.read_text(encoding="utf-8")
-    except OSError:
+    except OSError:  # silencio: default
         return None
     m = re.search(r"JS_NATIVE_TOOLS\s*=\s*new Set\(\[(.*?)\]\)", texto, re.S)
     if not m:
@@ -6293,7 +6368,7 @@ def check_contracts(spec_path: Optional[str] = None) -> Dict[str, Any]:
             continue
         try:
             ast.parse(texto)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         if src.stem in TOOLS_CATALOG or src.stem in entradas:
             continue

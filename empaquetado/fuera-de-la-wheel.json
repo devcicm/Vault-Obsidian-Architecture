@@ -29,6 +29,7 @@
     "vault_produccion",
     "vault_recursos",
     "vault_servicio",
+    "vault_silencio",
     "vault_smoke",
     "vault_tests_higiene",
     "vault_toolkit_audit",

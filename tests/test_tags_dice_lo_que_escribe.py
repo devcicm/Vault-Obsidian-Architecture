@@ -46,7 +46,8 @@ def _bytes(raiz):
 
 def test_ap37_rebuild_dice_lo_que_escribio(vault):
     r = vault_tags.vault_tags_rebuild()
-    assert r["written"] == 2, r  # registro e índice, los dos nuevos
+    # registro, índice de tags e índice de tópicos (ADR-0020 F3), los tres nuevos
+    assert r["written"] == 3, r
     # Lo que dice es lo que cambió en disco, medido por bytes y no por la tool.
     antes = _bytes(vault)
     ledger.write_ledger_reset()

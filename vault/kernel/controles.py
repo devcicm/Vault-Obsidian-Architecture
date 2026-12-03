@@ -125,7 +125,7 @@ def _raiz_de_scripts(raiz: Optional[Path]) -> Optional[Path]:
         if especificacion is not None and especificacion.origin:
             candidatos.append(
                 Path(especificacion.origin).resolve().parent / "_impl")
-    except (ImportError, ValueError, OSError):
+    except (ImportError, ValueError, OSError):  # silencio: default
         pass
     for candidato in candidatos:
         if candidato.is_dir():
@@ -245,7 +245,7 @@ def ejecutar(codigo: str, raiz: Optional[Path] = None,
             continue
         try:
             candidato = json.loads(texto)
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         if isinstance(candidato, dict) and "ok" in candidato:
             envelope = candidato

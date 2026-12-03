@@ -25,6 +25,7 @@ from urllib.parse import quote
 import yaml
 
 from .enumeracion import notas_en_disco
+from .frontmatter_parsing import separar_frontmatter
 
 # Extensiones de codigo fuente reconocidas para escaneo y etiquetado.
 CODE_EXTS = frozenset(
@@ -142,23 +143,17 @@ def _slug_anchor(text: str) -> str:
 
 
 def _parse_frontmatter_and_body(text: str) -> Tuple[Dict[str, Any], str]:
-    """Lee el frontmatter con yaml.safe_load (AP-44) y devuelve (meta, cuerpo)."""
-    if not text.startswith("---"):
+    """Lee el frontmatter con yaml.safe_load (AP-44) y devuelve (meta, cuerpo).
+
+    El bloque lo corta `separar_frontmatter`, el único criterio del paquete
+    (AP-57): el parser propio que había aquí no quitaba el BOM y una nota con
+    BOM perdía su frontmatter (MP-1 de la auditoría del 2026-12-03).
+    """
+    bloque, body = separar_frontmatter(text)
+    if bloque is None:
         return {}, text
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return {}, text
-    end_idx = None
-    for idx in range(1, len(lines)):
-        if lines[idx].strip() == "---":
-            end_idx = idx
-            break
-    if end_idx is None:
-        return {}, text
-    raw_yaml = "".join(lines[1:end_idx])
-    body = "".join(lines[end_idx + 1 :])
     try:
-        parsed = yaml.safe_load(raw_yaml)
+        parsed = yaml.safe_load(bloque)
     except (yaml.YAMLError, RecursionError):  # AP-61: mismo criterio que vault_lib.parse_frontmatter
         return {}, body
     return (parsed if isinstance(parsed, dict) else {}), body
@@ -186,7 +181,7 @@ def _simbolos_python(content: str) -> List[Dict[str, Any]]:
     """Extrae definiciones Python con rango de lineas (incluyendo decoradores)."""
     try:
         tree = ast.parse(content)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return []
     simbolos: List[Dict[str, Any]] = []
 
@@ -463,10 +458,11 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         for d in raiz.iterdir()
         if d.is_dir() and d.name not in _IGNORED_VAULT_DIRS and not d.name.startswith(".")
     ]
+    ilegibles: List[str] = []
     for md in notas_en_disco(raiz, secciones, incluir_indices=False):
         try:
             rel_parts = md.relative_to(raiz).parts
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         if not rel_parts or any(p in _IGNORED_VAULT_DIRS for p in rel_parts):
             continue
@@ -477,6 +473,7 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         try:
             raw = md.read_text(encoding="utf-8", errors="ignore")
         except OSError:
+            ilegibles.append(rel_str)  # RDD-23: la nota saltada se nombra
             continue
         fm, _body = _parse_frontmatter_and_body(raw)
 
@@ -520,7 +517,10 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         for c in codigos:
             by_code.setdefault(c, []).append(entry)
 
-    return {"root": raiz, "by_rel": by_rel, "by_code": by_code}
+    indice = {"root": raiz, "by_rel": by_rel, "by_code": by_code}
+    if ilegibles:
+        indice["unreadable_notes"] = sorted(ilegibles)
+    return indice
 
 
 def _extraer_secciones_markdown(body: str) -> List[Tuple[str, str, str]]:
@@ -922,6 +922,7 @@ def construir_matriz_rdd(
                 )
 
     # 3. Escanear codigo fuente para metodos/archivos etiquetados con @vault:
+    fuentes_ilegibles: List[str] = []
     for scan_root in scan_roots:
         if not scan_root.exists():
             continue
@@ -934,6 +935,7 @@ def construir_matriz_rdd(
             try:
                 content = src.read_text(encoding="utf-8", errors="ignore")
             except OSError:
+                fuentes_ilegibles.append(str(src))  # RDD-23: la fuente saltada se nombra
                 continue
             if "@vault:" not in content:
                 continue
@@ -990,7 +992,7 @@ def construir_matriz_rdd(
         item["coverage_state"] = state
         items.append(item)
 
-    return {
+    matriz = {
         "total_requirements": len(items),
         "with_code_methods": with_methods,
         "with_tests": with_tests,
@@ -998,6 +1000,12 @@ def construir_matriz_rdd(
         "uncovered_approved": uncovered_approved,
         "requirements": items,
     }
+    # RDD-23: lo que no se pudo leer se nombra; sin ilegibles el sobre no cambia.
+    if fuentes_ilegibles:
+        matriz["unreadable_sources"] = sorted(fuentes_ilegibles)
+    if idx.get("unreadable_notes"):
+        matriz["unreadable_notes"] = idx["unreadable_notes"]
+    return matriz
 
 
 def _sanitizar_json_para_script(payload: Any) -> str:

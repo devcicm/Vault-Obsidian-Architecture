@@ -259,7 +259,7 @@ def _registrar_escaner_degradado(path: Path, exc: BaseException) -> None:
         # el write path está roto.
         with open(destino, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entrada, ensure_ascii=False) + "\n")
-    except Exception:
+    except Exception:  # silencio: limpieza
         pass  # el registro es best-effort; la lista en memoria ya lo tiene
 
 
@@ -455,7 +455,7 @@ def _verificar_frontmatter(path: Path, text: str) -> None:
 
     try:
         import yaml
-    except ImportError:
+    except ImportError:  # silencio: default
         return
     try:
         datos = yaml.safe_load(bruto)
@@ -524,7 +524,7 @@ def _decision_cerrada_reescrita(path: Path, relativa: str, seccion: str,
         fm, cuerpo_actual = parse_frontmatter_with_body(
             path.read_text(encoding="utf-8", errors="replace"))
         _, cuerpo_nuevo = parse_frontmatter_with_body(text)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return None
     if seccion == CARPETA_DECISIONES and not es_adr(relativa, fm.get("type", ""), path.stem):
         return None  # el índice y los primers de la sección no son decisiones
@@ -560,7 +560,7 @@ def _fuente_archivada_reescrita(path: Path, relativa: str,
     try:
         actual = path.read_text(encoding="utf-8", errors="replace")
         fm, _ = parse_frontmatter_with_body(actual)
-    except (OSError, FrontmatterParseError):
+    except (OSError, FrontmatterParseError):  # silencio: default
         return None
     if not es_fuente_archivada(relativa, fm):
         return None
@@ -607,7 +607,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
         return
     try:
         relativa = path.resolve().relative_to(Path(_raiz.get_vault_root()).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return
     from vault.kernel.contenido import (
         CARPETA_DECISIONES,
@@ -637,7 +637,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
 
     try:
         nueva = _leer(text)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return  # `_verificar_frontmatter` decides, not this guard
     if nueva is None:
         return
@@ -645,7 +645,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
     if path.exists():
         try:
             previa = _leer(path.read_text(encoding="utf-8", errors="replace"))
-        except (OSError, FrontmatterParseError):
+        except (OSError, FrontmatterParseError):  # silencio: default
             return  # what was there cannot be read: nothing to compare against
     # AP-07: the why of a closed decision is written before it is consulted.
     if nueva["faltan"] and not (
@@ -709,7 +709,7 @@ def _exigir_politica_de_inmutabilidad(path: Path, text: Optional[str] = None) ->
     try:
         raiz = _raiz.get_vault_root()
         relativa = path.resolve().relative_to(Path(raiz).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return  # fuera del vault activo: lo decide la contención de rutas
     reglas = reglas_declaradas(Path(raiz))
     if not path.exists():
@@ -796,7 +796,7 @@ def exigir_sin_veneno_nuevo(path: Path, text: Optional[str]) -> None:
     try:
         raiz = _raiz.get_vault_root()
         relativa = path.resolve().relative_to(Path(raiz).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return  # fuera del vault activo: no es una nota
     primero = relativa.split("/", 1)[0].lower()
     if primero in _SIN_PREVUELO_VENENO:
@@ -899,7 +899,7 @@ def atomic_write_text(
                 from vault_encoding import log_encoding_fixes
 
                 log_encoding_fixes(fixes, path, "atomic_write_text")
-            except Exception:
+            except Exception:  # silencio: limpieza
                 pass  # Don't fail writing if logging fails
 
     # Se clasifica con el texto YA saneado: comparar contra el original daría
@@ -923,7 +923,7 @@ def atomic_write_text(
         try:
             if path.read_text(encoding=encoding, errors="replace") == text:
                 return
-        except OSError:
+        except OSError:  # silencio: default
             pass
 
     # El mecanismo —temporal, fsync opcional, os.replace y limpieza del huérfano
@@ -1019,7 +1019,7 @@ def _cargar_politica(fichero: Path) -> Optional[dict]:
     # editores Windows, y un fichero vacio o solo espacios equivale a sin reglas.
     try:
         contenido = fichero.read_text(encoding="utf-8-sig")
-    except FileNotFoundError:
+    except FileNotFoundError:  # silencio: default
         return None
     except (OSError, UnicodeError) as exc:
         raise PoliticaInvalidaError(f"No se puede leer la politica {fichero}: {exc}") from exc
@@ -1283,7 +1283,7 @@ def nota_no_se_borra(nota: Path, raiz: Optional[Path] = None) -> Optional[str]:
     base = Path(raiz) if raiz is not None else _raiz.get_vault_root()
     try:
         relativa = Path(nota).relative_to(base).as_posix()
-    except ValueError:
+    except ValueError:  # silencio: default
         return None
     seccion = seccion_de(relativa)
     if seccion and seccion in reglas_declaradas(base)["no_borrar"]:
@@ -1319,7 +1319,7 @@ def motivo_proteccion_nota(
     except (ValueError, OSError):
         try:
             relativa = Path(nota).relative_to(base).as_posix()
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
     seccion = seccion_de(relativa)
     verbo = "borra" if accion == "delete" else "mueve"
@@ -1378,7 +1378,7 @@ def nota_es_inmutable(nota: Path, raiz: Optional[Path] = None) -> Optional[str]:
     base = Path(raiz) if raiz is not None else _raiz.get_vault_root()
     try:
         relativa = Path(nota).relative_to(base).as_posix()
-    except ValueError:
+    except ValueError:  # silencio: default
         return None
     seccion = seccion_de(relativa)
     if seccion and seccion in reglas_declaradas(base)["inmutable"]:
@@ -1447,7 +1447,7 @@ def _seccion_con_indice(path: Path) -> Optional[str]:
         return None
     try:
         rel = path.relative_to(get_vault_root())
-    except ValueError:
+    except ValueError:  # silencio: default
         return None  # path outside vault root
     parts = rel.parts
     if len(parts) < 2 or parts[0] in _SKIP_AUTO_INDEX:
@@ -1828,6 +1828,16 @@ class _Lote:
         self.secciones: Dict[str, List[Path]] = {}
         #: Notas escritas, para refrescarlas en el grafo en una sola pasada.
         self.grafo: List[Path] = []
+        #: Rutas cuya sección no se pudo regenerar al cierre: su fila de
+        #: búsqueda no se refrescó. Quien difirió la búsqueda lo lee (ESC-4).
+        self.busqueda_fallida: List[Path] = []
+        #: Notas sin sección (la bitácora de cambios) cuya fila de búsqueda se
+        #: refresca una vez al cierre y no en cada apunte (ESC-5).
+        self.busqueda_sin_seccion: List[Path] = []
+
+    def refresca_busqueda_de(self, path: Path) -> bool:
+        """El cierre refrescará la búsqueda de `path`: su sección está apuntada."""
+        return any(path in rutas for rutas in self.secciones.values())
 
 
 #: El lote en curso; `None` fuera de un lote.
@@ -1836,7 +1846,7 @@ _LOTE: "contextvars.ContextVar[Optional[_Lote]]" = contextvars.ContextVar(
 
 
 @contextmanager
-def escrituras_en_lote() -> Iterator[None]:
+def escrituras_en_lote() -> Iterator[Optional[_Lote]]:
     """Difiere el índice de sección y el grafo de cada escritura al cierre (AP-47).
 
     Medido el 2026-10-14 con cProfile en una copia de /ans: el 95 % de los
@@ -1857,15 +1867,18 @@ def escrituras_en_lote() -> Iterator[None]:
     así que las entradas que dejen el lote y su cierre se escriben juntas al
     final. Un lote anidado no cierra nada: lo cierra el de fuera. La bitácora
     de tags sigue por nota —no llegaba al 10 % medido—.
+
+    Entrega el lote a quien lo abre (`None` si es anidado): ESC-4, quien
+    difiere la búsqueda de una nota comprueba tras el cierre que se hizo.
     """
     if _LOTE.get() is not None:
-        yield
+        yield None
         return
     lote = _Lote()
     with trazas_en_lote():
         token = _LOTE.set(lote)
         try:
-            yield
+            yield lote
         finally:
             _LOTE.reset(token)
             # Un inventario de nombres para todas las secciones: leerlo es
@@ -1873,10 +1886,44 @@ def escrituras_en_lote() -> Iterator[None]:
             # 16 secciones. Un `index.md` creado lo deja viejo: se vacía.
             nombres: Dict[str, List[str]] = {}
             for section, rutas in lote.secciones.items():
-                if _regenerar_seccion(section, rutas, nombres):
+                if _regenerar_seccion(section, rutas, nombres,
+                                      fallos=lote.busqueda_fallida):
                     nombres.clear()
+            if lote.busqueda_sin_seccion:
+                _refrescar_busqueda_sin_seccion(list(dict.fromkeys(lote.busqueda_sin_seccion)))
             if lote.grafo:
                 _refrescar_grafo_de(lote.grafo)
+
+
+def diferir_busqueda_sin_seccion(path: Path) -> bool:
+    """Dentro de un lote, apunta `path` para refrescar su búsqueda al cierre.
+
+    ESC-5 (auditoría del 2026-12-03): la bitácora de cambios rehacía la huella
+    de `change-log.md` entero en cada apunte; en un lote de N escrituras eran
+    N lecturas del fichero completo. Fuera de un lote devuelve False y quien
+    llama refresca en el acto, como siempre.
+    """
+    lote = _LOTE.get()
+    if lote is None:
+        return False
+    lote.busqueda_sin_seccion.append(path)
+    return True
+
+
+def _refrescar_busqueda_sin_seccion(rutas: List[Path]) -> None:
+    """Refresca la fila de búsqueda de notas que ninguna sección regenera. Nunca lanza."""
+    from vault_errors import emit_error  # lazy, como en _auto_section_index
+
+    try:
+        regenerador = _regenerador_de_indices()
+        if regenerador is None:
+            emit_error("vault_change_log", "AUTO_INDEX_ERROR",
+                       "Search index refresh unavailable for the change log.")
+            return
+        regenerador.refrescar_busqueda([], existentes=rutas)
+    except Exception as exc:
+        # AP-51: el motivo queda en la traza; lo apuntado ya está en disco.
+        emit_error("vault_change_log", "AUTO_INDEX_ERROR", f"{type(exc).__name__}")
 
 
 def _auto_section_index(path: Path) -> None:
@@ -1947,11 +1994,13 @@ def _bitacora_de_tags():
 
 
 def _regenerar_seccion(section: str, rutas: List[Path],
-                       nombres: Optional[Dict[str, List[str]]] = None) -> List[str]:
+                       nombres: Optional[Dict[str, List[str]]] = None,
+                       fallos: Optional[List[Path]] = None) -> List[str]:
     """Regenera el índice de `section` y pone `rutas` en la búsqueda. Nunca lanza.
 
     Devuelve los `index.md` que creó (`creados`), vacío también si falló.
-    `nombres` es el índice de nombres compartido de un lote.
+    `nombres` es el índice de nombres compartido de un lote. Si falla, `rutas`
+    se añaden a `fallos`: su búsqueda no se refrescó (ESC-4).
     """
     try:
         regenerador = _regenerador_de_indices()
@@ -1966,6 +2015,8 @@ def _regenerar_seccion(section: str, rutas: List[Path],
                 "nadie atiende el puerto `indices`: el índice de la sección no "
                 "se regeneró. La raíz de composición no pudo ofrecerlo.",
             )
+            if fallos is not None:
+                fallos.extend(rutas)
             return []
 
         # Self-healing: si lo escrito ES un index.md (un agente lo generó a
@@ -1989,7 +2040,7 @@ def _regenerar_seccion(section: str, rutas: List[Path],
         for ruta in rutas:
             try:
                 regenerados.append((Path(ruta).parent / "index.md").relative_to(raiz).as_posix())
-            except ValueError:
+            except ValueError:  # silencio: default
                 continue
         existentes = [raiz / rel for rel in dict.fromkeys(regenerados)
                       if rel not in creados and (raiz / rel).is_file()]
@@ -2001,6 +2052,8 @@ def _regenerar_seccion(section: str, rutas: List[Path],
         # no lanza, así que aquel solo podía callar un fallo de programación.
         from vault_errors import emit_error  # lazy, como el resto del gancho
         emit_error("_auto_section_index", "AUTO_INDEX_ERROR", str(exc))
+        if fallos is not None:
+            fallos.extend(rutas)
         return []
 
 
@@ -2100,7 +2153,7 @@ def _auto_tag_ledger(path: Path, text: str) -> None:
         return
     try:
         rel = str(path.relative_to(get_vault_root())).replace("\\", "/")
-    except ValueError:
+    except ValueError:  # silencio: default
         return  # fuera del vault: no es una nota
     if rel.split("/")[0] in _SKIP_AUTO_INDEX:
         return
@@ -2124,7 +2177,7 @@ def _auto_tag_ledger(path: Path, text: str) -> None:
         try:
             from vault_errors import emit_error  # type: ignore
             emit_error("_auto_tag_ledger", "AUTO_TAG_LEDGER_ERROR", str(exc))
-        except Exception:
+        except Exception:  # silencio: limpieza
             pass  # AP-37: fail-safe logging — never crash the caller
 
 
@@ -2344,7 +2397,7 @@ def update_section_index(folder: str) -> None:
                 "UNEXPECTED_ERROR",
                 f"Failed to update index for {folder}: {exc}",
             )
-        except Exception:
+        except Exception:  # silencio: limpieza
             pass  # logging failure must never crash the caller
 
 

@@ -15,7 +15,6 @@ Usage:
 
 import json
 import re
-import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -28,69 +27,16 @@ strip_code_blocks = _strip_code_blocks
 # ============================================================
 
 
-def fold_accents(text: str) -> str:
-    """Transliterate accented latin letters to ASCII: 'Índice' -> 'Indice'.
-
-    Descompone en NFKD y descarta las marcas combinantes (categoría Mn). La 'ñ'
-    se conserva como 'n' por esta vía; 'ß' y 'ø' no descomponen, así que van en
-    la tabla explícita.
-
-    No es cosmético: el que borra los acentos en vez de transliterarlos produce
-    nombres ilegibles ('Características' -> 'caracter-sticas') y wikilinks que
-    heredan el destrozo. Salió al correr el onboarding contra un proyecto real
-    en español — `vault-sandbox/` no podía exhibirlo porque lo genera este
-    mismo repo, en inglés (regla 7 de AGENTS.md, corolario de AP-44).
-    """
-    explicit = {"ß": "ss", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ł": "l", "Ł": "L"}
-    text = "".join(explicit.get(ch, ch) for ch in text)
-    return "".join(
-        ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch)
-    )
-
-
-def slugify(text: str) -> str:
-    """Convert text to URL-safe slug (lowercase, hyphens, no special chars).
-
-    Fuente única del estándar para derivar un nombre de fichero de un título.
-    Ningún módulo declara su propia versión: `tests/test_slug_canonico.py` lo
-    verifica. Existían 26 implementaciones en dos familias divergentes —una
-    conservaba los acentos en el nombre de fichero, la otra los borraba— y
-    ambas eran incorrectas por motivos distintos.
-    """
-    slug = fold_accents(text).lower()
-    # `\w` en modo unicode a propósito: tras plegar los acentos, lo que quede
-    # fuera de ASCII es un alfabeto sin equivalente (CJK, cirílico) y borrarlo
-    # dejaría el slug vacío. Se conserva; lo que se quita es puntuación.
-    slug = re.sub(r"[^\w\s-]", "", slug)
-    slug = re.sub(r"[\s_]+", "-", slug)
-    slug = re.sub(r"^-+|-+$", "", slug)
-    return slug
-
-
-def slugify_strict(text: str) -> str:
-    """Strict slug: no leading/trailing hyphens, no consecutive hyphens."""
-    return re.sub(r"-{2,}", "-", slugify(text)).strip("-")
-
-
-
-def clave_de_nombre(nombre: Any) -> str:
-    """Clave de identidad por nombre de nota (respaldo de vault.kernel.normalizacion)."""
-    texto = fold_accents(str(nombre)).lower().strip().removesuffix(".md")
-    for separador in ("-", "_", " ", "."):
-        texto = texto.replace(separador, "")
-    return texto
-
-
 # Dueño desde v40.35: vault.kernel.normalizacion (frontera instalable), que además
-# separa la clave de ruta de la de equivalencia. Las tres definiciones de arriba
-# quedan como respaldo para cuando `vault` no es importable, igual que
-# parse_frontmatter; tests/test_slug_canonico.py verifica que dan lo mismo.
-try:
-    from vault.kernel.normalizacion import (  # noqa: F811
-        fold_accents, slugify, slugify_strict, clave_de_nombre,
-    )
-except ImportError:
-    pass
+# separa la clave de ruta de la de equivalencia. Aquí había una copia de las
+# cuatro como «respaldo para cuando `vault` no es importable», tras un
+# `try/except ImportError`. Esa rama no se alcanzaba nunca: este módulo ya
+# importa `vault.kernel` sin condición más arriba, y vault_clones (CN-05) la
+# eximía como respaldo. Se retira la copia muerta; el nombre se conserva
+# (MP-1, auditoría del 2026-12-03).
+from vault.kernel.normalizacion import (  # noqa: E402,F401 (reexportadas)
+    fold_accents, slugify, slugify_strict, clave_de_nombre,
+)
 
 # BUG-040: el límite de longitud del slug no tiene respaldo aquí a propósito:
 # una segunda copia de la tabla sería otra vez dos fuentes. Quien trunca un
@@ -229,30 +175,14 @@ def parse_frontmatter(content: str) -> Dict[str, Any]:
     # Delegación completa en vault.kernel.frontmatter_parsing (frontera instalable).
     # vault.kernel captura ValueError/yaml.YAMLError/RecursionError y los expone
     # como FrontmatterParseError. Esta fachada los convierte en {} por
-    # compatibilidad backward. El fallback local solo se activa si vault.kernel
-    # no está disponible (ImportError).
+    # compatibilidad backward. El respaldo local tras `except ImportError` no
+    # se alcanzaba nunca (este módulo ya importa `vault.kernel`); se retiró (MP-1).
+    from vault.kernel.frontmatter_parsing import (
+        parse_frontmatter as _parse, FrontmatterParseError,
+    )
     try:
-        from vault.kernel.frontmatter_parsing import (
-            parse_frontmatter as _parse, FrontmatterParseError,
-        )
         return _parse(content)
-    except ImportError:
-        pass
-    except FrontmatterParseError:
-        return {}
-    import yaml as _yaml
-    content = content.lstrip("﻿")
-    match = re.match(r"^---\s*\n(.*?)\n---\s*\n?", content, re.DOTALL)
-    if not match:
-        return {}
-    try:
-        raw = _yaml.safe_load(match.group(1))
-        if raw is None:
-            return {}
-        if not isinstance(raw, dict):
-            return {}
-        return _coerce_dates(raw)
-    except (_yaml.YAMLError, RecursionError, ValueError):
+    except FrontmatterParseError:  # silencio: default
         return {}
 
 
@@ -262,29 +192,12 @@ def parse_frontmatter_with_body(content: str) -> Tuple[Dict[str, Any], str]:
     Returns ({}, content) if no frontmatter block is found or if parsing fails.
     """
     # Delegación — ver parse_frontmatter. AP-61.
+    from vault.kernel.frontmatter_parsing import (
+        parse_frontmatter_with_body as _parse, FrontmatterParseError,
+    )
     try:
-        from vault.kernel.frontmatter_parsing import (
-            parse_frontmatter_with_body as _parse, FrontmatterParseError,
-        )
         return _parse(content)
-    except ImportError:
-        pass
     except FrontmatterParseError:
-        return {}, content
-    import yaml as _yaml
-    content = content.lstrip("﻿")
-    match = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)", content, re.DOTALL)
-    if not match:
-        return {}, content
-    try:
-        raw = _yaml.safe_load(match.group(1))
-        if raw is None:
-            return {}, match.group(2)
-        if not isinstance(raw, dict):
-            return {}, match.group(2)
-        fm = _coerce_dates(raw)
-        return fm, match.group(2)
-    except (_yaml.YAMLError, RecursionError, ValueError):
         return {}, content
 
 
@@ -333,7 +246,7 @@ def read_frontmatter(path: Path) -> Dict[str, Any]:
     # con su propio registro de degradación (vault_audit._leer_nota).
     try:
         content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # silencio: default
         return {}
     return parse_frontmatter(content)
 
@@ -536,7 +449,7 @@ def inventario_de_nombres(
         relativas.append(rel)
         try:
             fm = read_frontmatter(p)
-        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):  # silencio: default
             # Un frontmatter que no se lee no aporta aliases, pero el fichero
             # sigue siendo un destino válido por su ruta: ya está en
             # `relativas`. Las tres concretas y no `Exception`, que convertiría

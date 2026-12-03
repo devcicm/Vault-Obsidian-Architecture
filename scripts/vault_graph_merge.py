@@ -121,7 +121,7 @@ def _is_vault_note(note_path: Path) -> bool:
     enumera con esto (AP-44). Se conserva el contrato por no-derogación."""
     try:
         parts = note_path.relative_to(_raiz()).parts
-    except ValueError:
+    except ValueError:  # silencio: default
         return False
     if len(parts) < 2:
         return False
@@ -159,7 +159,7 @@ def _extract_tags(content: str) -> List[str]:
         return []
     try:
         return json.loads(t.group(1))
-    except json.JSONDecodeError:
+    except json.JSONDecodeError:  # silencio: default
         return []
 
 
@@ -313,7 +313,7 @@ def _relaciones_tipadas(
             continue
         try:
             datos, _ = parse_frontmatter_with_body(contenido)
-        except FrontmatterParseError:
+        except FrontmatterParseError:  # silencio: default
             continue
         for predicado, destino in relaciones_declaradas(datos or {}):
             ruta, _candidatos = resolver_wikilink(destino, Path(rel), indice)
@@ -696,7 +696,7 @@ def _detect_silos() -> Dict[str, bool]:
                 hours_old = (datetime.now(timezone.utc) - dt).total_seconds() / 3600
                 flags["graph_enriched_hours_old"] = round(hours_old, 1)
                 flags["graph_enriched_stale"] = hours_old > 24
-        except (json.JSONDecodeError, ValueError, OSError):
+        except (json.JSONDecodeError, ValueError, OSError):  # silencio: default
             pass
         except Exception as exc:
             emit_error("vault_graph_merge", "ENRICHED_PARSE_ERROR", str(exc))

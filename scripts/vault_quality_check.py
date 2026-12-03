@@ -188,14 +188,6 @@ def _get_content_notes(scope: Optional[str] = None) -> List[Path]:
     return notes
 
 
-def _get_all_notes() -> List[Path]:
-    return [
-        n
-        for n in _raiz().rglob("*.md")
-        if not _is_skipped(n)
-    ]
-
-
 def _read_frontmatter_raw(path: Path) -> Tuple[Dict[str, str], str]:
     """Returns (frontmatter_dict, body_text).
 
@@ -224,11 +216,11 @@ def _parse_date(val: str) -> Optional[datetime]:
     for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
         try:
             return datetime.strptime(val[:19], fmt[: len(val[:19])])
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
     try:
         return datetime.fromisoformat(val[:19])
-    except Exception:
+    except Exception:  # silencio: default
         return None
 
 
@@ -476,7 +468,7 @@ def _compute_ap17(notes: List[Path]) -> Set[str]:
             continue
         try:
             fm, _ = _read_frontmatter_raw(n)
-        except OSError:
+        except OSError:  # silencio: default
             continue  # sale en `notes_unreadable`, que la publica
         title = fm.get("title", n.stem).lower()
         rel = str(n.relative_to(_raiz())).replace("\\", "/")
@@ -499,7 +491,7 @@ def _compute_ap18(notes: List[Path]) -> Set[str]:
     for n in notes:
         try:
             digest = hashlib.md5(n.read_bytes()).hexdigest()
-        except OSError:
+        except OSError:  # silencio: default
             continue  # ilegible: sale en `notes_unreadable`, que la publica
         rel = str(n.relative_to(_raiz())).replace("\\", "/")
         hash_map[digest].append(rel)
@@ -640,7 +632,7 @@ def vault_quality_check(
                     atomic_write_json, _quality_index(), index_data,
                     claves_de_sello=frozenset({"generated_at"}),
                 )
-        except TimeoutError:
+        except TimeoutError:  # silencio: limpieza
             pass
 
     # Filter output for response

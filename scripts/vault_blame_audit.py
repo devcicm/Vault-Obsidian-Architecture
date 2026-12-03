@@ -229,7 +229,7 @@ def offenders() -> List[Dict]:
             continue
         try:
             arbol = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         qualnames = mapa_de_qualnames(arbol)
         expuestos = expositores(arbol)

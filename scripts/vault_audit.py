@@ -229,13 +229,13 @@ def _note_updated_at(path: Path) -> datetime:
                 try:
                     return datetime.strptime(val[: len(fmt) - 2], fmt[: len(val[:19])])
 
-                except ValueError:
+                except ValueError:  # silencio: default
                     continue
 
             try:
                 return datetime.fromisoformat(val[:19])
 
-            except ValueError:
+            except ValueError:  # silencio: default
                 pass
 
     return datetime.fromtimestamp(path.stat().st_mtime)
@@ -299,7 +299,7 @@ def _is_snapshot(p: Path) -> bool:
     """
     try:
         return is_snapshot_path(p.relative_to(_raiz()))
-    except ValueError:  # pragma: no cover -- rglob siempre cuelga de la raiz
+    except ValueError:  # pragma: no cover -- rglob siempre cuelga de la raiz  # silencio: default
         return False
 
 
@@ -395,7 +395,7 @@ def _aliases_de(p: Path) -> List[str]:
     """
     try:
         fm = read_frontmatter(p) or {}
-    except Exception:
+    except Exception:  # silencio: default
         return []
     raw = fm.get("aliases") or fm.get("alias") or []
     if isinstance(raw, str):
@@ -422,7 +422,7 @@ def _claves_de_nota(notes: List[Path]) -> Dict[Path, str]:
             try:
                 claves[n] = n.relative_to(_raiz()).as_posix()
                 continue
-            except ValueError:
+            except ValueError:  # silencio: default
                 pass
         claves[n] = n.stem
     return claves
@@ -480,7 +480,7 @@ def _build_indexes(
                     all_stems.add(_normalize(folder_stem))
                 relativas.append(rel.as_posix())
                 alias_por_ruta[rel.as_posix()] = aliases
-            except ValueError:
+            except ValueError:  # silencio: default
                 pass
             for alias in aliases:
                 all_stems.add(_normalize(alias))
@@ -504,7 +504,7 @@ def _build_indexes(
     for n in notes:
         try:
             ruta_a_stem[n.relative_to(_raiz()).as_posix()] = claves[n]
-        except ValueError:
+        except ValueError:  # silencio: default
             pass
 
     backlinks: Dict[str, Set[str]] = defaultdict(set)
@@ -859,7 +859,7 @@ def _leer_nota_partida(nota: Path) -> Optional[Tuple[Dict[str, Any], str]]:
         return None
     try:
         fm, cuerpo = parse_frontmatter_with_body(texto)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return None
     return fm or {}, cuerpo
 
@@ -1092,7 +1092,7 @@ def _detect_decisiones_reescritas(barrido: Optional[List[Path]] = None) -> Dict[
                 return None
             try:
                 fm_v, cuerpo_v = parse_frontmatter_with_body(texto_v)
-            except FrontmatterParseError:
+            except FrontmatterParseError:  # silencio: default
                 return None
             return fm_v or {}, cuerpo_v
 
@@ -2247,7 +2247,7 @@ def _grafo_posterior_a(momento: Any) -> bool:
         return False
     try:
         instante = datetime.fromisoformat(str(momento).replace("Z", "+00:00"))
-    except ValueError:
+    except ValueError:  # silencio: default
         return False
     if instante.tzinfo is None:
         instante = instante.replace(tzinfo=timezone.utc)
@@ -2857,7 +2857,7 @@ def _dq_is_stale(qi: Dict[str, Any]) -> bool:
 
         return age_minutes > VAULT_DQ_CACHE_MINUTES
 
-    except (ValueError, IndexError):
+    except (ValueError, IndexError):  # silencio: default
         return None
 
 
@@ -3985,7 +3985,7 @@ def vault_audit(
                             "norm": "AP-14",
                         }
                     )
-        except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError):
+        except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError):  # silencio: default
             pass
 
     # Moved nodes: detectar notas reubicadas. El change log es el único
@@ -4013,7 +4013,7 @@ def vault_audit(
                     "norm": "AP-47",
                 }
             )
-    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError, TypeError):
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError, TypeError):  # silencio: default
         pass
 
     # AP-25: Mermaid diagram errors - suggest running mermaid check with fix

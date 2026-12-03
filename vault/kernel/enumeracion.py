@@ -55,7 +55,7 @@ def dentro_de_la_raiz(ruta: Path, raiz: Path) -> bool:
     try:
         real = os.path.normcase(os.path.realpath(ruta))
         base = os.path.normcase(os.path.realpath(raiz))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return False
     return real == base or real.startswith(base.rstrip(os.sep) + os.sep)
 
@@ -76,7 +76,7 @@ def es_nota_indexable(
     """
     try:
         partes = Path(ruta).relative_to(raiz).parts
-    except ValueError:
+    except ValueError:  # silencio: default
         return False
     if len(partes) < 2:
         return False

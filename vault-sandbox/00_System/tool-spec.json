@@ -1447,6 +1447,45 @@
         "F8"
       ]
     },
+    "vault_silencio": {
+      "group": "Normas",
+      "group_id": 35,
+      "status": "active",
+      "required_args": [],
+      "declared_returns": [
+        "action",
+        "admitted_new",
+        "baseline_size",
+        "error_code",
+        "frozen",
+        "hint",
+        "new_signatures",
+        "new_sites",
+        "norm",
+        "ok",
+        "reasons_allowed",
+        "recovery",
+        "resolved_since_baseline",
+        "sites_total",
+        "tool",
+        "unknown_reasons",
+        "vault_says"
+      ],
+      "dq": {
+        "dq_dimensions": [
+          "consistency",
+          "integrity"
+        ],
+        "cia_scope": [
+          "integrity"
+        ],
+        "propagation_aware": false
+      },
+      "fundamentals": [
+        "F1",
+        "F8"
+      ]
+    },
     "vault_fix_all": {
       "group": "Normas",
       "group_id": 35,
@@ -5014,8 +5053,8 @@
     }
   },
   "_counts": {
-    "total": 156,
-    "active": 131,
+    "total": 157,
+    "active": 132,
     "internal": 20,
     "archived": 5,
     "active_groups": 37

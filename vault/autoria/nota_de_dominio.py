@@ -245,7 +245,7 @@ def _identidad_previa(previo: Optional[str]) -> dict:
         return {}
     try:
         datos, _ = parse_frontmatter_with_body(previo)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return {}
     return datos or {}
 
@@ -303,7 +303,7 @@ def _anotar_en_historial(path: Path, accion: str, texto: str) -> Dict[str, Any]:
     datos: Dict[str, Any] = {}
     try:
         datos, _ = parse_frontmatter_with_body(texto)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         pass
     agente = str(datos.get("agent") or "").strip() or agente_por_defecto()
     tipo = str(datos.get("type") or "nota").strip()

@@ -1580,6 +1580,10 @@
               "internal",
               "restricted"
             ]
+          },
+          "topic": {
+            "type": "string",
+            "description": "Solo notas cuyo topic: declarado incluye este tópico; topic_excluded cuenta las que deja fuera (ADR-0020)"
           }
         },
         "additionalProperties": false
@@ -3969,6 +3973,13 @@
               "type": "string"
             }
           },
+          "topic": {
+            "type": "array",
+            "description": "Tópico(s) de qué trata el conocimiento (ADR-0020); fuera del vocabulario avisa en topic_warning",
+            "items": {
+              "type": "string"
+            }
+          },
           "scan-path": {
             "type": "string",
             "description": "(obligatorio uno de: title + content | scan-path)"
@@ -3981,7 +3992,7 @@
       },
       "guards": [],
       "side_effects": [
-        "Crea nota en 07_Knowledge/{topic}/"
+        "Crea nota en 07_Knowledge/<carpeta de la categoría>/ (CATEGORY_FOLDERS); el tópico no decide la carpeta (ADR-0020)"
       ],
       "perfil_minimo": "operador",
       "access_mode": "write",
@@ -7189,6 +7200,10 @@
             "type": "string",
             "description": "Filter by tag"
           },
+          "topic": {
+            "type": "string",
+            "description": "Solo notas cuyo campo topic: declarado incluye este tópico (ADR-0020)"
+          },
           "incluir-historico": {
             "type": "boolean",
             "description": "Devuelve también las notas históricas (superseded_by, archived, deprecated, obsolete, revoked, fuentes archivadas, cuarentena). Por defecto solo verdad vigente; history_excluded cuenta lo que quedó fuera."
@@ -7209,6 +7224,10 @@
               "pesos",
               "bm25"
             ]
+          },
+          "direcciones": {
+            "type": "boolean",
+            "description": "añade la dirección de memoria de cada resultado (zona › estante › nota) y, en los primeros, sus mejores secciones con ancla y líneas (RDD-22)"
           }
         },
         "required": [
@@ -7449,6 +7468,52 @@
       "related": [
         "vault_mcp_catalog",
         "vault_arch",
+        "vault_gate"
+      ]
+    },
+    "vault_silencio": {
+      "name": "vault_silencio",
+      "description": "RDD-23 (ADR-0019): un except cuyo cuerpo solo hace pass, continue o return vacio omite algo sin decirlo. El barrido de 2026-12-03 conto 308 y seis eran opacos de verdad: vault_move --impact contaba de menos los enlaces entrantes al saltar una nota ilegible. Cada except silencioso deja rastro en el sobre o declara '# silencio: limpieza|default'; la baseline solo encoge.",
+      "group": "Normas",
+      "script": "vault_silencio.py",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "boolean",
+            "description": "Recorre los except silenciosos sin motivo declarado"
+          },
+          "strict": {
+            "type": "boolean",
+            "description": "Exit 1 si aparece un except silencioso nuevo"
+          },
+          "freeze": {
+            "type": "boolean",
+            "description": "Recongela la baseline; solo encoge"
+          },
+          "admitir-nuevos": {
+            "type": "boolean",
+            "description": "Permite congelar sitios sin precedente, y los lista"
+          }
+        },
+        "additionalProperties": false
+      },
+      "guards": [
+        "No prueba que el motivo declarado sea cierto: un '# silencio: default' sobre un opaco real se ve en revision, no aqui",
+        "Solo ve la forma comun del hueco (cuerpo vacio); un except que asigna un default y sigue queda fuera",
+        "Baseline que solo encoge, nacida con los 364 sitios de 2026-12-03"
+      ],
+      "side_effects": [
+        "scripts/silencio-baseline.json"
+      ],
+      "perfil_minimo": "operador",
+      "access_mode": "write",
+      "status": "active",
+      "exposed_via_mcp": false,
+      "execution_module": null,
+      "related": [
+        "vault_excepcion_declarada",
+        "vault_noop_audit",
         "vault_gate"
       ]
     },
@@ -7858,6 +7923,10 @@
           "ledger": {
             "type": "boolean",
             "description": "Bitácora de vocabulario: qué término se introdujo, quién y cuándo (AP-39)"
+          },
+          "propose-topics": {
+            "type": "boolean",
+            "description": "ADR-0020 F4: tópico sugerido (en seco) para las notas sin `topic:`, desde sus tags"
           },
           "dry-run": {
             "type": "boolean",
@@ -8523,6 +8592,13 @@
               "type": "string"
             }
           },
+          "topic": {
+            "type": "array",
+            "description": "Tópico(s) de qué trata la nota (ADR-0020); uno fuera del vocabulario se escribe y avisa en topic_warning",
+            "items": {
+              "type": "string"
+            }
+          },
           "meta": {
             "type": "object",
             "description": "JSON con frontmatter adicional"
@@ -8763,6 +8839,7 @@
       "vault_clones",
       "vault_kernel",
       "vault_excepcion_declarada",
+      "vault_silencio",
       "vault_recursos",
       "vault_procesos_git",
       "vault_tests_higiene",

@@ -58,7 +58,7 @@ def yaml_scalar(value: Any) -> str:
         vuelta = yaml.safe_load(f"k: {texto}")
         if isinstance(vuelta, dict) and vuelta.get("k") == texto:
             return texto
-    except (yaml.YAMLError, RecursionError):  # AP-61 - ver parse_frontmatter
+    except (yaml.YAMLError, RecursionError):  # AP-61 - ver parse_frontmatter  # silencio: default
         pass
     return json.dumps(texto, ensure_ascii=False)
 
@@ -73,7 +73,7 @@ def es_instante(valor: Any) -> bool:
         return False
     try:
         vuelta = yaml.safe_load(f"k: {valor}")
-    except (yaml.YAMLError, RecursionError):  # AP-61 - ver parse_frontmatter
+    except (yaml.YAMLError, RecursionError):  # AP-61 - ver parse_frontmatter  # silencio: default
         return False
     return isinstance(vuelta, dict) and isinstance(vuelta.get("k"), (datetime, date))
 
@@ -200,7 +200,7 @@ def cargar_bloque_tolerante(bloque: str, texto: bool = False) -> Tuple[Dict[str,
             cargado = _cargar_bloque(bloque)
         if isinstance(cargado, dict):
             return cargado, False
-    except (FrontmatterParseError, yaml.YAMLError, RecursionError):
+    except (FrontmatterParseError, yaml.YAMLError, RecursionError):  # silencio: default
         pass
     datos: Dict[str, Any] = {}
     for linea in bloque.splitlines():

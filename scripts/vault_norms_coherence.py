@@ -363,7 +363,7 @@ def _sitio_de_modulo(valor: str) -> str:
         return fuente
     try:
         arbol = ast.parse(fuente)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return ""
     definidos = {
         n.name for n in arbol.body
@@ -407,7 +407,7 @@ def _codigos_que_compiten_por_hallazgo() -> Dict[str, Set[str]]:
         try:
             arbol = ast.parse(vault_grafo_import.fuente_de(ruta.stem)
                               .read_text(encoding="utf-8", errors="ignore"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         for func in ast.walk(arbol):
             if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -1046,7 +1046,7 @@ def _fecha_git(ruta: Path) -> Optional[str]:
             ["log", "-1", "--format=%cs", "--", str(ruta)],
             capture_output=True, timeout=TOOL_TIMEOUT_SECONDS, check=False,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return None
     fecha = salida.stdout.strip()
     return fecha if salida.returncode == 0 and len(fecha) == 10 else None

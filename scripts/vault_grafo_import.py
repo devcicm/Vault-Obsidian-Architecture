@@ -82,7 +82,7 @@ def _dueno_del_alias(ruta: Path) -> str | None:
     """
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return None
     ligados: Dict[str, str] = {}
     # `ast.walk` y no `arbol.body`: el alias de una tool con CLI va dentro de
@@ -111,7 +111,7 @@ def _ruta_de_paquete(dueno: str) -> Path | None:
 
     try:
         spec = importlib.util.find_spec(dueno)
-    except (ImportError, ValueError):
+    except (ImportError, ValueError):  # silencio: default
         return None
     return Path(spec.origin).resolve() if spec and spec.origin else None
 
@@ -130,7 +130,7 @@ def _candidato_a_alias(ruta: Path) -> bool:
     """
     try:
         return bool(_MARCA_DE_ALIAS.search(ruta.read_text(encoding="utf-8", errors="ignore")))
-    except OSError:
+    except OSError:  # silencio: default
         return False
 
 
@@ -144,16 +144,27 @@ def dueno_del_alias(ruta: Path) -> str | None:
     return _dueno_del_alias(ruta) if _candidato_a_alias(ruta) else None
 
 
-@lru_cache(maxsize=1)
 def _puente() -> Dict[str, Path]:
     """Alias de `scripts/` → fichero de su dueño. Se deriva del disco."""
+    return _puente_de(DIRECTORIO)
+
+
+@lru_cache(maxsize=4)
+def _puente_de(directorio: Path) -> Dict[str, Path]:
+    """La caché va por directorio: un `DIRECTORIO` sustituido un rato (la
+    disposición `_impl/` de la wheel en un test) no deja su puente vacío al
+    resto del proceso (CI del PR #8: `codigo_de` devolvía el alias)."""
     out: Dict[str, Path] = {}
-    for p in DIRECTORIO.glob("*.py"):
+    for p in directorio.glob("*.py"):
         dueno = _dueno_del_alias(p) if _candidato_a_alias(p) else None
         destino = _ruta_de_paquete(dueno) if dueno else None
         if destino is not None:
             out[p.stem] = destino
     return out
+
+
+# Quien limpiaba la caché de `_puente` la sigue limpiando aquí.
+_puente.cache_clear = _puente_de.cache_clear  # type: ignore[attr-defined]
 
 
 def fuente_de(modulo: str) -> Path:
@@ -218,7 +229,7 @@ def _contextos_importados(ruta: Path) -> List[Path]:
     """
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return []
     nombres: List[str] = []
     for nodo in arbol.body:
@@ -308,14 +319,14 @@ def funciones_que_nombran(ruta: Path, code: str) -> List[str]:
     """
     try:
         texto = Path(ruta).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # silencio: default
         return []
     patron = re.compile(rf"(?<![\w-]){re.escape(code)}(?!\d)")
     if not patron.search(texto):
         return []
     try:
         arbol = ast.parse(texto)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return []
     lineas = texto.splitlines(keepends=True)
     hit = [n for n in ast.walk(arbol)
@@ -387,7 +398,7 @@ def _arbol(ruta: Path, proyeccion: str) -> ast.AST | None:
     if proyeccion == PREFIJO_VAULT:
         try:
             return _ast_cacheado(ruta, PREFIJO_VAULT)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             return None
     try:
         return _ast_cacheado(ruta, MODULOS_LOCALES)
@@ -412,7 +423,7 @@ def _arbol_firma(ruta: str, mtime_ns: int, size: int, proyeccion: str) -> ast.AS
     if proyeccion == PREFIJO_VAULT:
         try:
             return ast.parse(Path(ruta).read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             return None
     return ast.parse(Path(ruta).read_text(encoding="utf-8"))
 

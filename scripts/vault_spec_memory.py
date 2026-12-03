@@ -117,7 +117,7 @@ def _get_description(source: str) -> str:
             line = line.strip()
             if line:
                 return line
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError):  # silencio: default
         pass  # fuente no parseable: sin descripción, no es un fallo de la tool
     return ""
 

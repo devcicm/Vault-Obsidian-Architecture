@@ -3,8 +3,8 @@
 Vault Obsidian Architecture es un estándar abierto con un toolkit para dar a agentes LLM memoria documental persistente, auditable y gobernada sobre Markdown plano.
 
 [![Version](https://img.shields.io/badge/version-v41.27-blue)](./vault-obsidian-architecture.md)
-[![Tools](https://img.shields.io/badge/tools-131_active-green)](./scripts/)
-[![Scripts](https://img.shields.io/badge/scripts-174_total-lightblue)](./scripts/)
+[![Tools](https://img.shields.io/badge/tools-132_active-green)](./scripts/)
+[![Scripts](https://img.shields.io/badge/scripts-175_total-lightblue)](./scripts/)
 [![Python](https://img.shields.io/badge/python-3.10+-yellow)](./scripts/)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](./LICENSE)
 
@@ -565,7 +565,7 @@ python scripts/vault_norms.py --check-framework    # guard anti-drift registro �
 
 ---
 
-## Las 131 tools activas — 37 grupos
+## Las 132 tools activas — 37 grupos
 
 | Grupo | Tools |
 |---|---|
@@ -603,7 +603,7 @@ python scripts/vault_norms.py --check-framework    # guard anti-drift registro �
 | 32 — Gestión de Carpetas | `vault_folder_registry`, `vault_section` |
 | 33 — Corrección Automática | `vault_fix_brackets`, `vault_graph_fix`, `vault_frontmatter_heal`, `vault_frontmatter_completar`, `vault_supersede` |
 | 34 — Memoria de Contexto | `vault_preferences`, `vault_model_profile`, `vault_query_parse`, `vault_subgraph`, `vault_context_pack`, `vault_ingest`, `vault_arquitectura_en` |
-| 35 — Normas | `vault_norms`, `vault_arch`, `vault_blame_audit`, `vault_changelog_check`, `vault_error_contract`, `vault_foreign_check`, `vault_gate`, `vault_code_tag`, `vault_doc_counts`, `vault_doc_sync`, `vault_doc_staleness`, `vault_noop_audit`, `vault_smoke`, `vault_toolkit_audit`, `vault_voice`, `vault_servicio`, `vault_blueprint`, `vault_norms_coherence`, `vault_criterios`, `vault_ciclos`, `vault_clones`, `vault_kernel`, `vault_excepcion_declarada`, `vault_recursos`, `vault_procesos_git`, `vault_tests_higiene`, `vault_produccion`, `vault_esquema`, `vault_metricas`, `vault_fix_all` |
+| 35 — Normas | `vault_norms`, `vault_arch`, `vault_blame_audit`, `vault_changelog_check`, `vault_error_contract`, `vault_foreign_check`, `vault_gate`, `vault_code_tag`, `vault_doc_counts`, `vault_doc_sync`, `vault_doc_staleness`, `vault_noop_audit`, `vault_smoke`, `vault_toolkit_audit`, `vault_voice`, `vault_servicio`, `vault_blueprint`, `vault_norms_coherence`, `vault_criterios`, `vault_ciclos`, `vault_clones`, `vault_kernel`, `vault_excepcion_declarada`, `vault_silencio`, `vault_recursos`, `vault_procesos_git`, `vault_tests_higiene`, `vault_produccion`, `vault_esquema`, `vault_metricas`, `vault_fix_all` |
 | 36 — Defectos y Cuarentena | `vault_bug_save`, `vault_quarantine` |
 | 37 — Skills | `vault_sdd_init`, `vault_sanacion` |
 
@@ -699,7 +699,7 @@ Sistema de control de asistencia con autenticación biométrica.
 
 Contiene:
 - 8 principios de diseño
-- 131 tools con contratos exactos (parámetros, retorno, error codes, cuándo usar)
+- 132 tools con contratos exactos (parámetros, retorno, error codes, cuándo usar)
 - 106 normas: 83 antipatrones (AP-01–AP-83), 11 patrones (PAT-1–PAT-11), 7 SP, 5 CN
 - norm_refs auto-embebido en frontmatter + vault_code_tag para etiquetas en código fuente
 - 8 Fundamentos de Datos (F1–F8) con trazabilidad a tools
@@ -728,7 +728,7 @@ Contiene:
 ## Scripts — estructura del repositorio
 
 ```
-scripts/                    ← 174 archivos Python (131 tools activas + internas y de apoyo); las archivadas viven aparte en scripts/_archived/
+scripts/                    ← 175 archivos Python (132 tools activas + internas y de apoyo); las archivadas viven aparte en scripts/_archived/
 ├── vault_io.py             — I/O base: _detect_vault_root, assert_within_vault, atomic_write_text/json, file_lock
 ├── vault_errors.py         — wrap_main (timeout 60s), emit_ok, trace log
 ├── vault_write.py          — tool principal de escritura (guards AP-20, AP-21, norm_refs auto-embed)

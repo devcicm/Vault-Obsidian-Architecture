@@ -22,7 +22,6 @@ Usage:
 
 import argparse
 import json
-import re
 import sys
 import uuid
 from pathlib import Path
@@ -67,13 +66,6 @@ def _slug(text: str) -> str:
     # aquí divergía del resto: unas borraban los acentos, otras los dejaban
     # en el nombre de fichero. Una sola fuente, un solo nombre de nota.
     return slug_acotado(text, "registro")
-
-
-def _semver_parts(version: str):
-    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", version)
-    if m:
-        return int(m.group(1)), int(m.group(2)), int(m.group(3))
-    return 0, 0, 0
 
 
 def vault_release_save(

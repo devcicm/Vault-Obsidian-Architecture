@@ -1483,7 +1483,7 @@ def _test_existe(ref: str) -> bool:
         return False
     try:
         arbol = ast.parse(fichero.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, SyntaxError):
+    except (OSError, UnicodeDecodeError, SyntaxError):  # silencio: default
         return False
     return any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == nombre
                for n in ast.walk(arbol))
@@ -1555,7 +1555,7 @@ def _cuerpos_de_tests(texto: str) -> tuple:
     """
     try:
         arbol = ast.parse(texto)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return ()
     cuerpos = []
     for nodo in ast.walk(arbol):
@@ -1881,11 +1881,6 @@ def _objetivo(ruta: Path, clave: str, norma: str) -> str:
             f"{o['cadencia_dias']} d · {o['dueno']} → **{e['estado']}**")
 
 
-def _pendiente(ruta: Path, clave: str, norma: str) -> str:
-    """La celda de `Pendiente`: derivada de git, nunca escrita en el fichero."""
-    return _celda_pendiente(vault_baseline.pendiente(ruta, clave, norma))
-
-
 def _celda_pendiente(p: Dict[str, Any]) -> str:
     """La celda a partir de la pendiente ya derivada (`vault_baseline.pendientes`)."""
     if not p["disponible"]:
@@ -1928,6 +1923,8 @@ _BASELINES = [
     ("field-compat-baseline.json", "stable", "contrato de campos con los consumidores"),
     ("excepcion-declarada-baseline.json", "sitios",
      "AP-61 — la excepción declarada no es la que escapa"),
+    ("silencio-baseline.json", "sitios",
+     "AP-37 / RDD-23 — except que omite sin un campo que lo diga (ADR-0019)"),
     ("recursos-baseline.json", "sitios",
      "AP-62 — el consumidor cruza para leer un recurso y paga el fan-out"),
     ("rutas-baseline.json", "sitios",

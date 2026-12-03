@@ -401,7 +401,7 @@ def _tamano_en_curso(path: Path, rel: str, clave: str) -> Optional[int]:
     """
     try:
         (head,) = _blobs([f"HEAD:{rel}"])
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError):  # silencio: default
         return None
     return _en_curso_contra(path, clave, head)
 
@@ -411,7 +411,7 @@ def _en_curso_contra(path: Path, clave: str, head: Optional[bytes]) -> Optional[
     lo tiene): así `pendientes` lee el HEAD de todas las baselines de una vez."""
     try:
         en_disco = path.read_bytes()
-    except OSError:
+    except OSError:  # silencio: default
         return None
     def _sin_cr(texto: str) -> str:
         return texto.replace("\r\n", "\n")
@@ -420,7 +420,7 @@ def _en_curso_contra(path: Path, clave: str, head: Optional[bytes]) -> Optional[
         return None
     try:
         datos = json.loads(en_disco.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, json.JSONDecodeError):  # silencio: default
         return None
     valor = datos.get(clave) if isinstance(datos, dict) else None
     return None if valor is None else tamano_congelado(valor)
@@ -556,7 +556,7 @@ def _serie(commits: Sequence[Tuple[str, str]], blobs: Sequence[Optional[bytes]],
             continue
         try:
             datos = json.loads(blob.decode("utf-8", "replace"))
-        except json.JSONDecodeError:
+        except json.JSONDecodeError:  # silencio: default
             # Un commit con la baseline a medias no invalida la serie entera:
             # se salta y se sigue. Fingir un tamaño sería inventar historia.
             continue
@@ -634,7 +634,7 @@ def crecidas(entradas: Sequence[Tuple[Path, str, str]],
             continue
         try:
             previa = json.loads(blob.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError):  # silencio: default
             continue
         datos = cargar_datos(path, norma)
         antes = _identidades(previa.get(clave) if isinstance(previa, dict) else None)

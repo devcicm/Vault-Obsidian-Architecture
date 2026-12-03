@@ -78,8 +78,17 @@ class VaultContext:
                 return Path(s[4:])
             return p
 
-        destino = _sin_prefijo_win((self.raiz.joinpath(*partes)).resolve())
+        pedida = self.raiz.joinpath(*partes)
+        destino = _sin_prefijo_win(pedida.resolve())
         raiz = _sin_prefijo_win(self.raiz.resolve())
+        if _pendiente_de_borrado_ntfs(destino):
+            # NTFS: un fichero borrado que otro proceso aún tiene abierto se
+            # resuelve a `\$Extend\$Deleted\<id>`, fuera del vault. La ruta
+            # pedida sigue siendo la del vault: se resuelve el padre y se le
+            # añade el nombre. Solo en este caso; cualquier otro destino fuera
+            # se rechaza igual. Medido en la CI el 2026-12-03 (Windows 3.11,
+            # `test_flow_lifecycle_with_and_without_service`).
+            destino = _sin_prefijo_win(pedida.parent.resolve()) / pedida.name
         if destino != raiz and raiz not in destino.parents:
             raise ValueError(
                 f"AP-36: {destino} cae fuera del vault {raiz}. Todo side effect "
@@ -91,6 +100,12 @@ class VaultContext:
     @property
     def sistema(self) -> Path:
         return self.ruta("00_System")
+
+
+def _pendiente_de_borrado_ntfs(ruta: Path) -> bool:
+    """`resolve()` de un fichero NTFS en borrado diferido: `X:\\$Extend\\$Deleted\\…`."""
+    partes = [p.lower() for p in ruta.parts]
+    return len(partes) >= 3 and partes[1:3] == ["$extend", "$deleted"]
 
 
 def construir(raiz: str | Path | None = None) -> VaultContext:

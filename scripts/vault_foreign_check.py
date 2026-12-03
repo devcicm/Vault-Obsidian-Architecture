@@ -137,9 +137,9 @@ def _leer(path: Path) -> Optional[str]:
     for enc in ENCODINGS:
         try:
             return path.read_text(encoding=enc)
-        except (UnicodeDecodeError, LookupError):
+        except (UnicodeDecodeError, LookupError):  # silencio: default
             continue
-        except OSError:
+        except OSError:  # silencio: default
             return None
     return None
 
@@ -160,7 +160,7 @@ def _frontmatter(texto: str) -> Any:
 
     try:
         datos = yaml.safe_load(bloque)
-    except (yaml.YAMLError, RecursionError):
+    except (yaml.YAMLError, RecursionError):  # silencio: default
         # Solo los errores de parseo, y solo aquí: un `except Exception` haría
         # que un fallo de la tool se contase como frontmatter roto del vault
         # ajeno, que es AP-51 exactamente en el sitio donde más caro sale —
@@ -507,7 +507,7 @@ material que el estandar genera no contrasta nada.
                 ensure_ascii=False,
             ))
             return 1
-        except ValueError:
+        except ValueError:  # silencio: default
             pass
         salida.write_text(
             json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

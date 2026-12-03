@@ -120,7 +120,7 @@ def toolkit_version() -> str:
     meta_mod = getattr(sys.modules[__name__], "metadata")
     try:
         versiones.append(meta_mod.version(DIST_NAME))
-    except meta_mod.PackageNotFoundError:
+    except meta_mod.PackageNotFoundError:  # silencio: default
         pass
     return max(versiones, key=_clave_de_version)
 

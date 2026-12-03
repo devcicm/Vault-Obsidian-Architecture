@@ -48,12 +48,15 @@ Todo lo que pasa queda **trazado** y es **observable**.
 | **Historial** | El registro cronológico de operaciones sobre el baúl | Fuente: `00_System/.change-log.jsonl` (una fila por operación: `action`, `path`, `reason`, `agent`, `timestamp`), escrita vía puerto `BitacoraCambios` (`vault/autoria/bitacora.py`) y, desde BUG-041, por `escribir_nota_de_dominio`. `00_System/change-log.md` es su vista legible, derivada. Es un **registro de operaciones** (§3.8). Antes decía solo `change-log.md` y `.flags.jsonl`; el `.md` no es la fuente |
 | **Trazabilidad** | Poder ir de un efecto a su causa y autor | `agent` en frontmatter, `round_id` de `vault_ronda`, marcas `@vault` en código (`vault_code_tag`), `TRACEABILITY_MATRIX` (`scripts/vault_fundamentals.py`) |
 | **Observabilidad** | Ver desde fuera la salud del baúl sin leer cada nota | `02_Observability`, `vault_metricas`, `quality-index.json`, `vault_audit`, puertas de `vault_gate` |
+| **Transparencia** | Que se vea lo que pasa en el baúl, sin nada en silencio: qué se **sabe** (conocimiento), qué se **hizo** (operaciones) y qué **datos** se tocaron, se omitieron o se ocultaron, y por qué. Va más allá de la observabilidad (la salud vista desde fuera) y de la trazabilidad (ir del efecto a la causa): cada respuesta explica cómo llegó a lo que devuelve y qué no pudo comprobar (RDD-23, [ADR-0019](adr/0019-transparencia.md)) | Conocimiento: marcadores epistémicos (Observado, Inferencia, Propuesta, Decisión, Sin verificar) y `origin`. Operaciones: `00_System/.change-log.jsonl`, `vault_says`, `resuelta_por`, `resolved_from` y `vigente_en` en `vault_read`. Datos: `incomplete`/`skipped` en `vault_search`, `frontmatter_error`, `poison_warning`, `PERMISSION_DENIED` que nombra el nivel CIA, `unreadable_notes`. Guard: `vault_silencio` (un `except` que omite deja rastro o declara `# silencio: limpieza\|default`) |
+| **Dirección de memoria** | Dónde vive un recuerdo, de lo general a lo particular: zona › estante › nota › sección › rango. Es la etiqueta de ubicación de 5S/Seiton («un lugar para cada cosa»): como un artículo en un rack, se dice en qué área, rack, nivel y hueco está. Una consulta devuelve direcciones, no solo notas, y se lee únicamente esa zona; se navega hacia atrás por referencias y hacia delante por el grafo (RDD-22, [ADR-0018](adr/0018-direccion-de-memoria.md)) | Derivada, no guardada: ruta de sección + subcarpetas + encabezados. `vault/kernel/direccion.py`; `vault_search --direcciones`, `vault_read --path "nota.md#Encabezado"`, resolución por `move-log.json` y `superseded_by`, `vault_subgraph --seeds` acepta direcciones |
+| **Tópico** (tema, ámbito) | De qué **trata** un recuerdo de conocimiento: su asunto. Es independiente de su tipo (`category`: concepto, api, glosario…), de su pertenencia (`project`) y de su ubicación (sección). Un mismo tópico reúne conocimiento de varios proyectos y tipos; una nota puede tratar más de uno (RDD-24, [ADR-0020](adr/0020-topico-del-conocimiento.md), aceptado B) | **Implementado (2026-12-03):** campo `topic:` (lista) en el frontmatter, escrito por `vault_knowledge_save --topic` y `vault_write --topic`; vocabulario en la faceta `topic` de `canonical_tags` (`domain` como alias leído); fuera del vocabulario avisa en `topic_warning`. `vault_search --topic` y `vault_context_pack --topic` filtran; `vault_tags` deriva `99_Index/topic-index.md` y propone tópicos en seco (`--propose-topics`). B14 cerrada |
 
 ## 3. Vocabulario ampliado (por familias)
 
 Palabras que el repo ya usa a diario (la cifra es cuántas veces aparece en
 `vault/`, `scripts/`, `normas/`, `agent/`, `docs/`, `mcp/nodejs` y el manifiesto,
-medido el 2026-12-02) y que completan los 24 conceptos de la sección 2.
+medido el 2026-12-02) y que completan los 26 conceptos de la sección 2.
 
 ### 3.1 Trabajo y tiempo
 
@@ -229,6 +232,7 @@ La columna «Brecha» describe lo medido al abrirla y no se reescribe
 | B11 | Confidencialidad / custodia | Se nombran poco (11 y 22 usos) y no tienen campo propio: la confidencialidad depende de `sensitivity` y la custodia solo existe como naturaleza del meta-toolkit, no en el recuerdo | conteo de vocabulario; `SCHEMA_POR_TIPO` | **Cerrada por lectura:** [ADR-0014](adr/0014-custodia-y-confidencialidad.md) aceptado (A + C): `cia_sensitivity` es la confidencialidad, `owner` el custodio del recuerdo y `custodio` en `reglas.json` el del vault |
 | B12 | Consenso / RACI | No hay modelo de quién hace, aprueba, es consultado o informado, ni de acuerdo entre varios agentes; solo existe el par `agent` (hace) / `Responsable:` (aprueba) | 0 usos en el repo | **Cerrada, con contador:** [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) aceptado (A): `RACI_POR_TIPO`; B12 cuenta tipos sin fila completa, techo 0 |
 | B13 | Excepción declarada | Un vault no tiene forma de declarar en una nota que una regla no le aplica y por qué | Ninguna en el repo: `excepcion-declarada-baseline.json` es de AP-61 (bloques `except` de Python), no de `exceptions:` | **Cerrada:** `exceptions:` se valida con aviso; `vault_audit` descuenta AP-16/26/27/29/30 (en `issues.exempted`) y `vault_norms_scan` saca la norma de `applicable_norms` y la publica en `exempted`. AP-14 no se exime |
+| B14 | Tópico | Ningún esquema declara de qué trata un recuerdo de conocimiento. El tema solo existe como faceta `domain` de las etiquetas canónicas; en la nota no se distingue de las demás `tags`, ninguna consulta filtra por él y `vault_tags` (rebuild) borra `canonical_tags` al reescribir el registro | `vault/autoria/conocimiento.py` (frontmatter de 07_Knowledge); `scripts/vault_tags.py` (`vault_tags_rebuild`); `scripts/vault_init.py` (siembra) | **Cerrada (2026-12-03):** [ADR-0020](adr/0020-topico-del-conocimiento.md) aceptado (B) |
 
 ## 6. Cierre de las brechas (decidido el 2026-12-02)
 
@@ -251,6 +255,9 @@ refactor). El responsable aprobó el bloque con «procede con todo» el
 | RACI por tipo de nota (B12) | [ADR-0015](adr/0015-raci-por-tipo-de-nota.md) | Aceptado (A) |
 | Veredicto medido por proceso (RDD-20) | [ADR-0016](adr/0016-veredicto-medido-por-proceso.md) | Aceptado (B) |
 | `created` como alias de `createdAt` (RDD-1) | [ADR-0017](adr/0017-created-como-alias-de-createdat.md) | Aceptado (B) |
+| Dirección de memoria (RDD-22) | [ADR-0018](adr/0018-direccion-de-memoria.md) | Aceptado (D) |
+| Transparencia (RDD-23) | [ADR-0019](adr/0019-transparencia.md) | Aceptado (C) |
+| Tópico del conocimiento (RDD-24, B14) | [ADR-0020](adr/0020-topico-del-conocimiento.md) | Aceptado (B) |
 
 El requisito de dominio que ordena estas propuestas vive en
 [RDD del baúl](RDD.md).

@@ -128,7 +128,7 @@ def escritura_atomica(
         # lo consumiera.
         try:
             temporary.unlink(missing_ok=True)
-        except OSError:
+        except OSError:  # silencio: limpieza
             pass
 
 
@@ -242,7 +242,7 @@ def temporales_huerfanos(raiz: Path) -> list[dict]:
         partes = cand.name.split(".")
         try:
             pid = int(partes[2])
-        except (IndexError, ValueError):
+        except (IndexError, ValueError):  # silencio: default
             continue
         if _pid_vivo(pid):
             continue
@@ -312,6 +312,21 @@ def _sin_sellos(datos: Any, sellos: frozenset) -> Any:
     if isinstance(datos, list):
         return [_sin_sellos(v, sellos) for v in datos]
     return datos
+
+
+def leer_json_dict(ruta: Path) -> dict:
+    """El JSON de `ruta` como dict; `{}` si falta, es ilegible o no es un objeto.
+
+    Único dueño del criterio (CN-05, MP-4 de la auditoría del 2026-12-03): los
+    repositorios de seis contextos tenían este cuerpo copiado byte a byte en un
+    método `leer_json`. Quien necesita distinguir «falta» de «corrupto» mira
+    `ruta.exists()` o la coherencia del índice: aquí no se distingue (AP-37).
+    """
+    try:
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):  # silencio: default
+        return {}
+    return datos if isinstance(datos, dict) else {}
 
 
 def escribir_json_si_cambia(

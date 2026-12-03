@@ -583,6 +583,12 @@ WATCHED_DOCS = [
     cita_repo(rutas.MCP, "PLAN.md"),
     cita_repo(rutas.SCRIPTS, "README.md"),
     cita_repo(rutas.DOCS, "product/overview.md"),
+    # DISP-2/12 (auditoría 2026-12-03): los mapas de arquitectura son escritos
+    # a mano y repiten las cifras de tools, puertas y normas; sin vigilancia
+    # se quedaron en 130/29/100 mientras el registro iba por delante.
+    cita_repo(rutas.DOCS, "architecture/MAPA-CAPAS.md"),
+    cita_repo(rutas.DOCS, "architecture/CONSTITUCION-ARQUITECTONICA.md"),
+    cita_repo(rutas.DOCS, "architecture/layers.md"),
     "vault-obsidian-architecture.md",
 ]
 

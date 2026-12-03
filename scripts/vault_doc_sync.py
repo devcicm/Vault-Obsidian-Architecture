@@ -423,7 +423,7 @@ def recetas_en_codigo(raices=None, repo_root: Path = None) -> List[Dict]:
             rel = ruta.relative_to(repo_root).as_posix()
             try:
                 tree = ast.parse(ruta.read_bytes().decode("utf-8", "replace"))
-            except SyntaxError:
+            except SyntaxError:  # silencio: default
                 continue
             for linea0, texto in _literales(tree):
                 for m in RE_TOOL_EN_TEXTO.finditer(texto):
@@ -475,7 +475,7 @@ def _spec_no_activas() -> Dict[str, Dict]:
     """Las tools del `tool-spec.json` que no están activas, con su estado y motivo."""
     try:
         tools = json.loads(TOOL_SPEC.read_text(encoding="utf-8")).get("tools", {})
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return {}
     return {n: t for n, t in sorted(tools.items()) if t.get("status") != "active"}
 
@@ -484,7 +484,7 @@ def _catalogo_mcp() -> Dict[str, Dict]:
     """Las tools tal como las publica `tools-catalog.json` (`exposed_via_mcp`, `side_effects`)."""
     try:
         return json.loads(CATALOGO_MCP.read_text(encoding="utf-8")).get("tools", {})
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return {}
 
 
@@ -492,7 +492,7 @@ def _veredictos_de_auditoria() -> Dict[str, Dict]:
     """Veredicto y motivos por tool de la última corrida de `vault_toolkit_audit`."""
     try:
         resultados = json.loads(AUDITORIA.read_text(encoding="utf-8")).get("results", [])
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return {}
     return {r["tool"]: r for r in resultados if "tool" in r}
 

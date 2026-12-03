@@ -97,7 +97,7 @@ def _root_runtime() -> Optional[Path]:
         if not escritura_admitida(raiz / "00_System"):
             return None
         return raiz
-    except (ImportError, OSError, RuntimeError):
+    except (ImportError, OSError, RuntimeError):  # silencio: default
         return None
 
 
@@ -139,7 +139,7 @@ def _ejecutable_aqui(receta: str) -> Optional[str]:
     """
     try:
         from vault.kernel.registry import comando_de_tool
-    except ImportError:
+    except ImportError:  # silencio: default
         # The voice never breaks a tool: without the owner there is no step.
         return None
     comando = comando_de_tool(receta)

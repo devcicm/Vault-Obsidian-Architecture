@@ -196,6 +196,11 @@ def _respaldo(arbol: ast.Module) -> Set[str]:
     (que ambas den lo mismo) lo verifica otro test.
     """
     respaldos: Set[str] = set()
+    # MP-1 (auditoría del 2026-12-03): un respaldo solo lo es si la rama
+    # `except ImportError` se puede alcanzar. Si el módulo ya importa el mismo
+    # paquete raíz sin condición a nivel de módulo, ese import habría fallado
+    # antes y la copia «de respaldo» es código muerto: no se exime.
+    incondicionales = _raices_importadas_sin_condicion(arbol)
     for node in ast.walk(arbol):
         if not isinstance(node, ast.Try):
             continue
@@ -208,12 +213,29 @@ def _respaldo(arbol: ast.Module) -> Set[str]:
                 continue
             for stmt in node.body:
                 if isinstance(stmt, ast.ImportFrom):
+                    if (stmt.level == 0 and stmt.module
+                            and stmt.module.split(".")[0] in incondicionales):
+                        continue
                     for alias in stmt.names:
                         respaldos.add(alias.asname or alias.name.split(".")[0])
                 elif isinstance(stmt, ast.Import):
                     for alias in stmt.names:
+                        if alias.name.split(".")[0] in incondicionales:
+                            continue
                         respaldos.add(alias.asname or alias.name.split(".")[0])
     return respaldos
+
+
+def _raices_importadas_sin_condicion(arbol: ast.Module) -> Set[str]:
+    """Paquetes raíz que el módulo importa a nivel de módulo, fuera de un `try`."""
+    raices: Set[str] = set()
+    for node in arbol.body:
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            raices.add(node.module.split(".")[0])
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                raices.add(alias.name.split(".")[0])
+    return raices
 
 
 def _nombres_importados(arbol: ast.Module) -> Set[str]:
@@ -239,6 +261,41 @@ def _asignaciones(arbol: ast.Module) -> Set[str]:
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             nombres.add(node.target.id)
     return nombres
+
+
+def _funciones_y_metodos(arbol: ast.Module) -> List[Tuple[str, ast.AST]]:
+    """Funciones de módulo y métodos de clase de primer nivel, con su nombre.
+
+    MP-4 de la auditoría del 2026-12-03: solo se miraban las funciones de
+    módulo, y siete repositorios llevaban el mismo `leer_json` como método sin
+    que CN-05 lo viera. Un método se nombra `Clase.metodo`; la exención de
+    respaldo no le alcanza, porque un `try/except ImportError` no reimporta
+    métodos.
+    """
+    salida: List[Tuple[str, ast.AST]] = []
+    for node in arbol.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            salida.append((node.name, node))
+        elif isinstance(node, ast.ClassDef):
+            for hijo in node.body:
+                if (isinstance(hijo, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and not _es_delegacion(hijo)):
+                    salida.append((f"{node.name}.{hijo.name}", hijo))
+    return salida
+
+
+def _es_delegacion(node: ast.AST) -> bool:
+    """Un método que solo importa y devuelve: el puerto hacia el dueño.
+
+    `RepositorioAutoria.grafo` y `RepositorioIndices.grafo` tienen el mismo
+    cuerpo —importar `RepositorioGrafo` y devolver su ruta— porque los dos
+    preguntan al mismo dueño: es la forma de CN-05, no su violación.
+    """
+    sentencias = [s for s in node.body
+                  if not isinstance(s, (ast.Import, ast.ImportFrom))
+                  and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                           and isinstance(s.value.value, str))]
+    return len(sentencias) == 1 and isinstance(sentencias[0], ast.Return)
 
 
 def _analizar(p: Path, raiz: Path) -> Tuple[List[Dict[str, str]], List[Dict[str, Any]]]:
@@ -270,19 +327,17 @@ def _analizar(p: Path, raiz: Path) -> Tuple[List[Dict[str, str]], List[Dict[str,
                             "motivo": "la asignación tapa un nombre importado"})
 
     funciones: List[Dict[str, Any]] = []
-    for node in arbol.body:
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
+    for nombre, node in _funciones_y_metodos(arbol):
         doc = _docstring(node)
         cuerpo = _cuerpo(node)
         exencion = None
         if "superseded_by" in doc:
             exencion = "contrato"
-        elif node.name in respaldos:
+        elif nombre in respaldos:
             exencion = "respaldo"
         funciones.append({
             "ruta": rel,
-            "nombre": node.name,
+            "nombre": nombre,
             "cuerpo": cuerpo,
             "huella": hashlib.sha1(cuerpo.encode("utf-8")).hexdigest()[:8],
             "sentencias": len([l for l in cuerpo.splitlines() if l.strip()]),
@@ -318,7 +373,7 @@ def medir(raiz: Optional[Path] = None) -> Dict[str, Any]:
     for p in _ficheros(base, por_defecto):
         try:
             s, f = _analizar(p, base)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         modulos += 1
         sombras.extend(s)
