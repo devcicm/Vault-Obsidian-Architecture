@@ -3023,17 +3023,31 @@ function guardMermaidSyntax(content) {
 let _stemPathCache = null;
 let _stemPathCacheRoot = null;
 
+//: Instantáneas congeladas dentro del vault: no son destinos de un enlace.
+//: Es `vault_io.SNAPSHOT_DIRS`, el criterio del write path en Python.
+const SNAPSHOT_DIRS = new Set(["vault-backups", ".trash", ".history"]);
+
+// Notas del vault (rutas relativas con `/`) sin bajar a las instantáneas.
+// ESC-10 (auditoría del 2026-12-03): el `readdirSync` recursivo de antes las
+// recorría y un `[[nota]]` que solo existía en un backup se daba por bueno.
+function notasSinInstantaneas(vaultRoot, rel = "") {
+  const notas = [];
+  for (const e of readdirSync(rel ? join(vaultRoot, rel) : vaultRoot, { withFileTypes: true })) {
+    if (SNAPSHOT_DIRS.has(e.name)) continue;
+    const ruta = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) notas.push(...notasSinInstantaneas(vaultRoot, ruta));
+    else if (e.name.endsWith(".md")) notas.push(ruta);
+  }
+  return notas;
+}
+
 // Sin `catch`: un `readdir` que falla se propaga y no se cachea. Antes un
 // `catch (_) {}` guardaba un mapa parcial y el guard de notas referenciadas
 // acusaba a la nota de enlazar a otra inexistente (AP-51).
 function buildStemPathMap(vaultRoot) {
   if (_stemPathCache && _stemPathCacheRoot === vaultRoot) return _stemPathCache;
   const map = new Map();
-  const files = readdirSync(vaultRoot, { recursive: true });
-  for (const f of files) {
-    const name = typeof f === "string" ? f : f.name || String(f);
-    if (!name.endsWith(".md")) continue;
-    const relPath = name.replace(/\\/g, "/");
+  for (const relPath of notasSinInstantaneas(vaultRoot)) {
     const stem = normalizeStem(relPath.replace(/\.md$/, ""));
     const nameOnly = normalizeStem(relPath.split("/").pop().replace(/\.md$/, ""));
     if (stem) map.set(stem, relPath);
