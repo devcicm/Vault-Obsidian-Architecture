@@ -1053,12 +1053,15 @@ def relink_note(in_path: str, link: str, to_path: str, dry_run: bool = False) ->
             "dry_run": dry_run}
 
 
-def notas_que_enlazan(rel: str) -> List[str]:
+def notas_que_enlazan(rel: str, ilegibles: Optional[List[str]] = None) -> List[str]:
     """Notas con algún enlace que resuelve a `rel`, con el criterio de mover (AP-14).
 
     Es el que `_mover_nota` usa para reescribir: wikilink por nombre o ruta,
     con ancla y alias, y enlace markdown. `vault_delete` lo lee para avisar de
     lo que deja roto; un criterio propio allí sería AP-57.
+
+    RDD-23: una nota que no se puede leer no se da por «no enlaza» en
+    silencio; si se pasa `ilegibles`, se anota allí para que el sobre lo diga.
     """
     # AP-57: dueño del criterio en vault_io.is_snapshot_path (igual que en
     # la lista de notas del índice: una sola definición).
@@ -1072,6 +1075,8 @@ def notas_que_enlazan(rel: str) -> List[str]:
         try:
             contenido = md.read_text(encoding="utf-8", errors="ignore")
         except OSError:
+            if ilegibles is not None:
+                ilegibles.append(desde)
             continue
         if _reescribir_enlaces(contenido, desde, rel, rel, indice)[1]:
             enlazan.append(desde)
@@ -1109,7 +1114,8 @@ def check_move_impact(from_path: str, to_path: str,
 
     # El mismo criterio con el que `_mover_nota` reescribe (AP-57): el impacto
     # que se anuncia es el que el movimiento va a tener.
-    backlinks = notas_que_enlazan(old_rel)
+    ilegibles: List[str] = []
+    backlinks = notas_que_enlazan(old_rel, ilegibles)
 
     return {
         "ok": True,
@@ -1118,6 +1124,8 @@ def check_move_impact(from_path: str, to_path: str,
         "destination": to_path,
         "backlinks_count": len(backlinks),
         "backlinks": backlinks,
+        # RDD-23: notas que no se pudieron leer; pueden enlazar y no constan.
+        **({"unreadable_notes": sorted(ilegibles)} if ilegibles else {}),
         "will_update_index": True,
         "will_update_graph": True,
         **({"reclassified": reclasificado} if reclasificado else {}),

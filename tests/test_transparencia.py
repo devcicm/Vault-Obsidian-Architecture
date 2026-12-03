@@ -1,0 +1,111 @@
+"""RDD-23: ninguna tool resuelve, omite ni oculta algo sin un campo que lo diga.
+
+Cada test provoca la omisión (una nota ilegible, un validador ausente, una
+cita fuera del vault) y comprueba que el sobre la nombra.
+"""
+
+import builtins
+from pathlib import Path
+
+import pytest
+
+from apoyo import escribir_nota
+
+
+@pytest.fixture
+def vault(tmp_path, monkeypatch):
+    import vault_io
+
+    raiz = tmp_path / "vault"
+    for sec in ("00_System", "07_Knowledge", "99_Index"):
+        (raiz / sec).mkdir(parents=True)
+    escribir_nota(raiz, "07_Knowledge/destino.md", {"title": "Destino"}, "# Destino\n\nEl quetzal anida.\n")
+    escribir_nota(raiz, "07_Knowledge/fuente.md", {"title": "Fuente"}, "Ver [[destino]].\n")
+    escribir_nota(raiz, "07_Knowledge/bloqueada.md", {"title": "Bloqueada"}, "Ver [[destino]].\n")
+    monkeypatch.setenv("VAULT_ROOT", str(raiz))
+    previa = vault_io.set_vault_root(raiz)
+    yield raiz
+    vault_io.set_vault_root(previa)
+
+
+@pytest.fixture
+def bloqueada(monkeypatch):
+    """`bloqueada.md` no se puede leer, como un archivo con el permiso quitado."""
+    leer = Path.read_text
+
+    def falla(self, *a, **k):
+        if self.name == "bloqueada.md":
+            raise PermissionError("bloqueada")
+        return leer(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", falla)
+
+
+def test_impacto_de_mover_nombra_las_notas_que_no_pudo_leer(vault, bloqueada):
+    import vault_move
+
+    r = vault_move.check_move_impact("07_Knowledge/destino.md", "07_Knowledge/movida.md")
+
+    assert r["ok"], r
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+
+
+def test_borrar_nombra_las_notas_que_no_pudo_leer(vault, bloqueada):
+    import vault_delete
+
+    r = vault_delete.vault_delete("07_Knowledge/destino.md", reason="prueba", dry_run=True)
+
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"], r
+    assert "07_Knowledge/fuente.md" in str(r["inbound_links"])
+
+
+def test_sin_notas_ilegibles_el_sobre_no_cambia(vault):
+    import vault_move
+
+    assert "unreadable_notes" not in vault_move.check_move_impact(
+        "07_Knowledge/destino.md", "07_Knowledge/movida.md")
+
+
+def test_context_pack_avisa_de_las_notas_que_no_entraron_al_censo(vault, bloqueada):
+    import vault_context_pack
+
+    r = vault_context_pack.vault_context_pack("quetzal", include_preferences=False)
+
+    assert r["ok"], r
+    assert any("07_Knowledge/bloqueada.md" in w and "ilegibles" in w for w in r["warnings"]), r["warnings"]
+
+
+def test_ingest_nombra_ilegibles_y_citas_del_paquete_descartadas(vault, bloqueada):
+    import vault_ingest
+
+    pack = {"ok": True, "query": "q", "included": [
+        {"path": "07_Knowledge/destino.md"}, {"path": "07_Knowledge/no-existe.md"},
+        {"path": "../fuera.md"}]}
+    r = vault_ingest.vault_ingest("El quetzal anida en el destino.", section="07_Knowledge",
+                                  source="prueba", origin="manual", pack=pack,
+                                  agent="pytest")
+
+    assert r["ok"], r
+    assert sorted(r["pack_notes_dropped"]) == ["../fuera.md", "07_Knowledge/no-existe.md"]
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+
+
+def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
+    import vault_write
+
+    monkeypatch.setenv("VAULT_AGENT", "pytest")
+    importar = builtins.__import__
+
+    def sin_validador(nombre, *a, **k):
+        if nombre == "vault_mermaid_reglas":
+            raise ImportError(nombre)
+        return importar(nombre, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", sin_validador)
+    r = vault_write.vault_write("07_Knowledge", "Con diagrama",
+                                "# Diagrama\n\nEl quetzal anida en el bosque nuboso; este diagrama "
+                                "muestra su ciclo de cría completo.\n\n"
+                                "```mermaid\ngraph TD\n  A-->B\n```\n", tags=["aves"])
+
+    assert r["ok"], r
+    assert "1 bloque(s) sin validar" in r["ap25_warning"]

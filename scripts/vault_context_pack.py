@@ -361,6 +361,16 @@ def _censo_desde_indice() -> Optional[Tuple[List[str], Dict[str, List[str]], Dic
     return relativas, aliases, declarantes
 
 
+class Censo(tuple):
+    """`(relativas, aliases, declarantes)` más las notas que no se pudieron leer.
+
+    RDD-23: una nota ilegible queda en el censo sin alias ni `contradicts`;
+    `ilegibles` lo dice, para que el pack avise en vez de callarlo.
+    """
+
+    ilegibles: List[str] = []
+
+
 def _censo() -> Tuple[List[str], Dict[str, List[str]], Dict[str, Dict[str, Any]]]:
     """One read of the vault: every note, its `aliases:` and the PAT-7 declarers.
 
@@ -375,12 +385,14 @@ def _censo() -> Tuple[List[str], Dict[str, List[str]], Dict[str, Dict[str, Any]]
     relativas: List[str] = []
     aliases: Dict[str, List[str]] = {}
     declarantes: Dict[str, Dict[str, Any]] = {}
+    ilegibles: List[str] = []
     for ruta in notas_en_disco(raiz, _repo().ctx.secciones.ordenadas(), incluir_indices=False):
         rel = ruta.relative_to(raiz).as_posix()
         relativas.append(rel)
         try:
             fm = parse_frontmatter(ruta.read_text(encoding="utf-8")) or {}
         except (OSError, UnicodeDecodeError):
+            ilegibles.append(rel)
             continue
         alias = fm.get("aliases")
         aliases[rel] = ([alias] if isinstance(alias, str)
@@ -388,7 +400,9 @@ def _censo() -> Tuple[List[str], Dict[str, List[str]], Dict[str, Dict[str, Any]]
                         if isinstance(alias, list) else [])
         if fm.get(PREDICADO):
             declarantes[rel] = fm
-    return relativas, aliases, declarantes
+    censo = Censo((relativas, aliases, declarantes))
+    censo.ilegibles = ilegibles
+    return censo
 
 
 def _pares_en_desacuerdo(censo=None) -> set:
@@ -761,6 +775,8 @@ paquete de antes: compiten, penalizadas."""
         blocks.append(block)
         used += cost
 
+    if filtro.censo is None:
+        filtro.censo = _censo()  # el mismo que calcularía `_con_los_dos_lados`
     seleccion = _con_los_dos_lados(candidates[:top_k], now, filtro.censo)
     traidas = {c["path"] for c in seleccion}
     poison_warnings: List[str] = []
@@ -825,6 +841,11 @@ paquete de antes: compiten, penalizadas."""
     context = header + "\n\n" + "\n\n---\n\n".join(blocks) if blocks else ""
 
     warnings: List[str] = list(avisos_de_preferencias) + poison_warnings
+    ilegibles = getattr(filtro.censo, "ilegibles", None)
+    if ilegibles:
+        # RDD-23: sus alias y sus `contradicts` no entraron al paquete.
+        warnings.append(f"{len(ilegibles)} nota(s) ilegibles, sin alias ni desacuerdos "
+                        f"en el censo: {', '.join(sorted(ilegibles)[:5])}")
     if search_error:
         warnings.append(f"búsqueda léxica: {search_error}")
     if search_incomplete:

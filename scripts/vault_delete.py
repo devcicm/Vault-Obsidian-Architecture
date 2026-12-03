@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from vault_errors import emit_error, fuera_de_sesion, wrap_main
 from vault_entorno import agente_por_defecto
@@ -234,7 +234,10 @@ def vault_delete(
     # AP-14: borrar deja rotos los enlaces que llegaban a la nota. No se
     # reescriben —no hay destino—, pero el sobre los nombra: hasta 2026-10-10
     # el consumidor se enteraba al auditar el grafo, no al borrar.
-    entrantes = notas_que_enlazan(rel_path)
+    ilegibles: List[str] = []
+    entrantes = notas_que_enlazan(rel_path, ilegibles)
+    # RDD-23: una nota ilegible puede enlazar y no consta; el sobre lo dice.
+    sin_leer = {"unreadable_notes": sorted(ilegibles)} if ilegibles else {}
     # CRUD-7 (2026-11-29): quien no quiere dejar enlaces rotos lo pide y la
     # tool se niega antes de escribir nada; sin el flag se conserva el
     # comportamiento de siempre (borrar y nombrar los enlaces).
@@ -248,6 +251,7 @@ def vault_delete(
                 pista="Reescribir o retirar esos enlaces, o borrar sin --refuse-if-linked.",
             ),
             "inbound_links": entrantes,
+            **sin_leer,
         }
 
     if dry_run:
@@ -269,6 +273,7 @@ def vault_delete(
             "trashed": False,
             "change_logged": False,
             "inbound_links": entrantes,
+            **sin_leer,
         }
 
     # CRUD-5 (2026-11-29): la papelera no borra, mueve a cuarentena. Se
@@ -325,6 +330,7 @@ def vault_delete(
                 "restore": f'vault_quarantine --restore "{retenida["path"]}"',
             },
             "inbound_links": entrantes,
+            **sin_leer,
             # The origin section's refresh, as before; the others go in `indexes`.
             "section_index": secciones[0],
             # B3: the fields and meanings of base. `domain_indexes` lives inside
@@ -351,6 +357,7 @@ def vault_delete(
                 "restore": f'vault_undo --restore "{rel_path}"',
             },
             "inbound_links": entrantes,
+            **sin_leer,
             "section_index": seccion,
             "search_index": _indice_tras_borrar(rel_path),
             "graph_index": _grafo_tras_borrar(note_path),

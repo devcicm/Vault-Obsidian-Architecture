@@ -1114,6 +1114,7 @@ def vault_write(
     # Mermaid guard: validate syntax in ```mermaid blocks
     mermaid_pattern = r"```mermaid\s*\n(.*?)```"
     mermaid_blocks = re.findall(mermaid_pattern, content, re.DOTALL)
+    mermaid_sin_validar = 0
     if mermaid_blocks:
         try:
             # v40.28 — AP-62: la gramática vive en la hoja; el recorrido del
@@ -1134,7 +1135,8 @@ def vault_write(
                         "details": errors[:3],
                     }
         except ImportError:
-            pass
+            # RDD-23: sin el validador, AP-25 no se comprobó; el sobre lo dice.
+            mermaid_sin_validar = len(mermaid_blocks)
 
     # AP-26 guard: tags required for content notes (not index/system)
     is_index = title.lower().strip() in ("index", "índice", "indice") or "/index" in folder
@@ -1651,6 +1653,9 @@ def vault_write(
     if existing_status and meta.get("status") and existing_status != meta["status"]:
         result["status_transition"] = f"{existing_status} -> {meta['status']}"
 
+    if mermaid_sin_validar:
+        result["ap25_warning"] = (
+            f"validador Mermaid no disponible: {mermaid_sin_validar} bloque(s) sin validar (AP-25)")
     if ap23_warning:
         result["ap23_warning"] = (
             f"AP-23: note has {line_count} lines — consider splitting into sub-notes (threshold: 500)"
