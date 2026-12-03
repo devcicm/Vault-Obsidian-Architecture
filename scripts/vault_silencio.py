@@ -110,7 +110,7 @@ def offenders() -> List[Dict[str, Any]]:
         texto = path.read_text(encoding="utf-8", errors="replace")
         try:
             arbol = ast.parse(texto)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         lineas = texto.splitlines()
         nombre = clave_de_modulo(path)

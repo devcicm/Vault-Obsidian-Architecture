@@ -1483,7 +1483,7 @@ def _test_existe(ref: str) -> bool:
         return False
     try:
         arbol = ast.parse(fichero.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, SyntaxError):
+    except (OSError, UnicodeDecodeError, SyntaxError):  # silencio: default
         return False
     return any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == nombre
                for n in ast.walk(arbol))
@@ -1555,7 +1555,7 @@ def _cuerpos_de_tests(texto: str) -> tuple:
     """
     try:
         arbol = ast.parse(texto)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return ()
     cuerpos = []
     for nodo in ast.walk(arbol):

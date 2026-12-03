@@ -192,3 +192,18 @@ def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
 
     assert r["ok"], r
     assert "1 bloque(s) sin validar" in r["ap25_warning"]
+
+
+def test_trazabilidad_de_metricas_nombra_las_notas_que_no_pudo_leer(vault, bloqueada):
+    import vault_metricas
+
+    r = vault_metricas.trazabilidad(str(vault))
+
+    assert r["ok"], r
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+
+
+def test_trazabilidad_de_metricas_sin_ilegibles_no_cambia(vault):
+    import vault_metricas
+
+    assert "unreadable_notes" not in vault_metricas.trazabilidad(str(vault))

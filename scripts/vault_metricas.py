@@ -254,7 +254,7 @@ def _git(*args: str) -> Optional[str]:
     try:
         r = procesos_git.ejecutar_git(RAIZ, list(args),
                                       capture_output=True, timeout=30)
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return None
     return r.stdout.strip() if r.returncode == 0 else None
 
@@ -269,7 +269,7 @@ def _hash_o_none(valor: Any) -> Optional[str]:
     """
     try:
         return procesos_git.asegurar_hash(str(valor), campo="metricas.commit")
-    except procesos_git.RefInvalida:
+    except procesos_git.RefInvalida:  # silencio: default
         return None
 
 
@@ -971,6 +971,7 @@ def trazabilidad(vault: str) -> Dict[str, Any]:
                           pista="pasa la raíz de un vault en disco",
                           args={"action": "trazabilidad", "vault": str(raiz)})
     notas = []
+    ilegibles: List[str] = []  # RDD-23: la matriz dice qué notas no pudo contar
     for md in sorted(raiz.rglob("*.md")):
         partes = md.relative_to(raiz).parts
         if partes[0] == "00_System" or any(x.startswith(".") for x in partes):
@@ -978,6 +979,7 @@ def trazabilidad(vault: str) -> Dict[str, Any]:
         try:
             fm = parse_frontmatter(md.read_text(encoding="utf-8", errors="replace"))
         except (OSError, ValueError):
+            ilegibles.append(md.relative_to(raiz).as_posix())
             continue
         notas.append((md.stem, fm))
     m = matriz_de_trazabilidad(notas)
@@ -987,7 +989,7 @@ def trazabilidad(vault: str) -> Dict[str, Any]:
             "resumen": {"requisitos": len(m["requisitos"]),
                         "con_test": len(m["requisitos"]) - len(m["requisitos_sin_test"]),
                         "tests": tests, "tests_sin_requisito": len(m["tests_sin_requisito"])},
-            **m}
+            **m, **({"unreadable_notes": ilegibles} if ilegibles else {})}
 
 
 def main() -> int:

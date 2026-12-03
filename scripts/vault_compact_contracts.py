@@ -360,7 +360,7 @@ def _get_docstring(source: str) -> str:
     try:
         tree = ast.parse(source)
         return ast.get_docstring(tree) or ""
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return ""
 
 

@@ -1668,7 +1668,7 @@ def motivo_de_destino_invalido(folder: str, raiz: Path, nueva: bool = True) -> O
         if nueva:
             try:
                 deshabilitadas = leer_secciones_deshabilitadas(raiz)
-            except ValueError:
+            except ValueError:  # silencio: default
                 # Contrato existente (test_secciones_propias_consumidores):
                 # un `secciones.json` roto bloquea secciones propias y falla en
                 # `vault_section`/`secciones_del_vault`, pero no impide escribir

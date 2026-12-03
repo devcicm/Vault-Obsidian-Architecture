@@ -262,7 +262,7 @@ def offenders() -> List[Dict]:
             continue
         try:
             arbol = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         qualnames = mapa_de_qualnames(arbol)
         encontrados = []
@@ -337,7 +337,7 @@ def codigos_fuera_del_catalogo(raiz: Path = None) -> List[Dict]:
                 continue
             try:
                 arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="replace"))
-            except SyntaxError:
+            except SyntaxError:  # silencio: default
                 continue
             for nodo in ast.walk(arbol):
                 if isinstance(nodo, ast.Call):

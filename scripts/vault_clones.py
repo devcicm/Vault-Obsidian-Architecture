@@ -318,7 +318,7 @@ def medir(raiz: Optional[Path] = None) -> Dict[str, Any]:
     for p in _ficheros(base, por_defecto):
         try:
             s, f = _analizar(p, base)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         modulos += 1
         sombras.extend(s)

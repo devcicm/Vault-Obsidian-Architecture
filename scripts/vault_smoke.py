@@ -151,7 +151,7 @@ def _argv_de_linea(script: str, linea: str) -> Optional[List[str]]:
     """Una línea `python …` del `example` como argv, o None si no se deja partir."""
     try:
         partes = shlex.split(linea, posix=False)
-    except ValueError:
+    except ValueError:  # silencio: default
         return None
     # `posix=False` conserva las comillas de los valores: hay que quitarlas
     # a mano, porque en POSIX el ejemplo con `\n` embebido se destroza.
@@ -338,7 +338,7 @@ def run_one(tool: str, arbol: bool = False, argv: Optional[List[str]] = None,
         try:
             datos = json.loads(candidato)
             break
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
     if datos is None:
         return {"tool": tool, "ok": False, "problem": "la salida no es JSON",
@@ -429,7 +429,7 @@ def load_baseline() -> List[str]:
         return []
     try:
         return list(json.loads(BASELINE_PATH.read_text(encoding="utf-8")).get("failing", []))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return []
 
 

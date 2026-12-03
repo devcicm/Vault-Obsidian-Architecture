@@ -251,7 +251,7 @@ def _importa_yaml_sin_reserva(fuente: Path) -> bool:
     """
     try:
         arbol = ast.parse(fuente.read_text(encoding="utf-8", errors="replace"))
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return False
     protegidos: set = set()
     for nodo in ast.walk(arbol):
@@ -320,7 +320,7 @@ def _wheel_sin_gobernanza() -> bool:
         lista = json.loads(
             (RAIZ / rutas.EMPAQUETADO / "fuera-de-la-wheel.json").read_text(encoding="utf-8")
         )
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return False
     return bool(lista.get("modulos")) and _existe(cita_repo(rutas.EMPAQUETADO, "construir.py"))
 
@@ -343,7 +343,7 @@ def _vault_run_resuelve_el_producto() -> bool:
         fuera = set(json.loads(
             (RAIZ / rutas.EMPAQUETADO / "fuera-de-la-wheel.json").read_text(encoding="utf-8")
         )["modulos"])
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError):  # silencio: default
         return False
     tools = catalogo.get("tools", catalogo) if isinstance(catalogo, dict) else catalogo
     tools = list(tools.values()) if isinstance(tools, dict) else tools
@@ -871,7 +871,7 @@ def _contraste_ajeno_vigente() -> bool:
     try:
         datos = json.loads(recibo.read_text(encoding="utf-8"))
         fecha = date.fromisoformat(str(datos.get("fecha", "")))
-    except (json.JSONDecodeError, OSError, ValueError):
+    except (json.JSONDecodeError, OSError, ValueError):  # silencio: default
         return False
     return 0 <= (date.today() - fecha).days <= 60
 

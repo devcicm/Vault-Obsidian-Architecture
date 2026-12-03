@@ -5363,7 +5363,7 @@ def posicionales_obligatorios(script: str) -> List[str]:
         return []
     try:
         arbol = ast.parse(ruta.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return []
 
     fuera: List[str] = []
@@ -5497,7 +5497,7 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
     ruta = vault_grafo_import.fuente_de(ruta.stem)
     try:
         llamadas = flags_cli.declaraciones(ruta.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return {}
 
     params: Dict[str, Dict[str, Any]] = {}
@@ -5973,7 +5973,7 @@ def _js_native_del_servidor():
     ruta = REPO_ROOT / rutas.MCP / "nodejs" / "vault-mcp-server.mjs"
     try:
         texto = ruta.read_text(encoding="utf-8")
-    except OSError:
+    except OSError:  # silencio: default
         return None
     m = re.search(r"JS_NATIVE_TOOLS\s*=\s*new Set\(\[(.*?)\]\)", texto, re.S)
     if not m:
@@ -6347,7 +6347,7 @@ def check_contracts(spec_path: Optional[str] = None) -> Dict[str, Any]:
             continue
         try:
             ast.parse(texto)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         if src.stem in TOOLS_CATALOG or src.stem in entradas:
             continue

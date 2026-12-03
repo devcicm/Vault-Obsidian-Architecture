@@ -178,7 +178,7 @@ def sitios(directorio: Optional[Path] = None) -> List[Dict[str, Any]]:
     for ruta in sorted(directorio.glob("test_*.py")):
         try:
             fuera.extend(sitios_de(ruta.name, ruta.read_text(encoding="utf-8")))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             # Un test que no parsea lo rompe pytest antes que esta puerta.
             continue
     return fuera

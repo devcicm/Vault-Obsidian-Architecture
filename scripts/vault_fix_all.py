@@ -336,7 +336,7 @@ def ficheros_en_staging() -> Optional[List[str]]:
             REPO_ROOT, ["diff", "--cached", "--name-only", "-z"],
             capture_output=True, timeout=30,
         )
-    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):
+    except (OSError, subprocess.SubprocessError, procesos_git.GitProhibido):  # silencio: default
         return None
     if r.returncode != 0:
         return None

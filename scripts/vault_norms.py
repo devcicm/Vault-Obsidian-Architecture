@@ -198,7 +198,7 @@ def _timestamp_ap13_valido(valor: Any) -> bool:
         return False
     try:
         datetime.strptime(valor[:19], "%Y-%m-%dT%H:%M:%S")
-    except ValueError:
+    except ValueError:  # silencio: default
         return False
     return True
 

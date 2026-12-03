@@ -418,7 +418,7 @@ def _derive_fundamentals_by_tool() -> Dict[str, List[str]]:
     """Single source of truth: derive data_fundamentals per tool from vault_fundamentals registry."""
     try:
         from vault_fundamentals_catalog import FUNDAMENTALS as _FUNDS
-    except ImportError:
+    except ImportError:  # silencio: default
         return {}
     by_tool: Dict[str, List[str]] = {}
     for f in _FUNDS:
@@ -548,7 +548,7 @@ def _load_declared_returns() -> Dict[str, List[str]]:
                 name: entry.get("declared_returns", [])
                 for name, entry in spec.get("tools", {}).items()
             }
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError):  # silencio: default
             pass  # spec ilegible o malformado: cae al fallback declarado debajo
     # Fallback hardcodeado (pre-spec-driven)
     return {

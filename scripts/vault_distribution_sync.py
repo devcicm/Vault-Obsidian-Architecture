@@ -82,7 +82,7 @@ def timeout_declarado(script: Path) -> str | None:
     """
     try:
         arbol = ast.parse(script.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+    except (OSError, SyntaxError):  # silencio: default
         return None
     for nodo in ast.walk(arbol):
         if not isinstance(nodo, ast.Call):

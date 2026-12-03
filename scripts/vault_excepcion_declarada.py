@@ -95,7 +95,7 @@ def offenders() -> List[Dict[str, Any]]:
             continue
         try:
             arbol = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             continue
         nombre = clave_de_modulo(path)
         qualnames = mapa_de_qualnames(arbol)

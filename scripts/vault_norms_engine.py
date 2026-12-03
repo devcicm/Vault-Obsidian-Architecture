@@ -500,7 +500,7 @@ def _planificar_ap46(raw: str) -> Optional[Dict[str, Any]]:
             ya = yaml.safe_load(resto[: corte + 1])
             if isinstance(ya, dict) and ya:
                 return None
-        except (yaml.YAMLError, RecursionError):  # AP-61 - ver vault_lib.parse_frontmatter
+        except (yaml.YAMLError, RecursionError):  # AP-61 - ver vault_lib.parse_frontmatter  # silencio: default
             pass
 
     # Las dos hipótesis se prueban, no se deducen. Deducir la clase por la
@@ -535,7 +535,7 @@ def _planificar_ap46(raw: str) -> Optional[Dict[str, Any]]:
             if fin_bloque == -1:
                 continue
             datos = yaml.safe_load(bloque[: fin_bloque + 1])
-        except (yaml.YAMLError, RecursionError):  # AP-61 - ver vault_lib.parse_frontmatter
+        except (yaml.YAMLError, RecursionError):  # AP-61 - ver vault_lib.parse_frontmatter  # silencio: default
             continue
         if not isinstance(datos, dict) or not datos:
             continue
