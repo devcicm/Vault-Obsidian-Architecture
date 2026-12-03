@@ -267,3 +267,33 @@ def test_si_la_seccion_falla_el_change_log_se_refresca_aparte(bitacora, monkeypa
     assert vault_write.vault_write("07_Knowledge", "Sola", cuerpo, tags=["t"])["ok"]
 
     assert any(p.name == "change-log.md" for r in refrescos for p in r)
+
+
+# ── ORG-3: la deuda del puente en líneas de lógica ──────────────────────────
+
+def test_org3_una_fachada_cuenta_poco_y_la_logica_cuenta_entera(tmp_path):
+    import vault_arch
+
+    fachada = tmp_path / "fachada.py"
+    fachada.write_text('"""Fachada.\n\nVarias líneas de doc.\n"""\n'
+                       "# comentario\n\nfrom vault.consulta.x import f  # noqa\n"
+                       "import os\n\n__all__ = ['f']\n", encoding="utf-8")
+    logica = tmp_path / "logica.py"
+    logica.write_text('def g(a):\n    """Doc."""\n    if a:\n        # nota\n'
+                      "        return [\n            1,\n            2,\n        ]\n"
+                      "    return None\n", encoding="utf-8")
+
+    assert vault_arch.lineas_de_logica(fachada) == 1
+    # def, if, las 4 líneas del return de lista, el return final.
+    assert vault_arch.lineas_de_logica(logica) == 7
+
+
+def test_org3_el_informe_y_el_blueprint_publican_la_cifra():
+    import vault_arch
+
+    r = vault_arch.check()
+    por_modulo = vault_arch.logica_en_el_puente()
+    assert r["bridge_logic_lines"] == sum(por_modulo.values()) > 0
+    assert r["bridge_logic_top"][0][1] == max(por_modulo.values())
+    texto = (vault_arch.REPO_ROOT / "docs" / "BLUEPRINT.md").read_text(encoding="utf-8")
+    assert f"**Lo que falta por mudar (ORG-3):** {r['bridge_logic_lines']} líneas" in texto
