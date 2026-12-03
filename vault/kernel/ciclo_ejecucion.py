@@ -106,7 +106,7 @@ def instalar_cierre_ordenado(
             continue
         try:
             previos[int(sig)] = signal.signal(sig, _handler)
-        except (ValueError, OSError):
+        except (ValueError, OSError):  # silencio: default
             # Hilo secundario o plataforma sin soporte para esa señal
             continue
     return previos

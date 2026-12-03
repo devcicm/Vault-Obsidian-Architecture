@@ -94,8 +94,13 @@ def recolectar_notas(
     secciones: Iterable[str],
     incluir_subcarpetas: bool,
     leer_frontmatter: Callable[[str], Dict[str, Any]],
+    ilegibles: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Metadatos de las notas reales de una carpeta (index.md queda fuera).
+
+    Una nota que no se puede leer no entra en el índice; si el llamador pasa
+    `ilegibles`, ahí queda su ruta relativa al vault para que su sobre la
+    nombre (RDD-23).
 
     **No enumera por su cuenta.** Qué cuenta como nota indexable lo decide
     `enumeracion.notas_en_disco`, que es el único sitio del contexto que hace
@@ -127,6 +132,8 @@ def recolectar_notas(
         try:
             contenido = ruta.read_text(encoding="utf-8")
         except (UnicodeDecodeError, PermissionError):
+            if ilegibles is not None:
+                ilegibles.append(str(ruta.relative_to(raiz)).replace("\\", "/"))
             continue
         meta = leer_frontmatter(contenido)
         _, cuerpo = separar_frontmatter(contenido)
@@ -254,7 +261,7 @@ def indice_de_la_carpeta(carpeta: Path) -> Optional[Path]:
     try:
         candidatos = sorted(p for p in carpeta.iterdir()
                             if p.is_file() and p.name.lower() == "index.md")
-    except OSError:
+    except OSError:  # silencio: default
         return None
     if not candidatos:
         return None

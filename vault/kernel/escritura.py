@@ -128,7 +128,7 @@ def escritura_atomica(
         # lo consumiera.
         try:
             temporary.unlink(missing_ok=True)
-        except OSError:
+        except OSError:  # silencio: limpieza
             pass
 
 
@@ -242,7 +242,7 @@ def temporales_huerfanos(raiz: Path) -> list[dict]:
         partes = cand.name.split(".")
         try:
             pid = int(partes[2])
-        except (IndexError, ValueError):
+        except (IndexError, ValueError):  # silencio: default
             continue
         if _pid_vivo(pid):
             continue

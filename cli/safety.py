@@ -109,7 +109,7 @@ def check_vault_root() -> List[Finding]:
     """La raíz debe estar detectada, no adivinada (v39: vault_root_origin)."""
     try:
         from vault_io import vault_root_is_confident, vault_root_origin
-    except ImportError:
+    except ImportError:  # silencio: default
         return []
     if not vault_root_is_confident():
         return [Finding(
@@ -274,7 +274,7 @@ def snapshot(vault_root: Path, *, include_history: bool = False) -> Dict[str, st
             continue
         try:
             rel = str(path.relative_to(vault_root)).replace("\\", "/")
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         snap[rel] = _digest(path)
     return snap

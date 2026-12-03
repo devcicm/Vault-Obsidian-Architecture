@@ -138,7 +138,7 @@ def _contar(carpeta: Path) -> tuple[int, int, int]:
                 notas += 1
             try:
                 tamano += item.stat().st_size
-            except OSError:
+            except OSError:  # silencio: default
                 pass
     return notas, ficheros, tamano
 
@@ -163,7 +163,7 @@ def inventario(ruta_backup: Path) -> dict:
             try:
                 ficheros_t += 1
                 tamano_t += item.stat().st_size
-            except OSError:
+            except OSError:  # silencio: default
                 pass
     return {
         "sections": secciones,

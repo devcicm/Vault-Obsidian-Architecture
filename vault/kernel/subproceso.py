@@ -100,7 +100,7 @@ def sitios_sin_codificacion(raices: "list[str] | None" = None) -> list[str]:
                 continue
             try:
                 arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="replace"))
-            except SyntaxError:
+            except SyntaxError:  # silencio: default
                 continue
             for nodo in ast.walk(arbol):
                 if not isinstance(nodo, ast.Call):

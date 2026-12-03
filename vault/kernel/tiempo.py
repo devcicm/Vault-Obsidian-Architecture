@@ -93,7 +93,7 @@ def leer(valor: Union[str, date, datetime, None]) -> Optional[datetime]:
             texto = texto[:-1] + "+00:00"
         try:
             momento = datetime.fromisoformat(texto)
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
     if momento.tzinfo is None:
         momento = momento.replace(tzinfo=timezone.utc)

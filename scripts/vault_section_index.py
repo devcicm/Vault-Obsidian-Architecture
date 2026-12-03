@@ -282,7 +282,8 @@ def _nota_de_comandos() -> str:
     return "\n".join(lineas)
 
 
-def _collect_notes(section_path: Path, include_subdirs: bool) -> List[Dict[str, Any]]:
+def _collect_notes(section_path: Path, include_subdirs: bool,
+                   ilegibles: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """Adaptador: el recorrido vive en el dominio de Índices.
 
     Las secciones son las del vault: con `vault_registry.SECTIONS`, el índice
@@ -294,6 +295,7 @@ def _collect_notes(section_path: Path, include_subdirs: bool) -> List[Dict[str, 
         secciones_del_vault(get_vault_root()),
         include_subdirs,
         parse_frontmatter,
+        ilegibles,
     )
 
 
@@ -488,7 +490,8 @@ def vault_section_index(
         print(f"[vault_section_index] hub no creado: {aviso_hub}", file=sys.stderr)
 
     now = utcnow()
-    notes = _collect_notes(section_path, include_subdirs)
+    ilegibles: List[str] = []
+    notes = _collect_notes(section_path, include_subdirs, ilegibles)
     preservados: List[str] = []
     creados: List[str] = []
 
@@ -526,7 +529,7 @@ def vault_section_index(
             subdir_folders.append(sub_folder)
 
             # Generate sub-section index (no nested subdirs to avoid deep recursion)
-            sub_notes = _collect_notes(sub, include_subdirs=True)
+            sub_notes = _collect_notes(sub, include_subdirs=True, ilegibles=ilegibles)
             sub_index = _indice_a_escribir(sub)
             if sub_index is None:
                 ajeno = indice_de_la_carpeta(sub)
@@ -596,6 +599,8 @@ def vault_section_index(
         "indice_ajeno_preservado": preservados,
         "noteCount": len(notes),
         "is_empty": len(notes) == 0,
+        # RDD-23: notas que quedaron fuera del índice por no poder leerse.
+        **({"unreadable_notes": sorted(set(ilegibles))} if ilegibles else {}),
         "subdirIndexes": subdir_indexes,
         "creados": creados,
     }

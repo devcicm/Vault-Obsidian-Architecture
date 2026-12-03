@@ -143,6 +143,6 @@ class RepositorioIndices:
         """
         try:
             datos = json.loads(ruta.read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
+        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):  # silencio: default
             return {}
         return datos if isinstance(datos, dict) else {}

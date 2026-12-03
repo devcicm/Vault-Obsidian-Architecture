@@ -62,7 +62,7 @@ def _installed_target(metadata: Any, *, legacy_scripts: Path | None) -> Operatio
     if legacy_scripts is not None and origin is not None:
         try:
             origin.relative_to(legacy_scripts.resolve())
-        except ValueError:
+        except ValueError:  # silencio: default
             pass
         else:
             return OperationTarget("invalid", module=module,

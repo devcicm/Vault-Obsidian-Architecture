@@ -204,7 +204,7 @@ def _safe_directory(args: list[str], cwd: "str | None") -> list[str]:
         return []
     try:
         absoluto = os.path.abspath(raiz)
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return []
     return ["-c", f"safe.directory={absoluto}"]
 
@@ -395,7 +395,7 @@ def sitios_git_fuera_del_dueno(raices: "list[str] | None" = None,
                 continue
             try:
                 arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="replace"))
-            except SyntaxError:
+            except SyntaxError:  # silencio: default
                 continue
             nombres_git = _nombres_con_argv_git(arbol)
             for nodo in ast.walk(arbol):
@@ -409,7 +409,7 @@ def sitios_git_fuera_del_dueno(raices: "list[str] | None" = None,
                 if base_rel is not None:
                     try:
                         rel = str(ruta.resolve().relative_to(base_rel)).replace("\\", "/")
-                    except ValueError:
+                    except ValueError:  # silencio: default
                         pass
                 hallazgos.append(f"{rel}:{nodo.lineno}")
     return sorted(hallazgos)

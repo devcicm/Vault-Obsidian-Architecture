@@ -97,7 +97,7 @@ def _params_de(frag: Any) -> Dict[str, Any]:
     """Los params que acepta el argparse de la tool; vacío si no se pueden leer."""
     try:
         return dict(getattr(frag, "params", None) or {})
-    except (TypeError, ValueError):  # sin contrato se pasa la clave tal cual
+    except (TypeError, ValueError):  # sin contrato se pasa la clave tal cual  # silencio: default
         return {}
 
 
@@ -182,7 +182,7 @@ def _parse_payload(stdout: str) -> Optional[Dict[str, Any]]:
             data = json.loads(candidate.lstrip("﻿"))
             if isinstance(data, dict):
                 return data
-        except (json.JSONDecodeError, IndexError):
+        except (json.JSONDecodeError, IndexError):  # silencio: default
             continue
     return None
 

@@ -71,7 +71,7 @@ def _leer_round_id_activo(raiz: Path) -> str:
         return ""
     try:
         datos = json.loads(fichero.read_text(encoding="utf-8", errors="replace"))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return ""
     if isinstance(datos, dict) and datos.get("round_id"):
         return str(datos["round_id"]).strip()

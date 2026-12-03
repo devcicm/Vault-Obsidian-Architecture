@@ -147,7 +147,7 @@ def _escribir_json_atomico(destino: Path, payload: Mapping[str, Any]) -> None:
     except Exception:
         try:
             tmp_path.unlink(missing_ok=True)
-        except OSError:
+        except OSError:  # silencio: limpieza
             pass
         raise
 
@@ -207,7 +207,7 @@ def _bloquear_registro(ruta_reg: Path, timeout_s: float = 10.0) -> Iterator[None
         if adquirido:
             try:
                 lock_path.unlink(missing_ok=True)
-            except OSError:
+            except OSError:  # silencio: limpieza
                 pass
 
 
@@ -317,7 +317,7 @@ def _leer_version_baul(raiz: Path) -> str:
             or datos.get("standard_version")
             or ""
         )
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return ""
 
 

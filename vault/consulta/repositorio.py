@@ -124,6 +124,6 @@ class RepositorioConsulta:
     def leer_json(self, ruta: Path) -> dict:
         try:
             datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):
+        except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, OSError):  # silencio: default
             return {}
         return datos if isinstance(datos, dict) else {}

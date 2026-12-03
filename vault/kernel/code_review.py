@@ -121,7 +121,7 @@ def _simbolos_con_rangos(content: str, file_path: Path) -> List[Dict[str, Any]]:
     if file_path.suffix.lower() == ".py":
         try:
             tree = ast.parse(content)
-        except SyntaxError:
+        except SyntaxError:  # silencio: default
             return []
         out: List[Dict[str, Any]] = []
 
@@ -247,7 +247,7 @@ def _lineas_codigo_real_python(content: str) -> Set[int]:
                         e = getattr(val, "end_lineno", s) or s
                         for ln in range(s, e + 1):
                             doc_lines.add(ln)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         pass
 
     code_lines: Set[int] = set()

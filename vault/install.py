@@ -115,13 +115,13 @@ def _es_nuestro(destino: Path, manifiesto: Path, script: Path) -> bool:
     if manifiesto.is_file():
         try:
             datos = json.loads(manifiesto.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # silencio: default
             return False
         return datos.get("script") == str(script)
     if destino.is_symlink():
         try:
             return destino.resolve() == script.resolve()
-        except OSError:
+        except OSError:  # silencio: default
             return False
     return False
 

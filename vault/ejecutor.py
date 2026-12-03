@@ -155,7 +155,7 @@ def _json_de(texto: str) -> Optional[Dict[str, Any]]:
             return None
         try:
             datos = json.loads(limpio[i:])
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
     return datos if isinstance(datos, dict) else None
 
@@ -271,7 +271,7 @@ def ejecutar(
             sys.argv = anterior_argv
             try:
                 os.chdir(anterior_cwd)
-            except OSError:
+            except OSError:  # silencio: limpieza
                 pass
             for variable, valor in anterior_entorno.items():
                 if valor is None:

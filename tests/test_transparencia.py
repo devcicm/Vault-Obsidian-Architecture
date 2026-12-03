@@ -157,6 +157,22 @@ def test_grafo_sin_ilegibles_no_cambia(vault):
     assert "unreadable_notes" not in vault_graph.vault_graph()
 
 
+def test_indice_de_seccion_nombra_las_notas_que_no_pudo_leer(vault, bloqueada):
+    import vault_section_index
+
+    r = vault_section_index.vault_section_index("07_Knowledge")
+
+    assert r["ok"], r
+    assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+    assert r["noteCount"] == 2
+
+
+def test_indice_de_seccion_sin_ilegibles_no_cambia(vault):
+    import vault_section_index
+
+    assert "unreadable_notes" not in vault_section_index.vault_section_index("07_Knowledge")
+
+
 def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
     import vault_write
 
