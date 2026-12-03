@@ -283,7 +283,7 @@ def ruta_local(raiz: Path, slug: str) -> Optional[Path]:
     fichero = Path(raiz) / RUTAS_LOCALES
     try:
         rutas = json.loads(fichero.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return None
     valor = rutas.get(slug) if isinstance(rutas, dict) else None
     return Path(valor) if isinstance(valor, str) and valor else None
@@ -297,7 +297,7 @@ def repo_de(raiz: Path, slug: str) -> Dict[str, str]:
     """El bloque `repo:` de la ficha, solo con los campos de `CAMPOS_REPO`."""
     try:
         texto = _ficha(raiz, slug).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # silencio: default
         return {}
     fm, _cuerpo, _ok, _error = parse_frontmatter_robust(texto)
     repo = fm.get("repo") if isinstance(fm, dict) else None
@@ -318,7 +318,7 @@ def ruta_de_vault(raiz: Path, slug: str) -> Optional[Path]:
     fichero = Path(raiz) / RUTAS_DE_VAULT
     try:
         rutas = json.loads(fichero.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return None
     valor = rutas.get(slug) if isinstance(rutas, dict) else None
     return Path(valor) if isinstance(valor, str) and valor else None
@@ -344,7 +344,7 @@ def anotar_vault(raiz: Path, slug: str, ruta: "str | Path") -> Optional[str]:
     try:
         escritura_atomica(fichero, json.dumps(dict(sorted(rutas.items())),
                                                ensure_ascii=False, indent=1))
-    except OSError:
+    except OSError:  # silencio: default
         return None
     return str(destino)
 
@@ -628,7 +628,7 @@ def comprobar_ruta_en_sesion(raiz: Path, ruta: object,
     sesion = proyecto_de_sesion(registro, entorno)
     try:
         partes = Path(str(ruta)).resolve().relative_to(Path(raiz).resolve()).parts
-    except ValueError:
+    except ValueError:  # silencio: default
         return
     # `<carpeta>/<slug>` a secas es la carpeta del proyecto (un `vault_move`
     # de carpeta); `<carpeta>/nota.md` no tiene proyecto en la ruta.

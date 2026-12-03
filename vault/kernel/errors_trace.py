@@ -75,7 +75,7 @@ def rutas_locales() -> List[Tuple[str, str]]:
         raices.append(Path(raiz))
     try:
         raices.append(get_vault_root())
-    except RaizNoIdentificada:  # no vault identified yet: only the env root and home apply
+    except RaizNoIdentificada:  # no vault identified yet: only the env root and home apply  # silencio: default
         pass
     for r in raices:
         if r.is_absolute():
@@ -215,7 +215,7 @@ def _leer_registro(path: Path) -> List[Dict[str, Any]]:
         return entries
     try:
         apartar_ilegible(path)
-    except OSError:
+    except OSError:  # silencio: limpieza
         pass  # AP-37: fail-safe — si ni se puede apartar, la escritura dirá
     return []
 
@@ -280,7 +280,7 @@ def log_trace(entry: Dict[str, Any], *mas: Dict[str, Any]) -> None:
         try:
             with file_lock(tf, timeout=5):
                 _append_trace_entry(entradas, use_atomic=True)
-        except TimeoutError:
+        except TimeoutError:  # silencio: limpieza
             # Se DESCARTA la entrada. Antes caía a
             # `_append_trace_entry(use_atomic=False)`, que escribe el fichero de
             # trazas sin lock — precisamente mientras quien sí lo tiene lo está
@@ -292,7 +292,7 @@ def log_trace(entry: Dict[str, Any], *mas: Dict[str, Any]) -> None:
             # contención real entre hilos, donde descartar es la respuesta
             # correcta y no un parche.
             pass
-    except Exception:
+    except Exception:  # silencio: limpieza
         pass  # AP-37: fail-safe — thread contention, discard is correct
 
 
@@ -381,7 +381,7 @@ def _count_tokens(text: str) -> Tuple[int, str]:
 
             enc = tiktoken.get_encoding("cl100k_base")
             return len(enc.encode(text)), "tiktoken"
-        except Exception:
+        except Exception:  # silencio: default
             pass  # AP-37: sin tiktoken utilizable, la heurística
 
     return _heuristica(text), "heuristic"
@@ -412,7 +412,7 @@ def log_token_usage(tool: str, input_text: str, output_text: str) -> None:
         tkf.write_text(
             json.dumps(entries, indent=2, ensure_ascii=False), encoding="utf-8"
         )
-    except Exception:
+    except Exception:  # silencio: limpieza
         pass  # AP-37: fail-safe — never crash caller on token log write failure
 
 
@@ -466,5 +466,5 @@ def versionar_operacion(tool_name: str, writes: Dict[str, Any]) -> None:
                          "índice es una decisión del dueño, no un efecto "
                          "colateral de una operación"),
             })
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: limpieza
         pass  # versionar no puede tumbar la tool: la operación ya está hecha

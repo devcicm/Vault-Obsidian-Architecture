@@ -40,7 +40,7 @@ def _children(pid):
     for task in Path(f"/proc/{pid}/task").iterdir():
         try:
             found.update(int(value) for value in (task / "children").read_text().split())
-        except FileNotFoundError:
+        except FileNotFoundError:  # silencio: default
             # A thread that exited cannot fork; its children are adopted.
             continue
     return found
@@ -77,7 +77,7 @@ def _reap():
     while True:
         try:
             pid, _ = os.waitpid(-1, os.WNOHANG)
-        except ChildProcessError:
+        except ChildProcessError:  # silencio: default
             return
         if not pid:
             return
@@ -110,7 +110,7 @@ def _stop_tree():
                 for task in tasks:
                     try:
                         states.append(_stat(task / "stat")[0])
-                    except FileNotFoundError:
+                    except FileNotFoundError:  # silencio: default
                         continue
                 if states and all(state in "TtZX" for state in states):
                     break
@@ -135,7 +135,7 @@ def _stop_tree():
             for descriptor in reversed(list(handles.values())):
                 try:
                     signal.pidfd_send_signal(descriptor, signal.SIGKILL)
-                except ProcessLookupError:
+                except ProcessLookupError:  # silencio: limpieza
                     pass
             time.sleep(0.005)
         raise LinuxContainmentError("Descendant quiescence could not be verified")
@@ -144,7 +144,7 @@ def _stop_tree():
             try:
                 if not _exited(descriptor):
                     signal.pidfd_send_signal(descriptor, signal.SIGKILL)
-            except ProcessLookupError:
+            except ProcessLookupError:  # silencio: limpieza
                 pass
             finally:
                 os.close(descriptor)

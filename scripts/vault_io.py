@@ -259,7 +259,7 @@ def _registrar_escaner_degradado(path: Path, exc: BaseException) -> None:
         # el write path está roto.
         with open(destino, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entrada, ensure_ascii=False) + "\n")
-    except Exception:
+    except Exception:  # silencio: limpieza
         pass  # el registro es best-effort; la lista en memoria ya lo tiene
 
 
@@ -455,7 +455,7 @@ def _verificar_frontmatter(path: Path, text: str) -> None:
 
     try:
         import yaml
-    except ImportError:
+    except ImportError:  # silencio: default
         return
     try:
         datos = yaml.safe_load(bruto)
@@ -524,7 +524,7 @@ def _decision_cerrada_reescrita(path: Path, relativa: str, seccion: str,
         fm, cuerpo_actual = parse_frontmatter_with_body(
             path.read_text(encoding="utf-8", errors="replace"))
         _, cuerpo_nuevo = parse_frontmatter_with_body(text)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return None
     if seccion == CARPETA_DECISIONES and not es_adr(relativa, fm.get("type", ""), path.stem):
         return None  # el índice y los primers de la sección no son decisiones
@@ -560,7 +560,7 @@ def _fuente_archivada_reescrita(path: Path, relativa: str,
     try:
         actual = path.read_text(encoding="utf-8", errors="replace")
         fm, _ = parse_frontmatter_with_body(actual)
-    except (OSError, FrontmatterParseError):
+    except (OSError, FrontmatterParseError):  # silencio: default
         return None
     if not es_fuente_archivada(relativa, fm):
         return None
@@ -607,7 +607,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
         return
     try:
         relativa = path.resolve().relative_to(Path(_raiz.get_vault_root()).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return
     from vault.kernel.contenido import (
         CARPETA_DECISIONES,
@@ -637,7 +637,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
 
     try:
         nueva = _leer(text)
-    except FrontmatterParseError:
+    except FrontmatterParseError:  # silencio: default
         return  # `_verificar_frontmatter` decides, not this guard
     if nueva is None:
         return
@@ -645,7 +645,7 @@ def _exigir_decision_cerrada_valida(path: Path, text: Optional[str]) -> None:
     if path.exists():
         try:
             previa = _leer(path.read_text(encoding="utf-8", errors="replace"))
-        except (OSError, FrontmatterParseError):
+        except (OSError, FrontmatterParseError):  # silencio: default
             return  # what was there cannot be read: nothing to compare against
     # AP-07: the why of a closed decision is written before it is consulted.
     if nueva["faltan"] and not (
@@ -709,7 +709,7 @@ def _exigir_politica_de_inmutabilidad(path: Path, text: Optional[str] = None) ->
     try:
         raiz = _raiz.get_vault_root()
         relativa = path.resolve().relative_to(Path(raiz).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return  # fuera del vault activo: lo decide la contención de rutas
     reglas = reglas_declaradas(Path(raiz))
     if not path.exists():
@@ -796,7 +796,7 @@ def exigir_sin_veneno_nuevo(path: Path, text: Optional[str]) -> None:
     try:
         raiz = _raiz.get_vault_root()
         relativa = path.resolve().relative_to(Path(raiz).resolve()).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError):  # silencio: default
         return  # fuera del vault activo: no es una nota
     primero = relativa.split("/", 1)[0].lower()
     if primero in _SIN_PREVUELO_VENENO:
@@ -899,7 +899,7 @@ def atomic_write_text(
                 from vault_encoding import log_encoding_fixes
 
                 log_encoding_fixes(fixes, path, "atomic_write_text")
-            except Exception:
+            except Exception:  # silencio: limpieza
                 pass  # Don't fail writing if logging fails
 
     # Se clasifica con el texto YA saneado: comparar contra el original daría
@@ -923,7 +923,7 @@ def atomic_write_text(
         try:
             if path.read_text(encoding=encoding, errors="replace") == text:
                 return
-        except OSError:
+        except OSError:  # silencio: default
             pass
 
     # El mecanismo —temporal, fsync opcional, os.replace y limpieza del huérfano
@@ -1019,7 +1019,7 @@ def _cargar_politica(fichero: Path) -> Optional[dict]:
     # editores Windows, y un fichero vacio o solo espacios equivale a sin reglas.
     try:
         contenido = fichero.read_text(encoding="utf-8-sig")
-    except FileNotFoundError:
+    except FileNotFoundError:  # silencio: default
         return None
     except (OSError, UnicodeError) as exc:
         raise PoliticaInvalidaError(f"No se puede leer la politica {fichero}: {exc}") from exc
@@ -1283,7 +1283,7 @@ def nota_no_se_borra(nota: Path, raiz: Optional[Path] = None) -> Optional[str]:
     base = Path(raiz) if raiz is not None else _raiz.get_vault_root()
     try:
         relativa = Path(nota).relative_to(base).as_posix()
-    except ValueError:
+    except ValueError:  # silencio: default
         return None
     seccion = seccion_de(relativa)
     if seccion and seccion in reglas_declaradas(base)["no_borrar"]:
@@ -1319,7 +1319,7 @@ def motivo_proteccion_nota(
     except (ValueError, OSError):
         try:
             relativa = Path(nota).relative_to(base).as_posix()
-        except ValueError:
+        except ValueError:  # silencio: default
             return None
     seccion = seccion_de(relativa)
     verbo = "borra" if accion == "delete" else "mueve"
@@ -1378,7 +1378,7 @@ def nota_es_inmutable(nota: Path, raiz: Optional[Path] = None) -> Optional[str]:
     base = Path(raiz) if raiz is not None else _raiz.get_vault_root()
     try:
         relativa = Path(nota).relative_to(base).as_posix()
-    except ValueError:
+    except ValueError:  # silencio: default
         return None
     seccion = seccion_de(relativa)
     if seccion and seccion in reglas_declaradas(base)["inmutable"]:
@@ -1447,7 +1447,7 @@ def _seccion_con_indice(path: Path) -> Optional[str]:
         return None
     try:
         rel = path.relative_to(get_vault_root())
-    except ValueError:
+    except ValueError:  # silencio: default
         return None  # path outside vault root
     parts = rel.parts
     if len(parts) < 2 or parts[0] in _SKIP_AUTO_INDEX:
@@ -1989,7 +1989,7 @@ def _regenerar_seccion(section: str, rutas: List[Path],
         for ruta in rutas:
             try:
                 regenerados.append((Path(ruta).parent / "index.md").relative_to(raiz).as_posix())
-            except ValueError:
+            except ValueError:  # silencio: default
                 continue
         existentes = [raiz / rel for rel in dict.fromkeys(regenerados)
                       if rel not in creados and (raiz / rel).is_file()]
@@ -2100,7 +2100,7 @@ def _auto_tag_ledger(path: Path, text: str) -> None:
         return
     try:
         rel = str(path.relative_to(get_vault_root())).replace("\\", "/")
-    except ValueError:
+    except ValueError:  # silencio: default
         return  # fuera del vault: no es una nota
     if rel.split("/")[0] in _SKIP_AUTO_INDEX:
         return
@@ -2124,7 +2124,7 @@ def _auto_tag_ledger(path: Path, text: str) -> None:
         try:
             from vault_errors import emit_error  # type: ignore
             emit_error("_auto_tag_ledger", "AUTO_TAG_LEDGER_ERROR", str(exc))
-        except Exception:
+        except Exception:  # silencio: limpieza
             pass  # AP-37: fail-safe logging — never crash the caller
 
 
@@ -2344,7 +2344,7 @@ def update_section_index(folder: str) -> None:
                 "UNEXPECTED_ERROR",
                 f"Failed to update index for {folder}: {exc}",
             )
-        except Exception:
+        except Exception:  # silencio: limpieza
             pass  # logging failure must never crash the caller
 
 

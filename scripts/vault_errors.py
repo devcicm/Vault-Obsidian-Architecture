@@ -401,7 +401,7 @@ def _inject_voice(data: Any, tool_name: str, writes: Optional[Dict[str, int]]) -
             bloque = _hablar_por_puerto(tool_name, data, writes)
         if bloque:
             data["vault_says"] = bloque
-    except Exception:
+    except Exception:  # silencio: limpieza
         pass  # AP-37: fail-safe — voice injection must never break the tool
 
 
@@ -456,7 +456,7 @@ def _write_output(text: str, stdout_ref=None) -> None:
         # AP-37: fail-safe — error output must never crash the tool
         try:
             print(text)
-        except Exception:
+        except Exception:  # silencio: limpieza
             pass  # AP-37: truly last resort — silent
 
 
@@ -613,7 +613,7 @@ def _versionar_la_operacion(tool_name: str, writes: Dict[str, Any]) -> None:
         from vault_errors_trace import versionar_operacion
 
         versionar_operacion(tool_name, writes)
-    except (ImportError, AttributeError, OSError, ValueError):
+    except (ImportError, AttributeError, OSError, ValueError):  # silencio: limpieza
         pass
 
 

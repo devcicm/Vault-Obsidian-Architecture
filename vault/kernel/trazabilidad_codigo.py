@@ -186,7 +186,7 @@ def _simbolos_python(content: str) -> List[Dict[str, Any]]:
     """Extrae definiciones Python con rango de lineas (incluyendo decoradores)."""
     try:
         tree = ast.parse(content)
-    except SyntaxError:
+    except SyntaxError:  # silencio: default
         return []
     simbolos: List[Dict[str, Any]] = []
 
@@ -463,10 +463,11 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         for d in raiz.iterdir()
         if d.is_dir() and d.name not in _IGNORED_VAULT_DIRS and not d.name.startswith(".")
     ]
+    ilegibles: List[str] = []
     for md in notas_en_disco(raiz, secciones, incluir_indices=False):
         try:
             rel_parts = md.relative_to(raiz).parts
-        except ValueError:
+        except ValueError:  # silencio: default
             continue
         if not rel_parts or any(p in _IGNORED_VAULT_DIRS for p in rel_parts):
             continue
@@ -477,6 +478,7 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         try:
             raw = md.read_text(encoding="utf-8", errors="ignore")
         except OSError:
+            ilegibles.append(rel_str)  # RDD-23: la nota saltada se nombra
             continue
         fm, _body = _parse_frontmatter_and_body(raw)
 
@@ -520,7 +522,10 @@ def construir_indice_notas_vault(vault_root: Path) -> Dict[str, Any]:
         for c in codigos:
             by_code.setdefault(c, []).append(entry)
 
-    return {"root": raiz, "by_rel": by_rel, "by_code": by_code}
+    indice = {"root": raiz, "by_rel": by_rel, "by_code": by_code}
+    if ilegibles:
+        indice["unreadable_notes"] = sorted(ilegibles)
+    return indice
 
 
 def _extraer_secciones_markdown(body: str) -> List[Tuple[str, str, str]]:
@@ -922,6 +927,7 @@ def construir_matriz_rdd(
                 )
 
     # 3. Escanear codigo fuente para metodos/archivos etiquetados con @vault:
+    fuentes_ilegibles: List[str] = []
     for scan_root in scan_roots:
         if not scan_root.exists():
             continue
@@ -934,6 +940,7 @@ def construir_matriz_rdd(
             try:
                 content = src.read_text(encoding="utf-8", errors="ignore")
             except OSError:
+                fuentes_ilegibles.append(str(src))  # RDD-23: la fuente saltada se nombra
                 continue
             if "@vault:" not in content:
                 continue
@@ -990,7 +997,7 @@ def construir_matriz_rdd(
         item["coverage_state"] = state
         items.append(item)
 
-    return {
+    matriz = {
         "total_requirements": len(items),
         "with_code_methods": with_methods,
         "with_tests": with_tests,
@@ -998,6 +1005,12 @@ def construir_matriz_rdd(
         "uncovered_approved": uncovered_approved,
         "requirements": items,
     }
+    # RDD-23: lo que no se pudo leer se nombra; sin ilegibles el sobre no cambia.
+    if fuentes_ilegibles:
+        matriz["unreadable_sources"] = sorted(fuentes_ilegibles)
+    if idx.get("unreadable_notes"):
+        matriz["unreadable_notes"] = idx["unreadable_notes"]
+    return matriz
 
 
 def _sanitizar_json_para_script(payload: Any) -> str:

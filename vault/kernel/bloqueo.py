@@ -137,7 +137,7 @@ def retirar_carpeta_si_vacia(raiz: Path) -> bool:
     """
     try:
         raiz.rmdir()
-    except OSError:
+    except OSError:  # silencio: default
         return False
     return True
 
@@ -199,7 +199,7 @@ else:
             os.kill(pid, 0)
         except ProcessLookupError:
             return False, None
-        except PermissionError:
+        except PermissionError:  # silencio: default
             pass  # vive, de otro usuario
         except OSError:
             return None, None
@@ -237,7 +237,7 @@ def _dueno_vive(dueno: dict) -> Optional[bool]:
         return None
     try:
         pid = int(dueno["pid"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):  # silencio: default
         return None
     vive, inicio = _consultar(pid)
     if vive and dueno.get("inicio") and inicio and dueno["inicio"] != inicio:
@@ -363,7 +363,7 @@ def _token_de(lock_dir: Path) -> Optional[str]:
     """El token de `owner.json` de `lock_dir`, o None si no hay ficha legible."""
     try:
         dueno = json.loads((lock_dir / "owner.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # silencio: default
         return None
     return dueno.get("token") if isinstance(dueno, dict) else None
 
@@ -378,7 +378,7 @@ def _robar(lock_dir: Path, robado: Path, token_visto: Optional[str]) -> bool:
     """
     try:
         os.replace(lock_dir, robado)
-    except OSError:
+    except OSError:  # silencio: default
         return False
     if _token_de(robado) == token_visto:
         return True
@@ -396,7 +396,7 @@ def _vaciar(carpeta: Path) -> None:
         for hijo in carpeta.iterdir():
             hijo.unlink()
         carpeta.rmdir()
-    except OSError:
+    except OSError:  # silencio: limpieza
         pass
 
 
@@ -444,7 +444,7 @@ def adquirir(objetivo: Path, timeout: float, caduca_tras: float = CADUCA_TRAS) -
                     if _robar(lock_dir, robado, token_visto):
                         _vaciar(robado)
                         continue
-            except OSError:
+            except OSError:  # silencio: default
                 pass
             if time.monotonic() >= limite:
                 raise TimeoutError(f"Timeout waiting for lock: {lock_dir}") from None
@@ -477,7 +477,7 @@ def adquirir(objetivo: Path, timeout: float, caduca_tras: float = CADUCA_TRAS) -
             )
             _tomas()[str(lock_dir)] = token
             return token
-        except OSError:
+        except OSError:  # silencio: default
             # Solo si `lock_dir` ya no está: lo dio por caducado alguien con un
             # reloj muy desviado. Se vuelve a competir desde cero.
             continue

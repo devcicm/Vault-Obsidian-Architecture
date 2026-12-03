@@ -90,6 +90,35 @@ def test_ingest_nombra_ilegibles_y_citas_del_paquete_descartadas(vault, bloquead
     assert r["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
 
 
+def test_matriz_rdd_nombra_notas_y_fuentes_que_no_pudo_leer(vault, bloqueada, tmp_path, monkeypatch):
+    from vault.kernel import trazabilidad_codigo
+
+    fuentes = tmp_path / "src"
+    fuentes.mkdir()
+    (fuentes / "ok.py").write_text("# @vault: REQ-001\n", encoding="utf-8")
+    (fuentes / "cerrado.py").write_text("x = 1\n", encoding="utf-8")
+    leer = Path.read_text
+
+    def falla(self, *a, **k):
+        if self.name == "cerrado.py":
+            raise PermissionError("cerrado")
+        return leer(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", falla)
+    m = trazabilidad_codigo.construir_matriz_rdd(vault, [fuentes])
+
+    assert m["unreadable_notes"] == ["07_Knowledge/bloqueada.md"]
+    assert [Path(p).name for p in m["unreadable_sources"]] == ["cerrado.py"]
+
+
+def test_matriz_rdd_sin_ilegibles_no_cambia(vault, tmp_path):
+    from vault.kernel import trazabilidad_codigo
+
+    m = trazabilidad_codigo.construir_matriz_rdd(vault, [tmp_path])
+
+    assert "unreadable_notes" not in m and "unreadable_sources" not in m
+
+
 def test_write_avisa_si_no_pudo_validar_mermaid(vault, monkeypatch):
     import vault_write
 
