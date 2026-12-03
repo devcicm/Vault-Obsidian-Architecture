@@ -16,7 +16,7 @@ import ast
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from vault.kernel import rutas
 
@@ -1257,7 +1257,8 @@ def _detectar_python(
             "how": how,
         })
 
-    # Nivel modulo: constantes, clases y funciones top-level
+    # Nivel modulo: cada sentencia top-level pasa por el detector de su clase
+    # (MP-2: un nucleo que agrega detectores independientes, sin estado comun).
     for nodo in arbol.body:
         if isinstance(nodo, ast.Assign) and _tiene_sys_modules_alias(nodo):
             agregar(
@@ -1269,906 +1270,1019 @@ def _detectar_python(
             )
             continue
 
-        nombre_var = _nombre_asignado(nodo)
-        valor_var = _valor_asignado(nodo)
-        if nombre_var and valor_var is not None:
-            if nombre_var in ("CONTEXTS", "BOUNDED_CONTEXTS"):
-                agregar(
-                    "bounded-contexts-ddd",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    "Registro explicito de contextos acotados",
-                )
-            elif (
-                nombre_var.endswith(("_CATALOG", "_REGISTRY", "REGISTRIES"))
-                and isinstance(valor_var, (ast.Dict, ast.Tuple, ast.List))
-            ):
-                agregar(
-                    "single-source-of-truth-registry",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    "Registro canonico de fuente unica de verdad",
-                )
-            elif (
-                "TRANSITIONS" in nombre_var or nombre_var == "STATE_MACHINE"
-            ) and isinstance(valor_var, (ast.Dict, ast.Call)):
-                agregar(
-                    "state-machine",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    "Mapa explicito de transiciones validas de estado",
-                )
-            elif (
-                nombre_var in ("RANKINGS", "STRATEGIES")
-                or nombre_var.endswith(("_STRATEGIES", "_RANKINGS"))
-            ) and isinstance(valor_var, (ast.Dict, ast.Tuple, ast.List)):
-                agregar(
-                    "strategy",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    "Tabla o catalogo de estrategias intercambiables por clave",
-                )
-            elif (
-                isinstance(valor_var, ast.Constant)
-                and isinstance(valor_var.value, str)
-                and valor_var.value.endswith(".jsonl")
-            ):
-                agregar(
-                    "append-only-event-log",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    f"Declaracion de bitacora JSONL append-only (`{valor_var.value}`)",
-                )
-            elif (
-                nombre_var in ("ROUTES", "COMMAND_ROUTES", "DISPATCH")
-                and isinstance(valor_var, ast.Dict)
-            ):
-                agregar(
-                    "command-dispatch-router",
-                    nodo.lineno,
-                    nombre_var,
-                    "evidencia_fuerte",
-                    "Tabla declarativa de despacho de comandos/rutas",
-                )
-            elif nombre_var in ("_INSTANCE", "_SINGLETON"):
-                agregar(
-                    "singleton-module-cache",
-                    nodo.lineno,
-                    nombre_var,
-                    "indicio_estructural",
-                    "Estado o tabla unica de proceso con alcance de modulo",
-                )
-            elif isinstance(valor_var, ast.Call):
-                llamado = _es_call_nombre(valor_var, {"Lock", "RLock", "Semaphore"})
-                if llamado:
-                    agregar(
-                        "reentrant-cross-process-lock",
-                        nodo.lineno,
-                        f"{nombre_var} ({llamado})",
-                        "evidencia_fuerte",
-                        f"Instanciacion de lock explicito `{llamado}` para exclusion mutua",
-                    )
-
-            # Puertos declarados dentro de contextos (Hexagonal, criterio generico)
-            if nombre_var in ("CONTEXTS", "BOUNDED_CONTEXTS") and isinstance(valor_var, ast.Dict):
-                for val_ctx in valor_var.values:
-                    if isinstance(val_ctx, ast.Dict):
-                        claves = {
-                            k.value for k in val_ctx.keys
-                            if isinstance(k, ast.Constant) and isinstance(k.value, str)
-                        }
-                        if "ports" in claves or "puertos" in claves:
-                            agregar(
-                                "hexagonal-ports-adapters",
-                                nodo.lineno,
-                                nombre_var,
-                                "evidencia_fuerte",
-                                "Declaracion formal de puertos entre contextos acotados",
-                            )
-                            break
-
-        elif isinstance(nodo, ast.ClassDef):
-            cname = nodo.name
-            metodos = {
-                m.name for m in nodo.body
-                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
-            }
-            if cname.endswith("Repository") or cname.startswith("Repositorio"):
-                agregar(
-                    "repository",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Repository que encapsula persistencia/rutas del dominio",
-                )
-            if cname.endswith("Adapter") or cname.startswith("Adaptador"):
-                agregar(
-                    "adapter",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Adapter que traduce contratos entre capas",
-                )
-            retorna_self = any(
-                isinstance(sub, ast.Return)
-                and isinstance(sub.value, ast.Name)
-                and sub.value.id == "self"
-                for m in nodo.body
-                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
-                for sub in ast.walk(m)
-            )
-            if cname.endswith("Builder") or (
-                retorna_self and bool(metodos.intersection({"build", "render", "to_dict"}))
-            ):
-                agregar(
-                    "builder",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Builder con construccion fluida (retorna self) y build/render final",
-                )
-            if cname.endswith("Factory"):
-                agregar(
-                    "factory",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Factory que encapsula instanciacion",
-                )
-            if cname.endswith("Facade"):
-                agregar(
-                    "module-alias-facade",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Facade que simplifica el acceso a un subsistema",
-                )
-            if cname.endswith("Proxy"):
-                agregar(
-                    "proxy-lazy-export",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Proxy que media o difiere la resolucion del recurso",
-                )
-            if cname.endswith("Strategy"):
-                agregar(
-                    "strategy",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Strategy que encapsula algoritmo intercambiable",
-                )
-            if cname.endswith("StateMachine"):
-                agregar(
-                    "state-machine",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase StateMachine con transiciones gobernadas",
-                )
-            if cname.endswith(("CommandHandler", "QueryHandler", "CommandBus", "QueryBus", "RWCoordinator")):
-                agregar(
-                    "cqrs",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Componente explicito CQRS de comandos/consultas",
-                )
-            if cname.endswith(("Command", "Dispatcher", "Router")):
-                agregar(
-                    "command-dispatch-router",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Objeto Command o enrutador de despacho",
-                )
-            if cname.endswith(("Observer", "EventBus", "Publisher")):
-                agregar(
-                    "observer-event-bus",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Observer/EventBus para notificaciones desacopladas",
-                )
-            if cname.endswith(("EventBroker", "MessageBroker", "EventHandler", "EventConsumer")):
-                agregar(
-                    "event-driven-architecture",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Componente broker/manejador explicito de Event-Driven Architecture",
-                )
-            if cname.endswith(("PluginRegistry", "PluginManager", "ExtensionRegistry")):
-                agregar(
-                    "microkernel-plugin",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Registro dinamico de plugins estilo Microkernel",
-                )
-            if cname.endswith(("Filter", "Pipe", "PipelineStage")):
-                agregar(
-                    "pipe-and-filter",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Componente etapa/filtro de arquitectura Pipe-and-Filter",
-                )
-            if cname.endswith(("DIContainer", "ServiceContainer", "Injector")):
-                agregar(
-                    "dependency-injection",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Contenedor explicito de Dependency Injection",
-                )
-            if cname.endswith("Decorator"):
-                agregar(
-                    "decorator",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Decorator que envuelve otro objeto preservando interfaz",
-                )
-            if cname.endswith("Specification") or "is_satisfied_by" in metodos:
-                agregar(
-                    "specification",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Regla componible de dominio estilo Specification",
-                )
-            if cname.endswith("UnitOfWork") or (
-                {"__enter__", "__exit__", "commit", "rollback"}.issubset(metodos)
-            ):
-                agregar(
-                    "unit-of-work",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Gestor transaccional Unit of Work con commit/rollback",
-                )
-            if cname.endswith("CircuitBreaker"):
-                agregar(
-                    "circuit-breaker-retry",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase CircuitBreaker para resiliencia frente a fallos en cascada",
-                )
-            if (
-                cname.endswith(("Disposable", "ResourceGuard", "ScopeGuard"))
-                or "dispose" in metodos
-                or "aclose" in metodos
-                or (
-                    {"__enter__", "__exit__"}.issubset(metodos)
-                    and bool(metodos.intersection({"close", "dispose", "release", "cleanup", "shutdown"}))
-                )
-                or {"__aenter__", "__aexit__"}.issubset(metodos)
-            ):
-                agregar(
-                    "dispose-raii",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Liberacion determinista de recursos mediante protocolo Dispose / Context Manager (RAII)",
-                )
-            if cname.endswith(("TransactionManager", "AcidTransaction")) or (
-                {"begin", "commit", "rollback"}.issubset(metodos)
-            ):
-                agregar(
-                    "acid-transactions",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Gestor transaccional explicito con begin/commit/rollback (ACID)",
-                )
-            if cname.endswith(("SagaOrchestrator", "SagaCoordinator", "CompensatingAction", "SagaStep")) or (
-                "compensate" in metodos and bool(metodos.intersection({"execute", "run", "apply"}))
-            ):
-                agregar(
-                    "saga-compensation",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Orquestador o paso compensatorio del patron Saga",
-                )
-            if cname.endswith(("CheckpointStore", "WorkflowCheckpoint", "ReplayEngine", "DurableExecutor")) or (
-                {"save_checkpoint", "load_checkpoint"}.issubset(metodos)
-            ):
-                agregar(
-                    "durable-execution-checkpoint-replay",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Motor o almacen de checkpoints y replay determinista (Durable Execution)",
-                )
-            if cname.endswith(("WorkflowDAG", "TaskGraph", "DagExecutor", "WorkflowEngine", "WorkflowOrchestrator")):
-                agregar(
-                    "dag-workflow-orchestration",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Orquestador de flujo de trabajo modelado como grafo aciclico dirigido (DAG)",
-                )
-            if cname.endswith(("LeaseManager", "HeartbeatMonitor")) or (
-                {"acquire_lease", "renew_lease"}.issubset(metodos)
-            ):
-                agregar(
-                    "heartbeat-lease",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Control de concesiones temporales renovadas por Heartbeat & Lease",
-                )
-            if cname.endswith(("GracefulShutdown", "ShutdownCoordinator")):
-                agregar(
-                    "graceful-shutdown",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Coordinador de drenaje y cierre ordenado (Graceful Shutdown)",
-                )
-            if cname.endswith(("OutboxRepository", "OutboxRelay", "OutboxPublisher", "TransactionalOutbox")):
-                agregar(
-                    "transactional-outbox",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Componente explicito del patron Transactional Outbox",
-                )
-            if cname.endswith(("EventStore", "EventSourcedAggregate")) or (
-                cname.endswith("AggregateRoot") and bool(metodos.intersection({"apply_event", "replay"}))
-            ):
-                agregar(
-                    "event-sourcing",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Almacen o agregado reconstruido a partir de eventos (Event Sourcing)",
-                )
-            if cname.endswith(("AntiCorruptionLayer", "ACLTranslator")):
-                agregar(
-                    "anti-corruption-layer",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Capa traductora Anti-Corruption Layer frente a contratos externos",
-                )
-            if cname.endswith(("IdempotentConsumer", "IdempotencyStore", "IdempotencyGuard")):
-                agregar(
-                    "idempotent-consumer",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Guardia o almacen de deduplicacion estilo Idempotent Consumer",
-                )
-            if cname.endswith(("RateLimiter", "TokenBucket", "LeakyBucket", "SlidingWindowLimiter")):
-                agregar(
-                    "rate-limiter-throttling",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Limitador de tasa (Rate Limiter / Throttling)",
-                )
-            if cname.endswith(("BoundedQueue", "BackpressureController")):
-                agregar(
-                    "backpressure",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Cola acotada o regulador explicito de Backpressure",
-                )
-            if cname.endswith(("DeadlineContext", "TimeoutBudget")):
-                agregar(
-                    "timeout-deadline-propagation",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Propagacion explicita de presupuesto de tiempo (Timeout & Deadline)",
-                )
-            if cname.endswith(("ObjectPool", "ConnectionPool", "WorkerPool")):
-                agregar(
-                    "object-pool",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Pool de recursos reutilizables (Object Pool)",
-                )
-            if cname.endswith("AbstractFactory"):
-                agregar(
-                    "abstract-factory",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Fabrica abstracta para familias de objetos relacionados",
-                )
-            if cname.endswith("Prototype") or ("clone" in metodos and "Prototype" in cname):
-                agregar(
-                    "prototype",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Prototype con clonacion de instancias",
-                )
-            if cname.endswith("Bridge"):
-                agregar(
-                    "bridge",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Separacion abstraccion/implementacion estilo Bridge",
-                )
-            if cname.endswith("Composite"):
-                agregar(
-                    "composite",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Estructura jerarquica uniforme estilo Composite",
-                )
-            if cname.endswith(("Flyweight", "FlyweightFactory")):
-                agregar(
-                    "flyweight",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Comparticion de estado intrinseco estilo Flyweight",
-                )
-            if cname.endswith("DTO") and len(cname) > 3:
-                agregar(
-                    "data-transfer-object",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Objeto de transferencia serializable entre fronteras (DTO)",
-                )
-            if cname.endswith(("DataMapper", "Gateway")):
-                agregar(
-                    "gateway-data-mapper",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Traductor Data Mapper o pasarela Gateway",
-                )
-            if cname.endswith("Mediator"):
-                agregar(
-                    "mediator",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Mediador centralizado de comunicaciones entre componentes",
-                )
-            if cname.endswith("Visitor") or any(_nombre_base(b) == "NodeVisitor" for b in nodo.bases):
-                agregar(
-                    "visitor",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase Visitor sobre estructura de nodos o AST",
-                )
-            if cname.endswith("Interpreter"):
-                agregar(
-                    "interpreter",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Evaluador de gramatica o DSL estilo Interpreter",
-                )
-            if cname.endswith("Memento"):
-                agregar(
-                    "memento",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Instantanea encapsulada de estado estilo Memento",
-                )
-            if cname.endswith("NullObject") or cname.startswith("Null") and len(cname) > 4 and metodos:
-                if cname.endswith("NullObject"):
-                    agregar(
-                        "null-object",
-                        nodo.lineno,
-                        cname,
-                        "evidencia_fuerte",
-                        "Implementacion inofensiva estilo Null Object",
-                    )
-            if cname.endswith(("PolicyEngine", "RuleEngine", "RulesEngine")):
-                agregar(
-                    "policy-rule-engine",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Motor declarativo de politicas o reglas de negocio",
-                )
-            if cname.endswith((
-                "IdentityProvider",
-                "AccessPolicy",
-                "AccessPolicyEngine",
-                "AuthProvider",
-                "TokenVerifier",
-                "RbacEnforcer",
-                "AbacEnforcer",
-            )) or (cname == "Principal") or ({"authenticate", "authorize"}.issubset(metodos)):
-                agregar(
-                    "identity-access-management",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Identidad (Principal/IAM) o control de acceso RBAC/ABAC explicito",
-                )
-            if cname.endswith((
-                "TenantContext",
-                "TenantResolver",
-                "TenantIsolationGuard",
-                "TenantStore",
-                "MultiTenantRouter",
-            )):
-                agregar(
-                    "multi-tenancy-isolation",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Resolucion o aislamiento explicito por tenant (Multi-Tenancy)",
-                )
-            if cname.endswith(("ModuleBoundary", "ModularKernel", "BoundedModule")):
-                agregar(
-                    "modular-monolith",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Contrato explicito de modulo encapsulado (Modular Monolith)",
-                )
-            if cname.endswith(("ServiceDiscoveryClient", "MicroserviceClient", "ServiceMeshClient")):
-                agregar(
-                    "microservices-architecture",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Cliente explicito de descubrimiento/comunicacion entre microservicios",
-                )
-            if cname.endswith(("StranglerProxy", "StranglerRouter", "StranglerFacade")):
-                agregar(
-                    "strangler-fig",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Router incremental de reemplazo de sistema heredado (Strangler Fig)",
-                )
-            if cname.endswith(("BffController", "BffGateway", "MobileBff", "WebBff", "BackendForFrontend")):
-                agregar(
-                    "backend-for-frontend",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Fachada backend dedicada por tipo de cliente (BFF)",
-                )
-            if cname.endswith(("SidecarProxy", "AmbassadorProxy", "SidecarAgent")):
-                agregar(
-                    "sidecar-ambassador",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Proceso o proxy auxiliar estilo Sidecar / Ambassador",
-                )
-            if cname.endswith("LazyLoader") or any(
-                isinstance(item, ast.FunctionDef)
-                and any(_es_decorador(d, "cached_property") for d in item.decorator_list)
-                for item in nodo.body
-            ):
-                agregar(
-                    "lazy-initialization",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Inicializacion diferida bajo demanda (`cached_property` / `LazyLoader`)",
-                )
-            if {"__iter__", "__next__"}.issubset(metodos):
-                agregar(
-                    "iterator",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Protocolo explicito Iterator (`__iter__` + `__next__`)",
-                )
-            if cname.endswith(("Scheduler",)) or cname == "Wave":
-                agregar(
-                    "wave-resource-scheduler",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Planificador por olas o recursos concurrentes",
-                )
-            if cname.endswith(("Handler", "Middleware")) and (
-                "set_next" in metodos or "next_handler" in metodos
-            ):
-                agregar(
-                    "chain-of-responsibility",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Manejador encadenable en Chain of Responsibility",
-                )
-            if _es_template_method(nodo):
-                agregar(
-                    "template-method",
-                    nodo.lineno,
-                    cname,
-                    "evidencia_fuerte",
-                    "Clase base Template Method con metodo concreto y hooks abstractos",
-                )
-            if "__new__" in metodos:
-                for sub in ast.walk(nodo):
-                    if isinstance(sub, ast.Attribute) and sub.attr in ("_instance", "_instancia"):
-                        agregar(
-                            "singleton-module-cache",
-                            nodo.lineno,
-                            cname,
-                            "evidencia_fuerte",
-                            "Singleton clasico mediante control en `__new__`",
-                        )
-                        break
-
+        if _detectar_variable_de_modulo(nodo, agregar):
+            continue
+        if isinstance(nodo, ast.ClassDef):
+            _detectar_clase(nodo, rel_posix, agregar)
         elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            fname = nodo.name
-            if fname == "__getattr__":
-                agregar(
-                    "proxy-lazy-export",
-                    nodo.lineno,
-                    "__getattr__",
-                    "evidencia_fuerte",
-                    "Exportacion perezosa a nivel de modulo (PEP 562)",
-                )
-            if fname in ("create_container", "compose_app", "build_container") and (
-                "__init__" in rel_posix or "container" in rel_posix or "composition" in rel_posix
-            ):
-                agregar(
-                    "composition-root",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Raiz de composicion que ensambla contexto y adaptadores",
-                )
-            if fname.endswith("_factory") or (
-                fname.startswith(("make_", "create_", "build_"))
-                and any(isinstance(sub, ast.FunctionDef) for sub in nodo.body)
-            ):
-                agregar(
-                    "factory",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Fabrica parametrizada que construye validadores u objetos",
-                )
-            # Envelope / Result Object generico: funcion que retorna dict estructurado con `ok` y `error_code`/`error`
-            emite_envelope = False
-            for sub in ast.walk(nodo):
-                if isinstance(sub, ast.Return) and isinstance(sub.value, ast.Dict):
-                    claves_ret = {
-                        k.value for k in sub.value.keys
-                        if isinstance(k, ast.Constant) and isinstance(k.value, str)
-                    }
-                    if "ok" in claves_ret and ("error_code" in claves_ret or "error" in claves_ret):
-                        emite_envelope = True
-                        break
-            if emite_envelope:
-                agregar(
-                    "envelope-result-object",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Constructor canonico de envelope de respuesta/error estructurado",
-                )
-            if fname in ("create_snapshot", "quarantine_file", "rollback_to_commit", "restore_snapshot"):
-                agregar(
-                    "snapshot-quarantine-rollback",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Mecanismo explicito de snapshot, cuarentena o rollback",
-                )
-            if any(_es_decorador(d, "lru_cache") or _es_decorador(d, "cache") for d in nodo.decorator_list):
+            _detectar_funcion(nodo, rel_posix, agregar)
+
+
+def _detectar_variable_de_modulo(nodo: ast.stmt, agregar: Callable[[str, int, str, str, str], None]) -> bool:
+    """Patrones de una asignacion top-level. `True` si la sentencia era una."""
+    nombre_var = _nombre_asignado(nodo)
+    valor_var = _valor_asignado(nodo)
+    if not (nombre_var and valor_var is not None):
+        return False
+    if nombre_var in ("CONTEXTS", "BOUNDED_CONTEXTS"):
+        agregar(
+            "bounded-contexts-ddd",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            "Registro explicito de contextos acotados",
+        )
+    elif (
+        nombre_var.endswith(("_CATALOG", "_REGISTRY", "REGISTRIES"))
+        and isinstance(valor_var, (ast.Dict, ast.Tuple, ast.List))
+    ):
+        agregar(
+            "single-source-of-truth-registry",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            "Registro canonico de fuente unica de verdad",
+        )
+    elif (
+        "TRANSITIONS" in nombre_var or nombre_var == "STATE_MACHINE"
+    ) and isinstance(valor_var, (ast.Dict, ast.Call)):
+        agregar(
+            "state-machine",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            "Mapa explicito de transiciones validas de estado",
+        )
+    elif (
+        nombre_var in ("RANKINGS", "STRATEGIES")
+        or nombre_var.endswith(("_STRATEGIES", "_RANKINGS"))
+    ) and isinstance(valor_var, (ast.Dict, ast.Tuple, ast.List)):
+        agregar(
+            "strategy",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            "Tabla o catalogo de estrategias intercambiables por clave",
+        )
+    elif (
+        isinstance(valor_var, ast.Constant)
+        and isinstance(valor_var.value, str)
+        and valor_var.value.endswith(".jsonl")
+    ):
+        agregar(
+            "append-only-event-log",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            f"Declaracion de bitacora JSONL append-only (`{valor_var.value}`)",
+        )
+    elif (
+        nombre_var in ("ROUTES", "COMMAND_ROUTES", "DISPATCH")
+        and isinstance(valor_var, ast.Dict)
+    ):
+        agregar(
+            "command-dispatch-router",
+            nodo.lineno,
+            nombre_var,
+            "evidencia_fuerte",
+            "Tabla declarativa de despacho de comandos/rutas",
+        )
+    elif nombre_var in ("_INSTANCE", "_SINGLETON"):
+        agregar(
+            "singleton-module-cache",
+            nodo.lineno,
+            nombre_var,
+            "indicio_estructural",
+            "Estado o tabla unica de proceso con alcance de modulo",
+        )
+    elif isinstance(valor_var, ast.Call):
+        llamado = _es_call_nombre(valor_var, {"Lock", "RLock", "Semaphore"})
+        if llamado:
+            agregar(
+                "reentrant-cross-process-lock",
+                nodo.lineno,
+                f"{nombre_var} ({llamado})",
+                "evidencia_fuerte",
+                f"Instanciacion de lock explicito `{llamado}` para exclusion mutua",
+            )
+
+    # Puertos declarados dentro de contextos (Hexagonal, criterio generico)
+    if nombre_var in ("CONTEXTS", "BOUNDED_CONTEXTS") and isinstance(valor_var, ast.Dict):
+        for val_ctx in valor_var.values:
+            if isinstance(val_ctx, ast.Dict):
+                claves = {
+                    k.value for k in val_ctx.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                }
+                if "ports" in claves or "puertos" in claves:
+                    agregar(
+                        "hexagonal-ports-adapters",
+                        nodo.lineno,
+                        nombre_var,
+                        "evidencia_fuerte",
+                        "Declaracion formal de puertos entre contextos acotados",
+                    )
+                    break
+    return True
+
+
+def _detectar_clase(nodo: ast.ClassDef, rel_posix: str, agregar: Callable[[str, int, str, str, str], None]) -> None:
+    """Patrones de una clase top-level: por nombre, bases y metodos."""
+    cname = nodo.name
+    metodos = {
+        m.name for m in nodo.body
+        if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    for detector in _DETECTORES_DETECTAR_CLASE:
+        detector(nodo, rel_posix, agregar, cname, metodos)
+
+
+def _detectar_clase_repository_a_microkernel_plugin(
+    nodo: ast.ClassDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    cname: str,
+    metodos: Set[str],
+) -> None:
+    if cname.endswith("Repository") or cname.startswith("Repositorio"):
+        agregar(
+            "repository",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Repository que encapsula persistencia/rutas del dominio",
+        )
+    if cname.endswith("Adapter") or cname.startswith("Adaptador"):
+        agregar(
+            "adapter",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Adapter que traduce contratos entre capas",
+        )
+    retorna_self = any(
+        isinstance(sub, ast.Return)
+        and isinstance(sub.value, ast.Name)
+        and sub.value.id == "self"
+        for m in nodo.body
+        if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for sub in ast.walk(m)
+    )
+    if cname.endswith("Builder") or (
+        retorna_self and bool(metodos.intersection({"build", "render", "to_dict"}))
+    ):
+        agregar(
+            "builder",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Builder con construccion fluida (retorna self) y build/render final",
+        )
+    if cname.endswith("Factory"):
+        agregar(
+            "factory",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Factory que encapsula instanciacion",
+        )
+    if cname.endswith("Facade"):
+        agregar(
+            "module-alias-facade",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Facade que simplifica el acceso a un subsistema",
+        )
+    if cname.endswith("Proxy"):
+        agregar(
+            "proxy-lazy-export",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Proxy que media o difiere la resolucion del recurso",
+        )
+    if cname.endswith("Strategy"):
+        agregar(
+            "strategy",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Strategy que encapsula algoritmo intercambiable",
+        )
+    if cname.endswith("StateMachine"):
+        agregar(
+            "state-machine",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase StateMachine con transiciones gobernadas",
+        )
+    if cname.endswith(("CommandHandler", "QueryHandler", "CommandBus", "QueryBus", "RWCoordinator")):
+        agregar(
+            "cqrs",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Componente explicito CQRS de comandos/consultas",
+        )
+    if cname.endswith(("Command", "Dispatcher", "Router")):
+        agregar(
+            "command-dispatch-router",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Objeto Command o enrutador de despacho",
+        )
+    if cname.endswith(("Observer", "EventBus", "Publisher")):
+        agregar(
+            "observer-event-bus",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Observer/EventBus para notificaciones desacopladas",
+        )
+    if cname.endswith(("EventBroker", "MessageBroker", "EventHandler", "EventConsumer")):
+        agregar(
+            "event-driven-architecture",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Componente broker/manejador explicito de Event-Driven Architecture",
+        )
+    if cname.endswith(("PluginRegistry", "PluginManager", "ExtensionRegistry")):
+        agregar(
+            "microkernel-plugin",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Registro dinamico de plugins estilo Microkernel",
+        )
+
+
+def _detectar_clase_pipe_and_filter_a_heartbeat_lease(
+    nodo: ast.ClassDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    cname: str,
+    metodos: Set[str],
+) -> None:
+    if cname.endswith(("Filter", "Pipe", "PipelineStage")):
+        agregar(
+            "pipe-and-filter",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Componente etapa/filtro de arquitectura Pipe-and-Filter",
+        )
+    if cname.endswith(("DIContainer", "ServiceContainer", "Injector")):
+        agregar(
+            "dependency-injection",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Contenedor explicito de Dependency Injection",
+        )
+    if cname.endswith("Decorator"):
+        agregar(
+            "decorator",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Decorator que envuelve otro objeto preservando interfaz",
+        )
+    if cname.endswith("Specification") or "is_satisfied_by" in metodos:
+        agregar(
+            "specification",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Regla componible de dominio estilo Specification",
+        )
+    if cname.endswith("UnitOfWork") or (
+        {"__enter__", "__exit__", "commit", "rollback"}.issubset(metodos)
+    ):
+        agregar(
+            "unit-of-work",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Gestor transaccional Unit of Work con commit/rollback",
+        )
+    if cname.endswith("CircuitBreaker"):
+        agregar(
+            "circuit-breaker-retry",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase CircuitBreaker para resiliencia frente a fallos en cascada",
+        )
+    if (
+        cname.endswith(("Disposable", "ResourceGuard", "ScopeGuard"))
+        or "dispose" in metodos
+        or "aclose" in metodos
+        or (
+            {"__enter__", "__exit__"}.issubset(metodos)
+            and bool(metodos.intersection({"close", "dispose", "release", "cleanup", "shutdown"}))
+        )
+        or {"__aenter__", "__aexit__"}.issubset(metodos)
+    ):
+        agregar(
+            "dispose-raii",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Liberacion determinista de recursos mediante protocolo Dispose / Context Manager (RAII)",
+        )
+    if cname.endswith(("TransactionManager", "AcidTransaction")) or (
+        {"begin", "commit", "rollback"}.issubset(metodos)
+    ):
+        agregar(
+            "acid-transactions",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Gestor transaccional explicito con begin/commit/rollback (ACID)",
+        )
+    if cname.endswith(("SagaOrchestrator", "SagaCoordinator", "CompensatingAction", "SagaStep")) or (
+        "compensate" in metodos and bool(metodos.intersection({"execute", "run", "apply"}))
+    ):
+        agregar(
+            "saga-compensation",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Orquestador o paso compensatorio del patron Saga",
+        )
+    if cname.endswith(("CheckpointStore", "WorkflowCheckpoint", "ReplayEngine", "DurableExecutor")) or (
+        {"save_checkpoint", "load_checkpoint"}.issubset(metodos)
+    ):
+        agregar(
+            "durable-execution-checkpoint-replay",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Motor o almacen de checkpoints y replay determinista (Durable Execution)",
+        )
+    if cname.endswith(("WorkflowDAG", "TaskGraph", "DagExecutor", "WorkflowEngine", "WorkflowOrchestrator")):
+        agregar(
+            "dag-workflow-orchestration",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Orquestador de flujo de trabajo modelado como grafo aciclico dirigido (DAG)",
+        )
+    if cname.endswith(("LeaseManager", "HeartbeatMonitor")) or (
+        {"acquire_lease", "renew_lease"}.issubset(metodos)
+    ):
+        agregar(
+            "heartbeat-lease",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Control de concesiones temporales renovadas por Heartbeat & Lease",
+        )
+
+
+def _detectar_clase_graceful_shutdown_a_flyweight(
+    nodo: ast.ClassDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    cname: str,
+    metodos: Set[str],
+) -> None:
+    if cname.endswith(("GracefulShutdown", "ShutdownCoordinator")):
+        agregar(
+            "graceful-shutdown",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Coordinador de drenaje y cierre ordenado (Graceful Shutdown)",
+        )
+    if cname.endswith(("OutboxRepository", "OutboxRelay", "OutboxPublisher", "TransactionalOutbox")):
+        agregar(
+            "transactional-outbox",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Componente explicito del patron Transactional Outbox",
+        )
+    if cname.endswith(("EventStore", "EventSourcedAggregate")) or (
+        cname.endswith("AggregateRoot") and bool(metodos.intersection({"apply_event", "replay"}))
+    ):
+        agregar(
+            "event-sourcing",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Almacen o agregado reconstruido a partir de eventos (Event Sourcing)",
+        )
+    if cname.endswith(("AntiCorruptionLayer", "ACLTranslator")):
+        agregar(
+            "anti-corruption-layer",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Capa traductora Anti-Corruption Layer frente a contratos externos",
+        )
+    if cname.endswith(("IdempotentConsumer", "IdempotencyStore", "IdempotencyGuard")):
+        agregar(
+            "idempotent-consumer",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Guardia o almacen de deduplicacion estilo Idempotent Consumer",
+        )
+    if cname.endswith(("RateLimiter", "TokenBucket", "LeakyBucket", "SlidingWindowLimiter")):
+        agregar(
+            "rate-limiter-throttling",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Limitador de tasa (Rate Limiter / Throttling)",
+        )
+    if cname.endswith(("BoundedQueue", "BackpressureController")):
+        agregar(
+            "backpressure",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Cola acotada o regulador explicito de Backpressure",
+        )
+    if cname.endswith(("DeadlineContext", "TimeoutBudget")):
+        agregar(
+            "timeout-deadline-propagation",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Propagacion explicita de presupuesto de tiempo (Timeout & Deadline)",
+        )
+    if cname.endswith(("ObjectPool", "ConnectionPool", "WorkerPool")):
+        agregar(
+            "object-pool",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Pool de recursos reutilizables (Object Pool)",
+        )
+    if cname.endswith("AbstractFactory"):
+        agregar(
+            "abstract-factory",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Fabrica abstracta para familias de objetos relacionados",
+        )
+    if cname.endswith("Prototype") or ("clone" in metodos and "Prototype" in cname):
+        agregar(
+            "prototype",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Prototype con clonacion de instancias",
+        )
+    if cname.endswith("Bridge"):
+        agregar(
+            "bridge",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Separacion abstraccion/implementacion estilo Bridge",
+        )
+    if cname.endswith("Composite"):
+        agregar(
+            "composite",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Estructura jerarquica uniforme estilo Composite",
+        )
+    if cname.endswith(("Flyweight", "FlyweightFactory")):
+        agregar(
+            "flyweight",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Comparticion de estado intrinseco estilo Flyweight",
+        )
+
+
+def _detectar_clase_data_transfer_object_a_strangler_fig(
+    nodo: ast.ClassDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    cname: str,
+    metodos: Set[str],
+) -> None:
+    if cname.endswith("DTO") and len(cname) > 3:
+        agregar(
+            "data-transfer-object",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Objeto de transferencia serializable entre fronteras (DTO)",
+        )
+    if cname.endswith(("DataMapper", "Gateway")):
+        agregar(
+            "gateway-data-mapper",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Traductor Data Mapper o pasarela Gateway",
+        )
+    if cname.endswith("Mediator"):
+        agregar(
+            "mediator",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Mediador centralizado de comunicaciones entre componentes",
+        )
+    if cname.endswith("Visitor") or any(_nombre_base(b) == "NodeVisitor" for b in nodo.bases):
+        agregar(
+            "visitor",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase Visitor sobre estructura de nodos o AST",
+        )
+    if cname.endswith("Interpreter"):
+        agregar(
+            "interpreter",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Evaluador de gramatica o DSL estilo Interpreter",
+        )
+    if cname.endswith("Memento"):
+        agregar(
+            "memento",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Instantanea encapsulada de estado estilo Memento",
+        )
+    if cname.endswith("NullObject") or cname.startswith("Null") and len(cname) > 4 and metodos:
+        if cname.endswith("NullObject"):
+            agregar(
+                "null-object",
+                nodo.lineno,
+                cname,
+                "evidencia_fuerte",
+                "Implementacion inofensiva estilo Null Object",
+            )
+    if cname.endswith(("PolicyEngine", "RuleEngine", "RulesEngine")):
+        agregar(
+            "policy-rule-engine",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Motor declarativo de politicas o reglas de negocio",
+        )
+    if cname.endswith((
+        "IdentityProvider",
+        "AccessPolicy",
+        "AccessPolicyEngine",
+        "AuthProvider",
+        "TokenVerifier",
+        "RbacEnforcer",
+        "AbacEnforcer",
+    )) or (cname == "Principal") or ({"authenticate", "authorize"}.issubset(metodos)):
+        agregar(
+            "identity-access-management",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Identidad (Principal/IAM) o control de acceso RBAC/ABAC explicito",
+        )
+    if cname.endswith((
+        "TenantContext",
+        "TenantResolver",
+        "TenantIsolationGuard",
+        "TenantStore",
+        "MultiTenantRouter",
+    )):
+        agregar(
+            "multi-tenancy-isolation",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Resolucion o aislamiento explicito por tenant (Multi-Tenancy)",
+        )
+    if cname.endswith(("ModuleBoundary", "ModularKernel", "BoundedModule")):
+        agregar(
+            "modular-monolith",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Contrato explicito de modulo encapsulado (Modular Monolith)",
+        )
+    if cname.endswith(("ServiceDiscoveryClient", "MicroserviceClient", "ServiceMeshClient")):
+        agregar(
+            "microservices-architecture",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Cliente explicito de descubrimiento/comunicacion entre microservicios",
+        )
+    if cname.endswith(("StranglerProxy", "StranglerRouter", "StranglerFacade")):
+        agregar(
+            "strangler-fig",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Router incremental de reemplazo de sistema heredado (Strangler Fig)",
+        )
+
+
+def _detectar_clase_backend_for_frontend_a_singleton_module_cache(
+    nodo: ast.ClassDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    cname: str,
+    metodos: Set[str],
+) -> None:
+    if cname.endswith(("BffController", "BffGateway", "MobileBff", "WebBff", "BackendForFrontend")):
+        agregar(
+            "backend-for-frontend",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Fachada backend dedicada por tipo de cliente (BFF)",
+        )
+    if cname.endswith(("SidecarProxy", "AmbassadorProxy", "SidecarAgent")):
+        agregar(
+            "sidecar-ambassador",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Proceso o proxy auxiliar estilo Sidecar / Ambassador",
+        )
+    if cname.endswith("LazyLoader") or any(
+        isinstance(item, ast.FunctionDef)
+        and any(_es_decorador(d, "cached_property") for d in item.decorator_list)
+        for item in nodo.body
+    ):
+        agregar(
+            "lazy-initialization",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Inicializacion diferida bajo demanda (`cached_property` / `LazyLoader`)",
+        )
+    if {"__iter__", "__next__"}.issubset(metodos):
+        agregar(
+            "iterator",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Protocolo explicito Iterator (`__iter__` + `__next__`)",
+        )
+    if cname.endswith(("Scheduler",)) or cname == "Wave":
+        agregar(
+            "wave-resource-scheduler",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Planificador por olas o recursos concurrentes",
+        )
+    if cname.endswith(("Handler", "Middleware")) and (
+        "set_next" in metodos or "next_handler" in metodos
+    ):
+        agregar(
+            "chain-of-responsibility",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Manejador encadenable en Chain of Responsibility",
+        )
+    if _es_template_method(nodo):
+        agregar(
+            "template-method",
+            nodo.lineno,
+            cname,
+            "evidencia_fuerte",
+            "Clase base Template Method con metodo concreto y hooks abstractos",
+        )
+    if "__new__" in metodos:
+        for sub in ast.walk(nodo):
+            if isinstance(sub, ast.Attribute) and sub.attr in ("_instance", "_instancia"):
                 agregar(
                     "singleton-module-cache",
                     nodo.lineno,
-                    fname,
-                    "indicio_estructural",
-                    "Memoizacion con alcance de proceso (`@lru_cache`/`@cache`)",
+                    cname,
+                    "evidencia_fuerte",
+                    "Singleton clasico mediante control en `__new__`",
                 )
+                break
 
-            # Guard chain dentro de funciones criticas (>= 3 llamadas a _verificar_*/guard_*)
-            guard_calls: Set[str] = set()
-            tiene_os_replace = False
-            tiene_aislamiento = False
-            tiene_jsonl_append = False
-            for sub in ast.walk(nodo):
-                if isinstance(sub, ast.Call):
-                    cn = _es_call_nombre(sub, {"replace", "CreateJobObjectW", "prctl", "open"})
-                    if cn == "replace" and isinstance(sub.func, ast.Attribute) and isinstance(sub.func.value, ast.Name) and sub.func.value.id == "os":
-                        tiene_os_replace = True
-                    elif cn in ("CreateJobObjectW", "prctl"):
-                        tiene_aislamiento = True
-                    elif cn == "open" and len(sub.args) >= 2:
-                        if isinstance(sub.args[1], ast.Constant) and isinstance(sub.args[1].value, str) and "a" in sub.args[1].value:
-                            for arg_sub in ast.walk(sub.args[0]):
-                                if isinstance(arg_sub, ast.Constant) and isinstance(arg_sub.value, str) and ".jsonl" in arg_sub.value:
-                                    tiene_jsonl_append = True
-                                elif isinstance(arg_sub, ast.Name) and "log" in arg_sub.id.lower():
-                                    tiene_jsonl_append = True
-                    fn_llamada = _nombre_base(sub.func)
-                    if fn_llamada.startswith(("_verificar_", "_check_", "guard_", "assert_")):
-                        guard_calls.add(fn_llamada)
-                elif isinstance(sub, ast.keyword) and sub.arg == "start_new_session":
-                    if isinstance(sub.value, ast.Constant) and sub.value.value is True:
-                        tiene_aislamiento = True
 
-            if len(guard_calls) >= 3:
-                agregar(
-                    "chain-of-responsibility",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    f"Cadena secuencial de {len(guard_calls)} guardas antes de ejecutar la operacion",
-                )
-            if tiene_os_replace:
-                agregar(
-                    "atomic-write",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Escritura atomica mediante reemplazo `os.replace`",
-                )
-            if tiene_aislamiento:
-                agregar(
-                    "process-isolation-sandbox",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Aislamiento de arbol de subprocesos (Job Object / subreaper / sesion nueva)",
-                )
-            if tiene_jsonl_append and (
-                "change_log" in rel_posix
-                or "event" in rel_posix
-                or "bitacora" in rel_posix
-                or "escritura" in rel_posix
-                or "log" in fname.lower()
-                or "append" in fname.lower()
-                or "anexar" in fname.lower()
-            ):
-                agregar(
-                    "append-only-event-log",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Anexado incremental en modo append sobre log de eventos",
-                )
-            if fname in ("register_plugin", "load_plugins"):
-                agregar(
-                    "microkernel-plugin",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Funcion de registro/carga de plugins estilo Microkernel",
-                )
-            if fname in ("retry_with_backoff", "exponential_backoff"):
-                agregar(
-                    "circuit-breaker-retry",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Funcion de reintento con espera exponencial acotada",
-                )
-            if fname in ("save_checkpoint", "load_checkpoint", "replay_events", "replay_workflow"):
-                agregar(
-                    "durable-execution-checkpoint-replay",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Funcion de checkpoint o replay determinista (Durable Execution)",
-                )
-            if fname in ("topological_sort", "execute_dag", "run_workflow_dag"):
-                agregar(
-                    "dag-workflow-orchestration",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Ordenamiento topologico o ejecucion de grafo aciclico dirigido (DAG)",
-                )
-            if fname in ("renew_lease", "send_heartbeat", "acquire_lease"):
-                agregar(
-                    "heartbeat-lease",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Renovacion de lease o latido periodico (Heartbeat & Lease)",
-                )
-            if fname in ("graceful_shutdown", "drain_and_shutdown", "install_signal_handlers"):
-                agregar(
-                    "graceful-shutdown",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Manejador de cierre ordenado y drenaje de recursos (Graceful Shutdown)",
-                )
-            if fname in ("evaluar_acceso_cruzado", "authorize_principal", "verify_jwt_token", "evaluate_access_policy"):
-                agregar(
-                    "identity-access-management",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Evaluador explicito de identidad y autorizacion (IAM/RBAC/ABAC)",
-                )
-            if fname in ("resolve_tenant", "assert_tenant_isolation", "set_tenant_context"):
-                agregar(
-                    "multi-tenancy-isolation",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Funcion explicita de resolucion o aislamiento por tenant (Multi-Tenancy)",
-                )
-            if any(_es_decorador(d, "contextmanager") for d in nodo.decorator_list) and any(
-                k in fname.lower() for k in ("transaction", "batch", "unit_of_work", "uow", "lote")
-            ):
-                agregar(
-                    "unit-of-work",
-                    nodo.lineno,
-                    fname,
-                    "evidencia_fuerte",
-                    "Context manager transaccional o por lote estilo Unit of Work",
-                )
-            if any(_es_decorador(d, "contextmanager") for d in nodo.decorator_list) and any(
-                k in fname.lower() for k in ("dispose", "resource", "managed_", "scoped_", "closing")
-            ):
+#: MP-2: los detectores de `_detectar_clase`, en el orden en que emiten. Cada uno
+#: es independiente: ninguno lee lo que asigna otro (lo comprobó el corte).
+_DETECTORES_DETECTAR_CLASE = (
+    _detectar_clase_repository_a_microkernel_plugin,
+    _detectar_clase_pipe_and_filter_a_heartbeat_lease,
+    _detectar_clase_graceful_shutdown_a_flyweight,
+    _detectar_clase_data_transfer_object_a_strangler_fig,
+    _detectar_clase_backend_for_frontend_a_singleton_module_cache,
+)
+
+
+def _detectar_funcion(
+    nodo: ast.FunctionDef | ast.AsyncFunctionDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+) -> None:
+    """Patrones de una funcion top-level."""
+    fname = nodo.name
+    for detector in _DETECTORES_DETECTAR_FUNCION:
+        detector(nodo, rel_posix, agregar, fname)
+
+
+def _detectar_funcion_proxy_lazy_export_a_append_only_event_log(
+    nodo: ast.FunctionDef | ast.AsyncFunctionDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    fname: str,
+) -> None:
+    if fname == "__getattr__":
+        agregar(
+            "proxy-lazy-export",
+            nodo.lineno,
+            "__getattr__",
+            "evidencia_fuerte",
+            "Exportacion perezosa a nivel de modulo (PEP 562)",
+        )
+    if fname in ("create_container", "compose_app", "build_container") and (
+        "__init__" in rel_posix or "container" in rel_posix or "composition" in rel_posix
+    ):
+        agregar(
+            "composition-root",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Raiz de composicion que ensambla contexto y adaptadores",
+        )
+    if fname.endswith("_factory") or (
+        fname.startswith(("make_", "create_", "build_"))
+        and any(isinstance(sub, ast.FunctionDef) for sub in nodo.body)
+    ):
+        agregar(
+            "factory",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Fabrica parametrizada que construye validadores u objetos",
+        )
+    # Envelope / Result Object generico: funcion que retorna dict estructurado con `ok` y `error_code`/`error`
+    emite_envelope = False
+    for sub in ast.walk(nodo):
+        if isinstance(sub, ast.Return) and isinstance(sub.value, ast.Dict):
+            claves_ret = {
+                k.value for k in sub.value.keys
+                if isinstance(k, ast.Constant) and isinstance(k.value, str)
+            }
+            if "ok" in claves_ret and ("error_code" in claves_ret or "error" in claves_ret):
+                emite_envelope = True
+                break
+    if emite_envelope:
+        agregar(
+            "envelope-result-object",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Constructor canonico de envelope de respuesta/error estructurado",
+        )
+    if fname in ("create_snapshot", "quarantine_file", "rollback_to_commit", "restore_snapshot"):
+        agregar(
+            "snapshot-quarantine-rollback",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Mecanismo explicito de snapshot, cuarentena o rollback",
+        )
+    if any(_es_decorador(d, "lru_cache") or _es_decorador(d, "cache") for d in nodo.decorator_list):
+        agregar(
+            "singleton-module-cache",
+            nodo.lineno,
+            fname,
+            "indicio_estructural",
+            "Memoizacion con alcance de proceso (`@lru_cache`/`@cache`)",
+        )
+
+    # Guard chain dentro de funciones criticas (>= 3 llamadas a _verificar_*/guard_*)
+    guard_calls: Set[str] = set()
+    tiene_os_replace = False
+    tiene_aislamiento = False
+    tiene_jsonl_append = False
+    for sub in ast.walk(nodo):
+        if isinstance(sub, ast.Call):
+            cn = _es_call_nombre(sub, {"replace", "CreateJobObjectW", "prctl", "open"})
+            if cn == "replace" and isinstance(sub.func, ast.Attribute) and isinstance(sub.func.value, ast.Name) and sub.func.value.id == "os":
+                tiene_os_replace = True
+            elif cn in ("CreateJobObjectW", "prctl"):
+                tiene_aislamiento = True
+            elif cn == "open" and len(sub.args) >= 2:
+                if isinstance(sub.args[1], ast.Constant) and isinstance(sub.args[1].value, str) and "a" in sub.args[1].value:
+                    for arg_sub in ast.walk(sub.args[0]):
+                        if isinstance(arg_sub, ast.Constant) and isinstance(arg_sub.value, str) and ".jsonl" in arg_sub.value:
+                            tiene_jsonl_append = True
+                        elif isinstance(arg_sub, ast.Name) and "log" in arg_sub.id.lower():
+                            tiene_jsonl_append = True
+            fn_llamada = _nombre_base(sub.func)
+            if fn_llamada.startswith(("_verificar_", "_check_", "guard_", "assert_")):
+                guard_calls.add(fn_llamada)
+        elif isinstance(sub, ast.keyword) and sub.arg == "start_new_session":
+            if isinstance(sub.value, ast.Constant) and sub.value.value is True:
+                tiene_aislamiento = True
+
+    if len(guard_calls) >= 3:
+        agregar(
+            "chain-of-responsibility",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            f"Cadena secuencial de {len(guard_calls)} guardas antes de ejecutar la operacion",
+        )
+    if tiene_os_replace:
+        agregar(
+            "atomic-write",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Escritura atomica mediante reemplazo `os.replace`",
+        )
+    if tiene_aislamiento:
+        agregar(
+            "process-isolation-sandbox",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Aislamiento de arbol de subprocesos (Job Object / subreaper / sesion nueva)",
+        )
+    if tiene_jsonl_append and (
+        "change_log" in rel_posix
+        or "event" in rel_posix
+        or "bitacora" in rel_posix
+        or "escritura" in rel_posix
+        or "log" in fname.lower()
+        or "append" in fname.lower()
+        or "anexar" in fname.lower()
+    ):
+        agregar(
+            "append-only-event-log",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Anexado incremental en modo append sobre log de eventos",
+        )
+
+
+def _detectar_funcion_microkernel_plugin_a_dispose_raii(
+    nodo: ast.FunctionDef | ast.AsyncFunctionDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    fname: str,
+) -> None:
+    if fname in ("register_plugin", "load_plugins"):
+        agregar(
+            "microkernel-plugin",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Funcion de registro/carga de plugins estilo Microkernel",
+        )
+    if fname in ("retry_with_backoff", "exponential_backoff"):
+        agregar(
+            "circuit-breaker-retry",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Funcion de reintento con espera exponencial acotada",
+        )
+    if fname in ("save_checkpoint", "load_checkpoint", "replay_events", "replay_workflow"):
+        agregar(
+            "durable-execution-checkpoint-replay",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Funcion de checkpoint o replay determinista (Durable Execution)",
+        )
+    if fname in ("topological_sort", "execute_dag", "run_workflow_dag"):
+        agregar(
+            "dag-workflow-orchestration",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Ordenamiento topologico o ejecucion de grafo aciclico dirigido (DAG)",
+        )
+    if fname in ("renew_lease", "send_heartbeat", "acquire_lease"):
+        agregar(
+            "heartbeat-lease",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Renovacion de lease o latido periodico (Heartbeat & Lease)",
+        )
+    if fname in ("graceful_shutdown", "drain_and_shutdown", "install_signal_handlers"):
+        agregar(
+            "graceful-shutdown",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Manejador de cierre ordenado y drenaje de recursos (Graceful Shutdown)",
+        )
+    if fname in ("evaluar_acceso_cruzado", "authorize_principal", "verify_jwt_token", "evaluate_access_policy"):
+        agregar(
+            "identity-access-management",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Evaluador explicito de identidad y autorizacion (IAM/RBAC/ABAC)",
+        )
+    if fname in ("resolve_tenant", "assert_tenant_isolation", "set_tenant_context"):
+        agregar(
+            "multi-tenancy-isolation",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Funcion explicita de resolucion o aislamiento por tenant (Multi-Tenancy)",
+        )
+    if any(_es_decorador(d, "contextmanager") for d in nodo.decorator_list) and any(
+        k in fname.lower() for k in ("transaction", "batch", "unit_of_work", "uow", "lote")
+    ):
+        agregar(
+            "unit-of-work",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Context manager transaccional o por lote estilo Unit of Work",
+        )
+    if any(_es_decorador(d, "contextmanager") for d in nodo.decorator_list) and any(
+        k in fname.lower() for k in ("dispose", "resource", "managed_", "scoped_", "closing")
+    ):
+        agregar(
+            "dispose-raii",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Context manager RAII/Dispose para adquisicion y liberacion garantizada de recursos",
+        )
+    for sub in ast.walk(nodo):
+        if isinstance(sub, ast.Call):
+            cn_ext = _es_call_nombre(sub, {"ExitStack", "AsyncExitStack", "TopologicalSorter"})
+            if cn_ext in ("ExitStack", "AsyncExitStack"):
                 agregar(
                     "dispose-raii",
-                    nodo.lineno,
-                    fname,
+                    sub.lineno,
+                    f"{fname} ({cn_ext})",
                     "evidencia_fuerte",
-                    "Context manager RAII/Dispose para adquisicion y liberacion garantizada de recursos",
+                    f"Composicion determinista de liberacion de recursos via `{cn_ext}` (RAII/Dispose)",
                 )
-            for sub in ast.walk(nodo):
-                if isinstance(sub, ast.Call):
-                    cn_ext = _es_call_nombre(sub, {"ExitStack", "AsyncExitStack", "TopologicalSorter"})
-                    if cn_ext in ("ExitStack", "AsyncExitStack"):
-                        agregar(
-                            "dispose-raii",
-                            sub.lineno,
-                            f"{fname} ({cn_ext})",
-                            "evidencia_fuerte",
-                            f"Composicion determinista de liberacion de recursos via `{cn_ext}` (RAII/Dispose)",
-                        )
-                        break
-                    if cn_ext == "TopologicalSorter":
-                        agregar(
-                            "dag-workflow-orchestration",
-                            sub.lineno,
-                            f"{fname} (TopologicalSorter)",
-                            "evidencia_fuerte",
-                            "Planificacion determinista de dependencias DAG via `graphlib.TopologicalSorter`",
-                        )
-                        break
-            if any(
-                isinstance(sub, ast.FunctionDef)
-                and any(
-                    isinstance(dec, ast.Call)
-                    and ((isinstance(dec.func, ast.Name) and dec.func.id == "wraps")
-                         or (isinstance(dec.func, ast.Attribute) and dec.func.attr == "wraps"))
-                    for dec in sub.decorator_list
-                )
-                for sub in nodo.body
-            ):
+                break
+            if cn_ext == "TopologicalSorter":
                 agregar(
-                    "decorator",
-                    nodo.lineno,
-                    fname,
+                    "dag-workflow-orchestration",
+                    sub.lineno,
+                    f"{fname} (TopologicalSorter)",
                     "evidencia_fuerte",
-                    "Funcion Decorator con `functools.wraps` que envuelve otra funcion",
+                    "Planificacion determinista de dependencias DAG via `graphlib.TopologicalSorter`",
                 )
+                break
+
+
+def _detectar_funcion_decorator(
+    nodo: ast.FunctionDef | ast.AsyncFunctionDef,
+    rel_posix: str,
+    agregar: Callable[[str, int, str, str, str], None],
+    fname: str,
+) -> None:
+    if any(
+        isinstance(sub, ast.FunctionDef)
+        and any(
+            isinstance(dec, ast.Call)
+            and ((isinstance(dec.func, ast.Name) and dec.func.id == "wraps")
+                 or (isinstance(dec.func, ast.Attribute) and dec.func.attr == "wraps"))
+            for dec in sub.decorator_list
+        )
+        for sub in nodo.body
+    ):
+        agregar(
+            "decorator",
+            nodo.lineno,
+            fname,
+            "evidencia_fuerte",
+            "Funcion Decorator con `functools.wraps` que envuelve otra funcion",
+        )
+
+
+#: MP-2: los detectores de `_detectar_funcion`, en el orden en que emiten. Cada uno
+#: es independiente: ninguno lee lo que asigna otro (lo comprobó el corte).
+_DETECTORES_DETECTAR_FUNCION = (
+    _detectar_funcion_proxy_lazy_export_a_append_only_event_log,
+    _detectar_funcion_microkernel_plugin_a_dispose_raii,
+    _detectar_funcion_decorator,
+)
 
 
 def _detectar_arquitectura_directorios(

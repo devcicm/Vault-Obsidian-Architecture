@@ -308,7 +308,7 @@ def rotar_md_si_excede(limite: Optional[int] = None,
         if log.stat().st_size <= limite:
             return []
         texto = log.read_text(encoding="utf-8")
-    except OSError:
+    except OSError:  # silencio: default (sin log que medir, no se rota)
         return []
     cabecera, separador, cuerpo = texto.partition(_SEPARADOR_MD)
     filas = [f for f in cuerpo.split("\n") if f.startswith("|")]
@@ -335,7 +335,7 @@ def _marcador_archivado(marker: str) -> bool:
         try:
             if marker in archivo.read_text(encoding="utf-8"):
                 return True
-        except OSError:
+        except OSError:  # silencio: default (archivo ilegible: se mira el siguiente)
             continue
     return False
 

@@ -297,3 +297,51 @@ def test_org3_el_informe_y_el_blueprint_publican_la_cifra():
     assert r["bridge_logic_top"][0][1] == max(por_modulo.values())
     texto = (vault_arch.REPO_ROOT / "docs" / "BLUEPRINT.md").read_text(encoding="utf-8")
     assert f"**Lo que falta por mudar (ORG-3):** {r['bridge_logic_lines']} líneas" in texto
+
+
+# ── MP-2: funciones largas con baseline que solo encoge ─────────────────────
+
+def _funcion(nombre, lineas, sangria=""):
+    cuerpo = "".join(f"{sangria}    x{i} = {i}\n" for i in range(lineas - 1))
+    return f"{sangria}def {nombre}():\n{cuerpo}"
+
+
+def test_mp2_mide_por_nombre_calificado_y_salta_lo_archivado(tmp_path):
+    import vault_arch
+
+    (tmp_path / "vault").mkdir()
+    (tmp_path / "vault" / "m.py").write_text(
+        "".join([_funcion("larga", 12), _funcion("corta", 3),
+                 _funcion("metodo", 11, "    ").replace("    def", "class C:\n    def", 1)]),
+        encoding="utf-8")
+    (tmp_path / "scripts" / "_archived").mkdir(parents=True)
+    (tmp_path / "scripts" / "_archived" / "viejo.py").write_text(
+        _funcion("vieja", 40), encoding="utf-8")
+    (tmp_path / "scripts" / "roto.py").write_text("def (:\n", encoding="utf-8")
+
+    assert vault_arch.funciones_largas(tmp_path, tope=10) == {
+        "vault/m.py::C.metodo": 11,
+        "vault/m.py::larga": 12,
+    }
+
+
+def test_mp2_una_funcion_nueva_o_que_crece_bloquea(monkeypatch):
+    import vault_arch
+
+    base = vault_arch.funciones_largas()
+    clave = next(iter(base))
+    creciente = dict(base, **{clave: base[clave] + 1, "vault/x.py::nueva": 200})
+    monkeypatch.setattr(vault_arch, "funciones_largas", lambda *a, **k: creciente)
+    r = vault_arch.check()
+    assert r["new_long_functions"] == ["vault/x.py::nueva"]
+    assert r["grown_long_functions"] == [clave]
+    assert r["ok"] is False
+
+
+def test_mp2_el_repo_no_supera_su_baseline():
+    import vault_arch
+
+    r = vault_arch.check(strict=True)
+    assert r["new_long_functions"] == r["grown_long_functions"] == []
+    assert r["settled_long_functions"] == [], "baseline sin congelar: vault_arch --freeze"
+    assert not any("patrones_diseno" in k for k in vault_arch.funciones_largas())

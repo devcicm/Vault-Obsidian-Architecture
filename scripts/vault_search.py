@@ -74,7 +74,7 @@ def _filas_indexadas(root: Path) -> Dict[str, Dict[str, Any]]:
     try:
         datos = json.loads(_index_file().read_text(encoding="utf-8"))
         filas = datos.get("notes", []) if isinstance(datos, dict) else []
-    except (OSError, UnicodeError, ValueError):
+    except (OSError, UnicodeError, ValueError):  # silencio: default (se parsea en vivo)
         return {}
     return {str(f["path"]): f for f in filas
             if isinstance(f, dict) and f.get("path")

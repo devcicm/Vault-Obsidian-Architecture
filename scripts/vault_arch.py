@@ -1242,6 +1242,47 @@ def lineas_de_logica(ruta: Path) -> int:
                and not texto[n - 1].lstrip().startswith("#"))
 
 
+#: MP-2: tope de líneas de una función (de `def` a su última línea, docstring
+#: incluido). Lo que ya lo superaba quedó congelado en `long_functions`.
+LINEAS_FUNCION_LARGA = 150
+#: Dónde se miden. `_archived/` no se ejecuta y no cuenta.
+DIRECTORIOS_FUNCIONES = ("scripts", "vault", "cli", "mcp")
+
+
+def funciones_largas(raiz: Path | None = None, tope: int = LINEAS_FUNCION_LARGA) -> dict[str, int]:
+    """`{"ruta::Clase.funcion": líneas}` de las funciones que pasan de `tope`.
+
+    La clave lleva el nombre calificado para que dos `main` de módulos
+    distintos, o un método y una función homónimos, no se pisen.
+    """
+    raiz = raiz or REPO_ROOT
+    largas: dict[str, int] = {}
+
+    def visitar(nodo: ast.AST, prefijo: str, rel: str) -> None:
+        for hijo in ast.iter_child_nodes(nodo):
+            if isinstance(hijo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                nombre = f"{prefijo}{hijo.name}"
+                if not isinstance(hijo, ast.ClassDef):
+                    lineas = (hijo.end_lineno or hijo.lineno) - hijo.lineno + 1
+                    if lineas > tope:
+                        largas[f"{rel}::{nombre}"] = lineas
+                visitar(hijo, nombre + ".", rel)
+            else:
+                visitar(hijo, prefijo, rel)
+
+    for d in DIRECTORIOS_FUNCIONES:
+        for ruta in sorted((raiz / d).rglob("*.py")):
+            rel = ruta.relative_to(raiz).as_posix()
+            if "/_archived/" in f"/{rel}" or "/node_modules/" in f"/{rel}":
+                continue
+            try:
+                arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):  # silencio: default (lo vigila otra puerta)
+                continue
+            visitar(arbol, "", rel)
+    return dict(sorted(largas.items()))
+
+
 def logica_en_el_puente() -> dict[str, int]:
     """Líneas de lógica que siguen en `scripts/`, por módulo que viaja en la wheel.
 
@@ -1512,6 +1553,12 @@ SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO: dict[str, dict] = {
         "por_que": "La vista legible que escribe `vault_change_log`. Su par "
                    "`.change-log.json` lo declara gobernanza en su repositorio "
                    "y, desde 2026-10-08, también lo escribe ella.",
+    },
+    "change-log-archivo": {
+        "dueno": "autoria",
+        "por_que": "Las filas que `vault_change_log` rota de `change-log.md` al "
+                   "pasar de 1 MiB, un fichero por mes (Lote E, 2026-12-03). Es "
+                   "la misma vista legible partida en dos sitios: mismo dueño.",
     },
     "vault-ontology.json": {
         "dueno": "ciclo_de_vida",
@@ -3098,6 +3145,15 @@ def check(strict: bool = False) -> dict:
     contrato_puente = contrato_del_puente(puente)
     logica = logica_en_el_puente()
 
+    # MP-2 — funciones de más de LINEAS_FUNCION_LARGA. Baseline que solo
+    # encoge: una nueva bloquea y una congelada no puede crecer.
+    base_largas = _leer_baseline().get("long_functions", {})
+    largas = funciones_largas()
+    largas_nuevas = sorted(k for k in largas if k not in base_largas)
+    largas_crecen = sorted(k for k in largas if k in base_largas and largas[k] > base_largas[k])
+    largas_saldadas = sorted(k for k in base_largas
+                             if k not in largas or largas[k] < base_largas[k])
+
     # AP-66, sin baseline: se midió cero al declararla.
     crecen = costes_que_crecen()
 
@@ -3112,9 +3168,10 @@ def check(strict: bool = False) -> dict:
               and not contrato_puente["fuera_de_contrato"]
               and not contrato_puente["ancla_con_hogar"]
               and not crecen
+              and not largas_nuevas and not largas_crecen
               and not (strict and (saldados or vinc_saldados or rutas_saldadas
                                    or puerto_saldados or sis_saldadas
-                                   or puente_saldados)),
+                                   or puente_saldados or largas_saldadas)),
         "tool": "vault_arch",
         "contexts": len(CONTEXTS),
         "modules": len(_mapa_modulos()),
@@ -3210,6 +3267,12 @@ def check(strict: bool = False) -> dict:
         # ORG-3 — la misma deuda en líneas de lógica; informativa.
         "bridge_logic_lines": sum(logica.values()),
         "bridge_logic_top": sorted(logica.items(), key=lambda x: (-x[1], x[0]))[:10],
+        # MP-2 — funciones largas, con baseline que solo encoge.
+        "long_functions_total": len(largas),
+        "long_functions_baseline": len(base_largas),
+        "new_long_functions": largas_nuevas,
+        "grown_long_functions": largas_crecen,
+        "settled_long_functions": largas_saldadas,
         # AP-66 — un bucle cuyo coste crece con algo que no es lo medido.
         "growing_costs": crecen,
         "crossings": actuales,
@@ -3243,6 +3306,7 @@ def freeze() -> dict:
             "system_writes": sorted({_clave_escritura_de_sistema(e)
                                      for e in escrituras_de_sistema_ajenas()}),
             "bridge_modules": modulos_sin_hogar(),
+            "long_functions": funciones_largas(),
         },
         campo_descripcion="note",
     )
