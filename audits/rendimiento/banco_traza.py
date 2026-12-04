@@ -262,7 +262,7 @@ def main() -> int:
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps({"meta": meta, "resultados": resultados}, ensure_ascii=False,
-                                        indent=1) + "\n", encoding="utf-8")
+                                        indent=1) + "\n", encoding="utf-8", newline="\n")
     if args.spans:
         args.spans.parent.mkdir(parents=True, exist_ok=True)
         with args.spans.open("w", encoding="utf-8", newline="\n") as f:
