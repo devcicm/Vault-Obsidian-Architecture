@@ -331,6 +331,36 @@ vivas, sin material histórico en la sección de índices, y con sus derivados a
 repo↔vault declarado, `99_Index` limpio, derivados frescos. Sesión + push + carril
 `merge` del worktree si hubo commits de repo.
 
+#### Registro de ejecución del Sprint 1 (2026-12-04)
+
+**Ejecutado y verificado:** S1.1 push en dos oleadas (`861d0e6..f677179`, luego
+`f677179..03bfb92`); S1.2 nota de persona con alias — el wikilink de persona resuelve;
+S1.3 `vault_project --link` (escribió `00_System/.local/project-paths.json`) y
+actualización de `VAULT-PURPOSE.md` por `vault_append`; S1.4-bis 26 inventarios movidos
+a `99_Index/historico-2026-11-08/`; S1.5 dos notas de proyecto a su carpeta (nombre de
+fichero preservado, `links_updated: 20`); S1.6 `vault_master_index` + `vault_reindex
+--graph` (452 nodos, 1952 aristas). **Verificación:** `vault_foreign_check` — **0
+wikilinks sin resolver** sobre 2.417; `vault_fuente_unica` — 0 conflictos AP-05; DEC
+resueltas: 0.2 (versionado/regenerado por su dueño), 0.5 (rama `trabajo/esc-9` borrada
+y anotada en `B:/voa-registro/HISTORIAL-RAMAS-Y-WORKTREES.md`), 1.2 (nota de persona),
+1.4-bis (subcarpeta histórica en la misma sección).
+
+**Incidentes observados (no se arreglan en este changeset — candidatos a bug/mejora):**
+
+1. `vault_move` agotó `TOOL_TIMEOUT` (60 s) en el primer movimiento en frío sobre 450
+   notas: la escritura se completó (atomicidad `os.replace`) pero la fila del
+   change-log no llegó a escribirse. Mitigación aplicada: `VAULT_TOOL_TIMEOUT=300`.
+2. `vault_move` no re-enlaza automáticamente los wikilinks entrantes al mover: 11
+   enlaces a la nota de seguimiento quedaron rotos; detectados por
+   `vault_foreign_check` y reparados restaurando el nombre de fichero original dentro
+   de la subcarpeta.
+3. `vault_append` no soporta `@file:` (a diferencia de `vault_write`) y escribió el
+   literal; corregido en el momento.
+4. Los movimientos a `10_Migrated` fueron frenados por `reglas.json` (`no_borrar`) y
+   por CN-02: la gobernanza del vault funcionó contra el plan; motivó la DEC 1.4-bis.
+5. Residual: `tag-index.md` (2026-11-23) sin herramienta que lo regenere en la CLI
+   aplicada — se lleva a S2/revisión de tools de tags.
+
 ---
 
 ### Sprint 2 — Triaje del vault y contraste (día 2–3)
@@ -759,13 +789,13 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
 
 | # | Hallazgo | Estado inicial | Punto | Verificado |
 |---|---|---|---|---|
-| V1 | 130 commits sin subir; vault `main` 145 atrás | abierto (git, 2026-12-04) | 1.1 | — |
-| V2 | 1 wikilink sin resolver (`[[CARLOS IVAN CM]]`) | abierto (foreign_check 2026-12-04) | 1.2 | — |
-| V3 | `VAULT-PURPOSE.md` con rutas de otra máquina | abierto (lectura) | 1.3 | — |
-| V4 | Sin `.vault-path` ni `.local/project-paths.json` | abierto (contrato AP-63) | 1.3 | — |
-| V5 | 26 inventarios del 2026-11-08 dentro de `99_Index` | abierto (listado) | 1.4 | — |
-| V6 | Notas de proyecto fuera de su carpeta | abierto (índices) | 1.5 | — |
-| V7 | `tag-index`/`tag-registry` del 11-23; índices del 12-02; recuento 386 vs 450 | abierto (fechas) | 1.6 | — |
+| V1 | 130 commits sin subir; vault `main` 145 atrás | abierto (git, 2026-12-04) | 1.1 | **cerrado (S1.1)** — push `861d0e6..f677179` y luego `f677179..03bfb92`; sincronizada |
+| V2 | 1 wikilink sin resolver (`[[CARLOS IVAN CM]]`) | abierto (foreign_check 2026-12-04) | 1.2 | **cerrado (S1.2)** — nota `07_Knowledge/carlos-ivan-cm.md` con alias; oráculo: **0 sin resolver** sobre 2.417 |
+| V3 | `VAULT-PURPOSE.md` con rutas de otra máquina | abierto (lectura) | 1.3 | **cerrado (S1.3)** — sección de actualización sin rutas de máquina (la tabla vieja queda como histórico, nada se borra) |
+| V4 | Sin `.vault-path` ni `.local/project-paths.json` | abierto (contrato AP-63) | 1.3 | **cerrado (S1.3)** — `vault_project --link` escribió `00_System/.local/project-paths.json` |
+| V5 | 26 inventarios del 2026-11-08 dentro de `99_Index` | abierto (listado) | 1.4 | **cerrado (S1.4-bis)** — movidos a `99_Index/historico-2026-11-08/`; `10_Migrated` estaba vetado por `no_borrar` (la gobernanza frenó el plan original) |
+| V6 | Notas de proyecto fuera de su carpeta | abierto (índices) | 1.5 | **cerrado (S1.5)** — 2 movidas a `01_Projects/vault-obsidian-architecture/`; el nombre de fichero se preservó y `links_updated: 20` |
+| V7 | `tag-index`/`tag-registry` del 11-23; índices del 12-02; recuento 386 vs 450 | abierto (fechas) | 1.6 | **parcial (S1.6)** — index/graph/search/hash frescos (2026-12-04); `tag-index.md` sigue del 11-23: la CLI de `vault_tags` aplicada no expone su escritura (residual) |
 | V8 | 140 auditorías sin triaje (H1 el ejemplo) | abierto (lectura) | 2.1 | — |
 | V9 | `overview.md` sigue siendo stub; desfase de versión sin declarar | abierto (lectura) | 2.2 | — |
 | V10 | Contraste regla 7 sin recibo registrado | abierto | 2.3 | — |
