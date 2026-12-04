@@ -42,7 +42,7 @@
 | Estados | 206 `draft`, 74 `verified`, 42 `in-progress`, 39 `stub`, 19 `template`, 14 `archived`, 7 `implemented`, 1 `obsolete`, 48 sin estado (índices) | barrido de frontmatter |
 | Derivados | `graph.json` y `search-index.json` frescos (2026-12-03); `index.md` y `hash-index.json` del 2026-12-02; `tag-index.md` y `tag-registry.json` del **2026-11-23**; `tool-spec.json` del **2026-11-17** (v41.27: 155 totales / 130 activas) | fechas de fichero |
 | Ruido de sección | 26 ficheros `agent-vault-inventory-2026-11-08-*` dentro de `99_Index`; notas de proyecto (`seguimiento…`, `plano-maestro…`) en la raíz de `01_Projects` en vez de en su carpeta | listado |
-| Rutas | 90 notas contienen rutas `C:/Users/...` de otra máquina; `VAULT-PURPOSE.md` apunta a `C:/Users/MiniServer/...`; sin `.vault-path` en el repo ni `00_System/.local/project-paths.json` en el vault | grep + lectura |
+| Rutas | 90 notas contienen rutas `C:/Users/...` de otra máquina; `VAULT-PURPOSE.md` apunta a la ruta de esa máquina anterior; sin `.vault-path` en el repo ni `00_System/.local/project-paths.json` en el vault | grep + lectura |
 | Proyecto | `overview.md` sigue siendo el stub de `vault_onboard` v2 | lectura |
 | Recuento del índice maestro | declara 386 notas (2026-12-02) frente a 450 físicas (313 en primer nivel + 137 en subcarpetas) — alcance sin explicar | `99_Index/index.md` + listado |
 
@@ -270,7 +270,7 @@ vivas, sin material histórico en la sección de índices, y con sus derivados a
 #### 1.3 `[vault]` Rutas de máquina y vínculo repo ↔ vault
 - **Qué:** actualizar `VAULT-PURPOSE.md` (tabla de localizaciones con roles, no rutas
   absolutas de máquina) y declarar el vínculo entre repo y vault.
-- **Por qué:** la nota viva del vault apunta a `C:/Users/MiniServer/...` — otra máquina.
+- **Por qué:** la nota viva del vault apunta a una ruta absoluta de otra máquina.
   Y ni el repo tiene `.vault-path` ni el vault tiene `00_System/.local/project-paths.json`,
   que es donde `project.md` dice que vive la ruta local (AP-63). Hoy el vínculo solo
   existe en la cabeza del agente (`VAULT_ROOT` manual).
