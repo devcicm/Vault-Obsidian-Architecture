@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 # v40.17 — se pide el mecanismo a las hojas, no el módulo de IO entero.
 #
@@ -220,6 +220,16 @@ def _leer_registro(path: Path) -> List[Dict[str, Any]]:
     return []
 
 
+def _guarda_de_las_nuevas(nuevas: List[Dict[str, Any]]) -> Callable[[Path, str], None]:
+    """`guarda_secretos` aplicada a `nuevas`, no al texto completo que recibe."""
+    texto = json.dumps(nuevas, indent=2, ensure_ascii=False)
+
+    def guarda(path: Path, _texto_completo: str) -> None:
+        guarda_secretos(path, texto)
+
+    return guarda
+
+
 def _append_trace_entry(nuevas: List[Dict[str, Any]], use_atomic: bool) -> None:
     """Lee, rota y escribe el trace file con `nuevas` añadidas: una escritura.
 
@@ -249,7 +259,17 @@ def _append_trace_entry(nuevas: List[Dict[str, Any]], use_atomic: bool) -> None:
         # accidente. Al arreglar la reentrancia (v40.7) el bucle quedó al
         # descubierto. Además el trace es JSON generado aquí mismo: no hay
         # nada que sanear que no hayamos escrito nosotros.
-        escritura_atomica(tf, text, guardas=(guarda_secretos,))
+        #
+        # El escáner de secretos mira SOLO las entradas nuevas (2026-12-03).
+        # Hasta entonces recorría el fichero entero en cada llamada: con la
+        # traza llena (500 entradas, ~3,8 MB) eran ~1,9 s de los ~2 s de una
+        # tool rápida (evidencia: audits/rendimiento/evidencias/traza-2026-12-03).
+        # Es equivalente: lo que ya está en disco pasó esta misma guarda al
+        # escribirse, y la rotación solo quita entradas. Se lanza antes de
+        # escribir, igual que antes, y el fichero queda intacto si salta.
+        # Lo que cambia: un fichero editado a mano con un secreto ya no
+        # bloquea las escrituras siguientes (el auditor de secretos lo ve).
+        escritura_atomica(tf, text, guardas=(_guarda_de_las_nuevas(nuevas),))
     else:
         tf.write_text(text, encoding="utf-8")
 
