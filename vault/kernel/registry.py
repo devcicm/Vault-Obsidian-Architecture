@@ -428,6 +428,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "MODO-AGENTICO-ONBOARDING.md": ("guia", "poblar un vault desde un proyecto que no tenía"),
     "MODO-AGENTICO-ORQUESTACION.md": ("guia", "marco transversal de ciclo de vida de ejecución durable, ACID, orquestación y patrón Dispose/RAII"),
     "MODO-AGENTICO-SANACION.md": ("guia", "adaptar un vault preexistente sin borrar nada"),
+    "PLAN-CURE.md": ("registro", "plan teseo de puesta en orden del repo y del vault dev-codex, con estado verificado por hallazgo"),
     "PLAN-DE-CIERRE.md": ("registro", "plan de cierre de las brechas del glosario y del RDD, con estado por fila"),
     "PUERTAS.md": ("referencia", "qué mide cada puerta y cómo se arregla, derivado"),
     "RDD.md": ("explicacion", "requisitos de dominio en borrador; cada cambio de esquema pasa por ADR"),

@@ -147,3 +147,5 @@
 | 2026-11-03 | `ad66a3d` | `suite_duracion_s` | 1142.91 | pytest sobre pytest_suite_v41_26.log |
 | 2026-11-03 | `ad66a3d` | `puertas_rapidas_duracion_s` | 71.12 | vault_gate sobre 26 puertas |
 | 2026-12-02 | `a0e753af` | `huerfanos` | 0 | vault_graph_inspect sobre el vault vault-dev-codex |
+| 2026-12-03 | `86db6b79` | `suite_tests` | 9311 | CI del PR #13 (GitHub Actions 21/21 PASS); cifra canonica de suite al 86db6b79 |
+| 2026-12-03 | `86db6b79` | `suite_fallos` | 0 | CI del PR #13 (GitHub Actions 21/21 PASS) |

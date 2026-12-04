@@ -700,6 +700,20 @@
       "commit": "a0e753af",
       "fecha": "2026-12-02",
       "fuente": "vault_graph_inspect sobre el vault vault-dev-codex"
+    },
+    {
+      "metrica": "suite_tests",
+      "valor": 9311,
+      "commit": "86db6b79",
+      "fecha": "2026-12-03",
+      "fuente": "CI del PR #13 (GitHub Actions 21/21 PASS); cifra canonica de suite al 86db6b79"
+    },
+    {
+      "metrica": "suite_fallos",
+      "valor": 0,
+      "commit": "86db6b79",
+      "fecha": "2026-12-03",
+      "fuente": "CI del PR #13 (GitHub Actions 21/21 PASS)"
     }
   ]
 }
