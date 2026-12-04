@@ -58,9 +58,12 @@ def piso_declarado() -> tuple[int, int]:
 
 
 def _ficheros() -> list[pathlib.Path]:
+    # `tests/_sonda_*.py` las crea y borra otro test mientras dura (p. ej.
+    # `test_vault_test_scope`): con xdist, listarlas aquí y leerlas después
+    # era una carrera que tumbaba la suite con FileNotFoundError.
     return [
         p for p in sorted(RAIZ.rglob("*.py"))
-        if not any(x in p.parts for x in EXCLUIDOS)
+        if not any(x in p.parts for x in EXCLUIDOS) and not p.name.startswith("_sonda_")
     ]
 
 
