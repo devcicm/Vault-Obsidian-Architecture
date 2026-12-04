@@ -1,0 +1,154 @@
+{
+ "meta": {
+  "etiqueta": "antes",
+  "commit": "90f5669e12a42a19555a3bb163ab82820f6652cf",
+  "python": "3.14.3",
+  "plataforma": "Windows-10-10.0.19045-SP0",
+  "reps": 5,
+  "semilla": "real",
+  "base": "vault_init",
+  "fecha": "2026-12-03T19:04:23-0600"
+ },
+ "resultados": [
+  {
+   "h": 0,
+   "tool": "vault_list",
+   "argv": [],
+   "traza_bytes": 2,
+   "en_proceso_ms": {
+    "envelope.inyectar": 64.7,
+    "llamada": 68.63,
+    "tool.trabajo": 3.89,
+    "traza.append": 21.66,
+    "traza.escritura_atomica": 15.56,
+    "traza.guarda_secretos": 7.91,
+    "traza.leer": 5.79
+   },
+   "frio_ms": 748.81
+  },
+  {
+   "h": 0,
+   "tool": "vault_search",
+   "argv": [
+    "--query",
+    "arquitectura"
+   ],
+   "traza_bytes": 2,
+   "en_proceso_ms": {
+    "envelope.inyectar": 19.22,
+    "llamada": 41.57,
+    "tool.trabajo": 22.22,
+    "traza.append": 12.68,
+    "traza.escritura_atomica": 7.25,
+    "traza.guarda_secretos": 0.93,
+    "traza.leer": 5.26
+   },
+   "frio_ms": 737.63
+  },
+  {
+   "h": 100,
+   "tool": "vault_list",
+   "argv": [],
+   "traza_bytes": 808777,
+   "en_proceso_ms": {
+    "envelope.inyectar": 520.32,
+    "llamada": 525.03,
+    "tool.trabajo": 3.76,
+    "traza.append": 478.88,
+    "traza.escritura_atomica": 458.16,
+    "traza.guarda_secretos": 448.87,
+    "traza.leer": 13.62
+   },
+   "frio_ms": 1223.44
+  },
+  {
+   "h": 100,
+   "tool": "vault_search",
+   "argv": [
+    "--query",
+    "arquitectura"
+   ],
+   "traza_bytes": 808777,
+   "en_proceso_ms": {
+    "envelope.inyectar": 445.4,
+    "llamada": 469.89,
+    "tool.trabajo": 22.38,
+    "traza.append": 438.99,
+    "traza.escritura_atomica": 423.44,
+    "traza.guarda_secretos": 415.42,
+    "traza.leer": 10.3
+   },
+   "frio_ms": 1207.45
+  },
+  {
+   "h": 250,
+   "tool": "vault_list",
+   "argv": [],
+   "traza_bytes": 2374156,
+   "en_proceso_ms": {
+    "envelope.inyectar": 1495.66,
+    "llamada": 1499.45,
+    "tool.trabajo": 3.7,
+    "traza.append": 1454.89,
+    "traza.escritura_atomica": 1407.52,
+    "traza.guarda_secretos": 1373.56,
+    "traza.leer": 29.76
+   },
+   "frio_ms": 2119.96
+  },
+  {
+   "h": 250,
+   "tool": "vault_search",
+   "argv": [
+    "--query",
+    "arquitectura"
+   ],
+   "traza_bytes": 2374156,
+   "en_proceso_ms": {
+    "envelope.inyectar": 1289.07,
+    "llamada": 1311.44,
+    "tool.trabajo": 22.21,
+    "traza.append": 1281.9,
+    "traza.escritura_atomica": 1248.43,
+    "traza.guarda_secretos": 1237.36,
+    "traza.leer": 18.48
+   },
+   "frio_ms": 1999.54
+  },
+  {
+   "h": 500,
+   "tool": "vault_list",
+   "argv": [],
+   "traza_bytes": 3854636,
+   "en_proceso_ms": {
+    "envelope.inyectar": 2070.2,
+    "llamada": 2074.02,
+    "tool.trabajo": 3.69,
+    "traza.append": 2029.37,
+    "traza.escritura_atomica": 1959.97,
+    "traza.guarda_secretos": 1944.93,
+    "traza.leer": 40.05
+   },
+   "frio_ms": 2763.53
+  },
+  {
+   "h": 500,
+   "tool": "vault_search",
+   "argv": [
+    "--query",
+    "arquitectura"
+   ],
+   "traza_bytes": 3854636,
+   "en_proceso_ms": {
+    "envelope.inyectar": 2025.98,
+    "llamada": 2048.25,
+    "tool.trabajo": 22.12,
+    "traza.append": 2019.33,
+    "traza.escritura_atomica": 1974.1,
+    "traza.guarda_secretos": 1954.81,
+    "traza.leer": 23.38
+   },
+   "frio_ms": 2606.36
+  }
+ ]
+}
