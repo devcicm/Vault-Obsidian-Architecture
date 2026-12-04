@@ -25,6 +25,7 @@ from ..kernel.frontmatter_parsing import separar_frontmatter
 from ..kernel.normativa.desacuerdos import destinos_declarados
 from .vocabulario import normalizar_topicos
 from .bm25 import estadisticas
+from .coherencia import identidad_stat
 from .enumeracion import es_nota_indexable, notas_en_disco
 from .repositorio import RepositorioIndices
 from ..kernel.vigencia import ciclo_de_vida
@@ -65,10 +66,17 @@ class ServicioReindex:
         # The parser consumes universal-newline text, but freshness must also
         # detect changes to the original bytes (including line endings).
         # If the note changed between reads, do not attest the resulting row.
+        # ESC-9 D2 (ADR-0023): the `stat` identity the hash was measured with,
+        # only when it did not change around the read. `coherencia_indice`
+        # trusts it instead of rehashing the note.
+        identidad = None
         try:
+            antes = identidad_stat(ruta.stat())
             crudo = ruta.read_bytes()
             texto = crudo.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
             huella = hashlib.sha256(crudo).hexdigest() if texto == contenido else None
+            if huella is not None and identidad_stat(ruta.stat()) == antes:
+                identidad = list(antes)
         except (OSError, UnicodeError):
             huella = None
         try:
@@ -95,6 +103,7 @@ class ServicioReindex:
             "topic": normalizar_topicos(meta.get("topic")),
             "updatedAt": meta.get("updatedAt") or meta.get("createdAt") or "",
             "content_hash": huella,
+            "content_stat": identidad,
             # Declared metadata and observed filesystem time are distinct
             # evidence. A missing declared date is never inferred from mtime.
             "timestamps": {

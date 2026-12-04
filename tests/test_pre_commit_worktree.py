@@ -53,7 +53,10 @@ def test_hook_resuelve_checkout_convencional_y_worktree(tmp_path):
     # Solo `vault_fix_all`: desde v41.3 el hook también pide el aviso de K3
     # (`vault_kernel --aviso-indice`), y ese no es lo que se mide aquí.
     python_spy.write_text(
-        "#!/bin/sh\ncase \"$*\" in *vault_fix_all*) ;; *) exit 0;; esac\n"
+        "#!/bin/sh\n"
+        # El hook resuelve su intérprete pidiéndole `sys.executable`.
+        "[ \"$1\" = -c ] && { printf '%s' \"$0\"; exit 0; }\n"
+        "case \"$*\" in *vault_fix_all*) ;; *) exit 0;; esac\n"
         "printf '%s|%s\\n' \"$(git rev-parse --show-toplevel)\" "
         "\"$(git rev-parse --show-prefix)\" >> \"$HOOK_PROBE\"\n",
         encoding="utf-8",
@@ -64,7 +67,7 @@ def test_hook_resuelve_checkout_convencional_y_worktree(tmp_path):
         for checkout in (repo, worktree):
             probe = tmp_path / f"{checkout.name}.log"
             env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                   "HOOK_PROBE": str(probe)}
+                   "HOOK_PROBE": str(probe), "PYTHON": str(python_spy)}
             subprocess.run(
                 [SH, str(HOOK)], cwd=checkout, env=env,
                 check=True, capture_output=True, text=True,
@@ -114,13 +117,15 @@ def test_hook_solo_stagea_lo_que_regenero_sobre_ficheros_limpios(tmp_path):
     bin_dir.mkdir()
     spy = bin_dir / "python"
     spy.write_text(
-        "#!/bin/sh\ncase \"$*\" in *--dry-run*) exit 0;; esac\n"
+        "#!/bin/sh\n[ \"$1\" = -c ] && { printf '%s' \"$0\"; exit 0; }\n"
+        "case \"$*\" in *--dry-run*) exit 0;; esac\n"
         "case \"$*\" in *vault_fix_all*) ;; *) exit 0;; esac\n"
         "echo regenerado >> derivado.txt\necho regenerado >> mixto.txt\n",
         encoding="utf-8",
     )
     spy.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+           "PYTHON": str(spy)}
     r = subprocess.run([SH, str(HOOK)], cwd=repo, env=env, capture_output=True,
                        text=True, encoding="utf-8", errors="replace")
     assert r.returncode == 0, r.stderr

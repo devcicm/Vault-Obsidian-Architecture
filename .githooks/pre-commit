@@ -27,6 +27,37 @@ cd "$repo_root" || {
 
 export PYTHONIOENCODING="utf-8"
 
+# El intérprete se resuelve, no se fija: `$PYTHON` como en `install.sh`; si
+# no, el del venv activo y luego `python3`, `python` y `py -3`. Debian y
+# Ubuntu no traen `python`, y en Windows `python3` puede ser el alias de la
+# Store, que existe pero no ejecuta: cada candidato se prueba de verdad.
+# Devuelve la ruta absoluta (`sys.executable`): sirve con espacios en la ruta
+# y deja de depender del PATH en el resto del hook.
+ejecutable_de() {
+    # Sin salto de línea: en Windows `print` deja un `\r` que `$( )` no quita.
+    # Un candidato que sale con 0 sin dar su ruta no cuenta: `$PY` vacío.
+    ruta=$("$@" -c "import sys; assert sys.version_info >= (3, 9); sys.stdout.write(sys.executable)" 2>/dev/null) || return 1
+    [ -n "$ruta" ] && printf '%s' "$ruta"
+}
+resolver_python() {
+    if [ -n "${PYTHON:-}" ]; then
+        ejecutable_de "$PYTHON"
+        return
+    fi
+    if [ -n "${VIRTUAL_ENV:-}" ]; then
+        for candidato in "$VIRTUAL_ENV/bin/python" "$VIRTUAL_ENV/Scripts/python"; do
+            ejecutable_de "$candidato" && return 0
+        done
+    fi
+    ejecutable_de python3 && return 0
+    ejecutable_de python && return 0
+    ejecutable_de py -3
+}
+PY=$(resolver_python) || {
+    echo "[pre-commit] No hay un Python 3.9+ en PATH; indica uno con PYTHON=/ruta/a/python." >&2
+    exit 1
+}
+
 # Lint del CI en local (2026-12-02). Python 3.14 evalúa las anotaciones en
 # diferido (PEP 649): un nombre sin importar en una anotación no falla aquí y
 # sí en 3.10–3.12, y hasta hoy solo el job de lint del CI lo veía (aa77d0da).
@@ -35,9 +66,9 @@ export PYTHONIOENCODING="utf-8"
 RUFF_SELECT="F821,F841,E722,B904,RUF034,SIM223"
 py_staged=$(git diff --cached --name-only --diff-filter=ACMR -- 'vault/*.py' 'scripts/*.py' 'cli/*.py' | grep -v '^scripts/_archived/' || true)
 if [ -n "$py_staged" ]; then
-    if python -m ruff --version >/dev/null 2>&1; then
+    if "$PY" -m ruff --version >/dev/null 2>&1; then
         # shellcheck disable=SC2086 — una ruta por palabra, sin espacios en el repo
-        if ! python -m ruff check --select "$RUFF_SELECT" $py_staged; then
+        if ! "$PY" -m ruff check --select "$RUFF_SELECT" $py_staged; then
             echo "[pre-commit] ruff ($RUFF_SELECT) falla en lo que se commitea; el CI lo rechazaría." >&2
             exit 1
         fi
@@ -58,7 +89,7 @@ done > "$snapshot"
 # commits no tocan código). Hasta aquí había además una corrida `--dry-run`
 # delante que no escribía ni comprobaba nada: solo duplicaba el arranque.
 echo "[pre-commit] Regenerando artefactos derivados con vault_fix_all..."
-python scripts/vault_fix_all.py --staged >/dev/null 2>&1
+"$PY" scripts/vault_fix_all.py --staged >/dev/null 2>&1
 
 added=""
 skipped=""
@@ -87,4 +118,4 @@ echo "[pre-commit] Artefactos derivados al día."
 
 # K3 (AP-59) cuenta el churn con `git log` y no ve este commit: se avisa si
 # lo va a cruzar. La cifra canónica no cambia y el aviso nunca bloquea.
-python scripts/vault_kernel.py --aviso-indice 2>/dev/null | python -c "import json,sys; [print('[pre-commit] AVISO K3:', a['why'], file=sys.stderr) for a in json.load(sys.stdin).get('avisos', [])]" || true
+"$PY" scripts/vault_kernel.py --aviso-indice 2>/dev/null | "$PY" -c "import json,sys; [print('[pre-commit] AVISO K3:', a['why'], file=sys.stderr) for a in json.load(sys.stdin).get('avisos', [])]" || true

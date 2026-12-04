@@ -176,6 +176,17 @@ def _normalizar_ruta(ruta: str) -> str:
 #: them.
 INDICE_BUSQUEDA = "99_Index/search-index.json"
 HUELLA_VERIFICADA = "<content_hash:matches-note-bytes>"
+IDENTIDAD_VERIFICADA = "<content_stat:matches-note-stat>"
+
+
+def _identidad_stat(nota: Path) -> Optional[List[int]]:
+    """La misma tupla que `vault.indices.coherencia.identidad_stat`, como lista
+    (así queda en el JSON). El observador no importa el producto que mide."""
+    try:
+        st = nota.stat()
+    except OSError:
+        return None
+    return [st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
 
 
 def _verificar_huellas_del_indice(texto: str, raiz: Path) -> str:
@@ -211,6 +222,12 @@ def _verificar_huellas_del_indice(texto: str, raiz: Path) -> str:
             continue
         if real == huella:
             fila["content_hash"] = HUELLA_VERIFICADA
+            # ESC-9 D2 (ADR-0023): `content_stat` es la identidad `stat` de la
+            # nota al indexarla (inodo, tamaño, mtime, ctime): distinta en cada
+            # corrida aunque el contenido sea el mismo. Se neutraliza solo si
+            # coincide con la nota en disco; una identidad vieja sigue cruda.
+            if fila.get("content_stat") == _identidad_stat(nota):
+                fila["content_stat"] = IDENTIDAD_VERIFICADA
     for fila in notas:
         if isinstance(fila, dict) and isinstance(fila.get("terms"), dict):
             fila["terms"] = _terminos_sin_reloj(fila["terms"])

@@ -6,7 +6,7 @@
 > una en tu shell lo da `python scripts/vault_entorno.py --filtro <nombre>`:
 > se resuelve al llamarse, no al documentarse (AP-49).
 
-Variables: 42.
+Variables: 43.
 
 | Variable | Tipo | Default | Quién la lee | Qué gobierna |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Variables: 42.
 | `VAULT_AGENT` | texto | `''` | autoria | Quién firma la nota cuando no se pasa `--agent` (AP-16). Es el campo `agent:` del frontmatter, no un identificador de sesión. |
 | `VAULT_CALLER_ID` | texto | `''` | meta_toolkit | Identidad explícita del baúl llamador al evaluar `00_System/access-policy.json` en sesiones cruzadas (`GET /sse?vault=`). Vacía, deriva del nombre de la raíz por defecto. Solo la lee el `.mjs`. |
 | `VAULT_CLIENT_CWD` | ruta | — | kernel | El directorio del cliente MCP, que el servidor no comparte con el proceso Python. Sin ella la autodetección mira el CWD del servidor, que no es el del usuario. |
+| `VAULT_COHERENCIA_ESTRICTA` | bandera | `False` | indices | Con `1`, `coherencia_indice` rehashea con SHA-256 cada nota en cada consulta, como antes de ESC-9. Sin ella, una nota cuya identidad `stat` (`ino`, `size`, `mtime_ns`, `ctime_ns`) es la guardada en su fila de `search-index.json` (`content_stat`) se da por no modificada sin leerla. Para auditorías y la puerta `merge`. |
 | `VAULT_COMMIT_EMAIL` | texto | `''` | autoria | Correo del autor de los commits del vault; acompaña a `VAULT_COMMIT_NAME`. |
 | `VAULT_COMMIT_NAME` | texto | `''` | autoria | Autor de los commits que el vault hace por cada operación. Sin ella manda la identidad que git ya tiene para ese repo (`user.name`), y sin ninguna, la neutral `vault`. Va con `VAULT_COMMIT_EMAIL`: una sin la otra no se usa. |
 | `VAULT_CONCURRENCY` | entero | `4` | meta_toolkit | Cuántas tools audita a la vez el banco de `vault_toolkit_audit` y el de `vault_noop_audit` (C-2 tanda 2a). Cada corrida usa su propia copia del sandbox, así que el paralelismo no comparte estado; las tools de gobernanza, que escriben en el repo, siguen en serie. Con `1` el banco vuelve a ser el de antes. |
