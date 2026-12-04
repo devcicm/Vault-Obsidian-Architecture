@@ -12,6 +12,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -93,8 +94,11 @@ def test_lo_que_la_reserva_no_puede_correr_igual_lo_devuelve_sin_ejecutar(tmp_pa
     assert r.stdout == b""
 
 
-def test_si_cambia_algo_que_la_precarga_leyo_caduca(tmp_path):
+def test_si_cambia_algo_que_la_precarga_leyo_caduca(tmp_path, monkeypatch):
     worker = _modulo_worker()
+    # En la suite otro test pudo importar `vault_read` en este proceso; la
+    # reserva real nunca lo tiene precargado.
+    monkeypatch.delitem(sys.modules, "vault_read", raising=False)
     datos = tmp_path / "config.json"
     datos.write_text("{}", encoding="utf-8")
     foto = {
