@@ -388,6 +388,13 @@ VARIABLES: Dict[str, Variable] = {
             "(sesión individual estricta por instancia). Solo la lee el `.mjs`.",
         ),
         Variable(
+            "VAULT_MCP_PRECALENTADO", "bandera", True, "meta_toolkit",
+            "ESC-8: el servidor MCP tiene listo un intérprete Python con los imports "
+            "comunes ya cargados (`mcp/python/precalentado.py`) y le pasa la siguiente "
+            "llamada de tool; si algo de lo precargado cambió, la llamada corre en frío. "
+            "Con `0` cada llamada lanza su Python en frío, como antes. Solo la lee el `.mjs`.",
+        ),
+        Variable(
             "VAULT_CALLER_ID", "texto", "", "meta_toolkit",
             "Identidad explícita del baúl llamador al evaluar `00_System/access-policy.json` "
             "en sesiones cruzadas (`GET /sse?vault=`). Vacía, deriva del nombre de la "

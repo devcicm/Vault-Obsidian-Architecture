@@ -6,7 +6,7 @@
 > una en tu shell lo da `python scripts/vault_entorno.py --filtro <nombre>`:
 > se resuelve al llamarse, no al documentarse (AP-49).
 
-Variables: 41.
+Variables: 42.
 
 | Variable | Tipo | Default | Quién la lee | Qué gobierna |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Variables: 41.
 | `VAULT_MCP_LOG` | texto | `'info'` | meta_toolkit | Nivel de log del servidor MCP (`info` por defecto). Solo la lee el `.mjs`. |
 | `VAULT_MCP_MAX_READS` | entero | `4` | meta_toolkit | Máximo de llamadas MCP de solo lectura (`access_mode: read`) ejecutadas en paralelo por el coordinador CQRS del servidor MCP. Solo la lee el `.mjs`. |
 | `VAULT_MCP_PERFIL` | texto | `''` | meta_toolkit | Perfil de tools que el servidor MCP expone y acepta (`agente`: las del protocolo de sesión, de `tools-catalog.json` → `perfiles`). Vacía, todas las expuestas por MCP. Solo la lee el `.mjs`. |
+| `VAULT_MCP_PRECALENTADO` | bandera | `True` | meta_toolkit | ESC-8: el servidor MCP tiene listo un intérprete Python con los imports comunes ya cargados (`mcp/python/precalentado.py`) y le pasa la siguiente llamada de tool; si algo de lo precargado cambió, la llamada corre en frío. Con `0` cada llamada lanza su Python en frío, como antes. Solo la lee el `.mjs`. |
 | `VAULT_MCP_PYTHON` | ruta | — | meta_toolkit | Intérprete con el que el servidor MCP lanza las tools. Vacía, sondea `python3`, `python` y `py` (en ese orden; `py` al final porque en Windows del runner resuelve el Python registrado en la máquina, no el del toolkit) y exige a cada candidato que pueda `import yaml` (la dependencia declarada). Instalado en un venv, solo el de ese venv ve el toolkit, y `vault mcp-path` la fija a él: esa elección explícita no se segunda adivina. Solo la lee el `.mjs`. |
 | `VAULT_MCP_ROL` | texto | `''` | meta_toolkit | Rol de privilegios para clientes MCP locales sobre transporte `stdio` (`lector`, `ejecutor` u `operador`, validado fail-closed contra `tools-catalog.json` → `perfiles_de_token`). Vacía conserva la compatibilidad sin recorte en `stdio`. Solo la lee el `.mjs`. |
 | `VAULT_MCP_SINGLE_SESSION` | bandera | `False` | meta_toolkit | Con `1`, el servidor MCP HTTP/SSE rechaza con 409 cualquier segunda sesión simultánea abierta con la misma credencial sobre el mismo vault (sesión individual estricta por instancia). Solo la lee el `.mjs`. |
