@@ -66,7 +66,7 @@ Las 132 activas son 100 + 2 + 30. Expuestas por el servidor MCP: **101**; las ot
 | `vault_history_compact` | Versionado | sí | sí | OK |
 | `vault_impact` | Propagación | sí | no | OK |
 | `vault_incident_save` | Producción/SRE | sí | sí | OK |
-| `vault_infografia` | Salud del Vault | sí | sí | sin dato |
+| `vault_infografia` | Salud del Vault | sí | sí | OK |
 | `vault_infra_map` | Infraestructura | sí | sí | OK |
 | `vault_infra_save` | Infraestructura | sí | sí | OK |
 | `vault_ingest` | Memoria de Contexto | sí | sí | OK |
@@ -167,7 +167,7 @@ Comprueban o regeneran este repositorio. **No** operan el vault de nadie y no es
 | `vault_produccion` | Normas | no | sí | OK |
 | `vault_recursos` | Normas | no | sí | OK |
 | `vault_servicio` | Normas | no | no | OK |
-| `vault_silencio` | Normas | no | sí | sin dato |
+| `vault_silencio` | Normas | no | sí | OK |
 | `vault_smoke` | Normas | no | sí | OK |
 | `vault_tests_higiene` | Normas | no | sí | OK |
 | `vault_toolkit_audit` | Normas | no | sí | OK |
