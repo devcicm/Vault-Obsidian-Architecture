@@ -2017,7 +2017,7 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
       spawnArgs = [scriptPath, ...cliArgs];
       spawnCwd = SCRIPTS_DIR;
     }
-    const proc = spawn(python, spawnArgs, {
+    const enFrio = () => spawn(python, spawnArgs, {
       cwd: spawnCwd,
       timeout: toolTimeoutMs(),
       // T-P2-5: sin `ignore` el hijo heredaba un stdin abierto que nadie
@@ -2027,129 +2027,198 @@ function executePythonTool(scriptPath, args, vaultRoot, session, schema, modoJso
       env,
     });
 
-    let stdout = "";
-    let stderr = "";
+    const atender = (proc, precalentado) => {
+      let stdout = "";
+      let stderr = "";
 
-    // El hijo emite UTF-8; sin fijar la codificación, un chunk puede partir un
-    // carácter multibyte por la mitad y `toString()` lo sustituye por U+FFFD.
-    proc.stdout.setEncoding("utf8");
-    proc.stderr.setEncoding("utf8");
-    // T-P3-6: la salida de un hijo tiene tope. Sin él, una tool desbocada
-    // llenaba la memoria del servidor (y el contexto del agente). Un envelope
-    // truncado no es JSON, así que no se trunca: se corta el hijo y se dice.
-    let excedida = false;
-    const acumular = (actual, d) => {
-      if (excedida) return actual;
-      if (actual.length + d.length > TOPE_SALIDA_TOOL_CHARS) {
-        excedida = true;
-        proc.kill();
-        return actual;
-      }
-      return actual + d;
-    };
-    proc.stdout.on("data", (d) => { stdout = acumular(stdout, d); });
-    proc.stderr.on("data", (d) => { stderr = acumular(stderr, d); });
-
-    proc.on("close", (code, signal) => {
-      if (excedida) {
-        const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
-        resolve({
-          ok: false,
-          tool,
-          structured: false,
-          error_code: "TOOL_SALIDA_EXCESIVA",
-          error: `La tool ${tool} superó el tope de salida del transporte MCP (${TOPE_SALIDA_TOOL_CHARS} caracteres) y se detuvo.`,
-          args: { max_output_chars: TOPE_SALIDA_TOOL_CHARS, escrituras: "desconocidas" },
-          nextActions: [
-            "Acota la consulta (--limit, --folder, --max-tokens) y reintenta.",
-            "Para volcados grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
-          ],
-        });
-        return;
-      }
-      if (signal !== null) {
-        // T-P1-2: un envelope que el agente pueda leer, no un Error genérico.
-        resolve(envelopeDeHijoMatado(scriptPath, signal, toolTimeoutMs()));
-        return;
-      }
-      const raw = stdout.trim();
-      let envelope = null;
-      if (raw) {
-        envelope = extraerEnvelope(raw);
-      }
-
-      // Un exit != 0 NO implica que no haya diagnóstico: las puertas `--strict`
-      // devuelven 1 con un envelope completo y `ok: true` por diseño. Descartarlo
-      // dejaba al agente con "exited with code 1" justo cuando más falta le hacía
-      // el informe. Solo se rechaza cuando no hay nada estructurado que devolver.
-      if (envelope !== null && typeof envelope === "object") {
-        // El traceback lleva rutas absolutas del intérprete y del usuario; solo
-        // viaja si quien depura lo pide, aunque el hijo lo haya adjuntado.
-        if (process.env.VAULT_DEBUG !== "1") delete envelope.traceback;
-        if (code !== 0) {
-          envelope.exit_code = code;
-          // `ok: true` con exit != 0 es el diseño de las puertas --strict, pero
-          // un cliente que solo mira `ok` leía «pasó». `passed` lo dice sin
-          // tocar el campo estable.
-          if (envelope.ok === true) envelope.passed = false;
-          if (stderr.trim()) envelope.stderr = stderr.trim();
+      // El hijo emite UTF-8; sin fijar la codificación, un chunk puede partir un
+      // carácter multibyte por la mitad y `toString()` lo sustituye por U+FFFD.
+      proc.stdout.setEncoding("utf8");
+      proc.stderr.setEncoding("utf8");
+      // T-P3-6: la salida de un hijo tiene tope. Sin él, una tool desbocada
+      // llenaba la memoria del servidor (y el contexto del agente). Un envelope
+      // truncado no es JSON, así que no se trunca: se corta el hijo y se dice.
+      let excedida = false;
+      const acumular = (actual, d) => {
+        if (excedida) return actual;
+        if (actual.length + d.length > TOPE_SALIDA_TOOL_CHARS) {
+          excedida = true;
+          proc.kill();
+          return actual;
         }
-        resolve(envelope);
-        return;
+        return actual + d;
+      };
+      proc.stdout.on("data", (d) => { stdout = acumular(stdout, d); });
+      proc.stderr.on("data", (d) => { stderr = acumular(stderr, d); });
+
+      let temporizador = null;
+      if (precalentado) {
+        // El `timeout` de `spawn` cuenta desde que nació la reserva, no desde la
+        // llamada: aquí el límite se arma al entregarle la petición.
+        temporizador = setTimeout(() => proc.kill(), toolTimeoutMs());
       }
-      if (code !== 0) {
-        reject(new Error(`Python tool exited with code ${code}: ${stderr || raw}`));
-        return;
-      }
-      // Lo que sigue, y su lectura (hallazgo 4.3 del paper de la re-auditoría):
-      // **éxito de transporte no es éxito de operación.** El transporte está
-      // bien si la tool terminó con exit 0; la operación solo queda acreditada
-      // si la tool entregó su envelope. Antes, salida vacía o no-JSON devolvía
-      // `ok: true` con un aviso: el agente leía «funcionó» sin que nadie
-      // hubiera acreditado nada. Ahora:
-      //  - se pidió JSON y no vino → incumplimiento de contrato → error;
-      //  - la tool no dijo nada → no hay operación → error;
-      //  - la tool contestó en prosa (tools sin `json_flag`) → el transporte
-      //    está bien y se declara que no hay envelope que acredite el trabajo.
-      if (!raw) {
+
+      proc.on("close", (code, signal) => {
+        if (temporizador !== null) clearTimeout(temporizador);
+        if (precalentado && code === CODIGO_CADUCADO && !stdout.trim() && stderr.includes(MARCA_CADUCADO)) {
+          // Lo precargado ya no vale para esta llamada y no se ejecutó nada: en frío.
+          atender(enFrio(), false);
+          return;
+        }
+        if (excedida) {
+          const tool = basename(String(scriptPath).replace(/^__module__:/, "")).replace(/\.py$/, "");
+          resolve({
+            ok: false,
+            tool,
+            structured: false,
+            error_code: "TOOL_SALIDA_EXCESIVA",
+            error: `La tool ${tool} superó el tope de salida del transporte MCP (${TOPE_SALIDA_TOOL_CHARS} caracteres) y se detuvo.`,
+            args: { max_output_chars: TOPE_SALIDA_TOOL_CHARS, escrituras: "desconocidas" },
+            nextActions: [
+              "Acota la consulta (--limit, --folder, --max-tokens) y reintenta.",
+              "Para volcados grandes, ejecuta la tool por CLI (`python -m vault <tool>`).",
+            ],
+          });
+          return;
+        }
+        if (signal !== null) {
+          // T-P1-2: un envelope que el agente pueda leer, no un Error genérico.
+          resolve(envelopeDeHijoMatado(scriptPath, signal, toolTimeoutMs()));
+          return;
+        }
+        const raw = stdout.trim();
+        let envelope = null;
+        if (raw) {
+          envelope = extraerEnvelope(raw);
+        }
+
+        // Un exit != 0 NO implica que no haya diagnóstico: las puertas `--strict`
+        // devuelven 1 con un envelope completo y `ok: true` por diseño. Descartarlo
+        // dejaba al agente con "exited with code 1" justo cuando más falta le hacía
+        // el informe. Solo se rechaza cuando no hay nada estructurado que devolver.
+        if (envelope !== null && typeof envelope === "object") {
+          // El traceback lleva rutas absolutas del intérprete y del usuario; solo
+          // viaja si quien depura lo pide, aunque el hijo lo haya adjuntado.
+          if (process.env.VAULT_DEBUG !== "1") delete envelope.traceback;
+          if (code !== 0) {
+            envelope.exit_code = code;
+            // `ok: true` con exit != 0 es el diseño de las puertas --strict, pero
+            // un cliente que solo mira `ok` leía «pasó». `passed` lo dice sin
+            // tocar el campo estable.
+            if (envelope.ok === true) envelope.passed = false;
+            if (stderr.trim()) envelope.stderr = stderr.trim();
+          }
+          resolve(envelope);
+          return;
+        }
+        if (code !== 0) {
+          reject(new Error(`Python tool exited with code ${code}: ${stderr || raw}`));
+          return;
+        }
+        // Lo que sigue, y su lectura (hallazgo 4.3 del paper de la re-auditoría):
+        // **éxito de transporte no es éxito de operación.** El transporte está
+        // bien si la tool terminó con exit 0; la operación solo queda acreditada
+        // si la tool entregó su envelope. Antes, salida vacía o no-JSON devolvía
+        // `ok: true` con un aviso: el agente leía «funcionó» sin que nadie
+        // hubiera acreditado nada. Ahora:
+        //  - se pidió JSON y no vino → incumplimiento de contrato → error;
+        //  - la tool no dijo nada → no hay operación → error;
+        //  - la tool contestó en prosa (tools sin `json_flag`) → el transporte
+        //    está bien y se declara que no hay envelope que acredite el trabajo.
+        if (!raw) {
+          resolve({
+            ok: false,
+            tool: scriptPath,
+            structured: false,
+            error_code: "TOOL_SALIDA_VACIA",
+            message: `La tool '${scriptPath}' terminó sin escribir nada: no hay envelope que acredite la operación.`,
+            exit_code: code,
+          });
+          return;
+        }
+        if (modoJson) {
+          resolve({
+            ok: false,
+            tool: scriptPath,
+            structured: false,
+            error_code: "TOOL_SIN_ENVELOPE",
+            message: `La tool '${scriptPath}' debía responder con envelope JSON y respondió en otro formato: la operación no queda acreditada.`,
+            exit_code: code,
+            raw_output: raw.slice(0, 2000),
+            stderr: stderr.trim(),
+          });
+          return;
+        }
         resolve({
-          ok: false,
+          ok: true,
           tool: scriptPath,
           structured: false,
-          error_code: "TOOL_SALIDA_VACIA",
-          message: `La tool '${scriptPath}' terminó sin escribir nada: no hay envelope que acredite la operación.`,
-          exit_code: code,
-        });
-        return;
-      }
-      if (modoJson) {
-        resolve({
-          ok: false,
-          tool: scriptPath,
-          structured: false,
-          error_code: "TOOL_SIN_ENVELOPE",
-          message: `La tool '${scriptPath}' debía responder con envelope JSON y respondió en otro formato: la operación no queda acreditada.`,
-          exit_code: code,
-          raw_output: raw.slice(0, 2000),
+          warning: "non_json_output",
+          raw_output: raw,
           stderr: stderr.trim(),
         });
-        return;
-      }
-      resolve({
-        ok: true,
-        tool: scriptPath,
-        structured: false,
-        warning: "non_json_output",
-        raw_output: raw,
-        stderr: stderr.trim(),
       });
-    });
 
-    proc.on("error", (err) => {
-      reject(new Error(`Failed to spawn Python: ${err.message}`));
-    });
+      proc.on("error", (err) => {
+        reject(new Error(`Failed to spawn Python: ${err.message}`));
+      });
+    };
+
+    // ESC-8: si hay un intérprete precalentado, la llamada va a él; si no, o si
+    // él dice que lo precargado caducó, en frío. Las tools de módulo, siempre en frío.
+    const reservado = isModulePath ? null : tomarReserva(python);
+    if (reservado !== null) {
+      reservado.stdin.end(`${JSON.stringify({ script: scriptPath, argv: cliArgs, env })}\n`);
+      atender(reservado, true);
+    } else {
+      atender(enFrio(), false);
+    }
+    prepararReserva(python, env);
   });
 }
+
+/**
+ * ESC-8: un único intérprete precalentado de reserva, de un solo uso (ver
+ * `mcp/python/precalentado.py`). Nace con el entorno de la última llamada, que
+ * es el que casi siempre trae la siguiente; si no coincide, él mismo lo detecta.
+ */
+const PRECALENTADO_PY = join(REPO_ROOT, "mcp", "python", "precalentado.py");
+const CODIGO_CADUCADO = 75;
+const MARCA_CADUCADO = "VAULT_PRECALENTADO_CADUCADO";
+let reserva = null;
+
+function precalentadoActivo() {
+  const v = (process.env.VAULT_MCP_PRECALENTADO ?? "").trim().toLowerCase();
+  if (v === "") return envDefault("VAULT_MCP_PRECALENTADO") === true;
+  return !["0", "false", "no", "off"].includes(v);
+}
+
+function prepararReserva(python, env) {
+  if (reserva !== null || !precalentadoActivo() || !existsSync(PRECALENTADO_PY)) return;
+  const proc = spawn(python, [PRECALENTADO_PY], { cwd: SCRIPTS_DIR, stdio: ["pipe", "pipe", "pipe"], env });
+  const r = { proc, python, viva: true };
+  // Si muere esperando, o no llega a nacer, la siguiente llamada va en frío.
+  proc.on("error", () => { r.viva = false; });
+  proc.on("exit", () => { r.viva = false; });
+  proc.stdin.on("error", () => { r.viva = false; });
+  reserva = r;
+}
+
+function tomarReserva(python) {
+  const r = reserva;
+  reserva = null;
+  if (r === null) return null;
+  if (r.viva && r.python === python && r.proc.exitCode === null && r.proc.signalCode === null) return r.proc;
+  try { r.proc.kill(); } catch { /* AP-51: ya estaba muerta; la llamada va en frío */ }
+  return null;
+}
+
+// Dispose: la reserva no sobrevive al servidor (sin stdin, además, se cierra sola).
+process.on("exit", () => {
+  if (reserva !== null) {
+    try { reserva.proc.kill(); } catch { /* AP-51: el proceso ya no existe */ }
+  }
+});
 
 // Resources defined in SECCION 10 below
 

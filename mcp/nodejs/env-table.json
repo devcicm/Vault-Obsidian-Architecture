@@ -247,6 +247,13 @@
       "purpose": "Con `1`, el servidor MCP HTTP/SSE rechaza con 409 cualquier segunda sesión simultánea abierta con la misma credencial sobre el mismo vault (sesión individual estricta por instancia). Solo la lee el `.mjs`."
     },
     {
+      "name": "VAULT_MCP_PRECALENTADO",
+      "type": "bandera",
+      "default": true,
+      "context": "meta_toolkit",
+      "purpose": "ESC-8: el servidor MCP tiene listo un intérprete Python con los imports comunes ya cargados (`mcp/python/precalentado.py`) y le pasa la siguiente llamada de tool; si algo de lo precargado cambió, la llamada corre en frío. Con `0` cada llamada lanza su Python en frío, como antes. Solo la lee el `.mjs`."
+    },
+    {
       "name": "VAULT_CALLER_ID",
       "type": "texto",
       "default": "",
