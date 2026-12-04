@@ -23,6 +23,7 @@ Protocolo: una línea JSON en stdin, `{"script", "argv", "env"}`; después
 stdin pasa a ser `os.devnull`, como el `stdio: "ignore"` del arranque en frío.
 """
 
+import io
 import json
 import os
 import runpy
@@ -54,6 +55,33 @@ PRECARGA = (
     "vault_regex",
     "vault_registry",
     "yaml",
+    # 2026-12-03, medido sobre la precarga anterior: `vault_lib`, `argparse` y
+    # `gettext` los importan todas las tools frecuentes; `vault_norms_catalog`,
+    # `vault_contrato_nota`, `vault_fundamentals_catalog` y `secrets`, vault_write
+    # y vault_list. Bajan el import residual de vault_write 102 -> ~45 ms y el
+    # de vault_list 32 -> ~8 ms.
+    "argparse",
+    "gettext",
+    "secrets",
+    "vault_lib",
+    "vault_norms_catalog",
+    "vault_contrato_nota",
+    "vault_fundamentals_catalog",
+)
+
+#: Scripts que la reserva compila mientras espera. En frío `python <script>`
+#: compila el fuente en cada llamada (no hay `.pyc` del script principal, y con
+#: PYTHONDONTWRITEBYTECODE tampoco de lo demás); aquí se hace antes de la
+#: petición, solo en memoria. Solo se usa si los bytes del fuente siguen siendo
+#: idénticos al llegar la petición.
+COMPILAR_ANTES = (
+    "vault_write.py",
+    "vault_context_pack.py",
+    "vault_search.py",
+    "vault_read.py",
+    "vault_list.py",
+    "vault_append.py",
+    "vault_section.py",
 )
 
 _EXTENSIONES_DE_CODIGO = (".py", ".pyc", ".pyd", ".so", ".pth", ".dll")
@@ -201,6 +229,40 @@ def motivo_de_caducidad(peticion, foto, scripts):
     return None
 
 
+def _leer(ruta):
+    try:
+        with io.open_code(ruta) as f:
+            return f.read()
+    except OSError:  # silencio: default (sin fuente no hay compilado; lo resuelve el camino normal)
+        return None
+
+
+def compilar_antes(scripts):
+    """`{ruta: (bytes del fuente, código)}` de `COMPILAR_ANTES`, como los compila `runpy`."""
+    hechos = {}
+    for nombre in COMPILAR_ANTES:
+        ruta = os.path.join(scripts, nombre)
+        fuente = _leer(ruta)
+        if fuente is None:
+            continue
+        try:
+            hechos[ruta] = (fuente, compile(fuente, ruta, "exec", dont_inherit=True))
+        except SyntaxError:  # silencio: default (en frío fallaría igual; lo dirá `run_path`)
+            continue
+    return hechos
+
+
+def ejecutar(script, compilados):
+    """`runpy.run_path(script, run_name="__main__")`, con el código ya compilado si sigue vigente."""
+    hecho = compilados.get(script)
+    correr = getattr(runpy, "_run_module_code", None)
+    if hecho is None or correr is None or _leer(script) != hecho[0]:
+        runpy.run_path(script, run_name="__main__")
+        return
+    # Lo mismo que hace `run_path` con un `.py` que no es un directorio ni un zip.
+    correr(hecho[1], None, "__main__", pkg_name="", script_name=script)
+
+
 def _traza_desde(script, exc):
     """La traza tal como la imprimiría `python <script>`: sin marcos de aquí ni de runpy."""
     tb = exc.__traceback__
@@ -214,6 +276,7 @@ def main():
     # En frío, sys.path[0] es el directorio del script (`scripts/`), no el nuestro.
     sys.path[0] = scripts
     foto = precargar(scripts)
+    compilados = compilar_antes(scripts)
     linea = sys.stdin.buffer.readline()
     try:
         peticion = json.loads(linea.decode("utf-8")) if linea.strip() else {}
@@ -236,7 +299,7 @@ def main():
     script = os.path.abspath(peticion["script"])
     sys.argv = [script, *[str(a) for a in peticion.get("argv", [])]]
     try:
-        runpy.run_path(script, run_name="__main__")
+        ejecutar(script, compilados)
     except SystemExit:
         raise
     except BaseException as exc:

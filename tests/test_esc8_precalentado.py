@@ -62,9 +62,14 @@ def test_la_precarga_no_incluye_tools_del_catalogo():
     ("vault_read.py", ["--help"]),
     ("vault_read.py", ["--path", "no-existe.md"]),
     ("vault_search.py", ["--json"]),
+    ("vault_write.py", ["--help"]),
+    ("vault_list.py", ["--limit", "3"]),
 ])
 def test_misma_salida_en_frio_y_precalentado(tmp_path, script, argv):
     env = _entorno(tmp_path)
+    # La primera llamada deja su traza en `00_System/` y la segunda, fría o
+    # caliente, ya ve esa carpeta (`vault_list`): se asienta antes de comparar.
+    _en_frio(script, argv, env)
     frio = _en_frio(script, argv, env)
     caliente = _precalentado(script, argv, env)
     assert caliente.returncode != _modulo_worker().CODIGO_CADUCADO, caliente.stderr
@@ -118,6 +123,42 @@ def test_si_cambia_algo_que_la_precarga_leyo_caduca(tmp_path, monkeypatch):
 
     con_ajeno = {**foto, "datos": {}, "ajenos": ["vault de site-packages"]}
     assert "fuera del repo" in worker.motivo_de_caducidad(peticion, con_ajeno, str(SCRIPTS))
+
+
+_SCRIPT_ESPIA = "\n".join([
+    "import sys",
+    "VERSION = {v}",
+    "print(__name__, __file__, __cached__, __package__, __spec__, sys.argv[0] == __file__, VERSION)",
+    "",
+])
+
+
+def test_lo_compilado_antes_corre_igual_que_run_path_y_caduca_si_cambia_el_fuente(tmp_path, monkeypatch, capsys):
+    worker = _modulo_worker()
+    monkeypatch.setattr(worker, "COMPILAR_ANTES", ("espia.py",))
+    script = tmp_path / "espia.py"
+    script.write_text(_SCRIPT_ESPIA.format(v=1), encoding="utf-8")
+    ruta = str(script)
+    monkeypatch.setattr(sys, "argv", [ruta])
+
+    import runpy
+    runpy.run_path(ruta, run_name="__main__")
+    en_frio = capsys.readouterr().out
+
+    compilados = worker.compilar_antes(str(tmp_path))
+    assert set(compilados) == {ruta}
+    original = runpy.run_path
+    llamadas = []
+    monkeypatch.setattr(runpy, "run_path", lambda *a, **k: (llamadas.append(a), original(*a, **k)))
+    worker.ejecutar(ruta, compilados)
+    assert capsys.readouterr().out == en_frio
+    assert llamadas == []  # usó lo compilado
+
+    # El fuente cambió después de compilarlo: corre el nuevo, no el viejo.
+    script.write_text(_SCRIPT_ESPIA.format(v=2), encoding="utf-8")
+    worker.ejecutar(ruta, compilados)
+    assert capsys.readouterr().out.split()[-1] == "2"
+    assert len(llamadas) == 1
 
 
 def _respuestas(vault: Path, precalentado: str) -> list:
