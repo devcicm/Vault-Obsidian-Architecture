@@ -90,7 +90,7 @@ def test_el_cierre_que_falla_se_dice_en_el_envelope(vault, monkeypatch):
         raise RuntimeError("PRIVADO")
 
     monkeypatch.setattr(vault_io, "_regenerar_seccion",
-                        lambda section, rutas, nombres=None, fallos=None:
+                        lambda section, rutas, nombres=None, fallos=None, mas_existentes=():
                         (fallos.extend(rutas) if fallos is not None else None) or [])
 
     r = vault_write.vault_write("07_Knowledge", "Sin cierre", CUERPO, tags=["t"])

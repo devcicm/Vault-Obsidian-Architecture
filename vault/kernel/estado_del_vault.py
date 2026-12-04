@@ -99,6 +99,8 @@ ESTADO_DEL_VAULT: Dict[str, Dict[str, Any]] = {
                          "reconstruye": "vault_token_counter"},
     "change-log.md": {"naturaleza": "derivado", "git": True,
                       "reconstruye": "vault_change_log (versionado por la regla !*.md)"},
+    "change-log-archivo": {"naturaleza": "derivado", "git": True,
+                           "reconstruye": "vault_change_log (filas rotadas de change-log.md; regla !*.md)"},
     "vault-hub.md": {"naturaleza": "derivado", "git": True,
                      "reconstruye": "vault_init / vault_reindex (regla !*.md)"},
     "vault-commands.md": {"naturaleza": "derivado", "git": True,

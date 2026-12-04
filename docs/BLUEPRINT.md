@@ -50,20 +50,22 @@ capacidad tiene al menos una tool viva (`vault_servicio.py --check --strict`).
 documentos con dos sujetos, y fundirlos habría hecho un solo documento que nadie
 regenera.*
 
-| Contexto | Puertos | Módulos | Sin hogar | Prohíbe |
-|---|---|---|---|
-| **Kernel** (`kernel`) | 4 | 24 | 1 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 10 | 47 | 0 | — |
-| **Grafo** (`grafo`) | 4 | 16 | 0 | — |
-| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | — |
-| **Índices** (`indices`) | 13 | 7 | 0 | — |
-| **Consulta** (`consulta`) | 7 | 11 | 0 | base de datos; embeddings; servicio externo |
-| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | — |
-| **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | escribir fuera de la raíz del vault (AP-36) |
-| **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
-| **CLI** (`cli`) | 0 | 8 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
+| Contexto | Puertos | Módulos | Sin hogar | Lógica en `scripts/` | Prohíbe |
+|---|---|---|---|---|---|
+| **Kernel** (`kernel`) | 4 | 24 | 1 | 2643 | depender de cualquier contexto de dominio |
+| **Autoría** (`autoria`) | 10 | 47 | 0 | 11715 | — |
+| **Grafo** (`grafo`) | 4 | 16 | 0 | 3769 | — |
+| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6938 | — |
+| **Índices** (`indices`) | 13 | 7 | 0 | 1393 | — |
+| **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
+| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 7626 | — |
+| **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | 230 | escribir fuera de la raíz del vault (AP-36) |
+| **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 7747 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
+| **CLI** (`cli`) | 0 | 8 | 0 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
+
+**Lo que falta por mudar (ORG-3):** 45253 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
@@ -452,8 +454,8 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 37 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 37 → 34 → 33 → 32 → 34 → 37 (plana, Δ+0) |
-| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 5 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 37 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 34 → 33 → 32 → 34 → 37 → 37 (plana, Δ+0) |
+| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
 | `scripts/blame-baseline.json` | AP-51 | 21 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 29 → 29 → 28 → 21 (encoge, Δ-9) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |

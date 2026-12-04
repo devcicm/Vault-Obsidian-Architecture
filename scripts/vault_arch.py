@@ -1200,6 +1200,101 @@ def modulos_sin_hogar() -> list[str]:
     return sin_hogar
 
 
+def _lineas_de_docstring(arbol: ast.AST) -> set[int]:
+    lineas: set[int] = set()
+    for nodo in _nodos(arbol):
+        if not isinstance(nodo, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        cuerpo = nodo.body
+        if (cuerpo and isinstance(cuerpo[0], ast.Expr)
+                and isinstance(cuerpo[0].value, ast.Constant)
+                and isinstance(cuerpo[0].value.value, str)):
+            lineas.update(range(cuerpo[0].lineno, cuerpo[0].end_lineno + 1))
+    return lineas
+
+
+def lineas_de_logica(ruta: Path) -> int:
+    """Líneas que ejecutan algo: sin blancos, comentarios, docstrings ni imports.
+
+    ORG-3: «tener hogar» basta con importar una vez del contexto, así que la
+    cifra de `modulos_sin_hogar` llega a cero con la lógica aún en `scripts/`.
+    Esta cuenta lo que queda por mudar; una fachada fina se queda en un dígito.
+    """
+    arbol = _ast_de(ruta)
+    fuera = _lineas_de_docstring(arbol)
+    lineas: set[int] = set()
+    for nodo in _nodos(arbol):
+        if not isinstance(nodo, ast.stmt) or isinstance(nodo, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            # La cabecera; el cuerpo lo cuentan sus propias sentencias.
+            lineas.update(range(nodo.lineno, nodo.body[0].lineno))
+            continue
+        if hasattr(nodo, "body"):
+            fin = nodo.body[0].lineno
+            lineas.update(range(nodo.lineno, fin))
+            continue
+        lineas.update(range(nodo.lineno, (nodo.end_lineno or nodo.lineno) + 1))
+    # Las cabeceras pueden arrastrar decoradores o comentarios entre medias.
+    texto = ruta.read_text(encoding="utf-8").splitlines()
+    return sum(1 for n in lineas - fuera
+               if 0 < n <= len(texto) and texto[n - 1].strip()
+               and not texto[n - 1].lstrip().startswith("#"))
+
+
+#: MP-2: tope de líneas de una función (de `def` a su última línea, docstring
+#: incluido). Lo que ya lo superaba quedó congelado en `long_functions`.
+LINEAS_FUNCION_LARGA = 150
+#: Dónde se miden. `_archived/` no se ejecuta y no cuenta.
+DIRECTORIOS_FUNCIONES = ("scripts", "vault", "cli", "mcp")
+
+
+def funciones_largas(raiz: Path | None = None, tope: int = LINEAS_FUNCION_LARGA) -> dict[str, int]:
+    """`{"ruta::Clase.funcion": líneas}` de las funciones que pasan de `tope`.
+
+    La clave lleva el nombre calificado para que dos `main` de módulos
+    distintos, o un método y una función homónimos, no se pisen.
+    """
+    raiz = raiz or REPO_ROOT
+    largas: dict[str, int] = {}
+
+    def visitar(nodo: ast.AST, prefijo: str, rel: str) -> None:
+        for hijo in ast.iter_child_nodes(nodo):
+            if isinstance(hijo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                nombre = f"{prefijo}{hijo.name}"
+                if not isinstance(hijo, ast.ClassDef):
+                    lineas = (hijo.end_lineno or hijo.lineno) - hijo.lineno + 1
+                    if lineas > tope:
+                        largas[f"{rel}::{nombre}"] = lineas
+                visitar(hijo, nombre + ".", rel)
+            else:
+                visitar(hijo, prefijo, rel)
+
+    for d in DIRECTORIOS_FUNCIONES:
+        for ruta in sorted((raiz / d).rglob("*.py")):
+            rel = ruta.relative_to(raiz).as_posix()
+            if "/_archived/" in f"/{rel}" or "/node_modules/" in f"/{rel}":
+                continue
+            try:
+                arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):  # silencio: default (lo vigila otra puerta)
+                continue
+            visitar(arbol, "", rel)
+    return dict(sorted(largas.items()))
+
+
+def logica_en_el_puente() -> dict[str, int]:
+    """Líneas de lógica que siguen en `scripts/`, por módulo que viaja en la wheel.
+
+    Mide lo mismo que `modulos_sin_hogar` —lo que cruza el puente de ADR-0002—
+    pero en líneas y no en «importa o no importa». Informativa: no bloquea,
+    porque un arreglo dentro de un módulo de `scripts/` también suma.
+    """
+    fuera = set(_modulos_fuera_de_la_wheel())
+    return {m: lineas_de_logica(SCRIPTS_DIR / f"{m}.py")
+            for m in _modulos_en_disco() if m not in fuera}
+
+
 #: El contrato del puente (ADR-0002, deuda #12), cerrado el 2026-10-16: en la
 #: wheel, todo módulo de `scripts/` es alias de su dueño en `vault/<contexto>/`,
 #: tiene hogar allí o es un ancla declarada aquí con su motivo. La baseline
@@ -1458,6 +1553,12 @@ SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO: dict[str, dict] = {
         "por_que": "La vista legible que escribe `vault_change_log`. Su par "
                    "`.change-log.json` lo declara gobernanza en su repositorio "
                    "y, desde 2026-10-08, también lo escribe ella.",
+    },
+    "change-log-archivo": {
+        "dueno": "autoria",
+        "por_que": "Las filas que `vault_change_log` rota de `change-log.md` al "
+                   "pasar de 1 MiB, un fichero por mes (Lote E, 2026-12-03). Es "
+                   "la misma vista legible partida en dos sitios: mismo dueño.",
     },
     "vault-ontology.json": {
         "dueno": "ciclo_de_vida",
@@ -3042,6 +3143,16 @@ def check(strict: bool = False) -> dict:
     puente_nuevos = sorted(puente - base_puente)
     puente_saldados = sorted(base_puente - puente)
     contrato_puente = contrato_del_puente(puente)
+    logica = logica_en_el_puente()
+
+    # MP-2 — funciones de más de LINEAS_FUNCION_LARGA. Baseline que solo
+    # encoge: una nueva bloquea y una congelada no puede crecer.
+    base_largas = _leer_baseline().get("long_functions", {})
+    largas = funciones_largas()
+    largas_nuevas = sorted(k for k in largas if k not in base_largas)
+    largas_crecen = sorted(k for k in largas if k in base_largas and largas[k] > base_largas[k])
+    largas_saldadas = sorted(k for k in base_largas
+                             if k not in largas or largas[k] < base_largas[k])
 
     # AP-66, sin baseline: se midió cero al declararla.
     crecen = costes_que_crecen()
@@ -3057,9 +3168,10 @@ def check(strict: bool = False) -> dict:
               and not contrato_puente["fuera_de_contrato"]
               and not contrato_puente["ancla_con_hogar"]
               and not crecen
+              and not largas_nuevas and not largas_crecen
               and not (strict and (saldados or vinc_saldados or rutas_saldadas
                                    or puerto_saldados or sis_saldadas
-                                   or puente_saldados)),
+                                   or puente_saldados or largas_saldadas)),
         "tool": "vault_arch",
         "contexts": len(CONTEXTS),
         "modules": len(_mapa_modulos()),
@@ -3152,6 +3264,15 @@ def check(strict: bool = False) -> dict:
         "bridge_anchor": sorted(ANCLA_DEL_PUENTE),
         "bridge_contract_violations": contrato_puente["fuera_de_contrato"],
         "stale_bridge_anchor": contrato_puente["ancla_con_hogar"],
+        # ORG-3 — la misma deuda en líneas de lógica; informativa.
+        "bridge_logic_lines": sum(logica.values()),
+        "bridge_logic_top": sorted(logica.items(), key=lambda x: (-x[1], x[0]))[:10],
+        # MP-2 — funciones largas, con baseline que solo encoge.
+        "long_functions_total": len(largas),
+        "long_functions_baseline": len(base_largas),
+        "new_long_functions": largas_nuevas,
+        "grown_long_functions": largas_crecen,
+        "settled_long_functions": largas_saldadas,
         # AP-66 — un bucle cuyo coste crece con algo que no es lo medido.
         "growing_costs": crecen,
         "crossings": actuales,
@@ -3185,6 +3306,7 @@ def freeze() -> dict:
             "system_writes": sorted({_clave_escritura_de_sistema(e)
                                      for e in escrituras_de_sistema_ajenas()}),
             "bridge_modules": modulos_sin_hogar(),
+            "long_functions": funciones_largas(),
         },
         campo_descripcion="note",
     )

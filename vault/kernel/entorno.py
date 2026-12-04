@@ -188,6 +188,18 @@ VARIABLES: Dict[str, Variable] = {
             "por separado con el mismo número.",
             _entero,
         ),
+        # ESC-12 (auditoría del 2026-12-03): el tamaño de vault que el
+        # estándar declara servir. Los tests de escala lo leen de aquí.
+        Variable(
+            "VAULT_ESCALA_NOTAS", "entero", 5000, "kernel",
+            "Tamaño de vault, en notas, para el que se garantiza que un "
+            "`vault_write` cabe en `VAULT_TOOL_TIMEOUT`. Lo comprueba "
+            "`test_escala_escritura.py` extrapolando en lineal lo medido en "
+            "serie con vaults pequeños, junto con el techo de la cascada "
+            "(lecturas de frontmatter y reescrituras de índices por nota). "
+            "Subirlo es una promesa nueva: pide medirla.",
+            _entero,
+        ),
         Variable(
             "VAULT_CONCURRENCY", "entero", 4, "meta_toolkit",
             "Cuántas tools audita a la vez el banco de `vault_toolkit_audit` y "
@@ -346,8 +358,11 @@ VARIABLES: Dict[str, Variable] = {
             "VAULT_MCP_LIVE_SEARCH", "bandera", False, "consulta",
             "Busqueda de `vault_search` sobre el markdown visible en cada "
             "consulta, no sobre el indice del servidor MCP (que se carga al "
-            "arrancar y no se recarga al escribir). La fija el `.mjs` al "
-            "invocar la tool; la CLI no la usa.",
+            "arrancar y no se recarga al escribir). El inventario es el disco; "
+            "una nota cuyos bytes coinciden con la huella de su fila en "
+            "`search-index.json` reutiliza esa fila en vez de reparsearse "
+            "(`reused_index_rows`). La fija el `.mjs` al invocar la tool; la "
+            "CLI no la usa.",
             convertir=_bandera,
         ),
         # v41.2. Vacía es el catálogo entero, que es lo que recibía todo

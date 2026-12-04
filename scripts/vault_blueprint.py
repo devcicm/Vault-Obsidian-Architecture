@@ -1627,6 +1627,7 @@ def capas() -> Dict[str, Any]:
     traza = servicio.trazabilidad()
     cobertura = cobertura_de_normas()
     sin_hogar = r["arch"].modulos_sin_hogar()
+    logica = r["arch"].logica_en_el_puente()
 
     tools_por_grupo: Dict[str, int] = {}
     for fila in traza:
@@ -1656,6 +1657,9 @@ def capas() -> Dict[str, Any]:
                 # importan nada de `vault/<ctx>/`. Va dentro de la capa —es una
                 # cifra de contextos— y no como capa propia, que rompería las siete.
                 "sin_hogar": sum(1 for m in sin_hogar if r["arch"].contexto_de(m) == ctx),
+                # ORG-3: lo que sigue en `scripts/`, en líneas de lógica.
+                "logica_en_scripts": sum(n for m, n in logica.items()
+                                         if r["arch"].contexto_de(m) == ctx),
             }
             for ctx, datos in r["arch"].CONTEXTS.items()
         },
@@ -1738,16 +1742,23 @@ def blueprint(c: Optional[Dict[str, Any]] = None) -> str:
     A("documentos con dos sujetos, y fundirlos habría hecho un solo documento que nadie")
     A("regenera.*")
     A("")
-    A("| Contexto | Puertos | Módulos | Sin hogar | Prohíbe |")
-    A("|---|---|---|---|")
+    A("| Contexto | Puertos | Módulos | Sin hogar | Lógica en `scripts/` | Prohíbe |")
+    A("|---|---|---|---|---|---|")
     for ctx, datos in c["3_contextos"].items():
         prohibe = "; ".join(datos["prohibe"]) or "—"
-        A(f"| **{datos['titulo']}** (`{ctx}`) | {datos['puertos']} | {datos['modulos']} | {datos['sin_hogar']} | {prohibe} |")
+        A(f"| **{datos['titulo']}** (`{ctx}`) | {datos['puertos']} | {datos['modulos']} | {datos['sin_hogar']} "
+          f"| {datos['logica_en_scripts']} | {prohibe} |")
     A("")
     A(f"**Puente de ADR-0002:** {sum(d['sin_hogar'] for d in c['3_contextos'].values())} módulos de `scripts/` no importan "
       "nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo "
       "encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del "
       "contexto es empezar a delegar, no haber migrado.")
+    A("")
+    A(f"**Lo que falta por mudar (ORG-3):** "
+      f"{sum(d['logica_en_scripts'] for d in c['3_contextos'].values())} líneas de lógica "
+      "siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, "
+      "docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no "
+      "bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.")
     A("")
 
     # ── Capa 4 ──
