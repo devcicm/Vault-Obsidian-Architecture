@@ -8646,7 +8646,7 @@ temp/
 
 ---
 
-### v41.28 — 2026-12-04 `git: pending`
+### v41.28 — 2026-12-04 `git: 5c740939`
 
 Los PR #7-#13 del lote collaboration-agent: historial para los 18 escritores de dominio (RDD-7), slug acotado (BUG-040), regresion por bug nombrada (FLAG-011), matriz de trazabilidad requisito-test-ADR (RDD-10) con vault_metricas --trazabilidad, identidad de escritores (P1b), P9 y P10, B5=0; ESC-8 y ESC-9: precalentado del MCP con worker reservado (D1, ~300 ms por llamada) y coherencia de indices por stat (D2), inventario de caches con guard, hook pre-commit portable (interprete resuelto, no fijado); normas nuevas del periodo (transparencia ADR-0019 con silencio declarado RDD-23, topico del conocimiento ADR-0020, idioma de identificadores ADR-0021, un solo significado de capa ADR-0022, calentamiento ADR-0023), vault_silencio (puerta 31), vault_code_review y vault_infografia; PLAN-CURE: cifras manuales al canon (132 tools / 101 expuestas / 30 de mantenimiento) con el guard de conteos extendido a las frases sueltas del mapa por capas y del inventario (resto de P11), P-02 cerrado (la skill vault-sesion llama a vault_ronda), observaciones de suite en METRICAS y contraste de la regla 7 sellado con el vault dev-codex (0 wikilinks sin resolver sobre 2.432, recibo en docs/contrastes).
 
