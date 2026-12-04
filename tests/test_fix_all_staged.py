@@ -95,5 +95,5 @@ def test_el_hook_pide_solo_el_staging_y_no_repite_la_corrida():
     # cambio en el hook trae este test al carril `dev`.
     hook = (ROOT / ".githooks/pre-commit").read_text(encoding="utf-8")
     llamadas = [linea for linea in hook.splitlines()
-                if linea.startswith("python scripts/vault_fix_all.py")]
-    assert llamadas == ["python scripts/vault_fix_all.py --staged >/dev/null 2>&1"]
+                if "scripts/vault_fix_all.py" in linea and not linea.lstrip().startswith("#")]
+    assert llamadas == ['"$PY" scripts/vault_fix_all.py --staged >/dev/null 2>&1']

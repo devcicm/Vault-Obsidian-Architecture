@@ -28,7 +28,11 @@ Lo que ya se hizo sin cambiar ninguna garantía:
 - La traza escanea solo lo nuevo.
 - La precarga ampliada y el script compilado en memoria (`mcp/python/precalentado.py`).
 
-## D1. El worker aislado interior
+## Decisión
+
+Se aplican D1 (A) y D2 (A), cada una con su interruptor de apagado. D3 se queda en C: la traza no cambia de formato.
+
+### D1. El worker aislado interior
 
 - **A. Precalentar también el worker interior.** La reserva exterior lanza, mientras espera la petición, el hijo aislado con sus imports hechos. La contención no cambia: mismo Job object, mismo supervisor y el mismo fichero de admisión. Pero los límites que hoy se fijan al lanzar el hijo pasarían a aplicarse cuando llega la llamada: el tiempo, y en Linux también la memoria vía rlimit. Para la memoria hace falta `prlimit` sobre un proceso vivo, y eso cambia `aislamiento_linux`.
 - **B. Ejecutar en proceso cuando ya se está dentro de la reserva de un solo uso.** La reserva ya es un proceso por llamada. Se ahorran 290–370 ms, pero se pierde la contención del árbol: en Windows, sin Job object, un nieto que deje la tool sobrevive al cierre.
@@ -36,7 +40,7 @@ Lo que ya se hizo sin cambiar ninguna garantía:
 
 **Propuesta: A**, en un changeset propio, con un test de paridad de límites (tiempo y memoria) en Windows y en Linux. B queda descartada mientras la contención de nietos sea un requisito (`SP-04`).
 
-## D2. Coherencia del índice sin rehashear
+### D2. Coherencia del índice sin rehashear
 
 - **A. El índice guarda junto a `content_hash` la identidad `stat` con la que se midió** (`ino`, `size`, `mtime_ns` y `ctime_ns`). `coherencia_indice` solo rehashea si el `stat` actual es distinto. El formato del índice crece en un campo opcional: es una evolución compatible, porque quien no lo conozca lo ignora y un índice sin el campo se rehashea como hoy.
   - **Coste para la garantía (Inferencia):** `index_ok` pasa de «los bytes son los indexados» a «el `stat` es el indexado».
@@ -47,7 +51,7 @@ Lo que ya se hizo sin cambiar ninguna garantía:
 
 **Propuesta: A**, con un modo estricto (`VAULT_COHERENCIA_ESTRICTA=1`) que rehashea siempre, para auditorías y para la puerta `merge`.
 
-## D3. Traza append-only en JSONL
+### D3. Traza append-only en JSONL
 
 - **A. Formato nuevo `errors-trace.jsonl`, append-only y con rotación por tamaño.** Se lee el JSON antiguo mientras exista. `query_trace` y los demás lectores leen ambos formatos durante un periodo declarado. Escribir una entrada pasa a ser O(1): 60–135 ms → <5 ms (Inferencia, sin medir).
 - **B. Mantener el JSON y añadir una caché del contenido ya parseado.** Ahorra el parseo, pero no la escritura atómica del fichero entero.
