@@ -373,3 +373,40 @@ def test_las_dos_formas_de_la_cifra_mcp_se_miden():
     assert any(re.search(p, "expone 116 tools") for p in hecho["patterns"])
     js = next(f for f in vdc.COUNTED_FACTS if f["id"] == "tools_js_native")
     assert any(re.search(p, "JS-native para 9 tools") for p in js["patterns"])
+
+
+def test_plan_cure_s33_inventario_vigilado_y_frases_con_patron():
+    """PLAN-CURE S3.3: el inventario queda vigilado y las frases sueltas, con patrón.
+
+    El mapa por capas decía «catálogo vigente de **130 tools / 37 grupos» y la
+    fila 21 del inventario «100 expuestas» sin que ningún patrón las mirara:
+    la cifra envejeció tres versiones a la vista de un guard verde.
+    """
+    import vault_mcp_catalog
+
+    assert any(
+        str(p).endswith("INVENTARIO-DE-CARACTERISTICAS.md")
+        for p in vdc.WATCHED_DOCS
+    )
+    hechos = {f["id"]: f for f in vdc.COUNTED_FACTS}
+    assert "tools_meta_gobernanza" in hechos
+    # Canon: la fila 22 («mantenimiento») es el grupo `Normas` del catálogo.
+    assert hechos["tools_meta_gobernanza"]["value"]() == sum(
+        1
+        for tool in vault_mcp_catalog.TOOLS_CATALOG.values()
+        if str(tool.get("group", "")).strip() == "Normas"
+    )
+    # La frase del mapa por capas tiene patrón y captura el total.
+    frase_mapa = "el catálogo vigente de **132 tools / 37 grupos (101 expuestas en MCP)**"
+    patrones_activas = next(
+        f["patterns"] for f in vdc.COUNTED_FACTS if f["id"] == "tools_active"
+    )
+    m = next(re.search(p, frase_mapa) for p in patrones_activas if re.search(p, frase_mapa))
+    assert m.group(1) == "132"
+    # La fila 21 del inventario («101 expuestas») y el mermaid del mapa caen
+    # en el patrón de expuestas, con el valor canónico.
+    patrones_exp = next(
+        f["patterns"] for f in vdc.COUNTED_FACTS if f["id"] == "tools_mcp_expuestas"
+    )
+    capturas = {m.group(1) for p in patrones_exp for m in [re.search(p, "101 expuestas")] if m}
+    assert capturas == {"101"}

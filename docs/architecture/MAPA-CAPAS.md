@@ -17,7 +17,7 @@
 1. **Este repositorio es el estándar (especificación + toolkit), no un vault.** Toda ejecución de pruebas corre contra `vault-sandbox/`.
 2. **Un solo servicio:** dar a un agente LLM memoria documental persistente, auditable y gobernada sobre **Markdown plano + JSON/JSONL + Git**, sin base de datos, sin embeddings y sin servicios externos.
 3. **Tres capacidades:** `escritura → gobernanza` (92 tools), `consulta → contexto` (10 tools) y `gobernanza del estándar` (30 tools, fuera de la wheel).
-4. **Cero inflación de superficie (Opción A):** las capacidades nuevas (`SPEC-01..04`, Fases H/Q/R) se integran como endurecimiento y subcomandos sobre el catálogo vigente de **130 tools / 37 grupos (101 expuestas en MCP)**.
+4. **Cero inflación de superficie (Opción A):** las capacidades nuevas (`SPEC-01..04`, Fases H/Q/R) se integran como endurecimiento y subcomandos sobre el catálogo vigente de **132 tools / 37 grupos (101 expuestas en MCP)**.
 
 ---
 

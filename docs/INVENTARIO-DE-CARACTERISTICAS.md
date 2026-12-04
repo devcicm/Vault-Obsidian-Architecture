@@ -1,4 +1,4 @@
-<!-- propiedad: CARLOS IVAN CM · revisión: manual · revisado: 2026-11-29 -->
+<!-- propiedad: CARLOS IVAN CM · revisión: manual · revisado: 2026-12-04 -->
 
 # Inventario de características del baúl
 
@@ -32,12 +32,12 @@
 | 18 | [Sesión, rondas, banderas y curación](#118-sesión-rondas-banderas-y-curación) | 5 | 5 | 45 | `vault-sesion`, `vault-curate` | ✅ |
 | 19 | [Tokens y presupuesto](#119-tokens-y-presupuesto) | 3 | 2 | 15 | — | 🟡 sin skill |
 | 20 | [Skills y SDD](#120-skills-y-sdd) | 1 | 1 | 13 | `vault-sdd-init` | ✅ |
-| 21 | [Transporte: CLI de producto, CLI consolidada y MCP](#121-transporte-cli-de-producto-cli-consolidada-y-mcp) | — | 100 expuestas | — | `vault-mcp-diagnose` | ✅ |
-| 22 | [Meta-gobernanza del estándar](#122-meta-gobernanza-del-estándar) | 29 | 0 (fuera de la wheel) | 209 | 3 skills | ✅ |
+| 21 | [Transporte: CLI de producto, CLI consolidada y MCP](#121-transporte-cli-de-producto-cli-consolidada-y-mcp) | — | 101 expuestas | — | `vault-mcp-diagnose` | ✅ |
+| 22 | [Meta-gobernanza del estándar](#122-meta-gobernanza-del-estándar) | 30 | 0 (fuera de la wheel) | 209 | 3 skills | ✅ |
 
 ¹ **Tests** = ficheros `tests/test_*.py` que nombran alguna tool de la característica. Es una medida de **mención**, no de cobertura: sirve para ver huecos (cifras de 1–3), no para afirmar que algo está probado.
 
-Las 22 características reparten las **130 tools activas**: 101 de runtime (filas 1–20; 99 por CLI y 2 solo por MCP) y 29 de mantenimiento (fila 22). Ninguna tool del catálogo queda fuera.
+Las 22 características reparten las **132 tools activas**: 102 de runtime (filas 1–20; 100 por CLI y 2 solo por MCP) y 30 de mantenimiento (fila 22). Ninguna tool del catálogo queda fuera.
 
 Leyenda: ✅ entrada + implementación + MCP/CLI + tests + skill o doc · 🟡 funciona, pero algo implementado no tiene llamador o falta una pieza del cableado · 🔴 implementado sin ninguna entrada de producción.
 
@@ -129,7 +129,7 @@ Cada ficha: **entrada** (tool, comando, skill), **implementación** (módulos de
 
 ### 1.14 Auditoría, calidad y deriva
 
-- **Entrada:** `vault_audit`, `vault_validate`, `vault_gobernanza`, `vault_fuente_unica`, `vault_quality_check`, `vault_fundamentals`, `vault_mermaid_check`, `vault_quality_dashboard`, `vault_drift_detect`.
+- **Entrada:** `vault_audit`, `vault_validate`, `vault_gobernanza`, `vault_fuente_unica`, `vault_quality_check`, `vault_fundamentals`, `vault_mermaid_check`, `vault_quality_dashboard`, `vault_drift_detect`, `vault_infografia`.
 - **Implementación:** [gobernanza/auditoria_runtime.py](../vault/gobernanza/auditoria_runtime.py), `gobernanza/repositorio`, `fuente_unica`, `controles`, `insights`; `kernel/audit_catalog`, `kernel/normativa/`.
 - **Notas:** `vault_quality_dashboard` aparece en 3 ficheros de test.
 
@@ -170,12 +170,12 @@ Cada ficha: **entrada** (tool, comando, skill), **implementación** (módulos de
 
 - **CLI de producto (`vault`):** [product_cli.py](../vault/product_cli.py): `tools list|show`, `run`, `init`, `doctor`, `status`, `mcp-path`; ejecución en el mismo intérprete por [ejecutor.py](../vault/ejecutor.py).
 - **CLI consolidada (checkout):** [cli/vault_cli.py](../cli/vault_cli.py): `groups`, `find`, `show`, `doctor`, `run`, `plan`, `batch`, `scan` ([cli/COMMANDS.md](../cli/COMMANDS.md)).
-- **MCP:** [mcp/nodejs/vault-mcp-server.mjs](../mcp/nodejs/vault-mcp-server.mjs): **100 tools expuestas**, perfiles `lector` < `ejecutor` < `operador` (`VAULT_MCP_ROL`), perfiles de token, 2 tools JS nativas.
+- **MCP:** [mcp/nodejs/vault-mcp-server.mjs](../mcp/nodejs/vault-mcp-server.mjs): **101 tools expuestas**, perfiles `lector` < `ejecutor` < `operador` (`VAULT_MCP_ROL`), perfiles de token, 2 tools JS nativas.
 - **Composición:** [runtime.py](../vault/runtime.py) es la raíz de composición (quién se ofrece a quién al arrancar una tool).
 
 ### 1.22 Meta-gobernanza del estándar
 
-- **Entrada (29, solo checkout, fuera de la wheel):** `vault_gate`, `vault_arch`, `vault_blueprint`, `vault_servicio`, `vault_fix_all`, `vault_norms`, `vault_norms_coherence`, `vault_doc_sync`, `vault_doc_counts`, `vault_doc_staleness`, `vault_toolkit_audit`, `vault_smoke`, `vault_criterios`, `vault_produccion`, `vault_metricas`, `vault_changelog_check`, `vault_error_contract`, `vault_foreign_check`, `vault_noop_audit`, `vault_blame_audit`, `vault_ciclos`, `vault_clones`, `vault_esquema`, `vault_excepcion_declarada`, `vault_kernel`, `vault_procesos_git`, `vault_recursos`, `vault_tests_higiene`, `vault_voice`.
+- **Entrada (30, solo checkout, fuera de la wheel):** `vault_gate`, `vault_arch`, `vault_blueprint`, `vault_servicio`, `vault_fix_all`, `vault_norms`, `vault_norms_coherence`, `vault_doc_sync`, `vault_doc_counts`, `vault_doc_staleness`, `vault_toolkit_audit`, `vault_smoke`, `vault_criterios`, `vault_produccion`, `vault_metricas`, `vault_changelog_check`, `vault_error_contract`, `vault_foreign_check`, `vault_noop_audit`, `vault_blame_audit`, `vault_ciclos`, `vault_clones`, `vault_esquema`, `vault_excepcion_declarada`, `vault_kernel`, `vault_procesos_git`, `vault_recursos`, `vault_tests_higiene`, `vault_voice`, `vault_silencio`.
 - **Implementación:** [vault/meta_toolkit/](../vault/meta_toolkit/) (`capacidades`, `naturalezas`, `catalogo_producto`, `estandar/carriles`, `estandar/firma_sitio`, `protocolo_de_sesion`).
 - **Notas:** [meta_toolkit/estandar/corredor_suite.py](../vault/meta_toolkit/estandar/corredor_suite.py) (plan de workers por hardware) solo tiene llamador en tests → [S-03](#3-seguimiento). `vault_clones`, `vault_doc_staleness`, `vault_esquema` y `vault_procesos_git` aparecen en 1 fichero de test cada una.
 
@@ -194,6 +194,7 @@ Lo implementado que no llega al usuario, o le llega a medias. Cada fila se cierr
 | S-05 | Varias | Tools de runtime con 1–3 ficheros de test que las nombran | `vault_model_profile` 1 · `vault_knowledge_get` 2 · `vault_timeline` 2 · `vault_code_review`, `vault_env_matrix`, `vault_history_compact`, `vault_master_index`, `vault_quality_dashboard`, `vault_tokens` 3 | Un test de contrato acotado por tool, sin batería larga | abierto |
 | S-06 | Notas tipadas | Módulos `autoria/knowledge_get.py` y `autoria/knowledge_save.py` sin importador de producción | Las tools usan `autoria/conocimiento`; los dos módulos aparecen en 2 tests | Verificar si son shims de compatibilidad; si lo son, declararlo en su docstring | abierto |
 | S-07 | Seguridad | Preflight `GobernanzaMCP` expuesto por `python -m vault.gobernanza.tool` | Solo lo invocan la comprobación de `vault/install.py` y la línea de comandos; 0 tests nombran `mcp_gobernanza` | Confirmar si el servidor MCP lo usa (o su equivalente JS) y fijarlo con un test | abierto |
+| S-11 | Inventario (columna Tests) | La columna «Tests» de la tabla del §1 mide menciones de la tool en `tests/test_*.py` y quedó detrás del disco: el recuento del 2026-12-04 con la definición de §4 difiere en varias filas (p. ej. fila 2: 43 publicado frente a 196 recalculado; fila 22: 209 frente a 222) | Recuento completo aplicado el 2026-12-04 (PLAN-CURE S3.1), guardado en el run de teseo (`inventario-computado.json`) | Recalcular la columna al cerrar cada release o convertirla en derivada (el propio §4 lo apunta) | abierto |
 
 ## 4. Cómo se midió y cómo repetirlo
 
