@@ -21,6 +21,7 @@ import json
 import hashlib
 from typing import Any, Dict, Optional, Tuple
 
+from ..kernel.entorno import leer as leer_entorno
 from .enumeracion import notas_en_disco
 from .repositorio import RepositorioIndices
 
@@ -41,8 +42,36 @@ _HUELLAS: Dict[str, Tuple[Tuple[int, int, int, int], str]] = {}
 _MAX_HUELLAS = 50_000
 
 
-def _identidad(st) -> Tuple[int, int, int, int]:
+def identidad_stat(st) -> Tuple[int, int, int, int]:
+    """La identidad de un fichero con la que se midió su huella (ESC-2/9)."""
     return (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+_identidad = identidad_stat
+
+#: ESC-9 D2 (ADR-0023): margen de reloj para fiarse de la identidad guardada.
+#: Es el «racy git»: una nota reescrita en el mismo tic de `mtime` en que se
+#: indexó, con el mismo tamaño, conservaría su `stat`. Solo se confía en la
+#: identidad de notas cuyo `mtime` es anterior al del índice en más que este
+#: margen (FAT redondea a 2 s); las demás se rehashean como antes.
+MARGEN_RACY_NS = 2_000_000_000
+
+
+def _sin_cambios_por_stat(ruta, entrada: Dict[str, Any], indice_mtime_ns: int) -> bool:
+    """¿Conserva la nota la identidad `stat` con la que se indexó?
+
+    Si es así, sus bytes se dan por los indexados sin leerlos. Es la garantía
+    que acepta ADR-0023 D2: `index_ok` dice «el `stat` es el indexado»;
+    `VAULT_COHERENCIA_ESTRICTA=1` vuelve a «los bytes son los indexados».
+    """
+    guardada = entrada.get("content_stat")
+    if not (isinstance(guardada, list) and len(guardada) == 4
+            and all(isinstance(x, int) and not isinstance(x, bool) for x in guardada)):
+        return False
+    st = ruta.stat()
+    if st.st_mtime_ns + MARGEN_RACY_NS > indice_mtime_ns:
+        return False
+    return identidad_stat(st) == tuple(guardada)
 
 
 def _huella(ruta) -> Optional[str]:
@@ -112,9 +141,19 @@ def coherencia_indice(repo: RepositorioIndices) -> Dict[str, Any]:
         sin_huella = True
     modificadas = []
     incompleto = False
+    estricta = leer_entorno("VAULT_COHERENCIA_ESTRICTA")
+    try:
+        indice_mtime_ns = fichero.stat().st_mtime_ns
+    except OSError:  # silencio: default (sin mtime del índice se rehashea todo)
+        estricta = True
+        indice_mtime_ns = 0
     for relativa in sorted(en_disco & indexadas):
         ruta = raiz / relativa
         try:
+            huella_indice = entradas[relativa].get("content_hash")
+            if (not estricta and isinstance(huella_indice, str) and len(huella_indice) == 64
+                    and _sin_cambios_por_stat(ruta, entradas[relativa], indice_mtime_ns)):
+                continue
             actual = _huella(ruta)
             if actual is None:
                 incompleto = True

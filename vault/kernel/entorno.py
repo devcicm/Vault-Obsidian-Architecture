@@ -365,6 +365,17 @@ VARIABLES: Dict[str, Variable] = {
             "CLI no la usa.",
             convertir=_bandera,
         ),
+        # ESC-9 D2 (ADR-0023): la coherencia confía en la identidad `stat`
+        # guardada en el índice; la bandera devuelve el rehash de todo.
+        Variable(
+            "VAULT_COHERENCIA_ESTRICTA", "bandera", False, "indices",
+            "Con `1`, `coherencia_indice` rehashea con SHA-256 cada nota en "
+            "cada consulta, como antes de ESC-9. Sin ella, una nota cuya "
+            "identidad `stat` (`ino`, `size`, `mtime_ns`, `ctime_ns`) es la "
+            "guardada en su fila de `search-index.json` (`content_stat`) se da "
+            "por no modificada sin leerla. Para auditorías y la puerta `merge`.",
+            convertir=_bandera,
+        ),
         # v41.2. Vacía es el catálogo entero, que es lo que recibía todo
         # cliente hasta ahora; un nombre que no está en `perfiles` no arranca,
         # porque caer al catálogo entero sería exponer lo que se pidió no exponer.

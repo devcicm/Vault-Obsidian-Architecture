@@ -226,6 +226,13 @@
       "purpose": "Busqueda de `vault_search` sobre el markdown visible en cada consulta, no sobre el indice del servidor MCP (que se carga al arrancar y no se recarga al escribir). El inventario es el disco; una nota cuyos bytes coinciden con la huella de su fila en `search-index.json` reutiliza esa fila en vez de reparsearse (`reused_index_rows`). La fija el `.mjs` al invocar la tool; la CLI no la usa."
     },
     {
+      "name": "VAULT_COHERENCIA_ESTRICTA",
+      "type": "bandera",
+      "default": false,
+      "context": "indices",
+      "purpose": "Con `1`, `coherencia_indice` rehashea con SHA-256 cada nota en cada consulta, como antes de ESC-9. Sin ella, una nota cuya identidad `stat` (`ino`, `size`, `mtime_ns`, `ctime_ns`) es la guardada en su fila de `search-index.json` (`content_stat`) se da por no modificada sin leerla. Para auditorías y la puerta `merge`."
+    },
+    {
       "name": "VAULT_MCP_PERFIL",
       "type": "texto",
       "default": "",
