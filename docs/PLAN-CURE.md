@@ -429,6 +429,26 @@ dejar registrado el contraste de la regla 7 que el release del Sprint 4 necesita
 **Cierre del Sprint 2:** auditorías triadas, estado del repo declarado en el vault,
 recibo de regla 7 registrado, regla de estados escrita. Sesión + push.
 
+#### Registro de ejecución del Sprint 2 (2026-12-04)
+
+**Ejecutado y verificado:** S2.1 triaje de las 139 auditorías sobre inventario con
+metadatos (`teseo/audits-inventario.json`): **6 vivas**, **4 superadas** con
+`superseded_by` aplicado vía `vault_supersede` (auditoría de copias→su cierre;
+compact-agent-memory, data-engineering y greenfield-brownfield→sus notas
+`sucesora-de-…`), ~40 registros de cierre y ~89 históricas de dos eras (Oct 29–30 y
+Nov 7–16) marcadas para re-verificar contra `origin/main` antes de usar — ver la nota
+[[triaje-de-auditorias-2026-12-04-vivas-superadas-y-registros]] en el vault. S2.2
+`overview.md` enriquecido por `vault_project_overview` (fin del stub: estado del repo
+al `86db6b79`, 132 tools, v41.28 pendiente, convención de mantenimiento por sesión).
+S2.3 recibo de la regla 7 registrado en `docs/contrastes/ultimo-contraste.json` sobre
+el vault ya higienizado: **0 wikilinks sin resolver / 2.432, 0 ilegibles, 454 notas**.
+S2.4 regla de promoción de estados escrita en `VAULT-PURPOSE.md` (DEC con ubicación
+por defecto: draft→verified solo con re-verificación citando commit; cierres con
+`superseded_by`). Sesión del run registrada en `04_Sessions/sesion-2026-12-04-plan-cure-s0-s2-teseo`.
+**Incidente menor corregido:** la regla se appendió con un wikilink al nombre corto de
+la nota de triaje; el oráculo lo cazó (1 sin resolver) y se corrigió al nombre real.
+**Push del vault:** `03bfb92..02cebb7`.
+
 ---
 
 ### Sprint 3 — Documentación del repo al día (día 3–4)
@@ -796,10 +816,10 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
 | V5 | 26 inventarios del 2026-11-08 dentro de `99_Index` | abierto (listado) | 1.4 | **cerrado (S1.4-bis)** — movidos a `99_Index/historico-2026-11-08/`; `10_Migrated` estaba vetado por `no_borrar` (la gobernanza frenó el plan original) |
 | V6 | Notas de proyecto fuera de su carpeta | abierto (índices) | 1.5 | **cerrado (S1.5)** — 2 movidas a `01_Projects/vault-obsidian-architecture/`; el nombre de fichero se preservó y `links_updated: 20` |
 | V7 | `tag-index`/`tag-registry` del 11-23; índices del 12-02; recuento 386 vs 450 | abierto (fechas) | 1.6 | **parcial (S1.6)** — index/graph/search/hash frescos (2026-12-04); `tag-index.md` sigue del 11-23: la CLI de `vault_tags` aplicada no expone su escritura (residual) |
-| V8 | 140 auditorías sin triaje (H1 el ejemplo) | abierto (lectura) | 2.1 | — |
-| V9 | `overview.md` sigue siendo stub; desfase de versión sin declarar | abierto (lectura) | 2.2 | — |
-| V10 | Contraste regla 7 sin recibo registrado | abierto | 2.3 | — |
-| V11 | 206 `draft` sin regla de promoción | abierto (barrido) | 2.4 | — |
+| V8 | 140 auditorías sin triaje (H1 el ejemplo) | abierto (lectura) | 2.1 | **cerrado (S2.1)** — triaje sobre 139 notas: 6 vivas, 4 superadas con `superseded_by` (vault_supersede), registros e históricas clasificados; ver [[triaje-de-auditorias-2026-12-04-vivas-superadas-y-registros]] |
+| V9 | `overview.md` sigue siendo stub; desfase de versión sin declarar | abierto (lectura) | 2.2 | **cerrado (S2.2)** — `vault_project_overview` con 5 secciones (estado del repo al `86db6b79`, 132 tools, v41.28 pendiente, convención de mantenimiento) |
+| V10 | Contraste regla 7 sin recibo registrado | abierto | 2.3 | **cerrado (S2.3)** — recibo en `docs/contrastes/ultimo-contraste.json` (2026-12-04): 0 sin resolver / 2.432, 0 ilegibles, 454 notas |
+| V11 | 206 `draft` sin regla de promoción | abierto (barrido) | 2.4 | **cerrado (S2.4)** — regla escrita en `VAULT-PURPOSE.md` (ubicación por defecto, DEC aplicada): `verified` solo con re-verificación citando commit; cierres van con `superseded_by` |
 | V12 | Vault en v41.27 documentando trabajo sin release | abierto (estructura del propio plan) | 4.3 | — |
 
 ## 8. Fuera de alcance (no-goals)
