@@ -56,7 +56,7 @@ def _resolver(env):
     fin = texto.index("PY=$(resolver_python)")
     script = f"{texto[inicio:fin]}resolver_python\n"
     return subprocess.run([sh, "-c", script], capture_output=True, text=True,
-                          env=env, timeout=60)
+                          encoding="utf-8", errors="replace", env=env, timeout=60)
 
 
 def test_python_explicito_se_resuelve_a_su_ruta_absoluta():
