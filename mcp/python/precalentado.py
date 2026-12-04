@@ -67,6 +67,9 @@ PRECARGA = (
     "vault_norms_catalog",
     "vault_contrato_nota",
     "vault_fundamentals_catalog",
+    # ESC-9 D1 (ADR-0023): `wrap_main` lo importa en cada tool; aquí además
+    # lanza el worker interior antes de la petición (ver `main`).
+    "vault.kernel.aislamiento",
 )
 
 #: Scripts que la reserva compila mientras espera. En frío `python <script>`
@@ -271,12 +274,27 @@ def _traza_desde(script, exc):
     return exc.with_traceback(tb) if tb is not None else exc
 
 
+def _precalentar_worker_interior(foto):
+    """ESC-9 D1 (ADR-0023): el worker aislado de `wrap_main`, ya contenido e importado.
+
+    Se lanza después de la foto de la precarga, así que lo que importa el
+    worker lo cubre la misma comprobación de caducidad. Si la petición trae
+    otro entorno, `ejecutar_aislado` lo descarta y corre en frío; si la
+    reserva caduca o la tool no usa `wrap_main`, el Job lo cierra al salir.
+    """
+    aislamiento = sys.modules.get("vault.kernel.aislamiento")
+    if aislamiento is None or foto["ajenos"] or foto["fallos"]:
+        return
+    aislamiento.precalentar_trabajador(PRECARGA)
+
+
 def main():
     scripts = os.path.abspath(os.getcwd())
     # En frío, sys.path[0] es el directorio del script (`scripts/`), no el nuestro.
     sys.path[0] = scripts
     foto = precargar(scripts)
     compilados = compilar_antes(scripts)
+    _precalentar_worker_interior(foto)
     linea = sys.stdin.buffer.readline()
     try:
         peticion = json.loads(linea.decode("utf-8")) if linea.strip() else {}

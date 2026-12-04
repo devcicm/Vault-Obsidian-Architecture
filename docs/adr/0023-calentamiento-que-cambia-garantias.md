@@ -1,7 +1,7 @@
 <!-- propiedad: CARLOS IVAN CM · revisión: manual -->
 # ADR-0023: Tres ahorros de latencia que cambian una garantía (ESC-9)
 
-- **Estado:** propuesto (2026-12-03). Cada decisión (D1, D2, D3) se acepta o se rechaza por separado.
+- **Estado:** D1 y D2 aceptadas, opción A (CARLOS IVAN CM, 2026-12-03); D3 sigue en C (no se toca). Cada decisión se acepta o se rechaza por separado.
 - **Fecha:** 2026-12-03
 - **Pregunta:** después de ESC-8 (reserva precalentada) y de escanear solo lo nuevo en la traza, ¿qué hacemos con los tres costes que quedan? Ninguno se puede quitar sin tocar una garantía.
 - **Alcance:**
@@ -55,8 +55,24 @@ Lo que ya se hizo sin cambiar ninguna garantía:
 
 **Propuesta: C por ahora.** El tramo es pequeño frente a D1 y D2, y cambiar el formato obliga a migrar a los lectores. Se revisa si la traza supera ~1 MB.
 
+## Inventario de cachés y reservas de arranque
+
+Regla del responsable (2026-12-03): toda caché o reserva que acelere el arranque o la operación tiene que estar gestionada y visible, no olvidada. Cada fila dice dónde vive, cuánto dura, qué la invalida y cómo se apaga. `tests/test_esc9_inventario_caches.py` comprueba que cada símbolo sigue existiendo en su fichero. Una caché nueva entra aquí en el mismo cambio que la crea.
+
+| Caché / reserva | Fichero | Símbolo | Vida | Se invalida si… | Apagado o degradación |
+|---|---|---|---|---|---|
+| Huellas SHA-256 por proceso | `vault/indices/coherencia.py` | `_HUELLAS` | el proceso; tope `_MAX_HUELLAS` | cambia la identidad `stat` del fichero | se vacía al llegar al tope |
+| Identidad `stat` en el índice (D2) | `vault/indices/reconstruccion.py` | `content_stat` | lo que dure `search-index.json` | cambia el `stat`, la nota es *racy* (< 2 s antes del índice) o falta el campo | `VAULT_COHERENCIA_ESTRICTA=1`; `vault_reindex` la rehace |
+| Reserva exterior de un solo uso (ESC-8) | `mcp/python/precalentado.py` | `PRECARGA` | hasta la próxima llamada MCP | cambia el entorno leído, un fichero de datos o un fuente precargado | sale con `CODIGO_CADUCADO` y el servidor corre en frío |
+| Script compilado en memoria | `mcp/python/precalentado.py` | `COMPILAR_ANTES` | la reserva | cambian los bytes del fuente | `runpy.run_path` en frío |
+| Worker aislado interior reservado (D1) | `vault/kernel/aislamiento.py` | `_RESERVA` | la reserva exterior; el Job lo mata al cerrarse | el entorno, el cwd o `sys.path` de la llamada difieren | se descarta y se lanza en frío |
+
 ## Consecuencias
 
 - Hasta que el responsable acepte, el código no cambia en D1, D2 ni D3.
+- **Aplicado (2026-12-03, rama `trabajo/esc-9`):**
+  - D1-A: `precalentar_trabajador` en `vault/kernel/aislamiento.py` y su llamada en `mcp/python/precalentado.py`. Solo Windows: en Linux no hay `rlimit` de memoria que diferir, solo el plazo, y el supervisor nace con él, así que sigue en frío. El worker reservado se descarta si el entorno, el cwd o `sys.path` de la llamada no son los de su nacimiento. Tests en `tests/test_esc9_worker_reservado.py`.
+  - D2-A: `content_stat` en la fila del índice, margen *racy* de 2 s y `VAULT_COHERENCIA_ESTRICTA`. Tests en `tests/test_esc9_coherencia_stat.py`.
+  - Banco antes y después en `audits/rendimiento/evidencias/esc9-2026-12-03/`.
 - Cada decisión aceptada va en su propio PR, con banco antes y después en `audits/rendimiento/evidencias/` y tests de paridad.
 - Esto no deroga nada: si se rechaza, este ADR queda como registro de las mediciones.

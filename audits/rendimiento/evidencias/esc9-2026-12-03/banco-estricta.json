@@ -1,0 +1,162 @@
+{
+  "python": "3.14.3",
+  "reps": 5,
+  "espera_s": 2.5,
+  "pythondontwritebytecode": "1",
+  "filas": [
+    {
+      "tool": "vault_write",
+      "argv": [
+        "--help"
+      ],
+      "frio": {
+        "mediana_ms": 741.7,
+        "min_ms": 728.1,
+        "max_ms": 776.2,
+        "exit": [
+          0
+        ]
+      },
+      "caliente_base": {
+        "mediana_ms": 455.8,
+        "min_ms": 444.1,
+        "max_ms": 533.7,
+        "exit": [
+          0
+        ]
+      },
+      "caliente": {
+        "mediana_ms": 456.0,
+        "min_ms": 439.2,
+        "max_ms": 472.2,
+        "exit": [
+          0
+        ]
+      }
+    },
+    {
+      "tool": "vault_list",
+      "argv": [
+        "--limit",
+        "20"
+      ],
+      "frio": {
+        "mediana_ms": 785.6,
+        "min_ms": 762.5,
+        "max_ms": 859.3,
+        "exit": [
+          0
+        ]
+      },
+      "caliente_base": {
+        "mediana_ms": 522.5,
+        "min_ms": 519.0,
+        "max_ms": 585.4,
+        "exit": [
+          0
+        ]
+      },
+      "caliente": {
+        "mediana_ms": 277.7,
+        "min_ms": 239.7,
+        "max_ms": 327.1,
+        "exit": [
+          0
+        ]
+      }
+    },
+    {
+      "tool": "vault_read",
+      "argv": [
+        "--path",
+        "00_System/VAULT-PURPOSE.md"
+      ],
+      "frio": {
+        "mediana_ms": 759.6,
+        "min_ms": 735.8,
+        "max_ms": 773.2,
+        "exit": [
+          0
+        ]
+      },
+      "caliente_base": {
+        "mediana_ms": 508.8,
+        "min_ms": 504.2,
+        "max_ms": 585.6,
+        "exit": [
+          0
+        ]
+      },
+      "caliente": {
+        "mediana_ms": 510.4,
+        "min_ms": 502.5,
+        "max_ms": 521.3,
+        "exit": [
+          0
+        ]
+      }
+    },
+    {
+      "tool": "vault_search",
+      "argv": [
+        "--query",
+        "arquitectura capas"
+      ],
+      "frio": {
+        "mediana_ms": 1117.2,
+        "min_ms": 1094.8,
+        "max_ms": 1214.5,
+        "exit": [
+          0
+        ]
+      },
+      "caliente_base": {
+        "mediana_ms": 894.4,
+        "min_ms": 849.7,
+        "max_ms": 971.0,
+        "exit": [
+          0
+        ]
+      },
+      "caliente": {
+        "mediana_ms": 852.8,
+        "min_ms": 843.8,
+        "max_ms": 977.3,
+        "exit": [
+          0
+        ]
+      }
+    },
+    {
+      "tool": "vault_context_pack",
+      "argv": [
+        "--query",
+        "capas"
+      ],
+      "frio": {
+        "mediana_ms": 2495.9,
+        "min_ms": 2484.6,
+        "max_ms": 2598.6,
+        "exit": [
+          0
+        ]
+      },
+      "caliente_base": {
+        "mediana_ms": 2311.9,
+        "min_ms": 2246.3,
+        "max_ms": 2321.2,
+        "exit": [
+          0
+        ]
+      },
+      "caliente": {
+        "mediana_ms": 2289.8,
+        "min_ms": 2235.8,
+        "max_ms": 2411.2,
+        "exit": [
+          0
+        ]
+      }
+    }
+  ]
+}
