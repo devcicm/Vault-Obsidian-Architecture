@@ -19,7 +19,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..kernel.enumeracion import es_nota_indexable
+from ..kernel.enumeracion import es_nota_indexable, notas_en_disco
 from ..kernel.entorno import leer as leer_entorno
 from ..kernel.escritura import escribir_json_si_cambia
 from ..kernel.frontmatter_parsing import campos_de_texto, parse_frontmatter_with_body
@@ -341,7 +341,8 @@ def anotar_vocabulario_existente(
     indice = indice_canonico(repo)
     vistos: Dict[str, Dict[str, Any]] = {}
     ilegibles: List[str] = []
-    for md in sorted(repo.raiz.rglob("*.md")):
+    secciones = secciones_del_vault(repo.raiz)
+    for md in sorted(notas_en_disco(repo.raiz, secciones, incluir_indices=False)):
         if not es_nota_de_vocabulario(repo, md):
             continue
         try:
