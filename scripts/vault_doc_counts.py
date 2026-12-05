@@ -36,6 +36,7 @@ from vault.kernel.rutas import cita_repo
 from vault_errors import wrap_main
 import vault_fundamentals_catalog
 import vault_gate
+from vault.meta_toolkit.estandar import contexto_agentes
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -645,6 +646,11 @@ def _line_of(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
+def contexto_de_agentes() -> Dict:
+    """PAT-9 aplicado a los ficheros raíz: máximo duro, mínimo/nominal aviso."""
+    return contexto_agentes.evaluar(REPO_ROOT)
+
+
 def scan(
     docs: Optional[List[str]] = None, include_slow: bool = True
 ) -> Dict:
@@ -698,14 +704,16 @@ def scan(
                             }
                         )
 
+    ctx = contexto_de_agentes()
     return {
-        "ok": not mismatches and not errors,
+        "ok": not mismatches and not errors and ctx["ok"],
         "tool": "vault_doc_counts",
         "claims_checked": checked,
         "mismatches": mismatches,
         "historic_exempt": exentas,
         "values": values,
         "errors": errors,
+        "contexto_agentes": ctx,
     }
 
 

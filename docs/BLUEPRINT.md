@@ -170,7 +170,7 @@ rojo, y una puerta en rojo se desactiva.
 | **PAT-6** — Semantic graph enrichment — enriquecimiento periodico del grafo | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-7** — Desacuerdo legítimo declarado — contradicts entre notas | recommended | `fuente_unica` | `test_audiencia_normas_fase_m0.py`, `test_fabrica_conocimiento_fase_q.py`, `test_karpathy_desacuerdos.py`, `test_seguridad_revision_adversarial.py` |
 | **PAT-8** — Respuesta compilada en el wiki | recommended | — | `test_parte_a_normas.py` |
-| **PAT-9** — Esquema del agente generado | recommended | — | `test_norms_coherence.py`, `test_parte_a_normas.py` |
+| **PAT-9** — Esquema del agente generado | recommended | `conteos` | `test_contexto_agentes.py`, `test_norms_coherence.py`, `test_parte_a_normas.py` |
 | **PAT-10** — Taxonomía de operaciones de lógica de negocio y catálogo oficial de patrones | recommended | — | `test_detector_features_y_flujos.py`, `test_onboard_v3_fase_m3.py` |
 | **PAT-11** — Navegación Grafo primero y análisis estructural compacto | recommended | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **SP-01** — Delete protocol — change_log obligatorio antes de eliminar | audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_mermaid_reglas_parsers.py`, `test_vault_norms.py` |
