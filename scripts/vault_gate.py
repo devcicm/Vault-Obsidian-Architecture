@@ -863,8 +863,9 @@ def check_doc() -> Dict[str, Any]:
        repite la lista, pero no puede perder el camino al checklist.
     """
     doc = REPO_ROOT / RAZONES
+    ruta_doc = RAZONES.as_posix()
     if not doc.exists():
-        return emit_error("vault_gate", "FILE_NOT_FOUND", "docs/PUERTAS.md no encontrado")
+        return emit_error("vault_gate", "FILE_NOT_FOUND", f"{ruta_doc} no encontrado")
 
     texto = doc.read_text(encoding="utf-8", errors="replace")
     ausentes = [p["id"] for p in PUERTAS if p["cmd"][0] not in texto]
@@ -880,7 +881,7 @@ def check_doc() -> Dict[str, Any]:
     agents = REPO_ROOT / "AGENTS.md"
     if not agents.exists():
         enlace = "sin_agents"
-    elif "docs/PUERTAS.md" not in agents.read_text(encoding="utf-8", errors="replace"):
+    elif ruta_doc not in agents.read_text(encoding="utf-8", errors="replace"):
         enlace = "sin_enlace"
     else:
         enlace = None
@@ -901,7 +902,7 @@ def check_doc() -> Dict[str, Any]:
             "El registro manda: si una puerta no está en el checklist, se añade "
             "al checklist — no se quita del registro. El bloque entre marcas es "
             "derivado: se regenera con `--fix-doc`, y lo escrito a mano ahí se "
-            "pierde. `AGENTS.md` solo enlaza a `docs/PUERTAS.md`."
+            f"pierde. `AGENTS.md` solo enlaza a `{ruta_doc}`."
         ),
     }
 

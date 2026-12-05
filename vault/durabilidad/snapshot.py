@@ -45,8 +45,9 @@ VOLATILES = FICHEROS_AMBIENTALES
 
 def _es_volatil(rel: str) -> bool:
     """La traza rota por tama?o: sus segmentos tambi?n son observabilidad."""
+    nombre = rel.rsplit("/", 1)[-1]
     return rel in VOLATILES or (
-        rel.startswith("00_System/errors-trace") and rel.endswith(".jsonl")
+        nombre.startswith("errors-trace") and nombre.endswith(".jsonl")
     )
 
 #: Lo que no entra al snapshot: copias previas —evitaría la recursión ahora que

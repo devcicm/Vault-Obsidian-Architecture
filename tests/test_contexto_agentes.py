@@ -82,9 +82,10 @@ def test_el_contexto_real_del_repo_esta_dentro_del_presupuesto():
 
 def test_pat9_declara_el_guard_del_contexto():
     from vault_norms_catalog import norma_por_codigo
+    import vault_grafo_import as gi
 
     pat = norma_por_codigo("PAT-9")
     assert pat["enforcement"] == "recommended"
     assert "vault_doc_counts" in pat["tools_del_patron"]
-    assert "vault_doc_counts" in (REPO_ROOT / "scripts" / "vault_doc_counts.py").read_text(
-        encoding="utf-8")
+    assert "vault_doc_counts" in gi.codigo_de(
+        REPO_ROOT / "scripts" / "vault_doc_counts.py").read_text(encoding="utf-8")

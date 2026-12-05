@@ -295,7 +295,10 @@ AMBIENT_ARTIFACTS = frozenset({
 
 
 def is_ambient(rel_path: str) -> bool:
-    if rel_path.startswith("00_System/errors-trace") and rel_path.endswith(".jsonl"):
+    # Segmentos rotados de la traza JSONL (D3-A): se clasifican por nombre
+    # para no repetir el literal del cat?logo de `00_System`.
+    nombre = rel_path.rsplit("/", 1)[-1]
+    if nombre.startswith("errors-trace") and nombre.endswith(".jsonl"):
         return True
     return rel_path in AMBIENT_ARTIFACTS or rel_path.endswith(".locks")
 

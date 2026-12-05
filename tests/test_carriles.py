@@ -110,7 +110,8 @@ def test_el_doc_publicado_esta_al_dia():
 
 
 def test_editar_a_mano_los_carriles_los_pone_en_rojo(tmp_path, monkeypatch):
-    (tmp_path / "AGENTS.md").write_text(vault_gate.checklist(), encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text(
+        "Checklist: [docs/PUERTAS.md](docs/PUERTAS.md).\n", encoding="utf-8")
     monkeypatch.setattr(vault_gate, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(vault_gate, "_docstring", lambda s: "Resumen.\n\nPorque sí.")
     vault_gate.fix_doc()

@@ -122,6 +122,8 @@ ESTADO_DEL_VAULT: Dict[str, Dict[str, Any]] = {
                          "reconstruye": "no hace falta: observabilidad best-effort"},
     "errors-trace.jsonl": {"naturaleza": "efimero", "git": False,
                            "reconstruye": "no hace falta: traza append-only (D3-A)"},
+    "errors-trace.jsonl": {"naturaleza": "efimero", "git": False,
+                           "reconstruye": "no hace falta: traza append-only (D3-A)"},
     ".tool-tokens.json": {"naturaleza": "efimero", "git": False,
                           "reconstruye": "no hace falta: contador de tokens"},
     "scanner-degraded.jsonl": {"naturaleza": "efimero", "git": False,

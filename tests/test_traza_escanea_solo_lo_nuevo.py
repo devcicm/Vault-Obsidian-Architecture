@@ -27,7 +27,8 @@ def traza(tmp_path, monkeypatch):
     vault_io.set_vault_root(raiz)
     fichero = errors_trace.trace_file()
     previas = [{"tool": "previa", "n": i, "ok": True} for i in range(300)]
-    fichero.write_text(json.dumps(previas, indent=2), encoding="utf-8")
+    fichero.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in previas),
+                     encoding="utf-8")
     return fichero
 
 
@@ -51,7 +52,7 @@ def test_el_escaner_solo_recibe_las_entradas_nuevas(traza, monkeypatch):
     assert len(vistos) == 1
     assert '"nueva"' in vistos[0]
     assert '"previa"' not in vistos[0], "volvió a escanear el fichero entero"
-    entradas = json.loads(traza.read_text(encoding="utf-8"))
+    entradas = errors_trace._leer_jsonl(traza)
     assert len(entradas) == 301 and entradas[-1]["tool"] == "nueva"
 
 
@@ -62,10 +63,11 @@ def test_un_secreto_puesto_a_mano_en_disco_ya_no_bloquea_lo_siguiente(traza):
     siguientes (y `log_trace` las descartaba en silencio). Ahora la traza sigue
     funcionando; encontrar el secreto en disco es trabajo del auditor.
     """
-    entradas = json.loads(traza.read_text(encoding="utf-8"))
+    entradas = errors_trace._leer_jsonl(traza)
     entradas.append({"tool": "a_mano", "clave": CLAVE})
-    traza.write_text(json.dumps(entradas, indent=2), encoding="utf-8")
+    traza.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entradas),
+                     encoding="utf-8")
 
     errors_trace._append_trace_entry([{"tool": "nueva", "ok": True}], use_atomic=True)
 
-    assert json.loads(traza.read_text(encoding="utf-8"))[-1]["tool"] == "nueva"
+    assert errors_trace._leer_jsonl(traza)[-1]["tool"] == "nueva"
