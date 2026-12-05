@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 
-from vault_errors import emit_error, fuera_de_sesion, mensaje_de, wrap_main
+from vault_errors import emit_error, fuera_de_sesion, mensaje_de, presupuesto_de_vault, wrap_main
 from vault_io import (
     assert_within_vault, atomic_write_text, file_lock, is_snapshot_path,
     actualizar_indices_de_dominio, refrescar_grafo, refrescar_indice_de_seccion,
@@ -1224,4 +1224,9 @@ Ejemplos:
 
 
 if __name__ == "__main__":
-    sys.exit(wrap_main(main, "vault_move"))
+    # Recorre el vault entero para reescribir los enlaces entrantes: medido en
+    # un vault de ~450 notas, en frío superaba el límite genérico de 60 s y el
+    # corte podía dejar el movimiento hecho y los enlaces a medio actualizar.
+    # Mismo criterio que `vault_reindex` y `vault_init`: un presupuesto de
+    # vault, y un `VAULT_TOOL_TIMEOUT` mayor sigue mandando.
+    sys.exit(wrap_main(main, "vault_move", timeout=presupuesto_de_vault()))

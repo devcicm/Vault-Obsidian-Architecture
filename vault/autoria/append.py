@@ -74,6 +74,18 @@ def vault_append(
 
     """
 
+    # `@file:` como en `vault_write`: la CLI no obliga a escapar un cuerpo
+    # entero. Se resuelve antes del pre-vuelo anti-poison y del vacío, para que
+    # el contenido leído pase por las mismas guardas que el escrito a mano.
+    if isinstance(content, str) and content.startswith("@file:"):
+        origen = Path(content[6:])
+        try:
+            content = origen.read_text(encoding="utf-8")
+        except OSError as exc:
+            return {**emit_error(
+                "vault_append", "FILE_NOT_FOUND",
+                f"No se pudo leer el contenido de {origen}: {exc}"), "path": path}
+
     # AP-37: sin nada que añadir no hay append. Medido como consumidor el
     # 2026-10-10: `--content ""` devolvía ok:true y `"   "` dejaba líneas en blanco.
     if not (content or "").strip():
