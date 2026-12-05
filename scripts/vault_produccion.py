@@ -1058,6 +1058,30 @@ AFIRMADAS: List[Dict[str, Any]] = [
             "hueco cambió de forma: ya no es «nadie lo mira»."
         ),
     },
+    {
+        "id": "afirmada_precalentado_linux",
+        "afirmacion": "El worker aislado interior se precalienta también en Linux.",
+        "por_que": (
+            "D1-A de ADR-0023 se aceptó como ahorro de latencia, pero su "
+            "mecanismo —diferir el límite de memoria del hijo— solo existe en "
+            "Windows. En Linux el supervisor nace con el límite y no hay "
+            "`rlimit` que mover sobre un proceso vivo, así que el arranque "
+            "sigue en frío. Se declara en vez de contarlo como cubierto: una "
+            "promesa que se calla el hueco es la forma más barata de que nadie "
+            "lo revise."
+        ),
+        "ejerce": lambda: False,
+        "quien": "nadie, todavía: el adaptador de Linux no difiere el límite",
+        "estado": "descubierta",
+        "motivo": (
+            "ADR-0023 (2026-12-03) aplicó D1-A solo en Windows; en Linux no "
+            "hay `rlimit` de memoria que diferir y el supervisor nace con él. "
+            "El trabajo del adaptador no se abre aquí: D1-B (ejecutar en "
+            "proceso dentro de la reserva) está descartado por SP-04. Se "
+            "revisa si aparece una forma de reservar el hijo sin perder la "
+            "contención de nietos."
+        ),
+    },
 ]
 
 
