@@ -139,6 +139,22 @@ def count_tools_mcp_no_expuestas() -> int:
     return sum(not e for e in _exposicion_mcp())
 
 
+def count_tools_meta() -> int:
+    """Las tools del grupo `Normas`: la fila 22 del inventario («mantenimiento»).
+
+    Qué es meta-gobernanza lo decide el catálogo canónico (AP-57): aquí solo
+    se cuenta el grupo que `vault_mcp_catalog` ya declara, sin una segunda
+    definición propia.
+    """
+    import vault_mcp_catalog
+
+    return sum(
+        1
+        for tool in vault_mcp_catalog.TOOLS_CATALOG.values()
+        if str(tool.get("group", "")).strip() == "Normas"
+    )
+
+
 def count_groups() -> int:
     return len(_catalog().GROUPS)
 
@@ -313,6 +329,9 @@ COUNTED_FACTS: List[Dict] = [
         "value": count_tools_active,
         "patterns": [
             r"(\d+)\s+tools activas",
+            # PLAN-CURE S3.3: la frase del mapa por capas decía «catálogo
+            # vigente de **130 tools / 37 grupos» y ningún patrón la miraba.
+            r"cat[aá]logo vigente de \*\*(\d+) tools",
             # The `cli groups` example line in `cli/COMMANDS.md`.
             r'"total": (\d+), "read": \d+, "write"',
             r"[Ll]as\s+\*\*(\d+) tools\*\*",
@@ -369,13 +388,24 @@ COUNTED_FACTS: List[Dict] = [
         "id": "tools_mcp_expuestas",
         "description": "Tools del catálogo que el servidor MCP sirve en tools/list",
         "value": count_tools_mcp_expuestas,
-        "patterns": [r"expone\s+(\d+)\s+de las", r"expone\s+(\d+)\s+tools"],
+        "patterns": [r"expone\s+(\d+)\s+de las", r"expone\s+(\d+)\s+tools", r"(\d+)\s+expuestas en MCP", r"(\d+)\s+expuestas", r"(\d+) tools expuestas"],
     },
     {
         "id": "tools_mcp_no_expuestas",
         "description": "Tools del catálogo que no expone el MCP: solo CLI o checkout",
         "value": count_tools_mcp_no_expuestas,
         "patterns": [r"las otras\s+(\d+)\s+se ejecutan"],
+    },
+    {
+        # La fila 22 del inventario («mantenimiento») es el grupo `Normas` del
+        # catálogo: se cuenta con el mismo dueño y no con una definición
+        # propia (AP-57). PLAN-CURE S3.3, 2026-12-04.
+        "id": "tools_meta_gobernanza",
+        "description": "Tools del grupo Normas del catálogo (meta-gobernanza)",
+        "value": count_tools_meta,
+        "patterns": [
+            r"(\d+)\s+de mantenimiento",
+        ],
     },
     {
         "id": "groups",
@@ -580,7 +610,10 @@ WATCHED_DOCS = [
     cita_repo(rutas.CLI, "COMMANDS.md"),
     cita_repo(rutas.DOCS, "SKILLS.md"),
     cita_repo(rutas.DOCS, "MODO-AGENTICO-ORQUESTACION.md"),
-    cita_repo(rutas.MCP, "PLAN.md"),
+    # PLAN-CURE S3.3 (2026-12-04): PLAN.md se retira de la vigilancia — se
+    # declara histórico por sí mismo (`superseded_by:` apunta al servidor
+    # vigente) y su fila fechada «129 tools / 98 expuestas» es evidencia del
+    # 2026-11-23, no una afirmación sobre el presente.
     cita_repo(rutas.SCRIPTS, "README.md"),
     cita_repo(rutas.DOCS, "product/overview.md"),
     # DISP-2/12 (auditoría 2026-12-03): los mapas de arquitectura son escritos
@@ -589,6 +622,10 @@ WATCHED_DOCS = [
     cita_repo(rutas.DOCS, "architecture/MAPA-CAPAS.md"),
     cita_repo(rutas.DOCS, "architecture/CONSTITUCION-ARQUITECTONICA.md"),
     cita_repo(rutas.DOCS, "architecture/layers.md"),
+    # PLAN-CURE S3.3 (2026-12-04): el inventario por característica repite a
+    # mano el total de tools, las expuestas por MCP y el mantenimiento; sin
+    # vigilancia quedó en 130/100/29 mientras el catálogo iba por 132/101/30.
+    cita_repo(rutas.DOCS, "INVENTARIO-DE-CARACTERISTICAS.md"),
     "vault-obsidian-architecture.md",
 ]
 

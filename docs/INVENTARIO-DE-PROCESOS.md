@@ -23,7 +23,7 @@
 | # | Proceso | Etapas | Entrada | Veredicto | Profundidad |
 |---|---|---|---|---|---|
 | P-01 | Escritura de nota (write path) | 9 | `vault_write` | ✅ | código leído |
-| P-02 | Ronda de trabajo | 3 | `vault_ronda --abrir/--cerrar` | 🟡 | código + skill |
+| P-02 | Ronda de trabajo | 3 | `vault_ronda --abrir/--cerrar` | ✅ | código + skill (cerrado 2026-12-04) |
 | P-03 | Bandera `FLAG-NNN` (`SP-05`) | 4 estados | `vault_ronda --flag`, `vault_propagate --resolve-flag` | ✅ | código leído |
 | P-04 | Curación batch (`SP-05`) | 5 | `vault_propagate --curate-plan/--curate-apply` | ✅ | trabajado en esta rama (PR-01, PR-04) |
 | P-05 | Ingesta de fuentes | 4 | `vault_ingest` | ✅ | revisión ligera |
@@ -41,7 +41,7 @@
 | P-17 | Recordar antes de escribir | 2 | `vault_context_pack` | ✅ | revisión ligera |
 | P-18 | Supersesión de ADR | 2 | `vault_supersede` | ✅ | revisión ligera |
 
-**Cuentas:** 16 ✅ (P-04, P-09, P-10, P-11 y P-16 incluidos, cerrados en esta rama) · 2 🟡 · 0 🟠 · 0 ✂️ · 0 🔴, sobre 18 procesos. P-12 pasó de 🔴 a 🟡 al cablear `SagaPreSha`.
+**Cuentas:** 17 ✅ (P-02 incluido, cerrado el 2026-12-04; P-04, P-09, P-10, P-11 y P-16 cerrados en la rama anterior) · 1 🟡 · 0 🟠 · 0 ✂️ · 0 🔴, sobre 18 procesos. P-12 pasó de 🔴 a 🟡 al cablear `SagaPreSha`.
 
 "Revisión ligera" quiere decir que se comprobó que las etapas y sus argumentos existen, no que se auditara cada rama de error. Un ✅ con revisión ligera es el punto de partida para la próxima pasada, no un certificado.
 
@@ -53,13 +53,11 @@
 
 **Cierre:** cada fallo sale por `emit_error` con su código (`IMMUTABLE_NOTE`, `FRONTMATTER_PARSE_ERROR`…); un estado de ronda ilegible no se lee como "sin ronda" (AP-51).
 
-### P-02 · Ronda de trabajo — 🟡 parcial
+### P-02 · Ronda de trabajo — ✅
 
 **Etapas:** `vault_ronda --abrir` acuña el `round_id` → `vault_write` lo estampa en cada nota mientras siga abierta → `vault_ronda --cerrar --resumen`.
 
-**Hueco:** la skill [`vault-sesion`](../agent/skills/vault-sesion/SKILL.md), que es el protocolo de inicio y cierre, **no llama nunca a `vault_ronda`** (0 menciones). Un agente que la sigue al pie de la letra trabaja sin ronda, y sus notas salen sin `round_id`: la trazabilidad D-07 existe en el código, pero el protocolo no la activa.
-
-**Para cerrarlo:** añadir `vault_ronda --abrir --objetivo` al inicio y `vault_ronda --cerrar --resumen` al cierre de la skill.
+**Cierre (2026-12-04, PLAN-CURE S3.1):** la skill [`vault-sesion`](../agent/skills/vault-sesion/SKILL.md) llama hoy a `vault_ronda --abrir --agente --objetivo` al inicio (línea 49) y a `vault_ronda --cerrar --resumen` al cierre (línea 58, «solo si se abrió ronda»). Añadido en el commit `faca0f30` (auditoría de skills SD-1..SD-10, hallazgos BuilderX); verificado hoy: 4 menciones de `vault_ronda` en la skill. Un agente que la sigue al pie de la letra trabaja con `round_id` en sus notas.
 
 ### P-03 · Bandera `FLAG-NNN` — ✅
 

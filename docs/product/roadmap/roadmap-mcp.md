@@ -2,7 +2,7 @@
 
 <!-- propiedad: CARLOS IVAN CM · revisión: manual -->
 
-**Versión actual:** `v41.27` (misma versión que el estándar; `tools-catalog.json` derivado)
+**Versión actual:** la de `vault_version.CURRENT_VERSION` (la misma que el estándar; `tools-catalog.json` derivado — no escribir la versión aquí a mano)
 **Política de backend (`AP-48`):** solo las 2 tools sin equivalente Python (`vault_backup_base64`, `vault_restore_base64`) son JS-native. Escalar backends paralelos en Node está prohibido por `AP-48` (`vault_mcp_catalog --check-contracts`) para evitar divergencia de contratos.
 
 ---

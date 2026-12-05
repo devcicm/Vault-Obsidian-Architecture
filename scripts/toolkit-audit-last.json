@@ -1,7 +1,7 @@
 {
- "timestamp": "2026-11-29T16:03:23Z",
+ "timestamp": "2026-12-04T13:29:08Z",
  "alcance": {
-  "total": 130,
+  "total": 132,
   "herramientas": [
    "vault_ai_decision",
    "vault_append",
@@ -60,6 +60,7 @@
    "vault_history_compact",
    "vault_impact",
    "vault_incident_save",
+   "vault_infografia",
    "vault_infra_map",
    "vault_infra_save",
    "vault_ingest",
@@ -116,6 +117,7 @@
    "vault_section_index",
    "vault_security_scan",
    "vault_servicio",
+   "vault_silencio",
    "vault_slo_save",
    "vault_smoke",
    "vault_standard_upgrade",
@@ -136,7 +138,7 @@
   ]
  },
  "resumen": {
-  "OK": 127,
+  "OK": 129,
   "NO-VERIFICABLE": 3
  },
  "results": [
@@ -166,6 +168,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "16_AI_Governance/.decisions-log.json",
        "16_AI_Governance/decisions/index.md",
        "16_AI_Governance/decisions/mi-api-elegir-postgresql.md",
@@ -184,14 +188,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 7,
+      "reescritas": 9,
       "rutas": [
-       "99_Index/search-index.json",
-       "16_AI_Governance/index.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "16_AI_Governance/decisions/mi-api-elegir-postgresql.md",
+       "00_System/change-log.md",
        "16_AI_Governance/.decisions-log.json",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "19_Audits/vocabulary/tag-ledger.json",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -425,171 +429,127 @@
       "envelope_ok": true,
       "cambiadas": [
        "vault-backups/.backup-registry.json",
-       "vault-backups/vault-2026-11-29-155344/.manifest.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/.change-log.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/.change-log.jsonl",
-       "vault-backups/vault-2026-11-29-155344/00_System/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/00_System/change-log.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/data-framework.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/data-framework.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/data-fundamentals.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/index.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/norm-registry.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/product-gates/clean_install/clean_install-result.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/product-gates/index.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/product-gates/memory_e2e/memory_e2e-result.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/quality-index.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/standard-version.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/tag-registry.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/tool-contracts.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/tool-contracts.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/tool-spec.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/tools-manifest.json",
-       "vault-backups/vault-2026-11-29-155344/00_System/vault-commands.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/vault-hub.md",
-       "vault-backups/vault-2026-11-29-155344/00_System/vault-ontology.json",
-       "vault-backups/vault-2026-11-29-155344/01_Projects/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/01_Projects/00-01_projects-primer.md",
-       "vault-backups/vault-2026-11-29-155344/01_Projects/index.md",
-       "vault-backups/vault-2026-11-29-155344/01_Projects/mi-api/index.md",
-       "vault-backups/vault-2026-11-29-155344/01_Projects/mi-api/project.md",
-       "vault-backups/vault-2026-11-29-155344/02_Observability/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/02_Observability/00-02_observability-primer.md",
-       "vault-backups/vault-2026-11-29-155344/02_Observability/index.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/00-03_decisions-primer.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/adr-001-mcp-transport.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/index.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/mcp-transport-contract.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/mcp-transport-operations.md",
-       "vault-backups/vault-2026-11-29-155344/03_Decisions/mcp-transport-provenance.md",
-       "vault-backups/vault-2026-11-29-155344/04_Sessions/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/04_Sessions/00-04_sessions-primer.md",
-       "vault-backups/vault-2026-11-29-155344/04_Sessions/index.md",
-       "vault-backups/vault-2026-11-29-155344/05_Patterns/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/05_Patterns/00-05_patterns-primer.md",
-       "vault-backups/vault-2026-11-29-155344/05_Patterns/index.md",
-       "vault-backups/vault-2026-11-29-155344/06_Diagrams/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/06_Diagrams/00-06_diagrams-primer.md",
-       "vault-backups/vault-2026-11-29-155344/06_Diagrams/entity/index.md",
-       "vault-backups/vault-2026-11-29-155344/06_Diagrams/entity/test-relations.json",
-       "vault-backups/vault-2026-11-29-155344/06_Diagrams/index.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/00-07_knowledge-primer.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/evaluacion-contexto-real/a-favor.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/evaluacion-contexto-real/en-contra.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/evaluacion-contexto-real/index.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/evaluacion-contexto-real/irrelevante.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-00.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-01.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-02.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-03.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-04.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-05.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-06.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-07.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-08.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-incomplete-09.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-00.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-01.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-02.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-03.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-04.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-05.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-06.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-07.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-08.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/fixture-raw-09.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/index.md",
-       "vault-backups/vault-2026-11-29-155344/07_Knowledge/parser-evidence.md",
-       "vault-backups/vault-2026-11-29-155344/08_Runbooks/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/08_Runbooks/00-08_runbooks-primer.md",
-       "vault-backups/vault-2026-11-29-155344/08_Runbooks/index.md",
-       "vault-backups/vault-2026-11-29-155344/09_Infrastructure/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/09_Infrastructure/00-09_infrastructure-primer.md",
-       "vault-backups/vault-2026-11-29-155344/09_Infrastructure/index.md",
-       "vault-backups/vault-2026-11-29-155344/10_Migrated/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/10_Migrated/00-10_migrated-primer.md",
-       "vault-backups/vault-2026-11-29-155344/10_Migrated/index.md",
-       "vault-backups/vault-2026-11-29-155344/11_Code/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/11_Code/00-11_code-primer.md",
-       "vault-backups/vault-2026-11-29-155344/11_Code/index.md",
-       "vault-backups/vault-2026-11-29-155344/12_Bibliography/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/12_Bibliography/00-12_bibliography-primer.md",
-       "vault-backups/vault-2026-11-29-155344/12_Bibliography/index.md",
-       "vault-backups/vault-2026-11-29-155344/13_Flows/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/13_Flows/00-13_flows-primer.md",
-       "vault-backups/vault-2026-11-29-155344/13_Flows/index.md",
-       "vault-backups/vault-2026-11-29-155344/14_Requirements/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/14_Requirements/00-14_requirements-primer.md",
-       "vault-backups/vault-2026-11-29-155344/14_Requirements/index.md",
-       "vault-backups/vault-2026-11-29-155344/15_Tests/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/15_Tests/00-15_tests-primer.md",
-       "vault-backups/vault-2026-11-29-155344/15_Tests/index.md",
-       "vault-backups/vault-2026-11-29-155344/16_AI_Governance/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/16_AI_Governance/00-16_ai_governance-primer.md",
-       "vault-backups/vault-2026-11-29-155344/16_AI_Governance/index.md",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/00-17_preferences-primer.md",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/evaluacion-contexto-real/index.md",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/evaluacion-contexto-real/regla.md",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/index.md",
-       "vault-backups/vault-2026-11-29-155344/17_Preferences/model_profile.active",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/.bugs-index.json",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/index.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/index.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-01-re-guardar-bug-asigna-nuevo-bug-id.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-02-qa-save-duplica-entrada-al-re-guardar.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-03-cambio-de-fase-cuenta-como-recurrencia.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-04-onboard-omite-modulos-a-profundidad-4.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-05-harness-invoca-tools-con-flags-supuestos.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-06-test-save-numera-con-len1.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-07-sello-legacy-leido-distinto-por-dos-lectores.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-08-fases-reconstruidas-por-mtime-con-confidence-alta.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-09-wheel-instalada-sombrea-vault-del-checkout.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-10-undo-restore-sin-version-elige-el-commit-del-borrado.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-11-vault-write-sin-meta-pierde-campos-propios-del-frontmat.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-12-vault-delete-borra-00-systemvault-hubmd.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-13-sin-actualizacion-solo-de-frontmatter.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-14-trash-only-anota-deleted-en-el-change-log.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-15-vault-read-no-encuentra-la-nota-por-el-titulo-que-la-cr.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-16-sin-forma-de-negarse-a-borrar-una-nota-enlazada.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-17-mcp-exige-content-aunque-la-cli-no.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-e-18-onboard-llena-el-cupo-con-un-solo-paquete.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-01-saves-de-dominio-guardan-veneno.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-02-maquinas-de-estado-sin-transiciones.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-03-re-guardar-borra-sin-version.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-04-notas-de-dominio-sin-round-id.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-05-auditorias-no-ven-veneno-guardado.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-06-cierre-de-ronda-sin-criterio.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-07-memoria-no-derivable-fuera-de-git.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-08-sin-registro-unico-de-estado.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-09-normas-cuyo-detector-no-corre.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-10-detectores-sin-puerta.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-11-normas-severas-sin-enforcement.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-g-12-traza-guarda-argumentos-crudos.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-pr-04-curacion-ignoraba-ok-del-estado-de-bandera.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-argumento-vault-inexistente.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-catalogo-mcp-desfasado-tras-family.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-cruces-de-arquitectura-sin-presupuesto.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-nombre-de-api-inventado-en-test.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-suite-con-xdist-lenta-en-windows.md",
-       "vault-backups/vault-2026-11-29-155344/18_Bugs/open/vault-obsidian-architecture-sesion-tests-vcs-codificaban-politica-vieja.md",
-       "vault-backups/vault-2026-11-29-155344/19_Audits/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/19_Audits/index.md",
-       "vault-backups/vault-2026-11-29-155344/19_Audits/vocabulary/tag-ledger.json",
-       "vault-backups/vault-2026-11-29-155344/20_Quarantine/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/20_Quarantine/index.md",
-       "vault-backups/vault-2026-11-29-155344/21_QA/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/21_QA/index.md",
-       "vault-backups/vault-2026-11-29-155344/99_Index/.gitkeep",
-       "vault-backups/vault-2026-11-29-155344/99_Index/00-99_index-primer.md",
-       "vault-backups/vault-2026-11-29-155344/99_Index/graph.json",
-       "vault-backups/vault-2026-11-29-155344/99_Index/hash-index.json",
-       "vault-backups/vault-2026-11-29-155344/99_Index/index.md",
-       "vault-backups/vault-2026-11-29-155344/99_Index/search-index.json",
-       "vault-backups/vault-2026-11-29-155344/99_Index/tag-index.md"
+       "vault-backups/vault-2026-12-04-132106/.manifest.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/.change-log.jsonl",
+       "vault-backups/vault-2026-12-04-132106/00_System/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/00_System/change-log.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/data-framework.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/data-framework.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/data-fundamentals.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/index.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/norm-registry.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/quality-index.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/standard-version.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/tag-registry.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/tool-contracts.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/tool-contracts.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/tool-spec.json",
+       "vault-backups/vault-2026-12-04-132106/00_System/vault-commands.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/vault-hub.md",
+       "vault-backups/vault-2026-12-04-132106/00_System/vault-ontology.json",
+       "vault-backups/vault-2026-12-04-132106/01_Projects/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/01_Projects/00-01_projects-primer.md",
+       "vault-backups/vault-2026-12-04-132106/01_Projects/index.md",
+       "vault-backups/vault-2026-12-04-132106/01_Projects/mi-api/index.md",
+       "vault-backups/vault-2026-12-04-132106/01_Projects/mi-api/project.md",
+       "vault-backups/vault-2026-12-04-132106/02_Observability/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/02_Observability/00-02_observability-primer.md",
+       "vault-backups/vault-2026-12-04-132106/02_Observability/index.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/00-03_decisions-primer.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/adr-001-mcp-transport.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/index.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/mcp-transport-contract.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/mcp-transport-operations.md",
+       "vault-backups/vault-2026-12-04-132106/03_Decisions/mcp-transport-provenance.md",
+       "vault-backups/vault-2026-12-04-132106/04_Sessions/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/04_Sessions/00-04_sessions-primer.md",
+       "vault-backups/vault-2026-12-04-132106/04_Sessions/index.md",
+       "vault-backups/vault-2026-12-04-132106/05_Patterns/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/05_Patterns/00-05_patterns-primer.md",
+       "vault-backups/vault-2026-12-04-132106/05_Patterns/index.md",
+       "vault-backups/vault-2026-12-04-132106/06_Diagrams/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/06_Diagrams/00-06_diagrams-primer.md",
+       "vault-backups/vault-2026-12-04-132106/06_Diagrams/entity/test-relations.json",
+       "vault-backups/vault-2026-12-04-132106/06_Diagrams/index.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/00-07_knowledge-primer.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/evaluacion-contexto-real/a-favor.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/evaluacion-contexto-real/en-contra.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/evaluacion-contexto-real/index.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/evaluacion-contexto-real/irrelevante.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-00.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-01.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-02.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-03.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-04.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-05.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-06.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-07.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-08.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-incomplete-09.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-00.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-01.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-02.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-03.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-04.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-05.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-06.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-07.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-08.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/fixture-raw-09.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/index.md",
+       "vault-backups/vault-2026-12-04-132106/07_Knowledge/parser-evidence.md",
+       "vault-backups/vault-2026-12-04-132106/08_Runbooks/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/08_Runbooks/00-08_runbooks-primer.md",
+       "vault-backups/vault-2026-12-04-132106/08_Runbooks/index.md",
+       "vault-backups/vault-2026-12-04-132106/09_Infrastructure/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/09_Infrastructure/00-09_infrastructure-primer.md",
+       "vault-backups/vault-2026-12-04-132106/09_Infrastructure/index.md",
+       "vault-backups/vault-2026-12-04-132106/10_Migrated/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/10_Migrated/00-10_migrated-primer.md",
+       "vault-backups/vault-2026-12-04-132106/10_Migrated/index.md",
+       "vault-backups/vault-2026-12-04-132106/11_Code/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/11_Code/00-11_code-primer.md",
+       "vault-backups/vault-2026-12-04-132106/11_Code/index.md",
+       "vault-backups/vault-2026-12-04-132106/12_Bibliography/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/12_Bibliography/00-12_bibliography-primer.md",
+       "vault-backups/vault-2026-12-04-132106/12_Bibliography/index.md",
+       "vault-backups/vault-2026-12-04-132106/13_Flows/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/13_Flows/00-13_flows-primer.md",
+       "vault-backups/vault-2026-12-04-132106/13_Flows/index.md",
+       "vault-backups/vault-2026-12-04-132106/14_Requirements/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/14_Requirements/00-14_requirements-primer.md",
+       "vault-backups/vault-2026-12-04-132106/14_Requirements/index.md",
+       "vault-backups/vault-2026-12-04-132106/15_Tests/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/15_Tests/00-15_tests-primer.md",
+       "vault-backups/vault-2026-12-04-132106/15_Tests/index.md",
+       "vault-backups/vault-2026-12-04-132106/16_AI_Governance/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/16_AI_Governance/00-16_ai_governance-primer.md",
+       "vault-backups/vault-2026-12-04-132106/16_AI_Governance/index.md",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/00-17_preferences-primer.md",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/evaluacion-contexto-real/index.md",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/evaluacion-contexto-real/regla.md",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/index.md",
+       "vault-backups/vault-2026-12-04-132106/17_Preferences/model_profile.active",
+       "vault-backups/vault-2026-12-04-132106/18_Bugs/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/18_Bugs/index.md",
+       "vault-backups/vault-2026-12-04-132106/19_Audits/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/19_Audits/index.md",
+       "vault-backups/vault-2026-12-04-132106/19_Audits/vocabulary/tag-ledger.json",
+       "vault-backups/vault-2026-12-04-132106/20_Quarantine/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/20_Quarantine/index.md",
+       "vault-backups/vault-2026-12-04-132106/21_QA/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/21_QA/index.md",
+       "vault-backups/vault-2026-12-04-132106/99_Index/.gitkeep",
+       "vault-backups/vault-2026-12-04-132106/99_Index/00-99_index-primer.md",
+       "vault-backups/vault-2026-12-04-132106/99_Index/graph.json",
+       "vault-backups/vault-2026-12-04-132106/99_Index/hash-index.json",
+       "vault-backups/vault-2026-12-04-132106/99_Index/index.md",
+       "vault-backups/vault-2026-12-04-132106/99_Index/search-index.json",
+       "vault-backups/vault-2026-12-04-132106/99_Index/tag-index.md",
+       "vault-backups/vault-2026-12-04-132106/99_Index/topic-index.md"
       ]
      },
      {
@@ -598,171 +558,127 @@
       "envelope_ok": true,
       "cambiadas": [
        "vault-backups/.backup-registry.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/.manifest.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/.change-log.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/.change-log.jsonl",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/change-log.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/data-framework.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/data-framework.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/data-fundamentals.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/norm-registry.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/product-gates/clean_install/clean_install-result.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/product-gates/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/product-gates/memory_e2e/memory_e2e-result.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/quality-index.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/standard-version.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/tag-registry.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/tool-contracts.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/tool-contracts.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/tool-spec.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/tools-manifest.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/vault-commands.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/vault-hub.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/00_System/vault-ontology.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/01_Projects/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/01_Projects/00-01_projects-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/01_Projects/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/01_Projects/mi-api/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/01_Projects/mi-api/project.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/02_Observability/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/02_Observability/00-02_observability-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/02_Observability/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/00-03_decisions-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/adr-001-mcp-transport.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/mcp-transport-contract.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/mcp-transport-operations.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/03_Decisions/mcp-transport-provenance.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/04_Sessions/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/04_Sessions/00-04_sessions-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/04_Sessions/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/05_Patterns/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/05_Patterns/00-05_patterns-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/05_Patterns/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/06_Diagrams/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/06_Diagrams/00-06_diagrams-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/06_Diagrams/entity/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/06_Diagrams/entity/test-relations.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/06_Diagrams/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/00-07_knowledge-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/evaluacion-contexto-real/a-favor.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/evaluacion-contexto-real/en-contra.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/evaluacion-contexto-real/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/evaluacion-contexto-real/irrelevante.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-00.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-01.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-02.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-03.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-04.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-05.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-06.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-07.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-08.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-incomplete-09.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-00.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-01.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-02.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-03.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-04.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-05.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-06.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-07.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-08.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/fixture-raw-09.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/07_Knowledge/parser-evidence.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/08_Runbooks/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/08_Runbooks/00-08_runbooks-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/08_Runbooks/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/09_Infrastructure/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/09_Infrastructure/00-09_infrastructure-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/09_Infrastructure/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/10_Migrated/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/10_Migrated/00-10_migrated-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/10_Migrated/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/11_Code/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/11_Code/00-11_code-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/11_Code/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/12_Bibliography/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/12_Bibliography/00-12_bibliography-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/12_Bibliography/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/13_Flows/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/13_Flows/00-13_flows-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/13_Flows/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/14_Requirements/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/14_Requirements/00-14_requirements-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/14_Requirements/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/15_Tests/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/15_Tests/00-15_tests-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/15_Tests/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/16_AI_Governance/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/16_AI_Governance/00-16_ai_governance-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/16_AI_Governance/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/00-17_preferences-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/evaluacion-contexto-real/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/evaluacion-contexto-real/regla.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/17_Preferences/model_profile.active",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/.bugs-index.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-01-re-guardar-bug-asigna-nuevo-bug-id.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-02-qa-save-duplica-entrada-al-re-guardar.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-03-cambio-de-fase-cuenta-como-recurrencia.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-04-onboard-omite-modulos-a-profundidad-4.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-05-harness-invoca-tools-con-flags-supuestos.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-06-test-save-numera-con-len1.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-07-sello-legacy-leido-distinto-por-dos-lectores.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-08-fases-reconstruidas-por-mtime-con-confidence-alta.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-09-wheel-instalada-sombrea-vault-del-checkout.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-10-undo-restore-sin-version-elige-el-commit-del-borrado.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-11-vault-write-sin-meta-pierde-campos-propios-del-frontmat.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-12-vault-delete-borra-00-systemvault-hubmd.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-13-sin-actualizacion-solo-de-frontmatter.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-14-trash-only-anota-deleted-en-el-change-log.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-15-vault-read-no-encuentra-la-nota-por-el-titulo-que-la-cr.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-16-sin-forma-de-negarse-a-borrar-una-nota-enlazada.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-17-mcp-exige-content-aunque-la-cli-no.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-e-18-onboard-llena-el-cupo-con-un-solo-paquete.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-01-saves-de-dominio-guardan-veneno.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-02-maquinas-de-estado-sin-transiciones.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-03-re-guardar-borra-sin-version.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-04-notas-de-dominio-sin-round-id.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-05-auditorias-no-ven-veneno-guardado.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-06-cierre-de-ronda-sin-criterio.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-07-memoria-no-derivable-fuera-de-git.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-08-sin-registro-unico-de-estado.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-09-normas-cuyo-detector-no-corre.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-10-detectores-sin-puerta.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-11-normas-severas-sin-enforcement.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-g-12-traza-guarda-argumentos-crudos.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-pr-04-curacion-ignoraba-ok-del-estado-de-bandera.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-argumento-vault-inexistente.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-catalogo-mcp-desfasado-tras-family.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-cruces-de-arquitectura-sin-presupuesto.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-nombre-de-api-inventado-en-test.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-suite-con-xdist-lenta-en-windows.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/18_Bugs/open/vault-obsidian-architecture-sesion-tests-vcs-codificaban-politica-vieja.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/19_Audits/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/19_Audits/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/19_Audits/vocabulary/tag-ledger.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/20_Quarantine/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/20_Quarantine/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/21_QA/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/21_QA/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/.gitkeep",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/00-99_index-primer.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/graph.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/hash-index.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/index.md",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/search-index.json",
-       "vault-backups/vault-2026-11-29-155347-pre-migration/99_Index/tag-index.md"
+       "vault-backups/vault-2026-12-04-132107-pre-migration/.manifest.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/.change-log.jsonl",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/change-log.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/data-framework.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/data-framework.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/data-fundamentals.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/norm-registry.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/quality-index.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/standard-version.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/tag-registry.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/tool-contracts.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/tool-contracts.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/tool-spec.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/vault-commands.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/vault-hub.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/00_System/vault-ontology.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/01_Projects/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/01_Projects/00-01_projects-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/01_Projects/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/01_Projects/mi-api/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/01_Projects/mi-api/project.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/02_Observability/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/02_Observability/00-02_observability-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/02_Observability/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/00-03_decisions-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/adr-001-mcp-transport.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/mcp-transport-contract.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/mcp-transport-operations.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/03_Decisions/mcp-transport-provenance.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/04_Sessions/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/04_Sessions/00-04_sessions-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/04_Sessions/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/05_Patterns/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/05_Patterns/00-05_patterns-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/05_Patterns/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/06_Diagrams/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/06_Diagrams/00-06_diagrams-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/06_Diagrams/entity/test-relations.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/06_Diagrams/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/00-07_knowledge-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/evaluacion-contexto-real/a-favor.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/evaluacion-contexto-real/en-contra.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/evaluacion-contexto-real/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/evaluacion-contexto-real/irrelevante.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-00.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-01.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-02.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-03.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-04.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-05.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-06.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-07.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-08.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-incomplete-09.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-00.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-01.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-02.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-03.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-04.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-05.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-06.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-07.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-08.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/fixture-raw-09.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/07_Knowledge/parser-evidence.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/08_Runbooks/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/08_Runbooks/00-08_runbooks-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/08_Runbooks/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/09_Infrastructure/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/09_Infrastructure/00-09_infrastructure-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/09_Infrastructure/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/10_Migrated/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/10_Migrated/00-10_migrated-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/10_Migrated/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/11_Code/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/11_Code/00-11_code-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/11_Code/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/12_Bibliography/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/12_Bibliography/00-12_bibliography-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/12_Bibliography/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/13_Flows/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/13_Flows/00-13_flows-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/13_Flows/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/14_Requirements/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/14_Requirements/00-14_requirements-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/14_Requirements/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/15_Tests/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/15_Tests/00-15_tests-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/15_Tests/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/16_AI_Governance/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/16_AI_Governance/00-16_ai_governance-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/16_AI_Governance/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/00-17_preferences-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/evaluacion-contexto-real/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/evaluacion-contexto-real/regla.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/17_Preferences/model_profile.active",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/18_Bugs/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/18_Bugs/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/19_Audits/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/19_Audits/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/19_Audits/vocabulary/tag-ledger.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/20_Quarantine/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/20_Quarantine/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/21_QA/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/21_QA/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/.gitkeep",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/00-99_index-primer.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/graph.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/hash-index.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/search-index.json",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/tag-index.md",
+       "vault-backups/vault-2026-12-04-132107-pre-migration/99_Index/topic-index.md"
       ]
      }
     ]
@@ -774,14 +690,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 166,
+      "reescritas": 122,
       "rutas": [
-       "vault-backups/vault-2026-11-29-155350-pre-migration/07_Knowledge/parser-evidence.md",
-       "vault-backups/vault-2026-11-29-155350-pre-migration/18_Bugs/.gitkeep",
-       "vault-backups/vault-2026-11-29-155350-pre-migration/09_Infrastructure/index.md",
-       "vault-backups/vault-2026-11-29-155350-pre-migration/07_Knowledge/00-07_knowledge-primer.md",
-       "vault-backups/vault-2026-11-29-155350-pre-migration/06_Diagrams/index.md",
-       "vault-backups/vault-2026-11-29-155350-pre-migration/99_Index/graph.json"
+       "vault-backups/vault-2026-12-04-132109-pre-migration/09_Infrastructure/index.md",
+       "vault-backups/vault-2026-12-04-132109-pre-migration/01_Projects/00-01_projects-primer.md",
+       "vault-backups/vault-2026-12-04-132109-pre-migration/07_Knowledge/fixture-raw-09.md",
+       "vault-backups/vault-2026-12-04-132109-pre-migration/03_Decisions/mcp-transport-provenance.md",
+       "vault-backups/vault-2026-12-04-132109-pre-migration/03_Decisions/00-03_decisions-primer.md",
+       "vault-backups/vault-2026-12-04-132109-pre-migration/09_Infrastructure/.gitkeep"
       ]
      },
      {
@@ -901,6 +817,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "12_Bibliography/books/clean-code.md",
        "12_Bibliography/books/index.md",
        "12_Bibliography/index.md",
@@ -917,13 +835,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 5,
+      "reescritas": 7,
       "rutas": [
-       "99_Index/search-index.json",
-       "12_Bibliography/books/clean-code.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
+       "00_System/change-log.md",
        "12_Bibliography/books/index.md",
-       "12_Bibliography/index.md"
+       "12_Bibliography/index.md",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -1067,10 +986,13 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "18_Bugs/.bugs-index.json",
        "18_Bugs/index.md",
        "18_Bugs/open/index.md",
        "18_Bugs/open/mi-api-token-numerico-coercionado.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -1084,14 +1006,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 9,
       "rutas": [
-       "99_Index/search-index.json",
-       "18_Bugs/index.md",
-       "18_Bugs/.bugs-index.json",
-       "18_Bugs/open/index.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "18_Bugs/open/mi-api-token-numerico-coercionado.md"
+       "18_Bugs/open/index.md",
+       "18_Bugs/index.md",
+       "00_System/change-log.md",
+       "18_Bugs/.bugs-index.json"
       ]
      },
      {
@@ -1353,11 +1275,11 @@
       "exit": 0,
       "reescritas": 5,
       "rutas": [
+       "99_Index/graph.json",
        "11_Code/mi-api/code-map.md",
-       "99_Index/search-index.json",
        "11_Code/index.md",
-       "11_Code/mi-api/index.md",
-       "99_Index/graph.json"
+       "99_Index/search-index.json",
+       "11_Code/mi-api/index.md"
       ]
      },
      {
@@ -1419,12 +1341,12 @@
       "exit": 0,
       "reescritas": 7,
       "rutas": [
+       "99_Index/graph.json",
        "11_Code/mi-api/auth.md",
-       "11_Code/.code-index.json",
-       "99_Index/search-index.json",
        "11_Code/index.md",
-       "11_Code/mi-api/index.md",
-       "99_Index/graph.json"
+       "19_Audits/vocabulary/tag-ledger.json",
+       "99_Index/search-index.json",
+       "11_Code/.code-index.json"
       ]
      },
      {
@@ -1530,12 +1452,12 @@
       "exit": 0,
       "reescritas": 6,
       "rutas": [
+       "99_Index/graph.json",
        "11_Code/mi-api/code-map.md",
-       "11_Code/.code-index.json",
-       "99_Index/search-index.json",
        "11_Code/index.md",
-       "11_Code/mi-api/index.md",
-       "99_Index/graph.json"
+       "99_Index/search-index.json",
+       "11_Code/.code-index.json",
+       "11_Code/mi-api/index.md"
       ]
      },
      {
@@ -1839,7 +1761,7 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
-       ".history/07_Knowledge__old-2026-11-29T15-54-16.md",
+       ".history/07_Knowledge__old-2026-12-04T13-21-23.md",
        "00_System/.change-log.jsonl",
        "00_System/change-log.md",
        "07_Knowledge/old.md",
@@ -1991,10 +1913,12 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
+       "06_Diagrams/entity/index.md",
        "06_Diagrams/flow/index.md",
        "06_Diagrams/flow/mi-api-user-flow.md",
        "06_Diagrams/index.md",
-       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -2008,14 +1932,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
-       "99_Index/graph.json",
-       "06_Diagrams/flow/index.md",
-       "19_Audits/vocabulary/tag-ledger.json",
        "06_Diagrams/flow/mi-api-user-flow.md",
-       "06_Diagrams/index.md"
+       "06_Diagrams/index.md",
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
+       "00_System/change-log.md",
+       "06_Diagrams/entity/index.md"
       ]
      },
      {
@@ -2309,12 +2233,12 @@
       "exit": 0,
       "reescritas": 6,
       "rutas": [
-       "99_Index/search-index.json",
        "09_Infrastructure/env-matrix/mi-api-prod.md",
        "99_Index/graph.json",
-       "09_Infrastructure/index.md",
        "09_Infrastructure/env-matrix/index.md",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "09_Infrastructure/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -2356,9 +2280,12 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "01_Projects/index.md",
        "01_Projects/mi-api/envs.md",
        "01_Projects/mi-api/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -2372,13 +2299,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 5,
+      "reescritas": 8,
       "rutas": [
-       "01_Projects/mi-api/index.md",
-       "99_Index/search-index.json",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "01_Projects/index.md",
-       "01_Projects/mi-api/envs.md"
+       "01_Projects/mi-api/index.md",
+       "00_System/change-log.md",
+       "19_Audits/vocabulary/tag-ledger.json",
+       "01_Projects/index.md"
       ]
      },
      {
@@ -2624,7 +2552,7 @@
        "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json",
-       "vault-backups/.vault-fix-backup-20261129-155429/02_Observability/errors/foo.md"
+       "vault-backups/.vault-fix-backup-20261204-132130/02_Observability/errors/foo.md"
       ]
      },
      {
@@ -2671,10 +2599,11 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "13_Flows/index.md",
        "13_Flows/workflow/index.md",
        "13_Flows/workflow/mi-api-user-registration.md",
-       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -2688,14 +2617,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 7,
       "rutas": [
-       "99_Index/search-index.json",
-       "99_Index/graph.json",
-       "13_Flows/workflow/index.md",
-       "19_Audits/vocabulary/tag-ledger.json",
        "13_Flows/index.md",
-       "13_Flows/workflow/mi-api-user-registration.md"
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
+       "00_System/change-log.md",
+       "13_Flows/workflow/mi-api-user-registration.md",
+       "13_Flows/workflow/index.md"
       ]
      },
      {
@@ -3215,12 +3144,10 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
-       "00_System/.graph-fixes/2026-11-29.json",
+       "00_System/.graph-fixes/2026-12-04.json",
        "01_Projects/index.md",
-       "06_Diagrams/index.md",
        "07_Knowledge/index.md",
        "17_Preferences/index.md",
-       "18_Bugs/index.md",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -3454,8 +3381,10 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "02_Observability/incidents/index.md",
-       "02_Observability/incidents/mi-api-2026-11-29-api-caida.md",
+       "02_Observability/incidents/mi-api-2026-12-04-api-caida.md",
        "02_Observability/index.md",
        "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
@@ -3471,15 +3400,79 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
-       "02_Observability/incidents/mi-api-2026-11-29-api-caida.md",
-       "02_Observability/index.md",
+       "02_Observability/incidents/mi-api-2026-12-04-api-caida.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
        "02_Observability/incidents/index.md",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "00_System/change-log.md",
+       "02_Observability/index.md"
       ]
+     },
+     {
+      "corrida": 2,
+      "exit": 0,
+      "reescritas": 0,
+      "rutas": []
+     }
+    ]
+   },
+   "c5": {
+    "estado": "OK",
+    "nota": "sin `VOAS_*` declarada en su código"
+   }
+  },
+  {
+   "tool": "vault_infografia",
+   "grupo_id": 6,
+   "capacidad": "escritura_a_gobernanza",
+   "veredicto": "OK",
+   "motivos": [],
+   "c0": {
+    "estado": "OK",
+    "lineas": 3
+   },
+   "c1": {
+    "estado": "OK",
+    "lineas_utiles": 3
+   },
+   "c4": {
+    "estado": "OK"
+   },
+   "c2": {
+    "estado": "OK",
+    "perdidas": [],
+    "corridas": [
+     {
+      "argv": "--json",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     },
+     {
+      "argv": "--project mi-api --json",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     },
+     {
+      "argv": "--json",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     }
+    ]
+   },
+   "c3": {
+    "estado": "OK",
+    "declarada": true,
+    "corridas": [
+     {
+      "corrida": 1,
+      "exit": 0,
+      "reescritas": 0,
+      "rutas": []
      },
      {
       "corrida": 2,
@@ -3537,10 +3530,10 @@
       "exit": 0,
       "reescritas": 4,
       "rutas": [
-       "99_Index/search-index.json",
-       "09_Infrastructure/infra-map.md",
        "99_Index/graph.json",
-       "09_Infrastructure/index.md"
+       "09_Infrastructure/index.md",
+       "99_Index/search-index.json",
+       "09_Infrastructure/infra-map.md"
       ]
      },
      {
@@ -3582,11 +3575,14 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "09_Infrastructure/.infra-index.json",
        "09_Infrastructure/index.md",
        "09_Infrastructure/infra-map.md",
        "09_Infrastructure/servers/index.md",
        "09_Infrastructure/servers/prod-cluster.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -3600,13 +3596,13 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 7,
+      "reescritas": 10,
       "rutas": [
-       "09_Infrastructure/.infra-index.json",
-       "99_Index/search-index.json",
-       "09_Infrastructure/servers/prod-cluster.md",
-       "09_Infrastructure/infra-map.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
+       "00_System/change-log.md",
+       "09_Infrastructure/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "09_Infrastructure/servers/index.md"
       ]
      },
@@ -3702,6 +3698,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "06_Diagrams/entity/index.md",
+       "06_Diagrams/index.md",
        "99_Index/graph.json",
        "99_Index/hash-index.json",
        "99_Index/index.md",
@@ -3719,6 +3717,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "06_Diagrams/entity/index.md",
+       "06_Diagrams/index.md",
        "99_Index/graph.json",
        "99_Index/hash-index.json",
        "99_Index/index.md",
@@ -3897,12 +3897,12 @@
       "exit": 0,
       "reescritas": 6,
       "rutas": [
-       "99_Index/search-index.json",
-       "07_Knowledge/index.md",
-       "99_Index/graph.json",
-       "07_Knowledge/concepts/index.md",
        "07_Knowledge/concepts/clean-architecture.md",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "99_Index/graph.json",
+       "07_Knowledge/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
+       "07_Knowledge/concepts/index.md",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -3989,7 +3989,7 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
-       "02_Observability/errors/2026-11-29-nullpointerexception.md",
+       "02_Observability/errors/2026-12-04-nullpointerexception.md",
        "02_Observability/errors/index.md",
        "02_Observability/index.md",
        "19_Audits/vocabulary/tag-ledger.json",
@@ -4008,12 +4008,12 @@
       "exit": 0,
       "reescritas": 6,
       "rutas": [
-       "02_Observability/errors/index.md",
-       "99_Index/search-index.json",
-       "02_Observability/index.md",
        "99_Index/graph.json",
+       "02_Observability/errors/index.md",
+       "02_Observability/index.md",
        "19_Audits/vocabulary/tag-ledger.json",
-       "02_Observability/errors/2026-11-29-nullpointerexception.md"
+       "02_Observability/errors/2026-12-04-nullpointerexception.md",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -4055,6 +4055,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "06_Diagrams/entity/index.md",
+       "06_Diagrams/index.md",
        "99_Index/index.md"
       ]
      }
@@ -4067,8 +4069,10 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 1,
+      "reescritas": 3,
       "rutas": [
+       "06_Diagrams/index.md",
+       "06_Diagrams/entity/index.md",
        "99_Index/index.md"
       ]
      },
@@ -4424,7 +4428,7 @@
       "envelope_ok": true,
       "cambiadas": [
        "00_System/.change-log.jsonl",
-       "00_System/.trash/foo-20261129-155530.md.bak",
+       "00_System/.trash/foo-20261204-132207.md.bak",
        "00_System/change-log.md",
        "01_Projects/foo.md",
        "01_Projects/index.md",
@@ -4461,12 +4465,12 @@
       "exit": 0,
       "reescritas": 8,
       "rutas": [
-       "01_Projects/old/nota.md",
-       "99_Index/search-index.json",
        "01_Projects/new/nota.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "01_Projects/index.md",
-       "00_System/change-log.md"
+       "01_Projects/new/index.md",
+       "00_System/change-log.md",
+       "01_Projects/index.md"
       ]
      },
      {
@@ -4508,9 +4512,11 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "02_Observability/index.md",
        "02_Observability/quality/index.md",
-       "02_Observability/quality/mi-api-2026-11-missing-validation.md",
+       "02_Observability/quality/mi-api-2026-12-missing-validation.md",
        "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
@@ -4525,13 +4531,13 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "02_Observability/quality/index.md",
-       "99_Index/search-index.json",
-       "02_Observability/index.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "02_Observability/quality/mi-api-2026-11-missing-validation.md",
+       "02_Observability/quality/mi-api-2026-12-missing-validation.md",
+       "00_System/change-log.md",
+       "02_Observability/index.md",
        "19_Audits/vocabulary/tag-ledger.json"
       ]
      },
@@ -4734,6 +4740,7 @@
        "01_Projects/mi-api/overview.md",
        "06_Diagrams/component/index.md",
        "06_Diagrams/component/mi-api-architecture.md",
+       "06_Diagrams/entity/index.md",
        "06_Diagrams/index.md",
        "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
@@ -4837,11 +4844,12 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "05_Patterns/architecture/index.md",
        "05_Patterns/architecture/mi-api-repository.md",
        "05_Patterns/index.json",
        "05_Patterns/index.md",
-       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -4972,6 +4980,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "09_Infrastructure/index.md",
        "09_Infrastructure/privacy/index.md",
        "09_Infrastructure/privacy/mi-api-emails-de-usuario.md",
@@ -4989,13 +4999,13 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
-       "09_Infrastructure/privacy/mi-api-emails-de-usuario.md",
-       "09_Infrastructure/privacy/index.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
+       "00_System/change-log.md",
        "09_Infrastructure/index.md",
+       "09_Infrastructure/privacy/index.md",
        "19_Audits/vocabulary/tag-ledger.json"
       ]
      },
@@ -5224,12 +5234,12 @@
       "exit": 0,
       "reescritas": 6,
       "rutas": [
-       "01_Projects/mi-api/overview.md",
-       "01_Projects/mi-api/index.md",
-       "99_Index/search-index.json",
        "99_Index/graph.json",
+       "01_Projects/mi-api/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "01_Projects/index.md",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "01_Projects/mi-api/overview.md",
+       "99_Index/search-index.json"
       ]
      },
      {
@@ -5376,6 +5386,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "19_Audits/vocabulary/tag-ledger.json",
        "21_QA/.qa-index.json",
        "21_QA/index.md",
@@ -5735,6 +5747,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "06_Diagrams/entity/index.md",
+       "06_Diagrams/index.md",
        "99_Index/hash-index.json",
        "99_Index/index.md",
        "99_Index/search-index.json"
@@ -5788,6 +5802,7 @@
        "06_Diagrams/entity/mi-api-erd.md",
        "06_Diagrams/entity/mi-api-relations.json",
        "06_Diagrams/index.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -5801,14 +5816,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 7,
       "rutas": [
-       "99_Index/search-index.json",
-       "06_Diagrams/entity/mi-api-relations.json",
+       "06_Diagrams/index.md",
        "99_Index/graph.json",
-       "06_Diagrams/entity/mi-api-erd.md",
        "06_Diagrams/entity/index.md",
-       "06_Diagrams/index.md"
+       "19_Audits/vocabulary/tag-ledger.json",
+       "06_Diagrams/entity/mi-api-relations.json",
+       "06_Diagrams/entity/mi-api-erd.md"
       ]
      },
      {
@@ -5850,6 +5865,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "01_Projects/index.md",
        "01_Projects/mi-api/changelog.md",
        "01_Projects/mi-api/index.md",
@@ -5870,14 +5887,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 9,
+      "reescritas": 11,
       "rutas": [
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
        "01_Projects/mi-api/index.md",
-       "99_Index/search-index.json",
-       "08_Runbooks/index.md",
-       "01_Projects/mi-api/changelog.md",
        "08_Runbooks/deploy/index.md",
-       "99_Index/graph.json"
+       "00_System/change-log.md",
+       "08_Runbooks/index.md"
       ]
      },
      {
@@ -5941,12 +5958,12 @@
       "exit": 0,
       "reescritas": 9,
       "rutas": [
-       "99_Index/search-index.json",
-       "14_Requirements/.requirements-index.json",
-       "99_Index/graph.json",
        "14_Requirements/index.md",
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
+       "00_System/change-log.md",
        "14_Requirements/mi-api/index.md",
-       "00_System/change-log.md"
+       "19_Audits/vocabulary/tag-ledger.json"
       ]
      },
      {
@@ -6073,6 +6090,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "02_Observability/index.md",
        "02_Observability/risks/index.md",
        "02_Observability/risks/mi-api-caida-de-la-base.md",
@@ -6090,14 +6109,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
-       "02_Observability/risks/index.md",
-       "02_Observability/index.md",
-       "99_Index/graph.json",
        "02_Observability/risks/mi-api-caida-de-la-base.md",
-       "19_Audits/vocabulary/tag-ledger.json"
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
+       "02_Observability/risks/index.md",
+       "00_System/change-log.md",
+       "02_Observability/index.md"
       ]
      },
      {
@@ -6236,6 +6255,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "08_Runbooks/deploy/index.md",
        "08_Runbooks/deploy/mi-api-deploy.md",
        "08_Runbooks/index.md",
@@ -6253,14 +6274,14 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
-       "08_Runbooks/index.md",
-       "08_Runbooks/deploy/index.md",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "19_Audits/vocabulary/tag-ledger.json",
-       "08_Runbooks/deploy/mi-api-deploy.md"
+       "08_Runbooks/deploy/index.md",
+       "00_System/change-log.md",
+       "08_Runbooks/index.md",
+       "19_Audits/vocabulary/tag-ledger.json"
       ]
      },
      {
@@ -6573,10 +6594,11 @@
       "envelope_ok": true,
       "cambiadas": [
        "02_Observability/index.md",
-       "02_Observability/vulnerabilities/C002-c002-command-injection-2adbe2d0-2026-11-29.md",
-       "02_Observability/vulnerabilities/S002-s002-secrets-25fbf44d-2026-11-29.md",
+       "02_Observability/vulnerabilities/C002-c002-command-injection-2adbe2d0-2026-12-04.md",
+       "02_Observability/vulnerabilities/S002-s002-secrets-25fbf44d-2026-12-04.md",
        "02_Observability/vulnerabilities/index.md",
-       "02_Observability/vulnerabilities/security-scan-mi-api-2026-11-29.md",
+       "02_Observability/vulnerabilities/security-scan-mi-api-2026-12-04.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "99_Index/graph.json",
        "99_Index/search-index.json"
       ]
@@ -6664,6 +6686,57 @@
    }
   },
   {
+   "tool": "vault_silencio",
+   "grupo_id": 35,
+   "capacidad": "gobernanza_del_estandar",
+   "veredicto": "OK",
+   "motivos": [],
+   "c0": {
+    "estado": "OK",
+    "lineas": 3
+   },
+   "c1": {
+    "estado": "OK",
+    "lineas_utiles": 1
+   },
+   "c4": {
+    "estado": "OK"
+   },
+   "c2": {
+    "estado": "OK",
+    "perdidas": [],
+    "corridas": [
+     {
+      "argv": "--check",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     },
+     {
+      "argv": "--check --strict",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     },
+     {
+      "argv": "--freeze",
+      "exit": 0,
+      "envelope_ok": true,
+      "cambiadas": []
+     }
+    ]
+   },
+   "c3": {
+    "estado": "OK",
+    "declarada": false,
+    "nota": "sin contrato de idempotencia: no se hipoteca nada"
+   },
+   "c5": {
+    "estado": "OK",
+    "nota": "sin `VOAS_*` declarada en su código"
+   }
+  },
+  {
    "tool": "vault_slo_save",
    "grupo_id": 28,
    "capacidad": "escritura_a_gobernanza",
@@ -6689,6 +6762,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "02_Observability/index.md",
        "02_Observability/slos/index.md",
        "02_Observability/slos/mi-api-api-availability.md",
@@ -6706,13 +6781,13 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 6,
+      "reescritas": 8,
       "rutas": [
-       "99_Index/search-index.json",
+       "00_System/.change-log.jsonl",
+       "99_Index/graph.json",
+       "00_System/change-log.md",
        "02_Observability/slos/index.md",
        "02_Observability/index.md",
-       "99_Index/graph.json",
-       "02_Observability/slos/mi-api-api-availability.md",
        "19_Audits/vocabulary/tag-ledger.json"
       ]
      },
@@ -6896,7 +6971,7 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
-       ".history/10_Migrated__GUIA-2026-11-29T15-57-19.md",
+       ".history/10_Migrated__GUIA-2026-12-04T13-23-12.md",
        "00_System/.change-log.jsonl",
        "00_System/change-log.md",
        "10_Migrated/GUIA.md",
@@ -6946,7 +7021,8 @@
       "cambiadas": [
        "00_System/tag-registry.json",
        "99_Index/graph.json",
-       "99_Index/tag-index.md"
+       "99_Index/tag-index.md",
+       "99_Index/topic-index.md"
       ]
      },
      {
@@ -6993,6 +7069,8 @@
       "exit": 0,
       "envelope_ok": true,
       "cambiadas": [
+       "00_System/.change-log.jsonl",
+       "00_System/change-log.md",
        "15_Tests/.tests-index.json",
        "15_Tests/index.md",
        "15_Tests/unit/index.md",
@@ -7011,13 +7089,13 @@
      {
       "corrida": 1,
       "exit": 0,
-      "reescritas": 7,
+      "reescritas": 9,
       "rutas": [
        "15_Tests/unit/index.md",
-       "99_Index/search-index.json",
-       "15_Tests/unit/mi-api-login.md",
-       "15_Tests/.tests-index.json",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
+       "00_System/change-log.md",
+       "19_Audits/vocabulary/tag-ledger.json",
        "15_Tests/index.md"
       ]
      },
@@ -7470,12 +7548,12 @@
       "exit": 0,
       "reescritas": 8,
       "rutas": [
-       "01_Projects/mi-api/overview.md",
-       "01_Projects/mi-api/index.md",
-       "99_Index/search-index.json",
+       "00_System/.change-log.jsonl",
        "99_Index/graph.json",
-       "01_Projects/index.md",
-       "00_System/change-log.md"
+       "01_Projects/mi-api/index.md",
+       "00_System/change-log.md",
+       "19_Audits/vocabulary/tag-ledger.json",
+       "01_Projects/index.md"
       ]
      },
      {
@@ -7493,5 +7571,5 @@
   }
  ],
  "deuda_congelada": [],
- "segundos": 583.8
+ "segundos": 485.7
 }
