@@ -846,6 +846,9 @@ no release. Esta tabla registra lo ejecutado y lo que sigue bloqueado, con su ev
 | **S8.1** — piloto D5/L9 | **bloqueado** | `arnes_piloto_l9.py` devuelve `PILOTO_EXIT=2`, `ORACLE_UNAVAILABLE` («OAuth session expired and could not be refreshed»); reintentado el 2026-12-04 con el mismo resultado. El `--ensayo` sí está verde. Requiere re-autenticar la CLI `claude` de forma interactiva y relanzar `--skill vault-curate --model claude-opus-5-5`. Sin datos del piloto no se decide D5. |
 | **S8.2** — rendimiento D3/Linux | **decidido** | ADR-0024: la traza real mide 2.085.783 bytes / 500 entradas (~4,17 KB por entrada) y supera el umbral de ~1 MB de ADR-0023; D3 pasa de C a A (JSONL append-only con rotación por tamaño, implementación en cambio propio, dueño `meta_toolkit — vault_errors_trace` y fecha 2027-03-31). El cold-start de Linux se declara como propiedad descubierta en `vault_produccion`: D1-A solo difiere el límite de memoria en Windows. |
 
-**Puertas del cierre S7:** `vault_gate --strict --nivel rapida` 29/29 (138 s) y 392 tests
-enfocados en verde; la suite completa queda como puerta pendiente del carril `merge`
-porque el cambio toca el kernel (`vault/kernel/tools_catalog.py` y su alias).
+**Cierre del carril merge (2026-12-05):** `vault_gate --strict --nivel todas` **31/31** y
+suite completa **9.277 passed / 41 skipped / 0 failed** (4.833 s, 4 workers); PR #15
+fusionado en `main` como `e7901677`. La primera pasada de la suite detectó 4 hallazgos de
+S6/S7, corregidos en `a524156f`: baseline AP-51 con el handler que S7 retiró, criterio de
+notas indexables duplicado en `vocabulario.py` y el test de `vault_voice` apuntando al
+dueño viejo del catálogo.
