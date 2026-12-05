@@ -139,6 +139,9 @@ DOCS_CON_COMANDOS = (
     f"{rutas.DOCS}/INSIGHTS.md",
     f"{rutas.DOCS}/FORK.md",
     f"{rutas.DOCS}/HOTFIX.md",
+    f"{rutas.DOCS}/AGENTES/COMANDOS.md",
+    f"{rutas.DOCS}/AGENTES/CIERRE.md",
+    f"{rutas.DOCS}/AGENTES/TRAMPAS.md",
 )
 
 # `scripts/` es opcional: `scripts/README.md` publica sus ejemplos como
