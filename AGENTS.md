@@ -248,111 +248,11 @@ manual.
 
 ### Las puertas, una a una
 
-**Este bloque es derivado.** Sale de `vault_gate.PUERTAS`, se regenera con
-`python scripts/vault_gate.py --fix-doc` y `--check-doc` falla si diverge; lo que se
-escriba a mano aquí se pierde. Hasta v40.16 cada puerta llevaba su propio párrafo: una
-segunda descripción de lo que el registro ya decía, envejeciendo en la dirección cómoda.
-El **porqué** de cada decisión no cabe en un campo y no está aquí — está en el docstring
-de cada tool, que es donde lo lee quien la abre, y desde v41.11 `docs/PUERTAS.md` lo
-publica derivado de ahí (mismo `--fix-doc`/`--check-doc`). Lo que no se deriva de ninguna parte va
-abajo, en «Cuatro cosas que el registro no puede decirte».
-
-<!-- puertas:inicio — generado por vault_gate.py --fix-doc -->
-
-- [ ] `python scripts/vault_norms.py --check-framework`
-      El manifiesto documenta todo id del marco de datos y toda norma catalogada tiene sección propia.
-- [ ] `python scripts/vault_mcp_catalog.py --check`
-      El catálogo Python y tools-catalog.json no divergen.
-      *Se arregla con:* python scripts/vault_mcp_catalog.py --sync
-- [ ] `python scripts/vault_mcp_catalog.py --check-contracts`
-      Toda tool del catálogo tiene entrada en tool-spec.json, toda entrada que ya no está declara su status en vez de borrarse, y ninguna tool tiene a la vez backend nativo en Node y script Python (AP-48).
-- [ ] `python scripts/vault_doc_counts.py --check --strict`
-      Ninguna cifra de la documentación está escrita a mano (AP-47).
-      *Se arregla con:* python scripts/vault_doc_counts.py --fix
-- [ ] `python scripts/vault_doc_sync.py --check --strict`
-      Toda tool tiene sección en scripts/README.md, el índice una fila por grupo y todo enlace relativo de la documentación llega a un fichero que existe.
-      *Se arregla con:* python scripts/vault_doc_sync.py --fix  (solo el índice; las secciones se escriben a mano)
-- [ ] `python scripts/vault_entorno.py --check-doc`
-      El registro de variables de entorno y el documento derivado que las publica no divergen: el registro es el dueño y el doc es su proyección (AP-49).
-      *Se arregla con:* python scripts/vault_entorno.py --doc
-- [ ] `python scripts/vault_toolkit_audit.py --check`
-      AP-42 — el ejemplo documentado de cada tool ejercita la función que declara: corre de verdad (con el proyecto y los ficheros que el propio ejemplo da por existentes), su envelope cubre el contrato y, si promete idempotencia, la segunda corrida no reescribe nada. La puerta mide DEUDA NUEVA: la congelada en scripts/toolkit-audit-baseline.json está declarada y revisada (solo encoge; crecer exige --freeze --admitir-nuevos).
-      *Se arregla con:* reparar la tool o su ejemplo; el freeze del auditor solo encoge y crecer exige --freeze --admitir-nuevos
-      *Nivel:* release — no corre en el carril `dev` (`--nivel rapida`); la exige el carril `merge`.
-- [ ] `python scripts/vault_noop_audit.py --check --ejecutado --strict`
-      AP-37 — ninguna tool con side effects devuelve ok: true sin indicador de trabajo, en lo declarado y en lo que el ejemplo emite al ejecutarse.
-      *Se arregla con:* saldar la deuda y luego --freeze
-      *Nivel:* release — no corre en el carril `dev` (`--nivel rapida`); la exige el carril `merge`.
-- [ ] `python scripts/vault_blame_audit.py --check --strict`
-      AP-51 — ningún handler amplio devuelve un vacío indistinguible de un resultado legítimo.
-      *Se arregla con:* saldar la deuda y luego --freeze
-- [ ] `python scripts/vault_error_contract.py --check --strict`
-      AP-52 — ningun envelope de error nuevo se emite fuera del contrato de ERROR_CATALOG.
-      *Se arregla con:* emitir por emit_error y luego --freeze
-- [ ] `python scripts/vault_spec_catalog_check.py --check-fields --strict`
-      Contrato de campos con los repos consumidores: ningún campo estable desaparece sin quedar anotado en superseded_fields.
-      *Se arregla con:* anotar el campo en superseded_fields (superseded_by + why) o volver a emitirlo; --freeze-fields solo tras revisar
-- [ ] `python scripts/vault_blueprint.py --check-no-crecen --strict`
-      Ninguna baseline de deuda trae a mano firmas que HEAD no tenía sin una admisión escrita (admitidos: firma, por_que, dueno).
-      *Se arregla con:* arreglar el hallazgo; si se admite, anotarlo en `admitidos` de esa baseline con motivo y dueño
-- [ ] `python scripts/vault_changelog_check.py --check --strict`
-      El changelog no contradice a git: hash existente, fecha igual a la del commit, ningún `pending` de una versión ya cerrada.
-      *Se arregla con:* python scripts/vault_changelog_check.py --fijar-hash  (cierra la versión en curso); corregir la fecha contra su commit
-- [ ] `python scripts/vault_arch.py --check --strict`
-      Contextos acotados: fronteras, puertos, vocabularios con dueño, entorno declarado, AP-49 en cero.
-- [ ] `python scripts/vault_servicio.py --check --strict`
-      Trazabilidad tool → grupo → capacidad → servicio: todo grupo pertenece a una capacidad y toda capacidad tiene tool viva.
-      *Se arregla con:* clasificar el grupo en la capacidad a la que sirve; si no sirve a ninguna, la pregunta es por qué existe el grupo
-- [ ] `python scripts/vault_blueprint.py --check --strict`
-      El plano de docs/BLUEPRINT.md no diverge de los registros, y ninguna norma estrena falta de puerta y test a la vez.
-      *Se arregla con:* python scripts/vault_blueprint.py --blueprint  (regenera el plano); una norma nueva sin cobertura se cubre con un test, no se congela
-- [ ] `python scripts/vault_norms_coherence.py --check --strict`
-      El catálogo de normas no se contradice ni con el código que lo aplica ni con las penalizaciones que lo pesan (AP-55).
-      *Se arregla con:* que el código nombre la norma en el sitio que la aplica, o que el catálogo retire la cobertura que no tiene; ampliar la baseline no es una de las dos
-- [ ] `python scripts/vault_criterios.py --check --strict`
-      Ningún módulo que clasifica notas reescribe un criterio que ya tiene dueño canónico (AP-57).
-      *Se arregla con:* importar al dueño en vez de decidir por cuenta propia; la baseline solo encoge
-- [ ] `python scripts/vault_fuente_unica.py --check --strict`
-      El mismo dato tipado no tiene valores distintos en varias notas del mismo ámbito (AP-05).
-      *Se arregla con:* PAT-1: una nota canónica declara el dato y las demás la enlazan; verde solo cubre la parte decidible sin interpretar
-- [ ] `python scripts/vault_ciclos.py --check --strict`
-      Ningún ciclo de importación nuevo se esquiva metiendo el import dentro de una función (AP-58).
-      *Se arregla con:* invertir la dependencia: el módulo de bajo nivel deja de pedirle el módulo entero al de alto; subir el import o ampliar la baseline no son la solución, solo esconden dónde
-- [ ] `python scripts/vault_clones.py --check --strict`
-      Ningún cuerpo duplicado nuevo: ni sombra dentro de un módulo ni clon entre módulos (CN-05).
-      *Se arregla con:* unir los cuerpos en su dueño; si no se puede fusionar —frontera de contexto o módulo de un solo uso— se declara con su motivo escrito en la baseline, que solo encoge
-- [ ] `python scripts/vault_kernel.py --check --strict`
-      La lista del núcleo no contradice a la forma medida del grafo: K1 delegada, fan-in/fan-out contra el escalón derivado y churn contra la mediana del dominio (AP-59).
-      *Se arregla con:* sacar el módulo del kernel o darle forma de núcleo —fan-out abajo, consumidores reales—; los umbrales se derivan del escalón y se publican, así que ajustarlos para pasar no es una opción, y la baseline solo encoge
-- [ ] `python scripts/vault_excepcion_declarada.py --check --strict`
-      Ningún handler captura la excepción que una librería declara dejando escapar la que lanza de verdad (AP-61).
-      *Se arregla con:* delegar en el dueño que ya la contuvo —para el frontmatter, vault_lib.parse_frontmatter— o nombrar la excepción citando al dueño; ampliar la tupla en trece sitios sin dueño es AP-57 cometido al arreglar AP-61
-- [ ] `python scripts/vault_silencio.py --check --strict`
-      Ningún except nuevo omite algo sin decirlo: o deja rastro en el sobre o declara `# silencio: <motivo>` (RDD-23, ADR-0019).
-      *Se arregla con:* escribir un campo del sobre (unreadable_notes, skipped, incomplete, <norma>_warning o un aviso en warnings) o declarar `# silencio: limpieza|default` si el silencio es legítimo; congelar deuda nueva exige --admitir-nuevos y la lista
-- [ ] `python scripts/vault_recursos.py --check --strict`
-      Ningún consumidor cruza una frontera de contexto para leer un recurso que no necesita el fan-out del productor (AP-62).
-      *Se arregla con:* partir el productor en catálogo y motor y repuntar a los consumidores al dueño; partir el fichero solo no mueve la cifra —lo enseñó v40.27—, y reclasificar el productor al núcleo sin medirle el fan-out lo vería AP-59
-- [ ] `python scripts/vault_procesos_git.py --check --strict`
-      Ninguna tool ni módulo levanta git por su cuenta: el verbo lo juzga vault.kernel.procesos_git y un mutador solo existe si está autorizado con su motivo (AP-68).
-      *Se arregla con:* mover la llamada al dueño —ejecutar_git(repo, [...])—; si de verdad hace falta un mutador nuevo, autorizarlo en MUTADORES_AUTORIZADOS con su motivo escrito, que es el diff que lo revisa. No hay baseline: un sitio fuera del dueño es deuda nueva por definición
-- [ ] `python scripts/vault_tests_higiene.py --check --strict`
-      Ningún test nuevo construye a mano lo que la suite ya resuelve en un sitio: el path, el lanzador de una tool, el texto de una nota, la captura de salida o la espera (AP-69).
-      *Se arregla con:* usar el apoyo de su clase —tests/apoyo.py, el conftest, capsys—; la baseline solo encoge y congelar deuda nueva exige --freeze --admitir-nuevos
-- [ ] `python scripts/vault_produccion.py --check --strict`
-      Toda promesa hecha a quien instala esto —versión mínima, dependencia, plataforma, superficie de red— tiene a alguien que la ejerza, y los huecos están declarados con su motivo.
-      *Se arregla con:* añadir el ejecutor que falta, o declarar la promesa como descubierta con el motivo escrito; las demás puertas miden el repo contra sí mismo y en esa sala no está el consumidor, que es como >=3.9 pasó en verde sin que ninguna máquina ejecutara 3.9
-- [ ] `python scripts/vault_esquema.py --check --strict`
-      Los JSON Schema de schemas/ son los que el contrato de nota produce para cada versión, y ninguno se edita a mano.
-      *Se arregla con:* python scripts/vault_esquema.py --sync; si el cambio es del contrato, va en vault_contrato_nota con su fuente en HISTORIA
-- [ ] `python scripts/vault_metricas.py --check --strict`
-      Toda métrica de desarrollo y de producto declara qué mide, de dónde sale y su objetivo con plazo y dueño (o por qué no lo tiene), y el histórico de observaciones solo crece.
-      *Se arregla con:* corregir la entrada de METRICAS; una observación borrada se restaura desde HEAD, y docs/METRICAS.md se regenera con python scripts/vault_metricas.py --doc
-- [ ] `python scripts/vault_doc_staleness.py --check --strict`
-      Todos los artefactos derivados del vault (data-framework.json, norm-registry.json, quality-index.json, etc.) existen y contienen JSON válido.
-      *Se arregla con:* Regenerar con: vault_fundamentals --framework && vault_norms --rebuild && vault_compact_contracts && vault_quality_check && vault_tags
-
-<!-- puertas:fin -->
+El checklist completo y el porqué de cada puerta viven en [docs/PUERTAS.md](docs/PUERTAS.md).
+`AGENTS.md` no repite las 31 filas: el contrato de agente no debe pagar en cada sesión
+un texto que solo se consulta cuando una puerta falla. Se regenera con
+`python scripts/vault_gate.py --fix-doc`; `--check-doc` falla si diverge y exige que
+este enlace siga aquí.
 
 ## Cuatro cosas que el registro no puede decirte
 
