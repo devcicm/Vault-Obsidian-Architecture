@@ -82,6 +82,33 @@ class RepositorioCicloDeVida:
 
         return RepositorioIndices(self._ctx).sembrar_registro_etiquetas(datos)
 
+    def anotar_vocabulario_existente(self, dry_run: bool = False) -> dict:
+        """Heal de AP-39: anota el vocabulario que ya está en las notas.
+
+        `vault_onboard` lo pedía a la tool `vault_tags`, un cruce de Ciclo de
+        vida a Índices que este repositorio ya paga para las rutas de la
+        bitácora. El criterio vive en `vault/indices/vocabulario.py`.
+        """
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import anotar_vocabulario_existente
+
+        return anotar_vocabulario_existente(
+            RepositorioIndices(self._ctx), dry_run=dry_run
+        )
+
+    def coherencia_de_indices(self) -> dict:
+        """AP-47: ¿los índices reflejan lo que hay en disco? Lo mide su dueño.
+
+        La fase 11 de la sanación llamaba a `vault_reindex.index_coherence`,
+        que era un envoltorio de `vault.indices.coherencia.coherencia_indice`.
+        El criterio vive en Índices; el consumidor entra por su repositorio, que
+        ya cruza a ese contexto, en vez de abrir un cruce por consumidor.
+        """
+        from ..indices.coherencia import coherencia_indice
+        from ..indices.repositorio import RepositorioIndices
+
+        return coherencia_indice(RepositorioIndices(self._ctx))
+
     # ── Lectura tolerante ────────────────────────────────────────────────────
 
     def relativa(self, ruta: Path) -> str:

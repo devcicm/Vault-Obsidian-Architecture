@@ -138,6 +138,32 @@ class RepositorioAutoria:
             return topicos, None
         return topicos, revisar_topicos(topicos, topicos_canonicos(RepositorioIndices(self._ctx)))
 
+    def etiquetas_canonicas(self) -> list:
+        """El registro canónico de etiquetas, leído de su dueño (AP-39)."""
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import etiquetas_canonicas
+
+        return etiquetas_canonicas(RepositorioIndices(self._ctx))
+
+    def aplicar_vocabulario(self, tags: list, note: str = "", agent: str = "") -> tuple:
+        """Resuelve tags contra el registro canónico sin escribir nada (AP-39).
+
+        `vault_write` lo llamaba a través de la tool `vault_tags`, que era un
+        cruce de Autoría a Índices por cada nota. El motor vive en Índices y se
+        lee por el repositorio de este contexto, que ya cruza a ese contexto.
+        """
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import aplicar_vocabulario
+
+        return aplicar_vocabulario(RepositorioIndices(self._ctx), tags, note=note, agent=agent)
+
+    def anotar_etiquetas(self, terminos: list) -> int:
+        """Anota en la bitácora los términos nuevos ya persistidos (AP-39)."""
+        from ..indices.repositorio import RepositorioIndices
+        from ..indices.vocabulario import anotar_etiquetas
+
+        return anotar_etiquetas(RepositorioIndices(self._ctx), terminos)
+
     def puntuar_bm25(self, consulta: str, filas) -> dict:
         """BM25 scores per path, with the statistics Índices stored (AP-57).
 

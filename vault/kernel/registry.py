@@ -1712,6 +1712,21 @@ def section_default_type(folder: str, raiz: Optional[Path] = None) -> str:
     return tipos[0] if tipos else ""
 
 
+def tipo_por_carpeta(folder: str, raiz: Optional[Path] = None) -> str:
+    """El `type:` que corresponde a una carpeta, partiendo la ruta en su raíz.
+
+    Vivía en `vault_write` y `vault_onboard` lo importaba de allí: un contexto
+    (ciclo de vida) entraba al write path (autoría) solo para conocer un dato
+    del registro. El dato ya era del registro —`section_default_type`—, así que
+    el envoltorio se muda aquí y el cruce desaparece por inversión, no por
+    declararlo en una lista.
+    """
+    if not folder:
+        return ""
+    top = folder.split("/")[0].split("\\")[0]
+    return section_default_type(top, raiz)
+
+
 def section_types(folder: str, raiz: Optional[Path] = None) -> tuple:
     """Tipos canónicos de una sección. Vacío si la sección no está registrada.
 

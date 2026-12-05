@@ -40,7 +40,6 @@ import unicodedata
 
 import vault_contrato_nota
 import vault_fundamentals_catalog
-import vault_tags
 import yaml
 from vault_errors import (emit_error, emit_fallo, fuera_de_sesion, mensaje_de,
                           proyecto_registrado, wrap_main)
@@ -288,7 +287,7 @@ def _tag_suggestions(new_tags: List[str]) -> List[Dict[str, Any]]:
     # AP-39 — leía `registry["tags"]`, una clave que el registro no tiene desde
     # que las facetas viven en `canonical_tags`. La sugerencia llevaba versiones
     # sin dispararse nunca, y por eso inventar un tag no costaba nada.
-    canonical: set = set(vault_tags.canonical_tags())
+    canonical: set = set(_repo().etiquetas_canonicas())
 
     suggestions = []
 
@@ -829,18 +828,10 @@ def generate_frontmatter(
 # write path escribía, valor por valor.
 
 
-def tipo_por_carpeta(folder: str, raiz: Optional[Path] = None) -> str:
-    """Derive type field value from the vault section folder.
-
-    Con `raiz`, una sección propia aporta el primero de los `tipos` que
-    declara (`vault_registry.section_types`); sin ella, solo las del estándar.
-    """
-    if not folder:
-        return ""
-    from vault_registry import section_default_type
-
-    top = folder.split("/")[0].split("\\")[0]
-    return section_default_type(top, raiz)
+# `tipo_por_carpeta` dejó de definirse aquí: el dueño es el registro
+# (`vault.kernel.registry`), que ya declara `SECTION_TYPES`. Se importa para
+# conservar la API del write path, y con ella el alias privado de abajo.
+from vault_registry import tipo_por_carpeta  # noqa: E402
 
 
 #: superseded_by: `tipo_por_carpeta`. Se conserva el nombre privado —nada se
@@ -1014,7 +1005,7 @@ def vault_write(
     # escribe y el sobre lo dice (misma razón que AP-39).
     topic_warning = None
     if meta.get("topic") is not None:
-        topicos, topic_warning = vault_tags.review_topics(meta["topic"])
+        topicos, topic_warning = _repo().revisar_topicos(meta["topic"])
         if topicos:
             meta["topic"] = topicos
         else:
@@ -1180,7 +1171,7 @@ def vault_write(
     # misma palabra (acentos, mayúsculas, separadores, plural) contra el
     # registro canónico; un término que no está no se rechaza — se admite y se
     # anota más abajo, una vez la escritura está confirmada.
-    tags, new_terms = vault_tags.apply_vocabulary(tags)
+    tags, new_terms = _repo().aplicar_vocabulario(tags)
 
     # AP-16 guard: agent field required
     if not meta.get("agent") and not is_system:
@@ -1631,7 +1622,7 @@ def vault_write(
                 t["note"] = rel_path
                 t["agent"] = meta.get("agent", "") or _env("VAULT_AGENT")
             try:
-                introduced = vault_tags.record_new_tags(new_terms)
+                introduced = _repo().anotar_etiquetas(new_terms)
             except OSError:
                 # La bitácora no puede tumbar una escritura válida: se registra el
                 # fallo en el resultado y el audit de AP-39 lo recoge después.

@@ -53,23 +53,23 @@ regenera.*
 | Contexto | Puertos | Módulos | Sin hogar | Lógica en `scripts/` | Prohíbe |
 |---|---|---|---|---|---|
 | **Kernel** (`kernel`) | 4 | 24 | 1 | 2643 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 10 | 47 | 0 | 11715 | — |
+| **Autoría** (`autoria`) | 10 | 47 | 0 | 11710 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | 3769 | — |
 | **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6938 | — |
-| **Índices** (`indices`) | 13 | 7 | 0 | 1393 | — |
+| **Índices** (`indices`) | 13 | 7 | 0 | 1276 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
-| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 7626 | — |
+| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 7615 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | 230 | escribir fuera de la raíz del vault (AP-36) |
 | **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 7747 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
 | **CLI** (`cli`) | 0 | 8 | 0 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 45253 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 45120 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
-*Registros: `vault_norms.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*
+*Registros: `vault_norms_catalog.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*
 
 106 de 106 normas tienen puerta o test que las nombre.
 **Es la única capa con baseline**, y por un motivo concreto: las demás se midieron
@@ -454,7 +454,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 37 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **en_plazo** | 34 → 33 → 32 → 34 → 37 → 37 (plana, Δ+0) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 30 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 33 → 32 → 34 → 37 → 37 → 30 (encoge, Δ-7) |
 | `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
 | `scripts/blame-baseline.json` | AP-51 | 21 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **en_plazo** | 30 → 30 → 29 → 29 → 28 → 21 (encoge, Δ-9) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
@@ -469,7 +469,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | `scripts/norms-coherence-baseline.json` | AP-55 — C2, afirmación sin traza | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_norms_coherence → **cumple** | 47 → 0 → 0 → 0 (encoge, Δ-47) |
 | `scripts/field-compat-baseline.json` | contrato de campos con los consumidores | 1554 | — *no aplica*: No es deuda: es el contrato de campos estables con los repos consumidores y crece por diseño cada vez que una tool publica un campo nuevo (1334 → 1410 entre 2026-08-30 y 2026-10-08). Lo que la puerta vigila es que ningún campo desaparezca sin `superseded_fields`, no su tamaño. Declarado el 2026-10-09 con la deuda #8. | 1505 → 1506 → 1508 → 1527 → 1537 → 1554 (crece, Δ+174) |
 | `scripts/excepcion-declarada-baseline.json` | AP-61 — la excepción declarada no es la que escapa | 0 | ≤ 0 para 2027-06-30 · cada 180 d · gobernanza → **cumple** | 0 → 0 (plana, Δ+0) |
-| `scripts/silencio-baseline.json` | AP-37 / RDD-23 — except que omite sin un campo que lo diga (ADR-0019) | 123 | ≤ 0 para 2027-06-30 · cada 90 d · gobernanza → **en_plazo** | 364 → 312 → 267 → 225 → 175 → 123 (encoge, Δ-241) |
+| `scripts/silencio-baseline.json` | AP-37 / RDD-23 — except que omite sin un campo que lo diga (ADR-0019) | 121 | ≤ 0 para 2027-06-30 · cada 90 d · gobernanza → **en_plazo** | 312 → 267 → 225 → 175 → 123 → 121 (encoge, Δ-243) |
 | `scripts/recursos-baseline.json` | AP-62 — el consumidor cruza para leer un recurso y paga el fan-out | 2 | ≤ 0 para 2027-03-31 · cada 90 d · meta_toolkit — vault_recursos → **en_plazo** | 2 → 2 (plana, Δ+0) |
 | `scripts/rutas-baseline.json` | v41.21 — el layout del repo escrito como literal fuera de su dueño vault/kernel/rutas.py; solo encoge | 21 | ≤ 20 para 2027-06-30 · cada 90 d · meta_toolkit — vault.kernel.rutas → **en_plazo** | 15 → 15 → 20 → 19 → 22 → 21 (encoge, Δ-156) |
 | `scripts/tests-higiene-baseline.json` | AP-69 — el test que construye a mano lo que tests/apoyo.py o el conftest ya dan | 488 | ≤ 432 para 2027-03-31 · cada 30 d · meta_toolkit — vault_tests_higiene → **en_plazo** | 500 → 495 → 494 → 491 → 490 → 488 (encoge, Δ-376) |

@@ -53,10 +53,17 @@ from vault.indices.enumeracion import NOMBRES_DE_INDICE  # noqa: E402
 from vault.indices.enumeracion import es_nota_indexable  # noqa: E402
 from vault.indices.repositorio import RepositorioIndices  # noqa: E402
 from vault.indices.vocabulario import (  # noqa: E402
+    anotar_etiquetas as _anotar_etiquetas,
+    anotar_vocabulario_existente as _anotar_vocabulario_existente,
+    aplicar_vocabulario as _aplicar_vocabulario,
     cargar_bitacora as _cargar_bitacora,
     etiquetas_canonicas as _etiquetas_canonicas,
+    indice_canonico as _indice_canonico,
     normalizar_topicos as _normalizar_topicos,
+    registrar_tags_de_nota as _registrar_tags_de_nota,
+    resolver_etiqueta as _resolver_etiqueta,
     revisar_topicos as _revisar_topicos,
+    tags_de_frontmatter as _tags_de_frontmatter,
     topicos_canonicos as _topicos_canonicos,
     normalizar_etiqueta as _normalizar_etiqueta,
     singularizar_etiqueta as _singularizar_etiqueta,
@@ -174,13 +181,10 @@ def tags_de_frontmatter(content: str) -> List[str]:
     términos que el registro y el heal no podían tocar — dos lectores del mismo
     campo discrepando, AP-05 otra vez.
     """
-    fm, _ = parse_frontmatter_with_body(content)
-    crudos = (fm or {}).get("tags") or []
-    if isinstance(crudos, str):
-        crudos = [t.strip() for t in crudos.split(",")]
-    if not isinstance(crudos, list):
-        return []
-    return [str(t).strip() for t in crudos if str(t).strip()]
+    # El criterio vive desde v41.28 en `vault/indices/vocabulario.py` (AP-57):
+    # el motor de la bitácora ya no tiene que entrar por la tool. Se conserva
+    # este nombre publicado (no-derogación).
+    return _tags_de_frontmatter(content)
 
 
 #: superseded_by: `tags_de_frontmatter`. El nombre privado se conserva para los
@@ -235,31 +239,17 @@ def canonical_tags() -> List[str]:
 
 
 def _canonical_index() -> Dict[str, str]:
-    """{forma normalizada → tag canónico}, incluyendo la forma en singular."""
-    indice: Dict[str, str] = {}
-    for tag in canonical_tags():
-        norma = normalize_tag(tag)
-        if not norma:
-            continue
-        indice.setdefault(norma, tag)
-        indice.setdefault(singular_tag(norma), tag)
-    return indice
+    """{forma normalizada → tag canónico}; el criterio vive en Índices."""
+    return _indice_canonico(_repo())
 
 
 def resolve_tag(raw: str, indice: Optional[Dict[str, str]] = None) -> Tuple[str, str]:
-    """(tag resuelto, regla). regla ∈ canonical | normalized | singular | new."""
-    indice = _canonical_index() if indice is None else indice
-    norma = normalize_tag(raw)
-    if not norma:
-        return "", "empty"
-    canonico = indice.get(norma)
-    if canonico is not None:
-        return canonico, ("canonical" if canonico == str(raw) else "normalized")
-    canonico = indice.get(singular_tag(norma))
-    if canonico is not None:
-        return canonico, "singular"
-    # Término nuevo: se admite tal cual (normalizado), y quien llama lo anota.
-    return norma, "new"
+    """(tag resuelto, regla). regla ∈ canonical | normalized | singular | new.
+
+    Fachada de `vault/indices/vocabulario.resolver_etiqueta` (no-derogación):
+    hubo tools y tests que la importaban de aquí y el contrato no cambia.
+    """
+    return _resolver_etiqueta(_repo(), raw, indice)
 
 
 def load_ledger() -> Dict[str, Any]:
@@ -281,63 +271,19 @@ def record_new_tags(
 ) -> int:
     """Anota términos introducidos en la bitácora append-only. Devuelve cuántos.
 
-    Append-only a propósito: la bitácora responde *quién introdujo esta palabra,
-    cuándo y en qué nota*. Reescribirla la convierte en un índice más, y de
-    índices que se regeneran ya hay uno (`tag-index.md`).
+    Fachada de `vault/indices/vocabulario.anotar_etiquetas` (no-derogación).
     """
-    if not terminos:
-        return 0
-    _vocab_dir().mkdir(parents=True, exist_ok=True)
-    ahora = utcnow()
-    with file_lock(_tag_ledger()):
-        ledger = load_ledger()
-        ya = {e["tag"] for e in ledger["entries"]}
-        nuevos = 0
-        for t in terminos:
-            if t["tag"] in ya:
-                continue
-            ledger["entries"].append({
-                "tag": t["tag"],
-                "raw": t.get("raw", t["tag"]),
-                "first_note": t.get("note", note),
-                "introduced_by": t.get("agent", agent) or "unknown",
-                "introduced_at": ahora,
-                "rule": t.get("rule", "new"),
-            })
-            ya.add(t["tag"])
-            nuevos += 1
-        if nuevos:
-            atomic_write_json(_tag_ledger(), ledger)
-    return nuevos
+    return _anotar_etiquetas(_repo(), terminos, agent=agent, note=note)
 
 
 def apply_vocabulary(
     tags: List[str], note: str = "", agent: str = ""
 ) -> Tuple[List[str], List[Dict[str, Any]]]:
-    """Punto de entrada de `vault_write`: (tags resueltos, términos nuevos).
+    """(tags resueltos, términos nuevos). No escribe nada.
 
-    No escribe nada — anotar es responsabilidad de quien confirma la escritura,
-    porque un tag registrado sobre una nota que al final no se escribió es
-    memoria falsa.
+    Fachada de `vault/indices/vocabulario.aplicar_vocabulario` (no-derogación).
     """
-    indice = _canonical_index()
-    resueltos: List[str] = []
-    introducidos: List[Dict[str, Any]] = []
-    for crudo in tags or []:
-        resuelto, regla = resolve_tag(crudo, indice)
-        if not resuelto:
-            continue
-        if resuelto not in resueltos:
-            resueltos.append(resuelto)
-        if regla == "new":
-            introducidos.append({
-                "tag": resuelto,
-                "raw": str(crudo),
-                "note": note,
-                "agent": agent,
-                "rule": "new",
-            })
-    return resueltos, introducidos
+    return _aplicar_vocabulario(_repo(), tags, note=note, agent=agent)
 
 
 def registrar_tags_de_nota(
@@ -360,23 +306,7 @@ def registrar_tags_de_nota(
     Un fallo de la bitácora no tumba una escritura válida — devuelve
     `recorded: -1` y el audit de AP-39 lo recoge luego.
     """
-    canonicos, nuevos = apply_vocabulary(list(tags or []))
-    if not nuevos:
-        return {"tags": canonicos, "vocabulary_introduced": [], "recorded": 0}
-
-    agente = agente or _env("VAULT_AGENT")
-    for t in nuevos:
-        t["note"] = nota
-        t["agent"] = agente
-    try:
-        anotados = record_new_tags(nuevos)
-    except OSError:
-        anotados = -1
-    return {
-        "tags": canonicos,
-        "vocabulary_introduced": [t["tag"] for t in nuevos],
-        "recorded": anotados,
-    }
+    return _registrar_tags_de_nota(_repo(), tags, nota, agente)
 
 
 def vault_tags_backfill_ledger(dry_run: bool = False) -> Dict[str, Any]:
@@ -390,50 +320,9 @@ def vault_tags_backfill_ledger(dry_run: bool = False) -> Dict[str, Any]:
     fallo = _registro_ilegible()
     if fallo:
         return fallo
-    indice = _canonical_index()
-    vistos: Dict[str, Dict[str, Any]] = {}
-    for md in sorted(raiz().rglob("*.md")):
-        if not _is_vault_note(md):
-            continue
-        try:
-            contenido = md.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        rel = str(md.relative_to(raiz())).replace("\\", "/")
-        agente = campos_de_texto(contenido).get("agent", "")
-        agente = agente if isinstance(agente, str) else ""
-        for crudo in tags_de_frontmatter(contenido):
-            resuelto, regla = resolve_tag(crudo, indice)
-            if regla != "new" or not resuelto or resuelto in vistos:
-                continue
-            vistos[resuelto] = {
-                "tag": resuelto,
-                "raw": crudo,
-                "note": rel,
-                "agent": agente,
-                "rule": "backfill",
-            }
-
-    if dry_run:
-        ya = {e["tag"] for e in load_ledger()["entries"]}
-        pendientes = [t for t in sorted(vistos) if t not in ya]
-        return {
-            "ok": True,
-            "dry_run": True,
-            "would_record": len(pendientes),
-            "tags": pendientes,
-        }
-
-    anotados = record_new_tags(list(vistos.values()))
-    return {
-        "ok": True,
-        "created": anotados,
-        "updated": 0,
-        "written": anotados,
-        "recorded": anotados,
-        "scanned_terms": len(vistos),
-        "path": str(_tag_ledger().relative_to(raiz())).replace("\\", "/"),
-    }
+    # El barrido y la anotación son del dueño del vocabulario (AP-57); la tool
+    # conserva el envelope y la comprobación del registro de secciones.
+    return _anotar_vocabulario_existente(_repo(), dry_run=dry_run)
 
 
 def vault_tags_ledger() -> Dict[str, Any]:
