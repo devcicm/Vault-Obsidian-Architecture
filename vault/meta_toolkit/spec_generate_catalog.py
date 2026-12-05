@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
-"""vault_spec_generate_catalog — Auto-generate vault_mcp_catalog.py from tool-spec.json.
+"""vault_spec_generate_catalog — propone el catálogo desde tool-spec.json.
 
-Source of truth: 00_System/tool-spec.json (structural).
-Metadata source:  existing vault_mcp_catalog.py (manual entries).
-Output:           Merge — spec provides name/group, catalog provides purpose/params.
+Fuente structural: `00_System/tool-spec.json`.
+Fuente de metadatos: el catálogo vigente, que desde el 2026-12-04 vive en
+`vault/kernel/tools_catalog.py` (datos) y no en `scripts/vault_mcp_catalog.py`
+(motor y CLI).
 
-Usage:
-    python scripts/vault_spec_generate_catalog.py --check  # preview without writing
-    python scripts/vault_spec_generate_catalog.py          # write to stdout
-    python scripts/vault_spec_generate_catalog.py --write  # write to vault_mcp_catalog.py
+Uso:
+    python scripts/vault_spec_generate_catalog.py --check  # compara sin escribir
+    python scripts/vault_spec_generate_catalog.py          # imprime el catálogo
+    python scripts/vault_spec_generate_catalog.py --write  # añade las tools nuevas
 
-The generated catalog merges:
-  - Structural data from tool-spec.json: name, group, status, required_args
-  - Manual data from existing catalog: purpose, params (with validators), guards, side_effects
-
-If a tool exists in tool-spec.json but not in catalog, it gets a stub.
-If a tool exists in catalog but not in spec, it stays (catalog is allowed to be
-additionally detailed).
+`--write` **solo inserta entradas nuevas** al final del literal `TOOLS_CATALOG`
+de la hoja. No reescribe el módulo ni las entradas existentes: el catálogo
+contiene expresiones que un JSON no representa (`cita_repo(...)`,
+`BASELINE_DE_CLONES`), y una reescritura completa las convertiría en literales
+de layout —el defecto que `tests/test_rutas_repo.py` vigila— o las perdería.
+Los campos `group`, `status` y `required_args` de una entrada ya existente se
+contrastan en `vault_mcp_catalog --check-contracts`, que es la puerta.
 """
 
 import argparse
+import ast
 import json
 import sys
 from pathlib import Path
@@ -27,11 +29,11 @@ from pathlib import Path
 from vault_errors import wrap_main
 from vault_io import resolve_tool_spec, tool_spec_path
 import vault_grafo_import
-from vault.kernel import rutas
 
-# El catálogo se lee y se escribe donde vive su código, que tras la deuda #12
-# puede no ser `scripts/` (AP-44).
-_CATALOGO = vault_grafo_import.fuente_de("vault_mcp_catalog")
+#: El catálogo se lee y se escribe donde vive su código: la hoja del núcleo
+#: (2026-12-04). Se deriva con `fuente_de`, que resuelve el alias `vault_tools_catalog`
+#: a su dueño, en vez de suponer una ruta.
+_CATALOGO = vault_grafo_import.fuente_de("vault_tools_catalog")
 
 
 def _load_spec() -> dict:
@@ -44,34 +46,18 @@ def _load_spec() -> dict:
     return json.loads(spec_file.read_text(encoding="utf-8"))
 
 
-def _load_catalog_source() -> str:
-    return _CATALOGO.read_text(encoding="utf-8")
+def _catalogo_vigente() -> dict:
+    """El catálogo en memoria, leído de su dueño.
 
+    Antes se extraía el literal del fuente con `json.loads`, que **siempre**
+    devolvía `{}`: el catálogo tiene llamadas y f-strings. El generador creía
+    entonces que ninguna tool existía y `--write` las habría convertido todas
+    en stubs. Leer el módulo importado mide el mismo dato sin reimplementar el
+    parser (AP-44, AP-57).
+    """
+    from vault.kernel import tools_catalog
 
-def _extract_dict_from_source(source: str, var_name: str) -> dict:
-    """Crude extraction of a module-level dict literal from Python source."""
-    start = source.find(f"{var_name}: Dict[str, Dict[str, Any]] = {{")
-    if start < 0:
-        start = source.find(f"{var_name} = {{")
-    if start < 0:
-        return {}
-    brace_start = source.find("{", start)
-    depth = 0
-    i = brace_start
-    while i < len(source):
-        c = source[i]
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                literal = source[brace_start : i + 1]
-                try:
-                    return json.loads(literal)
-                except Exception:
-                    return {}
-        i += 1
-    return {}
+    return dict(tools_catalog.TOOLS_CATALOG)
 
 
 def _purpose_for(required_args: list, group: str) -> str:
@@ -80,12 +66,18 @@ def _purpose_for(required_args: list, group: str) -> str:
 
 def generate_catalog() -> dict:
     spec = _load_spec()
-    source = _load_catalog_source()
-    existing = _extract_dict_from_source(source, "TOOLS_CATALOG")
+    existing = _catalogo_vigente()
 
     generated = {}
 
     for tool_name, spec_entry in spec["tools"].items():
+        # El catálogo publica la superficie activa. Las entradas `internal` y
+        # `archived` del spec existen para que `check-contracts` pueda exigirles
+        # un motivo (invariante 2), no para viajar como tools invocables: hasta
+        # v41.28 el generador las convertía en 25 stubs con `status: internal`
+        # dentro del catálogo, y un `--write` las habría publicado.
+        if spec_entry.get("status", "active") != "active":
+            continue
         if tool_name in existing:
             existing_entry = dict(existing[tool_name])
             existing_entry["group"] = spec_entry.get(
@@ -121,80 +113,92 @@ def generate_catalog() -> dict:
     return generated
 
 
-def render_python(catalog: dict) -> str:
-    lines = [
-        "#!/usr/bin/env python3",
-        '"""',
-        "Vault MCP Catalog — Canonical catalog of vault tools.",
-        "",
-        "AUTO-GENERATED by vault_spec_generate_catalog.py from tool-spec.json.",
-        "Source-of-truth: 00_System/tool-spec.json (group, status, required_args).",
-        "Manually enriched fields (purpose, params, validators, guards) preserved",
-        "from the original catalog.",
-        "",
-        "Do NOT edit by hand — re-run the generator after editing tool-spec.json.",
-        '"""',
-        "",
-        "from typing import Any, Dict",
-        "",
-        "",
-        "TOOLS_CATALOG: Dict[str, Dict[str, Any]] = " + _pretty_dict(catalog),
-        "",
-    ]
-    return "\n".join(lines)
+def _entradas_nuevas(generated: dict, existing: dict) -> dict:
+    return {k: v for k, v in generated.items() if k not in existing}
 
 
-def _pretty_dict(d: dict) -> str:
-    return json.dumps(d, indent=4, ensure_ascii=False, sort_keys=True)
+def _render_entrada(nombre: str, entrada: dict) -> str:
+    """Una entrada del literal, con la sangría del catálogo (4 espacios)."""
+    cuerpo = json.dumps(entrada, indent=4, ensure_ascii=False, sort_keys=True)
+    interior = cuerpo.splitlines()[1:-1]
+    lineas = "".join("        " + linea + "\n" for linea in interior)
+    return f'    "{nombre}": {{\n{lineas}    }},\n'
+
+
+def insertar_entradas(source: str, nuevas: dict) -> str:
+    """Inserta `nuevas` antes del `}` que cierra `TOOLS_CATALOG`.
+
+    Trabaja sobre los offsets del AST, no sobre una regex: el literal contiene
+    llaves anidadas y comentarios, y un conteo ingenuo de `}` lo cortaría por
+    dentro.
+    """
+    if not nuevas:
+        return source
+    arbol = ast.parse(source)
+    nodo = next(
+        n
+        for n in arbol.body
+        if isinstance(n, ast.AnnAssign)
+        and isinstance(n.target, ast.Name)
+        and n.target.id == "TOOLS_CATALOG"
+    )
+    lineas = source.splitlines(keepends=True)
+    cierre = nodo.end_lineno - 1
+    bloque = "".join(_render_entrada(n, nuevas[n]) for n in sorted(nuevas))
+    lineas.insert(cierre, bloque)
+    return "".join(lineas)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate vault_mcp_catalog.py from tool-spec.json"
-    , allow_abbrev=False)
+        description="Genera el catálogo de tools desde tool-spec.json",
+        allow_abbrev=False,
+    )
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Compare current file vs generated; show diff stats",
+        help="Compara el catálogo vigente con el generado; no escribe",
     )
     parser.add_argument(
         "--write",
         action="store_true",
-        help="Overwrite vault_mcp_catalog.py with generated content",
+        help="Añade al catálogo las tools nuevas de tool-spec.json",
     )
     args = parser.parse_args()
 
-    catalog = generate_catalog()
-    rendered = render_python(catalog)
+    catalogo = generate_catalog()
+    existentes = _catalogo_vigente()
+    nuevas = _entradas_nuevas(catalogo, existentes)
 
     if args.check:
-        current = _CATALOGO.read_text(encoding="utf-8")
-        print(f"Generated size: {len(rendered)} chars, {rendered.count(chr(10))} lines")
-        print(f"Current size:   {len(current)} chars, {current.count(chr(10))} lines")
-        generated_tools = {
-            k for k, v in catalog.items() if v.get("source") == "auto-stub"
-        }
-        print(f"Auto-stub tools (need enrichment): {len(generated_tools)}")
-        if generated_tools:
-            for t in sorted(generated_tools)[:10]:
+        stubs = sorted(
+            n for n, e in nuevas.items() if e.get("source") == "auto-stub"
+        )
+        print(f"Tools en el catálogo vigente: {len(existentes)}")
+        print(f"Tools en tool-spec.json:      {len(catalogo)}")
+        print(f"Entradas nuevas:              {len(nuevas)}")
+        if stubs:
+            print(f"Auto-stubs (necesitan enriquecerse): {len(stubs)}")
+            for t in stubs[:10]:
                 print(f"  - {t}")
-            if len(generated_tools) > 10:
-                print(f"  ... and {len(generated_tools) - 10} more")
+            if len(stubs) > 10:
+                print(f"  ... y {len(stubs) - 10} más")
         return 0
 
     if args.write:
-        out_path = _CATALOGO
-        out_path.write_text(rendered, encoding="utf-8")
-        print(f"Wrote {len(rendered)} chars to {out_path}")
+        if not nuevas:
+            print("Sin entradas nuevas: el catálogo ya cubre tool-spec.json.")
+            return 0
+        source = _CATALOGO.read_text(encoding="utf-8")
+        actualizado = insertar_entradas(source, nuevas)
+        _CATALOGO.write_text(actualizado, encoding="utf-8")
+        print(
+            f"Añadidas {len(nuevas)} entradas a {_CATALOGO.name} "
+            f"({_CATALOGO.parent.as_posix()})"
+        )
         return 0
 
-    if args.write:
-        out_path = rutas.ruta_repo(rutas.SCRIPTS) / "vault_mcp_catalog.py"
-        out_path.write_text(rendered, encoding="utf-8")
-        print(f"Wrote {len(rendered)} chars to {out_path}")
-        return 0
-
-    print(rendered)
+    print(json.dumps(catalogo, indent=4, ensure_ascii=False, sort_keys=True))
     return 0
 
 

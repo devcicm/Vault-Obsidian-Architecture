@@ -95,7 +95,7 @@ def speak(
 def coverage() -> Dict[str, Any]:
     """AP-43: cobertura del catálogo del estándar, no del runtime."""
     # AP-51: sin catálogo no hay medida; `tools = []` daba todas por mudas.
-    from vault_mcp_catalog import TOOLS_CATALOG
+    from vault_tools_catalog import TOOLS_CATALOG
 
     tools = sorted(TOOLS_CATALOG)
     dichas = {norma["code"] for tool in tools for norma in norms_for_tool(tool)}

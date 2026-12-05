@@ -25,23 +25,23 @@
     },
     {
       "firma": "vault_errors_trace.py::_count_tokens::a36080b0",
-      "visto_en": "vault_errors_trace.py:384"
+      "visto_en": "vault_errors_trace.py:404"
     },
     {
       "firma": "vault_errors_trace.py::log_token_usage::a36080b0",
-      "visto_en": "vault_errors_trace.py:415"
+      "visto_en": "vault_errors_trace.py:435"
     },
     {
       "firma": "vault_errors_trace.py::log_trace::a36080b0",
-      "visto_en": "vault_errors_trace.py:295"
+      "visto_en": "vault_errors_trace.py:315"
     },
     {
       "firma": "vault_errors_trace.py::query_trace::08d90f38",
-      "visto_en": "vault_errors_trace.py:311"
+      "visto_en": "vault_errors_trace.py:331"
     },
     {
       "firma": "vault_io.py::_auto_tag_ledger::a36080b0",
-      "visto_en": "vault_io.py:2127"
+      "visto_en": "vault_io.py:2195"
     },
     {
       "firma": "vault_io.py::_registrar_escaner_degradado::a36080b0",
@@ -53,11 +53,11 @@
     },
     {
       "firma": "vault_io.py::update_section_index::a36080b0",
-      "visto_en": "vault_io.py:2347"
+      "visto_en": "vault_io.py:2415"
     },
     {
       "firma": "vault_quality_check.py::_parse_date::ada2d5bf",
-      "visto_en": "vault_quality_check.py:231"
+      "visto_en": "vault_quality_check.py:223"
     },
     {
       "firma": "vault_restore.py::_reindexar_si_procede::a36080b0",
@@ -65,23 +65,19 @@
     },
     {
       "firma": "vault_sanacion.py::_medir_encoding::6f345a10",
-      "visto_en": "vault_sanacion.py:196"
+      "visto_en": "vault_sanacion.py:200"
     },
     {
       "firma": "vault_spec_data.py::_read_source::ada2d5bf",
       "visto_en": "vault_spec_data.py:666"
     },
     {
-      "firma": "vault_spec_generate_catalog.py::_extract_dict_from_source::f1f60e49",
-      "visto_en": "vault_spec_generate_catalog.py:71"
-    },
-    {
       "firma": "vault_standard_upgrade.py::_live_identity::f1f60e49",
-      "visto_en": "vault_standard_upgrade.py:95"
+      "visto_en": "vault_standard_upgrade.py:96"
     },
     {
       "firma": "vault_standard_upgrade.py::vault_standard_upgrade::a36080b0",
-      "visto_en": "vault_standard_upgrade.py:1007"
+      "visto_en": "vault_standard_upgrade.py:1008"
     },
     {
       "firma": "vault_voice.py::_catalog::08d90f38",

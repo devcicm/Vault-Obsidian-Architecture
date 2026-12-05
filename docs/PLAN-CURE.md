@@ -800,7 +800,7 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
 | R19 | `vault_onboard` ~4.9k líneas | abierto (vault H7) **[V]** | 7.2 | verificado — 4.882 líneas |
 | R20 | `vault_audit` ~4.4k líneas | abierto (vault H7) **[V]** | 7.3 | verificado — 4.447 líneas |
 | R21 | D5/L9 sin ejecutar | abierto (plan de cierre) | 8.1 | verificado abierto — arnés preparado |
-| R22 | D3 y cold-start Linux declarados sin decisión | abierto (ADR-0023) | 8.2 | verificado abierto |
+| R22 | D3 y cold-start Linux declarados sin decisión | abierto (ADR-0023) | 8.2 | **decidido (S8.2)** — ADR-0024: la traza real mide 2.085.783 bytes con 500 entradas (>1 MB), D3 pasa a A (JSONL append-only, rotación por tamaño) y el cold-start de Linux queda como propiedad descubierta en `vault_produccion`; implementación de D3 con dueño y fecha 2027-03-31 |
 | R23 | H2 (ruff F821) y H3–H10 del vault | **[V]** — posible cierre en PR #7 sprint 3 | 0.3 | **H2 cerrado** — hook con ruff + test de la selección F821; H3–H10 van al triaje del vault (S2.1) |
 | R24 | P9/P10/P12 | **[V]** — posible cierre en PR #7 sprint 7 | 0.3 | P9 y P10 **cerrados**; P12 verificado abierto → 3.1 |
 | R25 | P1b (escritores sin identidad) | **[V]** — cerrado en PR #7 sprint 6 según el vault | 0.3 | **cerrado** — `tests/test_identidad_escritores_p1b.py` |
@@ -832,3 +832,20 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
   citada de auditorías pasadas; solo las notas vivas de sistema se limpian (1.3).
 - Ningún sprint se ejecuta sin el OK del responsable; este documento no autoriza nada
   por sí mismo.
+
+## 9. Estado de ejecución (2026-12-04)
+
+Los sprints S5 a S8 son deuda planificada después de v41.28; su cierre es sesión + push,
+no release. Esta tabla registra lo ejecutado y lo que sigue bloqueado, con su evidencia.
+
+| Punto | Estado | Evidencia |
+|---|---|---|
+| **S5** — RDD-10 | **cerrado** | 8/8 requisitos SPEC con `relations.validates` y `decided_by` (vault `93b6edb`); matriz `vault_metricas --trazabilidad` 8/8. |
+| **S6** — cruces 37 → 30 | **cerrado** | Motor de vocabulario en `vault/indices/vocabulario.py`, expuesto por `RepositorioAutoria` y `RepositorioCicloDeVida`; `tipo_por_carpeta` en `vault/kernel/registry.py`. 30 pares / 64 sitios; `arch-baseline.json` congelada a 30; commit `91d72a18`. |
+| **S7** — `vault_mcp_catalog` partido | **cerrado** | Catálogo (datos) en `vault/kernel/tools_catalog.py`, alias `scripts/vault_tools_catalog.py`, motor y CLI en `vault_mcp_catalog` con reexportación. `vault_voice` y `vault_standard_upgrade` leen la hoja del núcleo. Cruces 30 → 28; AP-62 `recursos-baseline` 2 → 0; commit `8a307d68`. |
+| **S8.1** — piloto D5/L9 | **bloqueado** | `arnes_piloto_l9.py` devuelve `PILOTO_EXIT=2`, `ORACLE_UNAVAILABLE` («OAuth session expired and could not be refreshed»); reintentado el 2026-12-04 con el mismo resultado. El `--ensayo` sí está verde. Requiere re-autenticar la CLI `claude` de forma interactiva y relanzar `--skill vault-curate --model claude-opus-5-5`. Sin datos del piloto no se decide D5. |
+| **S8.2** — rendimiento D3/Linux | **decidido** | ADR-0024: la traza real mide 2.085.783 bytes / 500 entradas (~4,17 KB por entrada) y supera el umbral de ~1 MB de ADR-0023; D3 pasa de C a A (JSONL append-only con rotación por tamaño, implementación en cambio propio, dueño `meta_toolkit — vault_errors_trace` y fecha 2027-03-31). El cold-start de Linux se declara como propiedad descubierta en `vault_produccion`: D1-A solo difiere el límite de memoria en Windows. |
+
+**Puertas del cierre S7:** `vault_gate --strict --nivel rapida` 29/29 (138 s) y 392 tests
+enfocados en verde; la suite completa queda como puerta pendiente del carril `merge`
+porque el cambio toca el kernel (`vault/kernel/tools_catalog.py` y su alias).

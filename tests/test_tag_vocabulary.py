@@ -15,6 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
 import vault_tags  # noqa: E402
 import vault_norms  # noqa: E402
+from vault.indices import vocabulario as vocabulario_indices  # noqa: E402
 
 
 # ── Normalización ────────────────────────────────────────────────────────────
@@ -108,14 +109,18 @@ def test_un_termino_nuevo_se_admite_no_se_rechaza():
 
 
 def test_apply_vocabulary_deduplica_lo_que_colapsa_al_mismo_termino(monkeypatch):
-    monkeypatch.setattr(vault_tags, "_canonical_index", lambda: dict(INDICE))
+    monkeypatch.setattr(
+        vocabulario_indices, "indice_canonico", lambda *_a, **_k: dict(INDICE)
+    )
     tags, nuevos = vault_tags.apply_vocabulary(["MCP", "mcp", "CI_CD", "ci-cd"])
     assert tags == ["mcp", "ci-cd"]
     assert nuevos == []
 
 
 def test_apply_vocabulary_reporta_los_terminos_introducidos(monkeypatch):
-    monkeypatch.setattr(vault_tags, "_canonical_index", lambda: dict(INDICE))
+    monkeypatch.setattr(
+        vocabulario_indices, "indice_canonico", lambda *_a, **_k: dict(INDICE)
+    )
     tags, nuevos = vault_tags.apply_vocabulary(["mcp", "Kubernetes"], note="07_Knowledge/x.md")
     assert tags == ["mcp", "kubernetes"]
     assert [n["tag"] for n in nuevos] == ["kubernetes"]
@@ -126,7 +131,9 @@ def test_apply_vocabulary_reporta_los_terminos_introducidos(monkeypatch):
 def test_apply_vocabulary_no_escribe_nada(monkeypatch, tmp_path):
     """Anotar antes de confirmar la escritura sería memoria de algo inexistente."""
     _apuntar_al_vault(monkeypatch, tmp_path)
-    monkeypatch.setattr(vault_tags, "_canonical_index", lambda: dict(INDICE))
+    monkeypatch.setattr(
+        vocabulario_indices, "indice_canonico", lambda *_a, **_k: dict(INDICE)
+    )
     vault_tags.apply_vocabulary(["termino-nuevo"])
     assert not (tmp_path / "19_Audits" / "vocabulary" / "tag-ledger.json").exists()
 
@@ -214,10 +221,15 @@ def test_ap39_declara_las_tools_que_lo_detectan():
 
 def test_vault_write_llama_al_registro_de_vocabulario():
     """El guard: si alguien quita la llamada, la memoria del vocabulario muere
-    en silencio — igual que murió la sugerencia rota durante versiones."""
+    en silencio — igual que murió la sugerencia rota durante versiones.
+
+    Desde v41.28 el write path entra por el repositorio de su contexto, que
+    delega en el motor de Índices; ya no importa la tool `vault_tags`.
+    """
     fuente = gi.codigo_de(SCRIPTS / "vault_write.py").read_text(encoding="utf-8")
-    assert "vault_tags.apply_vocabulary" in fuente
-    assert "vault_tags.record_new_tags" in fuente
+    assert "_repo().aplicar_vocabulario(" in fuente
+    assert "_repo().anotar_etiquetas(" in fuente
+    assert "import vault_tags" not in fuente
 
 
 def test_vault_write_no_lee_la_clave_muerta_del_tag_registry():

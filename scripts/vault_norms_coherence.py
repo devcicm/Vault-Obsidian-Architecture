@@ -244,9 +244,12 @@ RE_CODIGO = re.compile(r"\b(?:AP|PAT|SP|CN)-\d+\b")
 
 
 def _catalogo() -> List[Dict[str, Any]]:
-    from vault_norms import NORM_CATALOG
-
-    return NORM_CATALOG
+    # El catálogo vive en la hoja del núcleo desde v40.27; entrar por
+    # `vault_norms` arrastraba el motor y once dependencias, y además abría un
+    # cruce meta_toolkit→gobernanza que el dato no necesita. Se lee del módulo
+    # ya importado arriba, no con un import local idéntico al de otro contexto
+    # (CN-05: el cuerpo duplicado era un clon de `vault/autoria/voz.py`).
+    return vault_norms_catalog.NORM_CATALOG
 
 
 def _penalizaciones() -> Dict[str, int]:

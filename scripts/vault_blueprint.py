@@ -1509,14 +1509,17 @@ def _registros() -> Dict[str, Any]:
     import vault_arch
     import vault_gate
     import vault_mcp_catalog
-    import vault_norms
+    import vault_norms_catalog
     import vault_servicio
 
     return {
         "arch": vault_arch,
         "gate": vault_gate,
         "catalog": vault_mcp_catalog,
-        "norms": vault_norms,
+        # La hoja del núcleo, no la fachada `vault_norms`: es el mismo catálogo
+        # (mismo objeto) sin arrastrar el motor ni abrir un cruce que el dato
+        # no necesita.
+        "norms": vault_norms_catalog,
         "servicio": vault_servicio,
     }
 
@@ -1767,7 +1770,7 @@ def blueprint(c: Optional[Dict[str, Any]] = None) -> str:
     descubiertas = [n for n in cobertura if not n["covered"]]
     A("## Capa 4 — Normas → puertas → tests")
     A("")
-    A("*Registros: `vault_norms.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*")
+    A("*Registros: `vault_norms_catalog.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*")
     A("")
     A(f"{len(cubiertas)} de {len(cobertura)} normas tienen puerta o test que las nombre.")
     A("**Es la única capa con baseline**, y por un motivo concreto: las demás se midieron")

@@ -70,8 +70,7 @@ from vault_raiz import leer_puntero
 from vault.kernel import features_y_flujos, patrones_diseno, procesos_git, proyectos, rutas
 from vault.kernel.fallos import FalloDeDominio
 from vault.kernel import huella_de_plan
-from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado
-from vault_write import tipo_por_carpeta
+from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado, tipo_por_carpeta
 
 #: Secciones que un onboard NO puebla, con el motivo de cada una. Se derivan
 #: restándolas de `ORDERED_SECTIONS`, para que una sección nueva del registro
@@ -3863,22 +3862,17 @@ python scripts/vault_preferences.py --set --title "<preferencia>" \\
 # ── Index update ──────────────────────────────────────────────────────────────
 
 
-def _update_indexes(sections: List[str], dry_run: bool) -> List[str]:
-    if dry_run:
-        return [f"{s}/index.md" for s in sections]
-    try:
-        from vault_section_index import vault_section_index
+def _indices_previstos(sections: List[str]) -> List[str]:
+    """Lo que un dry-run publicaría: los `index.md` de las secciones pobladas.
 
-        updated = []
-        for folder in sections:
-            if (_raiz() / folder).exists():
-                r = vault_section_index(folder)
-                if r.get("ok"):
-                    updated.append(r["path"])
-        return updated
-    except (OSError, PermissionError) as exc:
-        emit_error("vault_onboard", "INDEX_UPDATE_ERROR", str(exc))
-        return []
+    Hasta v41.28 esta función tenía una rama de escritura que importaba
+    `vault_section_index`; esa rama era **inalcanzable** —el único llamador
+    pasaba `dry_run=True` y la función regresaba antes del import—, así que
+    `vault_onboard` cargaba una tool de Índices solo para una lista. El camino
+    real de reconstrucción es `vault_reindex` (paso 5b), que ya regenera todas
+    las secciones y el maestro. El import se retira y el cruce desaparece.
+    """
+    return [f"{s}/index.md" for s in sections]
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -4403,9 +4397,10 @@ def vault_onboard(
     # que pobla dispara varias notas, y sin lote cada una regenera índice de
     # sección, grafo y escaneo de secretos por su cuenta. Dentro del lote se
     # apuntan y, al cerrar, cada sección se regenera una vez y el grafo
-    # recibe todas las notas en una pasada. `_update_indexes` sigue después:
-    # las estrategias pueden no escribir en una sección cuyo index.md igual
-    # hay que regenerar, y el lote solo repasa lo que escribió.
+    # recibe todas las notas en una pasada. El dry-run publica después los
+    # `index.md` previstos; en la pasada real los regenera `vault_reindex`
+    # (paso 5b), que cubre también secciones donde una estrategia no escribió y
+    # el lote, por definición, no repasa.
     with escrituras_en_lote():
         if "01" not in skip:
             _record(
@@ -4509,7 +4504,7 @@ def vault_onboard(
             for s in ORDERED_SECTIONS
             if s not in _SECCIONES_NO_POBLADAS and not skip.intersection({s[:2]})
         ]
-        created["indexes_updated"] = _update_indexes(sections_to_index, dry_run)
+        created["indexes_updated"] = _indices_previstos(sections_to_index)
     else:
         # A2 (v41.20): la pasada que escribe NO regenera índices aquí. El paso
         # 5b llama a `vault_reindex`, que ya reconstruye *todas* las secciones y
@@ -4562,11 +4557,9 @@ def vault_onboard(
     # tiene.
     if not dry_run:
         try:
-            from vault_tags import vault_tags_backfill_ledger
-
-            r = vault_tags_backfill_ledger()
+            r = _repo().anotar_vocabulario_existente()
             created["vocabulary_recorded"] = r.get("recorded", 0)
-        except (ImportError, TypeError, OSError) as exc:
+        except (ImportError, TypeError, OSError, ValueError) as exc:
             warnings.append(
                 f"No se pudo anotar el vocabulario nuevo en la bitácora ({exc}): "
                 "correr `vault_tags --backfill-ledger` a mano (AP-39)."

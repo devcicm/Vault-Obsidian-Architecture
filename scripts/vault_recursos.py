@@ -293,19 +293,22 @@ def ranking() -> List[Dict[str, Any]]:
 #: borrar la entrada: el motivo sigue explicando qué se decidió y cuándo.
 EXENCIONES: Dict[str, str] = {
     "vault_standard_upgrade->vault_mcp_catalog": (
-        "v40.28 — el corte normal (partir el productor en catálogo y motor) no "
-        "se sostiene aquí: `vault_spec_generate_catalog --write` **reescribe "
-        "vault_mcp_catalog.py entero** desde tool-spec.json, así que el catálogo "
-        "volvería a la fachada en la primera regeneración y la deuda reaparecería "
-        "sin que nadie lo notase. El fan-out pagado es además 1, y es un `import "
-        "vault_io` diferido dentro de `check_contracts` que no llega a ejecutarse "
-        "al leer GROUPS. Se salda cuando el generador sepa escribir en dos "
-        "ficheros, no antes."
+        "v40.28 — pagada hasta v41.28; **saldada el 2026-12-04**. El corte normal "
+        "(partir el productor en catálogo y motor) no se sostenía porque "
+        "`vault_spec_generate_catalog --write` reescribía `vault_mcp_catalog.py` "
+        "entero desde tool-spec.json, así que el catálogo habría vuelto a la "
+        "fachada en la primera regeneración. 2026-12-04 movió el dato a "
+        "`vault/kernel/tools_catalog.py` y el generador ahora solo inserta "
+        "entradas nuevas en esa hoja: no toca el motor ni la tool. El "
+        "consumidor pasó a leer `vault_tools_catalog`, que es kernel, y el par "
+        "de cruces desapareció. Se conserva el motivo como registro de la "
+        "decisión, no como deuda viva."
     ),
     "vault_voice->vault_mcp_catalog": (
-        "v40.28 — el mismo productor y el mismo motivo que la entrada de "
-        "`vault_standard_upgrade`. Los dos consumidores solo leen GROUPS y "
-        "TOOLS_CATALOG."
+        "v40.28 — pagada hasta v41.28; **saldada el 2026-12-04** con el mismo "
+        "movimiento que la entrada de `vault_standard_upgrade`: la voz lee "
+        "`GROUPS`/`TOOLS_CATALOG` de `vault_tools_catalog` (kernel) y ya no "
+        "entra por la tool del meta-toolkit."
     ),
 }
 

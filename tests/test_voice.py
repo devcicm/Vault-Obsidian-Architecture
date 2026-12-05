@@ -265,8 +265,12 @@ def test_sin_catalogo_de_tools_la_cobertura_no_declara_mudas_todas(monkeypatch):
     Sin el catálogo de tools, ninguna norma salía pronunciada y `coverage()`
     las daba a todas por mudas; `vault_norms` emitía un AP-43 falso por cada
     una. Lo honesto es que el fallo llegue, no un diagnóstico inventado.
+
+    Desde el 2026-12-04 el catálogo vive en `vault_tools_catalog` (kernel) y
+    `vault_mcp_catalog` quedó como motor y CLI; la prueba simula el dueño nuevo,
+    que es por donde entra `vault_voice`.
     """
-    monkeypatch.setitem(sys.modules, "vault_mcp_catalog", None)
+    monkeypatch.setitem(sys.modules, "vault_tools_catalog", None)
     with pytest.raises(ImportError):
         voz.coverage()
 

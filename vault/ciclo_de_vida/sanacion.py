@@ -158,11 +158,12 @@ def _medir_normas(root):
 
 
 def _medir_indice(root):
-    """Fase 11: el mismo criterio que la puerta de AP-47."""
+    """Fase 11: el mismo criterio que la puerta de AP-47, leído de su dueño."""
     try:
-        import vault_reindex
+        from vault.ciclo_de_vida.repositorio import RepositorioCicloDeVida
+        from vault.kernel import construir
 
-        return vault_reindex.index_coherence(root=root)
+        return RepositorioCicloDeVida(construir(root)).coherencia_de_indices()
     except Exception as exc:  # noqa: BLE001
         return {"_error": f"{type(exc).__name__}: {exc}"}
 
@@ -187,10 +188,13 @@ def _medir_encoding(root):
     """
     try:
         import vault_encoding
-        import vault_reindex
 
+        from vault.kernel import construir
+        from vault.kernel.enumeracion import notas_en_disco
+
+        repo = construir(root)
         afectadas = 0
-        for nota in vault_reindex.notas_indexables(root=root):
+        for nota in notas_en_disco(repo.raiz, repo.ctx.secciones.ordenadas()):
             try:
                 texto = nota.read_text(encoding="utf-8", errors="replace")
             except Exception:  # noqa: BLE001 — ilegible se trata aparte, en el audit
