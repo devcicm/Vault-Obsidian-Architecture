@@ -397,12 +397,20 @@ def test_lote_h_el_cruce_de_sanacion_sigue_medido():
 
 def test_spec_generate_catalog_lee_el_catalogo_donde_vive():
     """Leía `vault_mcp_catalog.py` junto a `__file__`, que tras migrar es
-    `vault/meta_toolkit/`: el fichero no está ahí. Se deriva con `fuente_de`."""
+    `vault/meta_toolkit/`: el fichero no está ahí. Se deriva con `fuente_de`.
+
+    2026-12-04 — el catálogo (el dato) se mudó a `vault/kernel/tools_catalog.py`
+    y `scripts/vault_mcp_catalog.py` quedó como motor y CLI. El generador tiene
+    que escribir en la hoja, no en la tool: reescribir la tool borraba el motor
+    entero (5.200 líneas de datos + 1.300 de código).
+    """
     import vault_grafo_import as gi
     import vault_spec_generate_catalog as g
 
-    assert g._CATALOGO == gi.fuente_de("vault_mcp_catalog")
+    assert g._CATALOGO == gi.fuente_de("vault_tools_catalog")
     assert g._CATALOGO.is_file()
+    assert g._CATALOGO.name == "tools_catalog.py"
+    assert g._CATALOGO.parent.name == "kernel"
 
 def test_la_clave_de_baseline_de_un_dueno_es_la_de_su_alias():
     """Las baselines por firma de sitio y la de cruces se indexan por el nombre

@@ -84,12 +84,13 @@ def _identity_file() -> Path:
 def _live_identity() -> Dict[str, str]:
     """Conteos de la versión corriente, derivados del catálogo canónico.
 
-    Se importa aquí y no arriba para no crear un ciclo: vault_mcp_catalog puede
-    acabar importando módulos que importan este. Si el catálogo no fuese
-    legible, la migración no debe caerse por un dato informativo.
+    Se importa aquí y no arriba para no crear un ciclo: el catálogo vive en su
+    hoja del núcleo (`vault_tools_catalog`, alias de `vault.kernel.tools_catalog`)
+    y el motor puede acabar importando módulos que importan este. Si el catálogo
+    no fuese legible, la migración no debe caerse por un dato informativo.
     """
     try:
-        from vault_mcp_catalog import GROUPS, TOOLS_CATALOG
+        from vault_tools_catalog import GROUPS, TOOLS_CATALOG
 
         return {"tools_count": str(len(TOOLS_CATALOG)), "groups_count": str(len(GROUPS))}
     except Exception:

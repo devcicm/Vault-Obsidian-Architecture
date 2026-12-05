@@ -303,6 +303,14 @@ CONTEXTS: dict[str, dict] = {
             # `procesos_git`. La fachada `vault_vcs` es la que ven el grafo y
             # el gate del núcleo; el dueño está en `vault/kernel/vcs.py`.
             "vault_vcs",
+            # 2026-12-04 — el catálogo de tools del estándar. Tres consumidores de
+            # dos contextos entraban por `vault_mcp_catalog` para leer una
+            # tabla constante y pagaban su motor entero; `vault_voice` y
+            # `vault_standard_upgrade` ya entran por esta hoja. Fan-out medido
+            # en el grafo: cero (sus únicas dependencias son `vault.kernel`).
+            # El día que importe una tool deja de tener sitio aquí, y
+            # `tests/test_arquitectura.py` lo dice.
+            "vault_tools_catalog",
         ],
     },
     "autoria": {
@@ -2178,15 +2186,14 @@ _cruce("meta_toolkit", "ciclo_de_vida", "permanente", "meta_toolkit",
        "El checker del changelog necesita el camino de versión que define "
        "`vault_standard_upgrade`. Duplicarlo sería AP-05 sobre el número de "
        "versión, que es el dato más copiado del repo.")
-_cruce("ciclo_de_vida", "meta_toolkit", "en_estudio", "ciclo_de_vida",
-       "`vault_standard_upgrade` -> `vault_mcp_catalog` para sincronizar el "
-       "catálogo al subir de versión.",
-       hipotesis="Puede que la sincronización la deba disparar la puerta del "
-                 "meta-toolkit y no el propio upgrade. Sin verificar.")
-_cruce("autoria", "meta_toolkit", "en_estudio", "autoria",
-       "`vault_voice` -> `vault_mcp_catalog`: la voz consulta el catálogo.",
-       hipotesis="Mismo olor que `gobernanza -> meta_toolkit`: el catálogo lo "
-                 "debería inyectar quien construye la voz. Sin verificar.")
+# 2026-12-04 — dos entradas retiradas al partir el catálogo en su hoja del núcleo:
+# `vault_standard_upgrade -> vault_mcp_catalog` y `vault_voice ->
+# vault_mcp_catalog`. Los dos consumidores leen `GROUPS`/`TOOLS_CATALOG` de
+# `vault_tools_catalog` (kernel), así que el par ya no existe y
+# `presupuesto_de_cruces_huerfano()` exige no seguir explicándolo. El motivo de
+# por qué se pagó hasta v41.28 vive en `vault_recursos.EXENCIONES`, marcado como
+# saldado.
+
 _cruce("ciclo_de_vida", "autoria", "permanente", "ciclo_de_vida",
        "Onboarding puebla el vault escribiendo notas: pasa por el write path "
        "único (AP-46) en vez de escribir por su cuenta.")

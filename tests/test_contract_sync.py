@@ -169,3 +169,48 @@ def test_check_contracts_sin_spec_devuelve_envelope_no_traceback(tmp_path):
     roto.write_text("{no es json", encoding="utf-8")
     ilegible = vault_mcp_catalog.check_contracts(str(roto))
     assert ilegible["ok"] is False and ilegible.get("error_code") == "JSON_PARSE_ERROR"
+
+
+def test_el_generador_proyecta_solo_la_superficie_activa():
+    """2026-12-04 — el catálogo publica tools invocables, no entradas del spec.
+
+    `generate_catalog` incluía toda entrada de `tool-spec.json`; las 25 que
+    declaran `internal` o `archived` entraban como stubs con ese mismo estado
+    dentro del catálogo. El estado existe para que `--check-contracts` pueda
+    exigirles un motivo, no para viajar como tool. Se mide sobre el spec real
+    y sin escribir: el generador no muta nada hasta `--write`.
+    """
+    import vault_spec_generate_catalog as gen
+
+    spec = json.loads(SPEC_REAL.read_text(encoding="utf-8"))["tools"]
+    activas = {n for n, e in spec.items() if e.get("status", "active") == "active"}
+    generado = gen.generate_catalog()
+
+    assert set(generado) == activas
+    assert all(spec[n].get("status", "active") == "active" for n in generado)
+
+
+def test_el_generador_inserta_en_el_catalogo_y_no_reescribe_el_motor():
+    """El defecto que hizo imposible partir la tool hasta el 2026-12-04.
+
+    `--write` regeneraba el fichero entero desde un `render_python` que solo
+    conocía `TOOLS_CATALOG`; al mover el dato a su hoja, ese render habría
+    borrado el motor y la CLI. `insertar_entradas` trabaja sobre el AST y
+    añade la entrada dentro del literal, dejando el resto del fichero igual.
+    """
+    import vault_spec_generate_catalog as gen
+
+    fuente = (
+        "from typing import Any\n\n"
+        "TOOLS_CATALOG: dict[str, Any] = {\n"
+        '    "a": {"name": "a"},\n'
+        "}\n\n"
+        "def motor():\n"
+        "    return 1\n"
+    )
+    salida = gen.insertar_entradas(fuente, {"b": {"name": "b"}})
+
+    assert '"b": {' in salida
+    assert salida.index('"b": {') < salida.index("}\n\ndef motor")
+    assert "def motor():" in salida
+    assert salida.endswith("    return 1\n")
