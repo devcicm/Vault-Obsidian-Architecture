@@ -72,7 +72,7 @@ def test_timeout_reaps_worker_before_return(tmp_path):
     assert result.returncode == 1
     assert json.loads(result.stdout)["error_code"] == "TOOL_TIMEOUT"
     assert str(tmp_path).encode() not in result.stdout
-    trace = (root / "00_System" / ".tool-trace.json").read_text(encoding="utf-8")
+    trace = (root / "00_System" / "errors-trace.jsonl").read_text(encoding="utf-8")
     assert "TOOL_TIMEOUT" in trace
     pid = int(started.read_text(encoding="utf-8"))
     assert esperar_condicion(lambda: not proceso_activo(pid), timeout=10), (

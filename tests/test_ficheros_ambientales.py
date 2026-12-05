@@ -27,7 +27,10 @@ from vault.kernel import ledger
 
 #: The set `MERKLE_ALGO` 2 has excluded since it was introduced. Changing it
 #: would change the hash of every existing manifest.
-EXCLUIDOS_POR_ALGO_2 = frozenset({"00_System/.tool-trace.json", "00_System/.voice-counter"})
+EXCLUIDOS_POR_ALGO_2 = frozenset({
+    "00_System/.tool-trace.json", "00_System/errors-trace.jsonl",
+    "00_System/.voice-counter",
+})
 
 
 def test_the_kernel_declaration_feeds_every_reader():

@@ -42,6 +42,13 @@ MERKLE_ALGO = 2
 #: habría que subir `MERKLE_ALGO` (lo vigila `tests/test_ficheros_ambientales.py`).
 VOLATILES = FICHEROS_AMBIENTALES
 
+
+def _es_volatil(rel: str) -> bool:
+    """La traza rota por tama?o: sus segmentos tambi?n son observabilidad."""
+    return rel in VOLATILES or (
+        rel.startswith("00_System/errors-trace") and rel.endswith(".jsonl")
+    )
+
 #: Lo que no entra al snapshot: copias previas —evitaría la recursión ahora que
 #: los backups viven DENTRO del vault (AP-36)— y sandboxes.
 NO_COPIAR = ("vault-backups", rutas.SANDBOX)
@@ -79,7 +86,7 @@ def merkle_de(carpeta: Path, algo: int = MERKLE_ALGO,
         if not fichero.is_file() or fichero.name == FICHERO_MANIFIESTO:
             continue
         rel = str(fichero.relative_to(carpeta)).replace("\\", "/")
-        if algo >= 2 and rel in VOLATILES:
+        if algo >= 2 and _es_volatil(rel):
             continue
         try:
             hojas.append(_hoja(rel, fichero.read_bytes()))
@@ -116,7 +123,7 @@ def merkle_vivo(
         if fichero.name == FICHERO_MANIFIESTO:
             continue
         rel = str(rel_pos).replace("\\", "/")
-        if algo >= 2 and rel in VOLATILES:
+        if algo >= 2 and _es_volatil(rel):
             continue
         try:
             hojas.append(_hoja(rel, fichero.read_bytes()))

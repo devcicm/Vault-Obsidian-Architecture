@@ -398,7 +398,7 @@ Toda operación del vault debe ser re-ejecutable sin efectos colaterales.
 - Cada cambio → `vault_change_log` con `agent`.
 
 ### 3. Observabilidad
-- Logs: `.tool-trace.json` (cap 500) + `.tool-tokens.json` (cap 2000).
+- Logs: `errors-trace.jsonl` (rotacion ~1 MB) + `.tool-tokens.json` (cap 2000).
 - Métricas: `healthScore`, `dqHealth`, `tag_health`.
 
 ### 4. Versionado
@@ -439,7 +439,7 @@ Every vault operation must be re-executable without side effects.
 - Every change → `vault_change_log` with `agent`.
 
 ### 3. Observability
-- Logs: `.tool-trace.json` (cap 500) + `.tool-tokens.json` (cap 2000).
+- Logs: `errors-trace.jsonl` (rotacion ~1 MB) + `.tool-tokens.json` (cap 2000).
 - Metrics: `healthScore`, `dqHealth`, `tag_health`.
 
 ### 4. Versioning

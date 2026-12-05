@@ -1524,6 +1524,12 @@ SUBRUTAS_DE_SISTEMA_SIN_REPOSITORIO: dict[str, dict] = {
         "por_que": "La traza de cada llamada la escribe `vault_errors_trace`, "
                    "que sirve a todas las tools y por eso vive en el kernel.",
     },
+    "errors-trace.jsonl": {
+        "dueno": KERNEL,
+        "por_que": "D3-A (ADR-0024): la traza append-only que sustituye al "
+                   "JSON. La escribe el mismo `vault_errors_trace`; el JSON "
+                   "legado se conserva para lectura durante la migración.",
+    },
     ".tool-tokens.json": {
         "dueno": KERNEL,
         "por_que": "El contador lo anota y lo reinicia `vault_errors_trace` "

@@ -231,7 +231,7 @@ def _vault_bytes(vault: Path, skip: Path) -> dict:
         for name in files:
             path = here / name
             rel = path.relative_to(vault).as_posix()
-            if ".tool-trace" in rel or "voice-counter" in rel:
+            if ".tool-trace" in rel or "errors-trace" in rel or "voice-counter" in rel:
                 continue
             state[rel] = path.read_bytes()
     return state

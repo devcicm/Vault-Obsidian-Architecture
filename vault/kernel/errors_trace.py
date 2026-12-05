@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 # v40.17 — se pide el mecanismo a las hojas, no el módulo de IO entero.
 #
@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 # secretos sigue corriendo. Lo que se deja fuera —saneado de codificación,
 # ledger, índice de sección, vocabulario de tags— no aplicaba a un JSON generado
 # aquí mismo dentro de `00_System/`, y era justamente lo que arrastraba el ciclo.
-from vault_fs import escritura_atomica, file_lock, guarda_secretos
+from vault_fs import file_lock, guarda_secretos
 from vault_raiz import RaizNoIdentificada, escritura_admitida, get_vault_root
 
 from .escritura import apartar_ilegible
@@ -34,8 +34,19 @@ from .escritura import apartar_ilegible
 # AP-36: los paths se resuelven LAZY vía get_vault_root() en cada llamada, para
 # que un tool ejecutado con --root (que llama vault_io.set_vault_root) escriba
 # sus traces en el vault objetivo y no en el VAULT_ROOT detectado en import.
-def trace_file() -> Path:
+def legacy_trace_file() -> Path:
+    """La traza JSON anterior a D3-A; se lee mientras exista, no se reescribe."""
     return get_vault_root() / "00_System" / ".tool-trace.json"
+
+
+#: D3-A (ADR-0024): la traza nueva es append-only y rota por tamaño, no por
+#: número de entradas. El JSON legado sigue siendo legible durante la
+#: migración; `query_trace` lee los dos formatos.
+TRACE_JSONL = "errors-trace.jsonl"
+
+
+def trace_file() -> Path:
+    return get_vault_root() / "00_System" / TRACE_JSONL
 
 
 #: El contador de tokens es del kernel: aquí se anota y aquí se reinicia (deuda
@@ -163,6 +174,10 @@ def _reducir_rutas(valor: Any) -> Any:
 
 
 TRACE_MAX_ENTRIES = 500
+#: D3-A (ADR-0024): el JSONL rota por bytes. Un segmento lleno se aparta a
+#: `errors-trace.N.jsonl`; el número de segmentos conservados se declara aquí.
+TRACE_MAX_BYTES = 1024 * 1024
+TRACE_MAX_SEGMENTOS = 3
 TOKENS_MAX_ENTRIES = 2000
 
 
@@ -220,62 +235,108 @@ def _leer_registro(path: Path) -> List[Dict[str, Any]]:
     return []
 
 
-def _guarda_de_las_nuevas(nuevas: List[Dict[str, Any]]) -> Callable[[Path, str], None]:
-    """`guarda_secretos` aplicada a `nuevas`, no al texto completo que recibe."""
-    texto = json.dumps(nuevas, indent=2, ensure_ascii=False)
+def _lineas_jsonl(nuevas: List[Dict[str, Any]]) -> str:
+    """Una entrada por línea, compacta: append O(1) y lectura por líneas."""
+    return "".join(
+        json.dumps(entrada, ensure_ascii=False, separators=(",", ":")) + "\n"
+        for entrada in nuevas
+    )
 
-    def guarda(path: Path, _texto_completo: str) -> None:
-        guarda_secretos(path, texto)
 
-    return guarda
+def _segmento(tf: Path, i: int) -> Path:
+    """`errors-trace.N.jsonl`: el segmento i (1 = el más reciente rotado)."""
+    return tf.with_name(f"{tf.stem}.{i}{tf.suffix}")
+
+
+def _rotar_si_hace_falta(tf: Path, nuevos_bytes: int) -> None:
+    """Rota por tamaño conservando `TRACE_MAX_SEGMENTOS` segmentos.
+
+    El JSON anterior rotaba por número de entradas; con entradas grandes el
+    fichero crecía sin límite en bytes (medido: 2,0 MB con 500 entradas). Aquí
+    el corte es por bytes y el coste de rotar se paga una vez cada ~1 MB, no en
+    cada escritura.
+    """
+    try:
+        actual = tf.stat().st_size
+    except OSError:  # silencio: default — aún no existe
+        return
+    if actual + nuevos_bytes <= TRACE_MAX_BYTES:
+        return
+    viejo = _segmento(tf, TRACE_MAX_SEGMENTOS)
+    if viejo.exists():
+        viejo.unlink()
+    for i in range(TRACE_MAX_SEGMENTOS - 1, 0, -1):
+        origen = _segmento(tf, i)
+        if origen.exists():
+            origen.replace(_segmento(tf, i + 1))
+    if tf.exists():
+        tf.replace(_segmento(tf, 1))
 
 
 def _append_trace_entry(nuevas: List[Dict[str, Any]], use_atomic: bool) -> None:
-    """Lee, rota y escribe el trace file con `nuevas` añadidas: una escritura.
+    """Añade `nuevas` al JSONL; el llamador sostiene el lock de la traza.
 
-    Recibe una lista desde `trazas_en_lote`: fuera de un lote es de una entrada.
+    `use_atomic` conserva el nombre del contrato anterior: el escáner de
+    secretos mira solo las entradas nuevas. La escritura ya no reescribe el
+    fichero entero: es un append, y la rotación ocurre solo al cruzar el
+    umbral de tamaño.
     """
     tf = trace_file()
-    if tf.exists():
-        entries = _leer_registro(tf)
-    else:
-        entries = []
-
-    entries.extend(nuevas)
-    if len(entries) > TRACE_MAX_ENTRIES:
-        entries = entries[-TRACE_MAX_ENTRIES:]
-
-    text = json.dumps(entries, indent=2, ensure_ascii=False)
+    tf.parent.mkdir(parents=True, exist_ok=True)
+    payload = _lineas_jsonl(nuevas)
     if use_atomic:
-        # `sanitize=False` NO es una optimización: es lo que corta un bucle que
-        # se alimenta solo. El saneado de `atomic_write_text` llama a
-        # `log_encoding_fixes` cuando aplica algún arreglo, y eso llama a
-        # `log_trace`, que vuelve a escribir ESTE fichero, que vuelve a
-        # sanearse. Medido en un solo `vault_risk_save`: 196 escrituras del
-        # trace donde debía haber una.
-        #
-        # Estuvo latente porque el camino que lo dispara —el lock reentrante—
-        # antes fallaba y caía a la rama sin saneado, que rompía el ciclo por
-        # accidente. Al arreglar la reentrancia (v40.7) el bucle quedó al
-        # descubierto. Además el trace es JSON generado aquí mismo: no hay
-        # nada que sanear que no hayamos escrito nosotros.
-        #
-        # El escáner de secretos mira SOLO las entradas nuevas (2026-12-03).
-        # Hasta entonces recorría el fichero entero en cada llamada: con la
-        # traza llena (500 entradas, ~3,8 MB) eran ~1,9 s de los ~2 s de una
-        # tool rápida (evidencia: audits/rendimiento/evidencias/traza-2026-12-03).
-        # Es equivalente: lo que ya está en disco pasó esta misma guarda al
-        # escribirse, y la rotación solo quita entradas. Se lanza antes de
-        # escribir, igual que antes, y el fichero queda intacto si salta.
-        # Lo que cambia: un fichero editado a mano con un secreto ya no
-        # bloquea las escrituras siguientes (el auditor de secretos lo ve).
-        escritura_atomica(tf, text, guardas=(_guarda_de_las_nuevas(nuevas),))
-    else:
-        tf.write_text(text, encoding="utf-8")
+        # Mismo contrato que la guarda de `escritura_atomica`: el escáner mira
+        # lo que se va a escribir, no todo el histórico.
+        guarda_secretos(tf, payload)
+    _rotar_si_hace_falta(tf, len(payload.encode("utf-8")))
+    with tf.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(payload)
+
+
+def _leer_jsonl(path: Path) -> List[Dict[str, Any]]:
+    """Entradas válidas de un segmento; una línea a medias no invalida el resto.
+
+    La traza es observabilidad best-effort: un corte de proceso puede dejar la
+    última línea incompleta. Se descarta esa línea y se conservan las demás.
+    """
+    if not path.is_file():
+        return []
+    try:
+        lineas = path.read_text(encoding="utf-8").splitlines()
+    except OSError:  # silencio: default — traza best-effort
+        return []
+    entradas: List[Dict[str, Any]] = []
+    for linea in lineas:
+        if not linea.strip():
+            continue
+        try:
+            entrada = json.loads(linea)
+        except ValueError:  # silencio: default — línea a medias
+            continue
+        if isinstance(entrada, dict):
+            entradas.append(entrada)
+    return entradas
+
+
+def _leer_traza_completa() -> List[Dict[str, Any]]:
+    """JSON legado primero, luego segmentos del más viejo al actual.
+
+    Es el orden cronológico de la migración: lo que estaba en `.tool-trace.json`
+    es anterior a lo que se appendió en `errors-trace.jsonl`.
+    """
+    entradas: List[Dict[str, Any]] = []
+    legacy = legacy_trace_file()
+    if legacy.exists():
+        entradas.extend(_leer_registro(legacy))
+    tf = trace_file()
+    for i in range(TRACE_MAX_SEGMENTOS, 0, -1):
+        entradas.extend(_leer_jsonl(_segmento(tf, i)))
+    entradas.extend(_leer_jsonl(tf))
+    return entradas
 
 
 def log_trace(entry: Dict[str, Any], *mas: Dict[str, Any]) -> None:
-    """Añade entrada al trace log con rotación a TRACE_MAX_ENTRIES.
+    """Añade entradas al JSONL con rotación por tamaño.
 
     `mas` son entradas que van en la misma escritura: las pasa el cierre de
     `trazas_en_lote`. Dentro de un lote solo se apuntan; las escribe el cierre.
@@ -322,17 +383,8 @@ def query_trace(
     category: Optional[str] = None,
     last: int = 20,
 ) -> List[Dict[str, Any]]:
-    """Consulta el trace log."""
-    tf = trace_file()
-    if not tf.exists():
-        return []
-    try:
-        entries: List[Dict] = json.loads(tf.read_text(encoding="utf-8"))
-    except Exception:
-        # AP-51: caller cannot distinguish corrupt file from empty.
-        # Cannot call emit_error here due to circular import with vault_errors.
-        # The degradation is logged via stderr as last resort.
-        return []
+    """Consulta la traza nueva y la legada, de la más reciente a la más vieja."""
+    entries: List[Dict] = _leer_traza_completa()
     if tool:
         entries = [e for e in entries if e.get("tool") == tool]
     if severity:

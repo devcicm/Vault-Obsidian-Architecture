@@ -200,19 +200,18 @@ def _traza(monkeypatch, tmp_path):
 
     vault_io = _vault(tmp_path, monkeypatch)
     escrituras = []
-    original = et.escritura_atomica
+    original = et._append_trace_entry
 
-    def contada(ruta, *a, **kw):
-        if Path(ruta).name == ".tool-trace.json":
-            escrituras.append(ruta)
-        return original(ruta, *a, **kw)
+    def contada(nuevas, use_atomic):
+        escrituras.append(len(nuevas))
+        return original(nuevas, use_atomic)
 
-    monkeypatch.setattr(et, "escritura_atomica", contada)
+    monkeypatch.setattr(et, "_append_trace_entry", contada)
     return vault_io, et, escrituras
 
 
 def _entradas(et):
-    return [e.get("n") for e in json.loads(et.trace_file().read_text(encoding="utf-8"))]
+    return [e.get("n") for e in reversed(et.query_trace(last=100))]
 
 
 def test_ap47_en_lote_la_traza_se_escribe_una_sola_vez(tmp_path, monkeypatch):
@@ -228,13 +227,16 @@ def test_ap47_en_lote_la_traza_se_escribe_una_sola_vez(tmp_path, monkeypatch):
     assert _entradas(et) == [0, 1, 2, 3]
 
 
-def test_ap47_la_traza_en_lote_respeta_la_rotacion(tmp_path, monkeypatch):
+def test_ap47_la_traza_rota_por_tamano(tmp_path, monkeypatch):
     vault_io, et, _ = _traza(monkeypatch, tmp_path)
-    monkeypatch.setattr(et, "TRACE_MAX_ENTRIES", 3)
-    with vault_io.escrituras_en_lote():
-        for n in range(5):
-            et.log_trace({"tool": "t", "n": n})
-    assert _entradas(et) == [2, 3, 4]
+    # D3-A: la rotación es por bytes y ocurre en cada escritura. Con 1 byte de
+    # umbral cada append rota; conservando 3 segmentos sobreviven las 4
+    # entradas más recientes.
+    monkeypatch.setattr(et, "TRACE_MAX_BYTES", 1)
+    monkeypatch.setattr(et, "TRACE_MAX_SEGMENTOS", 3)
+    for n in range(5):
+        et.log_trace({"tool": "t", "n": n})
+    assert _entradas(et) == [1, 2, 3, 4]
 
 
 def test_ap47_la_traza_en_lote_se_escribe_aunque_el_lote_falle(tmp_path, monkeypatch):

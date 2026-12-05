@@ -198,6 +198,7 @@ def record_raw_write(path: Path, text: str, encoding: str = "utf-8") -> str:
 #: `vault_smoke._arbol` y `vault_toolkit_audit._arbol_local`.
 FICHEROS_AMBIENTALES = frozenset({
     "00_System/.tool-trace.json",
+    "00_System/errors-trace.jsonl",
     "00_System/.voice-counter",
 })
 
@@ -210,6 +211,13 @@ FICHEROS_AMBIENTALES = frozenset({
 _NO_ES_TRABAJO = frozenset(ruta.rsplit("/", 1)[-1] for ruta in FICHEROS_AMBIENTALES)
 
 
+def _es_ambiental(nombre: str) -> bool:
+    """El nombre es de un fichero de observabilidad, incluidos sus segmentos."""
+    return nombre in _NO_ES_TRABAJO or (
+        nombre.startswith("errors-trace") and nombre.endswith(".jsonl")
+    )
+
+
 def record_append(path: Path, continua: Optional[Path] = None) -> str:
     """Classifies an append before it happens, without reading the file.
 
@@ -220,7 +228,7 @@ def record_append(path: Path, continua: Optional[Path] = None) -> str:
     the file to compare, as ``_record_write`` does, would make every append cost
     the whole file. Never raises.
     """
-    if path.name in _NO_ES_TRABAJO:
+    if _es_ambiental(path.name):
         return "unchanged"
     try:
         existia = path.exists() or (continua is not None and continua.exists())
@@ -233,7 +241,7 @@ def record_append(path: Path, continua: Optional[Path] = None) -> str:
 
 def _record_write(path: Path, text: str, encoding: str) -> str:
     """Clasifica la escritura antes de hacerla. Nunca propaga errores."""
-    if path.name in _NO_ES_TRABAJO:
+    if _es_ambiental(path.name):
         return "unchanged"
     try:
         if not path.exists():

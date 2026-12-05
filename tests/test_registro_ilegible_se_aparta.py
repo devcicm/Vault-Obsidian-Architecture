@@ -50,15 +50,20 @@ def test_dos_apartados_seguidos_no_se_pisan(tmp_path):
     assert {a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8")} == {"uno", "dos"}
 
 
-def test_la_traza_corrupta_se_aparta(tmp_path, monkeypatch):
+def test_la_traza_legada_corrupta_se_aparta(tmp_path):
+    """El JSON legado se lee mientras exista; si no se lee, se aparta.
+
+    D3-A (ADR-0024) dejó de reescribir el JSON: la traza nueva es append-only.
+    Lo que se conserva es la garantía de AP-51 sobre el fichero legado: un JSON
+    corrupto no se pisa en silencio, se aparta y la lectura sigue desde cero.
+    """
     from vault.kernel import errors_trace
 
-    monkeypatch.setattr(errors_trace, "trace_file", lambda: tmp_path / "00_System" / ".tool-trace.json")
-    tf = errors_trace.trace_file()
+    tf = tmp_path / "00_System" / ".tool-trace.json"
     tf.parent.mkdir(parents=True)
     tf.write_text(ROTO, encoding="utf-8")
-    errors_trace._append_trace_entry([{"tool": "nueva"}], use_atomic=True)
-    assert json.loads(tf.read_text(encoding="utf-8")) == [{"tool": "nueva"}]
+
+    assert errors_trace._leer_registro(tf) == []
     assert [p.read_text(encoding="utf-8") for p in _apartados(tf)] == [ROTO]
 
 
