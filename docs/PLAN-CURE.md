@@ -832,3 +832,20 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
   citada de auditorías pasadas; solo las notas vivas de sistema se limpian (1.3).
 - Ningún sprint se ejecuta sin el OK del responsable; este documento no autoriza nada
   por sí mismo.
+
+## 9. Estado de ejecución (2026-12-04)
+
+Los sprints S5 a S8 son deuda planificada después de v41.28; su cierre es sesión + push,
+no release. Esta tabla registra lo ejecutado y lo que sigue bloqueado, con su evidencia.
+
+| Punto | Estado | Evidencia |
+|---|---|---|
+| **S5** — RDD-10 | **cerrado** | 8/8 requisitos SPEC con `relations.validates` y `decided_by` (vault `93b6edb`); matriz `vault_metricas --trazabilidad` 8/8. |
+| **S6** — cruces 37 → 30 | **cerrado** | Motor de vocabulario en `vault/indices/vocabulario.py`, expuesto por `RepositorioAutoria` y `RepositorioCicloDeVida`; `tipo_por_carpeta` en `vault/kernel/registry.py`. 30 pares / 64 sitios; `arch-baseline.json` congelada a 30; commit `91d72a18`. |
+| **S7** — `vault_mcp_catalog` partido | **cerrado** | Catálogo (datos) en `vault/kernel/tools_catalog.py`, alias `scripts/vault_tools_catalog.py`, motor y CLI en `vault_mcp_catalog` con reexportación. `vault_voice` y `vault_standard_upgrade` leen la hoja del núcleo. Cruces 30 → 28; AP-62 `recursos-baseline` 2 → 0; commit `8a307d68`. |
+| **S8.1** — piloto D5/L9 | **bloqueado** | `arnes_piloto_l9.py` devuelve `PILOTO_EXIT=2`, `ORACLE_UNAVAILABLE` («OAuth session expired and could not be refreshed»). Requiere re-autenticar la CLI `claude` de forma interactiva y relanzar `--skill vault-curate --model claude-opus-5-5`. Sin datos del piloto no se decide D5. |
+| **S8.2** — rendimiento D3/Linux | **pendiente** | Revisar tamaño actual de la traza (D3) y declarar el cold-start de Linux como promesa descubierta o abrir el adaptador. |
+
+**Puertas del cierre S7:** `vault_gate --strict --nivel rapida` 29/29 (138 s) y 392 tests
+enfocados en verde; la suite completa queda como puerta pendiente del carril `merge`
+porque el cambio toca el kernel (`vault/kernel/tools_catalog.py` y su alias).
