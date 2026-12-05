@@ -34,3 +34,20 @@ def test_append_en_seccion_intermedia_no_cambia(tmp_path, monkeypatch):
     nota = _vault(tmp_path, monkeypatch, "# N\n\n## A\n\nuno\n\n## B\n\ndos\n")
     assert vault_append.vault_append("nota.md", "x", section="A", timestamped=False)["ok"]
     assert nota.read_bytes().decode("utf-8") == "# N\n\n## A\n\nuno\n\nx\n\n## B\n\ndos\n"
+
+
+def test_append_lee_el_contenido_de_un_archivo(tmp_path, monkeypatch):
+    nota = _vault(tmp_path, monkeypatch, "cuerpo\n")
+    origen = tmp_path / "entrada.md"
+    origen.write_text("desde archivo\n", encoding="utf-8")
+    r = vault_append.vault_append("nota.md", f"@file:{origen}", timestamped=False)
+    assert r["ok"], r
+    assert nota.read_text(encoding="utf-8") == "cuerpo\n\ndesde archivo\n"
+
+
+def test_append_de_un_archivo_inexistente_falla_sin_tocar_la_nota(tmp_path, monkeypatch):
+    nota = _vault(tmp_path, monkeypatch, "cuerpo\n")
+    antes = nota.read_text(encoding="utf-8")
+    r = vault_append.vault_append("nota.md", "@file:no-existe.md", timestamped=False)
+    assert r["ok"] is False and r["error_code"] == "FILE_NOT_FOUND"
+    assert nota.read_text(encoding="utf-8") == antes

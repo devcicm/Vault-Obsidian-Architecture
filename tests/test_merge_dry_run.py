@@ -14,7 +14,7 @@ def _foto(raiz):
     # Las notas y su historial. `00_System/.tool-trace.json` lo escribe
     # `wrap_main` en toda ejecución, ensayo incluido: es traza, no contenido.
     return {p.relative_to(raiz).as_posix(): p.read_bytes()
-            for p in sorted(raiz.rglob("*")) if p.is_file() and p.name != ".tool-trace.json"}
+            for p in sorted(raiz.rglob("*")) if p.is_file() and not (p.name == ".tool-trace.json" or p.name.startswith("errors-trace"))}
 
 
 def _correr(raiz, cwd, *args):

@@ -72,7 +72,7 @@ def test_el_timeout_deja_su_testigo(raiz, capsys):
     envelope = _envelope(capsys)
     assert envelope["error_code"] == "TOOL_TIMEOUT"
     assert envelope["timestamp"]
-    assert "TOOL_TIMEOUT" in (raiz / "00_System" / ".tool-trace.json").read_text(encoding="utf-8")
+    assert "TOOL_TIMEOUT" in (raiz / "00_System" / "errors-trace.jsonl").read_text(encoding="utf-8")
     _assert_worker_stopped(raiz)
     assert not (raiz / "late.txt").exists()
 

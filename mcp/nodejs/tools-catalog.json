@@ -8990,7 +8990,7 @@
       "recovery": {
         "action": "manual",
         "hint": "Saldar la deuda congelada (fix en la tool) o caerla de la baseline con la corrida que ya no la reporta (--freeze tras verificar).",
-        "docs": "AGENTS.md §Trabajar con las baselines"
+        "docs": "docs/AGENTES/TRAMPAS.md §Trabajar con las baselines"
       }
     },
     "AUTO_INDEX_ERROR": {
@@ -9158,7 +9158,7 @@
       "recovery": {
         "action": "manual",
         "hint": "Saldar los sitios nuevos, o congelarlos explícitamente con --freeze --admitir-nuevos, que los deja listados en el envelope.",
-        "docs": "AGENTS.md §Trabajar con las baselines"
+        "docs": "docs/AGENTES/TRAMPAS.md §Trabajar con las baselines"
       }
     },
     "DECISION_CREATE_ERROR": {
@@ -10009,7 +10009,7 @@
       "recovery": {
         "action": "manual",
         "hint": "Dejar el árbol en verde con el formato viejo (--check --strict) y volver a migrar. Migrar sobre un árbol divergente mete la deuda nueva en el formato nuevo como si siempre hubiera estado.",
-        "docs": "AGENTS.md §Trabajar con las baselines"
+        "docs": "docs/AGENTES/TRAMPAS.md §Trabajar con las baselines"
       }
     },
     "MIGRATION_REQUIRED": {
@@ -10023,7 +10023,7 @@
           "--migrate"
         ],
         "hint": "Correr la tool con --migrate. Tratar una baseline vieja como vacía estrenaría la deuda entera como nueva.",
-        "docs": "AGENTS.md §Trabajar con las baselines"
+        "docs": "docs/AGENTES/TRAMPAS.md §Trabajar con las baselines"
       }
     },
     "MISSING_REQUIRED_ARG": {

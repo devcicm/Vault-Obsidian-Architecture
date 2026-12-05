@@ -311,7 +311,8 @@ def test_pat9_within_budget_the_adapter_is_written(vault, tmp_path):
     assert res["ok"], res
     texto = (destino / "AGENTS.md").read_text(encoding="utf-8")
     assert len(texto.splitlines()) <= vault_preferences.LINEAS_MAXIMAS_ADAPTER
-    assert norma_por_codigo("PAT-9")["tools_del_patron"] == ["vault_preferences"]
+    assert norma_por_codigo("PAT-9")["tools_del_patron"] == [
+        "vault_preferences", "vault_doc_counts"]
 
 
 # ── AP-07 hardened: a closed ADR without its sections is refused ─────────────

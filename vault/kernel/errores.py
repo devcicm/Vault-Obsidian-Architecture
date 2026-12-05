@@ -816,7 +816,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
                 "Correr la tool con --migrate. Tratar una baseline vieja como "
                 "vacía estrenaría la deuda entera como nueva."
             ),
-            "docs": "AGENTS.md §Trabajar con las baselines",
+            "docs": "docs" + "/AGENTES/TRAMPAS.md §Trabajar con las baselines",
         },
     },
     "MIGRATION_MISMATCH": {
@@ -830,7 +830,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
                 "y volver a migrar. Migrar sobre un árbol divergente mete la "
                 "deuda nueva en el formato nuevo como si siempre hubiera estado."
             ),
-            "docs": "AGENTS.md §Trabajar con las baselines",
+            "docs": "docs" + "/AGENTES/TRAMPAS.md §Trabajar con las baselines",
         },
     },
     "DEBT_WOULD_GROW": {
@@ -843,7 +843,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
                 "Saldar los sitios nuevos, o congelarlos explícitamente con "
                 "--freeze --admitir-nuevos, que los deja listados en el envelope."
             ),
-            "docs": "AGENTS.md §Trabajar con las baselines",
+            "docs": "docs" + "/AGENTES/TRAMPAS.md §Trabajar con las baselines",
         },
     },
     # v41.12: una baseline puede estar al día y aun así tener deuda congelada
@@ -858,7 +858,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
                 "Saldar la deuda congelada (fix en la tool) o caerla de la baseline "
                 "con la corrida que ya no la reporta (--freeze tras verificar)."
             ),
-            "docs": "AGENTS.md §Trabajar con las baselines",
+            "docs": "docs" + "/AGENTES/TRAMPAS.md §Trabajar con las baselines",
         },
     },
     "CONTRACT_FIELD_REMOVED": {

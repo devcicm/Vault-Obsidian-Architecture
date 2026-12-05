@@ -763,6 +763,16 @@ def razones() -> str:
     return "\n".join(lineas)
 
 
+def puertas_doc() -> str:
+    """`docs/PUERTAS.md`: el porqué de cada puerta y el checklist derivado.
+
+    El checklist vivía dentro de `AGENTS.md`; desde el recorte del contexto raíz
+    vive aquí, junto al porqué. `AGENTS.md` solo enlaza: el contrato de agente
+    no paga en cada sesión las 31 filas de puertas.
+    """
+    return razones().rstrip() + "\n\n" + checklist() + "\n"
+
+
 def _al_dia(ruta: Path, contenido: str) -> bool:
     doc = REPO_ROOT / ruta
     if not doc.exists():
@@ -771,7 +781,14 @@ def _al_dia(ruta: Path, contenido: str) -> bool:
 
 
 def _razones_al_dia() -> bool:
-    return _al_dia(RAZONES, razones())
+    """El porqué de `docs/PUERTAS.md` coincide, sin mirar el bloque derivado."""
+    doc = REPO_ROOT / RAZONES
+    if not doc.exists():
+        return False
+    texto = doc.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if MARCA_INICIO in texto and MARCA_FIN in texto:
+        texto = texto.split(MARCA_INICIO, 1)[0] + texto.split(MARCA_FIN, 1)[1]
+    return texto.strip() == razones().strip()
 
 
 #: Los carriles se publican aquí, derivados de `vault.meta_toolkit.estandar.carriles`.
@@ -832,25 +849,23 @@ def _bloque_publicado(texto: str) -> str:
 
 
 def check_doc() -> Dict[str, Any]:
-    """El checklist de `AGENTS.md` no diverge del registro de puertas.
+    """El checklist derivado vive en `docs/PUERTAS.md` y `AGENTS.md` lo enlaza.
 
-    Dos comprobaciones, y la segunda existe porque la primera se quedaba corta:
+    Comprobaciones:
 
-    1. **Ninguna puerta ausente**, por nombre de script. Se mira el documento
-       entero: una puerta puede citarse también fuera del bloque.
+    1. **Ninguna puerta ausente** del documento derivado, por nombre de script.
     2. **El bloque derivado coincide con `checklist()`**. Sin esto, editar a
        mano el texto de una puerta pasaba desapercibido mientras el nombre del
-       script siguiera ahí — que es como los dieciséis párrafos se despegaron
-       del registro sin que nadie lo viera.
-    3. **`docs/PUERTAS.md` coincide con `razones()`** (v41.11). El porqué de
-       cada puerta vivía solo en el docstring de su tool, y quien leía el
-       checklist veía qué mide pero no por qué existe.
-    4. **`docs/CARRILES.md` coincide con `carriles()`**: qué corre cada carril
-       sale de `vault.meta_toolkit.estandar.carriles`, no de una lista escrita a mano.
+       script siguiera ahí.
+    3. **El porqué coincide con `razones()`** (v41.11).
+    4. **`docs/CARRILES.md` coincide con `carriles()`**.
+    5. **`AGENTS.md` enlaza a `docs/PUERTAS.md`**: el contrato de agente ya no
+       repite la lista, pero no puede perder el camino al checklist.
     """
-    doc = REPO_ROOT / "AGENTS.md"
+    doc = REPO_ROOT / RAZONES
+    ruta_doc = RAZONES.as_posix()
     if not doc.exists():
-        return emit_error("vault_gate", "FILE_NOT_FOUND", "AGENTS.md no encontrado")
+        return emit_error("vault_gate", "FILE_NOT_FOUND", f"{ruta_doc} no encontrado")
 
     texto = doc.read_text(encoding="utf-8", errors="replace")
     ausentes = [p["id"] for p in PUERTAS if p["cmd"][0] not in texto]
@@ -863,12 +878,21 @@ def check_doc() -> Dict[str, Any]:
         divergencia = None
     razones_al_dia = _razones_al_dia()
     carriles_al_dia = _al_dia(CARRILES_DOC, carriles())
+    agents = REPO_ROOT / "AGENTS.md"
+    if not agents.exists():
+        enlace = "sin_agents"
+    elif ruta_doc not in agents.read_text(encoding="utf-8", errors="replace"):
+        enlace = "sin_enlace"
+    else:
+        enlace = None
     return {
-        "ok": not ausentes and not divergencia and razones_al_dia and carriles_al_dia,
+        "ok": (not ausentes and not divergencia and razones_al_dia
+               and carriles_al_dia and not enlace),
         "reasons_doc": str(RAZONES).replace("\\", "/"),
         "reasons_drift": None if razones_al_dia else "razones_desactualizadas",
         "lanes_doc": str(CARRILES_DOC).replace("\\", "/"),
         "lanes_drift": None if carriles_al_dia else "carriles_desactualizados",
+        "agents_link": enlace,
         "tool": "vault_gate",
         "action": "check-doc",
         "gates_total": len(PUERTAS),
@@ -878,39 +902,30 @@ def check_doc() -> Dict[str, Any]:
             "El registro manda: si una puerta no está en el checklist, se añade "
             "al checklist — no se quita del registro. El bloque entre marcas es "
             "derivado: se regenera con `--fix-doc`, y lo escrito a mano ahí se "
-            "pierde."
+            f"pierde. `AGENTS.md` solo enlaza a `{ruta_doc}`."
         ),
     }
 
 
 def fix_doc() -> Dict[str, Any]:
-    """Reescribe el bloque derivado de `AGENTS.md` (conservando sus finales de línea) y `docs/PUERTAS.md`."""
-    doc = REPO_ROOT / "AGENTS.md"
-    if not doc.exists():
-        return emit_error("vault_gate", "FILE_NOT_FOUND", "AGENTS.md no encontrado")
+    """Reescribe `docs/PUERTAS.md` (checklist + porqué) y `docs/CARRILES.md`.
 
-    crudo = doc.read_bytes().decode("utf-8")
-    if MARCA_INICIO not in crudo or MARCA_FIN not in crudo:
-        return emit_error(
-            "vault_gate", "INVALID_INPUT",
-            "AGENTS.md no tiene el bloque `puertas:inicio`/`puertas:fin`: "
-            "añade las dos marcas donde deba ir el checklist",
-        )
-    # El fichero es CRLF en este repo; se respeta el final de línea que ya tiene
-    # o el diff sale de fichero entero.
-    crlf = "\r\n" in crudo
-    nuevo_bloque = checklist().replace("\n", "\r\n") if crlf else checklist()
-    antes = crudo.split(MARCA_INICIO, 1)[0]
-    despues = crudo.split(MARCA_FIN, 1)[1]
-    salida = antes + nuevo_bloque + despues
-    cambiado = salida != crudo
+    `AGENTS.md` ya no se toca: su bloque de puertas se retiró para que el
+    contrato de agente no pague 31 filas en cada sesión. El destino es derivado
+    entero, así que se regenera completo respetando el final de línea que ya
+    tenga.
+    """
+    doc = REPO_ROOT / RAZONES
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    viejo = doc.read_bytes() if doc.exists() else b""
+    crlf = b"\r\n" in viejo
+    contenido = puertas_doc()
+    if crlf:
+        contenido = contenido.replace("\n", "\r\n")
+    nuevo = contenido.encode("utf-8")
+    cambiado = nuevo != viejo
     if cambiado:
-        doc.write_bytes(salida.encode("utf-8"))
-    razones_cambiadas = not _razones_al_dia()
-    if razones_cambiadas:
-        destino = REPO_ROOT / RAZONES
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        destino.write_bytes(razones().encode("utf-8"))
+        doc.write_bytes(nuevo)
     carriles_cambiados = not _al_dia(CARRILES_DOC, carriles())
     if carriles_cambiados:
         destino = REPO_ROOT / CARRILES_DOC
@@ -918,8 +933,8 @@ def fix_doc() -> Dict[str, Any]:
         destino.write_bytes(carriles().encode("utf-8"))
     return {
         "ok": True, "tool": "vault_gate", "action": "fix-doc",
-        "changed": cambiado or razones_cambiadas or carriles_cambiados,
-        "reasons_changed": razones_cambiadas, "lanes_changed": carriles_cambiados,
+        "changed": cambiado or carriles_cambiados,
+        "reasons_changed": cambiado, "lanes_changed": carriles_cambiados,
         "gates_total": len(PUERTAS),
     }
 

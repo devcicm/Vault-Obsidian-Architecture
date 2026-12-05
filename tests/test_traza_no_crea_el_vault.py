@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+from vault.kernel import errors_trace  # noqa: E402
+
 
 def test_ap36_emit_error_sin_vault_no_lo_crea(tmp_path):
     import vault_errors
@@ -37,4 +39,4 @@ def test_con_vault_la_traza_se_sigue_depositando(tmp_path):
         vault_errors.emit_error("t", "VAULT_NOT_FOUND", "no existe")
     finally:
         vault_io.set_vault_root(anterior)
-    assert (tmp_path / "00_System" / ".tool-trace.json").is_file()
+    assert errors_trace.trace_file().is_file()

@@ -25,19 +25,15 @@
     },
     {
       "firma": "vault_errors_trace.py::_count_tokens::a36080b0",
-      "visto_en": "vault_errors_trace.py:404"
+      "visto_en": "vault_errors_trace.py:456"
     },
     {
       "firma": "vault_errors_trace.py::log_token_usage::a36080b0",
-      "visto_en": "vault_errors_trace.py:435"
+      "visto_en": "vault_errors_trace.py:487"
     },
     {
       "firma": "vault_errors_trace.py::log_trace::a36080b0",
-      "visto_en": "vault_errors_trace.py:315"
-    },
-    {
-      "firma": "vault_errors_trace.py::query_trace::08d90f38",
-      "visto_en": "vault_errors_trace.py:331"
+      "visto_en": "vault_errors_trace.py:376"
     },
     {
       "firma": "vault_io.py::_auto_tag_ledger::a36080b0",

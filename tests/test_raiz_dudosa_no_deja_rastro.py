@@ -74,4 +74,4 @@ def test_la_bandera_permisiva_sigue_escribiendo(tmp_path):
     falso = tmp_path / "site-packages" / "vault_toolkit"
     falso.mkdir(parents=True)
     salida = _sondear(falso, permisivo=True)
-    assert (falso / "00_System" / ".tool-trace.json").exists(), salida
+    assert (falso / "00_System" / "errors-trace.jsonl").exists(), salida

@@ -236,16 +236,11 @@ def test_el_trace_no_pasa_por_el_saneado_que_lo_vuelve_a_escribir():
     fichero de trazas, que se vuelve a sanear. Medido en un solo
     `vault_risk_save`: **196 escrituras del trace** donde debía haber una.
 
-    Llevaba latente desde siempre: el camino que lo dispara —tomar el lock del
-    trace estando ya dentro de otro— antes fallaba y caía a la rama sin
-    saneado, que rompía el ciclo por accidente. Al hacer el lock reentrante el
-    accidente desapareció y el bucle quedó a la vista.
-
-    v40.17: el corte dejó de expresarse con `sanitize=False` sobre
-    `atomic_write_text` y pasó a expresarse por composición: el trace llama al
-    mecanismo (`escritura_atomica`) y le pasa la única política que sí quiere
-    —`guarda_secretos`—. El saneado ya no está ahí que desactivar, así que lo
-    que se comprueba es que el trace no vuelva a pedir la política entera.
+    v40.17 cortó el bucle pidiendo solo `guarda_secretos` al mecanismo.
+    D3-A (ADR-0024) lo cierra por construcción: la traza ya no reescribe el
+    fichero, hace append de una línea. Lo que se comprueba es que no volvió a
+    entrar por el write path con política y que el escáner de secretos sigue
+    mirando lo que se escribe.
     """
     fuente = (RAIZ / "vault" / "kernel" / "errors_trace.py").read_text(encoding="utf-8")
     arbol = ast.parse(fuente)
@@ -254,10 +249,11 @@ def test_el_trace_no_pasa_por_el_saneado_que_lo_vuelve_a_escribir():
         for n in ast.walk(arbol)
         if isinstance(n, ast.Call)
     ]
-    assert "escritura_atomica" in nombres, "desapareció la escritura atómica del trace"
+    assert "escritura_atomica" not in nombres, (
+        "la traza volvió a reescribir el fichero entero en vez de hacer append")
     assert "atomic_write_text" not in nombres, (
-        "el trace volvió a llamar al write path con política: eso reabre el bucle"
-    )
+        "el trace volvió a llamar al write path con política: eso reabre el bucle")
+    assert "guarda_secretos" in nombres, "desapareció el escáner de secretos de la traza"
     for c in ast.walk(arbol):
         if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "escritura_atomica":
             guardas = next((k for k in c.keywords if k.arg == "guardas"), None)
