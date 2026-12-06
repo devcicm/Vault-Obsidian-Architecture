@@ -1127,11 +1127,11 @@ Una respuesta que sintetiza varias notas y valdrá en otra sesión se guarda com
 
 - **Severidad:** N/A
 - **Enforcement:** recommended
-- **Detectado por:** vault_preferences
+- **Detectado por:** vault_preferences, vault_doc_counts
 
-El fichero que un agente lee en cada tarea --`AGENTS.md`, `CLAUDE.md`…-- se genera desde los registros del vault y no se escribe a mano: el mapa de carpetas, la regla de nombres (CN-01), dónde viven las decisiones, el comando de pruebas que el dueño declara y el protocolo de sesión. Es la capa de esquema de la LLM Wiki de Karpathy, y el AGENTS.md corto que dice dónde viven las decisiones de Torti Code. Tiene un presupuesto de líneas: un esquema largo se lee en diagonal.
+El fichero que un agente lee en cada tarea --`AGENTS.md`, `CLAUDE.md`…-- se genera desde los registros del vault y no se escribe a mano: el mapa de carpetas, la regla de nombres (CN-01), dónde viven las decisiones, el comando de pruebas que el dueño declara y el protocolo de sesión. Es la capa de esquema de la LLM Wiki de Karpathy, y el AGENTS.md corto que dice dónde viven las decisiones de Torti Code. Tiene un presupuesto de líneas: un esquema largo se lee en diagonal. En este repo, `AGENTS.md` y `CLAUDE.md` son manuales y el mismo presupuesto se mide sobre ellos: el detalle va a documentos enlazados.
 
-**Prevención:** N/A -- es el patrón correcto. Lo que crece con el vault --las preferencias del dueño-- se recorta apuntando a la lista completa; si la parte derivada sola no cabe, se acorta el registro que la produce, no el presupuesto. El adaptador es entrega, no enforcing: la política se aplica en la frontera de mutación.
+**Prevención:** N/A -- es el patrón correcto. Lo que crece con el vault --las preferencias del dueño-- se recorta apuntando a la lista completa; si la parte derivada sola no cabe, se acorta el registro que la produce, no el presupuesto. En el repo, lo que no cabe en el contrato raíz se mueve a un documento enlazado con su dueño y su fecha. El adaptador es entrega, no enforcing: la política se aplica en la frontera de mutación.
 
 ### SP-01: Delete protocol -- change_log obligatorio antes de eliminar
 
@@ -2325,11 +2325,11 @@ Una respuesta que sintetiza varias notas y valdrá en otra sesión se guarda com
 
 - **Severity:** N/A
 - **Enforcement:** recommended
-- **Detected by:** vault_preferences
+- **Detected by:** vault_preferences, vault_doc_counts
 
-El fichero que un agente lee en cada tarea --`AGENTS.md`, `CLAUDE.md`…-- se genera desde los registros del vault y no se escribe a mano: el mapa de carpetas, la regla de nombres (CN-01), dónde viven las decisiones, el comando de pruebas que el dueño declara y el protocolo de sesión. Es la capa de esquema de la LLM Wiki de Karpathy, y el AGENTS.md corto que dice dónde viven las decisiones de Torti Code. Tiene un presupuesto de líneas: un esquema largo se lee en diagonal.
+El fichero que un agente lee en cada tarea --`AGENTS.md`, `CLAUDE.md`…-- se genera desde los registros del vault y no se escribe a mano: el mapa de carpetas, la regla de nombres (CN-01), dónde viven las decisiones, el comando de pruebas que el dueño declara y el protocolo de sesión. Es la capa de esquema de la LLM Wiki de Karpathy, y el AGENTS.md corto que dice dónde viven las decisiones de Torti Code. Tiene un presupuesto de líneas: un esquema largo se lee en diagonal. En este repo, `AGENTS.md` y `CLAUDE.md` son manuales y el mismo presupuesto se mide sobre ellos: el detalle va a documentos enlazados.
 
-**Prevention:** N/A -- es el patrón correcto. Lo que crece con el vault --las preferencias del dueño-- se recorta apuntando a la lista completa; si la parte derivada sola no cabe, se acorta el registro que la produce, no el presupuesto. El adaptador es entrega, no enforcing: la política se aplica en la frontera de mutación.
+**Prevention:** N/A -- es el patrón correcto. Lo que crece con el vault --las preferencias del dueño-- se recorta apuntando a la lista completa; si la parte derivada sola no cabe, se acorta el registro que la produce, no el presupuesto. En el repo, lo que no cabe en el contrato raíz se mueve a un documento enlazado con su dueño y su fecha. El adaptador es entrega, no enforcing: la política se aplica en la frontera de mutación.
 
 ### SP-01: Delete protocol -- change_log obligatorio antes de eliminar
 

@@ -286,6 +286,7 @@ def snapshot(vault_root: Path, *, include_history: bool = False) -> Dict[str, st
 # integridad en ruido constante y la vuelve inútil.
 AMBIENT_ARTIFACTS = frozenset({
     "00_System/.tool-trace.json",
+    "00_System/errors-trace.jsonl",
     "00_System/.change-log.json",
     # Where every logged operation appends since bigo-inmutabilidad.
     "00_System/.change-log.jsonl",
@@ -294,6 +295,11 @@ AMBIENT_ARTIFACTS = frozenset({
 
 
 def is_ambient(rel_path: str) -> bool:
+    # Segmentos rotados de la traza JSONL (D3-A): se clasifican por nombre
+    # para no repetir el literal del cat?logo de `00_System`.
+    nombre = rel_path.rsplit("/", 1)[-1]
+    if nombre.startswith("errors-trace") and nombre.endswith(".jsonl"):
+        return True
     return rel_path in AMBIENT_ARTIFACTS or rel_path.endswith(".locks")
 
 

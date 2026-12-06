@@ -9,4 +9,5 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 
 GUARD = [
     'scripts/vault_preferences.py::vault_preferences_adapters',
+    'vault/meta_toolkit/estandar/contexto_agentes.py::evaluar',
 ]

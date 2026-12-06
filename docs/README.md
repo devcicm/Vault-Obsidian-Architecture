@@ -12,6 +12,19 @@ mezclan en un mismo documento. Si es tu primera vez, empieza por el
 [Tutorial](TUTORIAL.md): un recorrido de quince minutos que un test ejecuta en
 cada cambio.
 
+## Para agentes
+
+| Documento | Para qué |
+|---|---|
+| [Contrato raíz](../AGENTS.md) | Lo que el agente lee en cada sesión: reglas, comandos y enlaces |
+| [Índice de agentes](AGENTES/README.md) | Puerta a reglas, fuentes, comandos, cierre y trampas |
+| [Reglas](AGENTES/REGLAS.md) | Las 8 reglas con su porqué y sus ejemplos |
+| [Servicio](AGENTES/SERVICIO.md) | Las tres capacidades y sus límites |
+| [Fuentes](AGENTES/FUENTES.md) | Dónde se declara cada dato canónico |
+| [Comandos](AGENTES/COMANDOS.md) | Comandos y ejemplos largos |
+| [Cierre](AGENTES/CIERRE.md) | Qué exige cada carril y cómo cerrar un cambio |
+| [Trampas](AGENTES/TRAMPAS.md) | Guards, baselines y regla 7 en la práctica |
+
 ## Instalar y operar
 
 | Documento | Para qué |

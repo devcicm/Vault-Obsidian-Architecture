@@ -47,6 +47,11 @@ def _texto(ruta: Path) -> str:
     return ruta.read_text(encoding="utf-8")
 
 
+def _entradas(ruta: Path) -> list:
+    """La traza nueva es JSONL: una entrada por línea."""
+    return [json.loads(linea) for linea in _texto(ruta).splitlines() if linea.strip()]
+
+
 def _formas_de(ruta: Path) -> set:
     """Every spelling of an absolute path a tool could have written."""
     formas = set()
@@ -69,8 +74,8 @@ def test_la_traza_de_encoding_no_publica_la_ruta_de_la_maquina(tmp_path):
     r = correr_tool("vault_init", "--no-audit", vault=vault)
     assert r.codigo == 0 and r.envelope["ok"], r.stderr[-1500:]
 
-    traza = vault / "00_System" / ".tool-trace.json"
-    entradas = json.loads(_texto(traza))
+    traza = vault / "00_System" / "errors-trace.jsonl"
+    entradas = _entradas(traza)
     arreglos = [e for e in entradas if e.get("category") == "encoding_fix"]
     assert arreglos, "vault_init no longer logs encoding fixes: the probe is stale"
     for e in arreglos:
@@ -89,10 +94,10 @@ def test_ninguna_entrada_de_la_traza_publica_la_ruta_de_la_maquina(tmp_path):
     r = correr_tool("vault_init", "--no-audit", vault=vault)
     assert r.codigo == 0 and r.envelope["ok"], r.stderr[-1500:]
 
-    traza = _texto(vault / "00_System" / ".tool-trace.json")
-    assert json.loads(traza), "vault_init no longer writes a trace: the probe is stale"
-    assert _sin_rutas_de(traza, vault, tmp_path, Path.home()) == []
-    assert "<vault>" in traza
+    traza = _entradas(vault / "00_System" / "errors-trace.jsonl")
+    assert traza, "vault_init no longer writes a trace: the probe is stale"
+    assert _sin_rutas_de(json.dumps(traza, ensure_ascii=False), vault, tmp_path, Path.home()) == []
+    assert "<vault>" in json.dumps(traza, ensure_ascii=False)
 
 
 # ── QA-PORT-04: the security scan stores paths relative to what it scanned ──

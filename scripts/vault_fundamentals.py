@@ -430,7 +430,7 @@ TRACEABILITY_MATRIX: List[Dict[str, str]] = [
     {"concept": "Variabilidad (V6)", "metric": "drift doc ↔ código", "threshold": "0", "tool": "vault_drift_detect", "artifact": "@vault: tags", "enforcement": "audit (AP-08)"},
     {"concept": "Contención (AP-36)", "metric": "escrituras fuera del vault root", "threshold": "0", "tool": "vault_norms --audit", "artifact": "vault_io.get_vault_root()", "enforcement": "guard+audit"},
     {"concept": "Gobernanza de IA", "metric": "decisiones de IA registradas", "threshold": "1 por decisión", "tool": "vault_ai_decision", "artifact": "16_AI_Governance/", "enforcement": "recommended"},
-    {"concept": "Auditabilidad", "metric": "operaciones con traza", "threshold": "100%", "tool": "vault_errors_trace", "artifact": "00_System/.tool-trace.json", "enforcement": "automático"},
+    {"concept": "Auditabilidad", "metric": "operaciones con traza", "threshold": "100%", "tool": "vault_errors_trace", "artifact": "00_System/errors-trace.jsonl", "enforcement": "automático"},
 ]
 
 

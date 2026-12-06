@@ -207,8 +207,7 @@ def test_sin_productor_el_gancho_falla_con_el_motivo_escrito():
         # comparan con `relative_to`, y el gancho se creería fuera del vault.
         nota = vault_io.get_vault_root() / "07_Knowledge" / "nota-de-prueba.md"
         nota.parent.mkdir(parents=True, exist_ok=True)
-        traza = vault_io.get_vault_root() / "00_System" / ".tool-trace.json"
-        traza.write_text("[]", encoding="utf-8")
+        traza = vault_io.get_vault_root() / "00_System" / "errors-trace.jsonl"
         # Frontmatter con `title`: el gancho solo dispara en las notas que lo
         # llevan (`_seccion_con_indice` mira el título, no solo la extensión).
         #

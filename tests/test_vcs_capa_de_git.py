@@ -190,9 +190,9 @@ def test_una_operacion_repara_un_gitignore_que_falta(vault_con_repo):
     assert "00_System/.trash/" in ignore
 
     # Y queda en la traza: el envelope no lo publica, el registro sí (AP-51).
-    traza = vault_con_repo / "00_System" / ".tool-trace.json"
-    entradas = [e for e in json.loads(traza.read_text(encoding="utf-8"))
-                if e.get("event") == "git_del_vault"]
+    traza = vault_con_repo / "00_System" / "errors-trace.jsonl"
+    entradas = [json.loads(l) for l in traza.read_text(encoding="utf-8").splitlines()
+                if l.strip() and json.loads(l).get("event") == "git_del_vault"]
     assert entradas, "la reparación no dejó rastro en la traza"
     assert "00_System/token-usage/" in entradas[-1]["ignore_reparado"]
 

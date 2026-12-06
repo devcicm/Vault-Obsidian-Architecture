@@ -195,4 +195,4 @@ def test_un_error_solo_toca_la_traza(raiz):
     assert _ejecutar(raiz, "--version", "v9.9")["error_code"] == "VERSION_NOT_FOUND"
     despues = huella()
     cambiados = {k for k in antes.keys() | despues.keys() if antes.get(k) != despues.get(k)}
-    assert cambiados <= {"00_System/.tool-trace.json"}, cambiados
+    assert cambiados <= {"00_System/errors-trace.jsonl"}, cambiados

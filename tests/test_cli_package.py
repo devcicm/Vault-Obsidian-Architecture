@@ -216,6 +216,8 @@ def test_ruta_dentro_del_vault_pasa(tmp_path):
 
 def test_artefactos_ambientales():
     assert safety.is_ambient("00_System/.tool-trace.json")
+    assert safety.is_ambient("00_System/errors-trace.jsonl")
+    assert safety.is_ambient("00_System/errors-trace.1.jsonl")
     assert safety.is_ambient("00_System/algo.locks")
     assert not safety.is_ambient("01_Projects/api/Nota.md")
 

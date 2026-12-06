@@ -52,6 +52,7 @@ GUARDED_ARTIFACTS = frozenset({
     # The append-only change log (bigo-inmutabilidad): same owner, same lock.
     "00_System/.change-log.jsonl",
     "00_System/.tool-trace.json",
+    "00_System/errors-trace.jsonl",
     "00_System/tags-index.json",
     "99_Index/index.md",
 })
@@ -89,7 +90,7 @@ _ARTIFACT_HINTS = {
     "change-log": "00_System/.change-log.jsonl",
     "change log": "00_System/.change-log.jsonl",
     "changelog": "00_System/.change-log.jsonl",
-    "trace": "00_System/.tool-trace.json",
+    "trace": "00_System/errors-trace.jsonl",
     "tags-index": "00_System/tags-index.json",
     "master-index": "99_Index/index.md",
     "master index": "99_Index/index.md",

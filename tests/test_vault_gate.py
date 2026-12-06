@@ -46,12 +46,12 @@ def test_toda_puerta_del_registro_esta_en_el_checklist():
 def test_el_checklist_no_puede_anadir_puertas_por_su_cuenta():
     """La dirección de la dependencia, explícita.
 
-    Si `AGENTS.md` cita un script de puerta que el registro no conoce, el registro
-    ha dejado de ser canónico. Se comprueba sobre los scripts que el propio
-    checklist presenta como puertas de cierre (`--check --strict` / `--check-*`).
+    Si `docs/PUERTAS.md` cita un script de puerta que el registro no conoce, el
+    registro ha dejado de ser canónico. Se comprueba sobre el bloque derivado,
+    que es el que presenta las puertas de cierre.
     """
-    texto = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8", errors="replace")
-    checklist = texto.split("## Antes de cerrar un cambio", 1)[1]
+    texto = (REPO_ROOT / "docs" / "PUERTAS.md").read_text(encoding="utf-8", errors="replace")
+    checklist = vault_gate._bloque_publicado(texto) or texto
 
     del_registro = {p["cmd"][0] for p in vault_gate.PUERTAS}
     citados = {
@@ -175,13 +175,19 @@ def test_editar_a_mano_el_bloque_lo_pone_en_rojo(tmp_path, monkeypatch):
     texto — que es exactamente como los dieciséis párrafos se despegaron del
     registro sin que nadie lo notara.
     """
-    doc = tmp_path / "AGENTS.md"
-    manipulado = vault_gate.checklist().replace(
-        vault_gate.PUERTAS[0]["mide"], "mide otra cosa"
+    doc = tmp_path / "docs" / "PUERTAS.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text(vault_gate.puertas_doc(), encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text(
+        "El checklist vive en [docs/PUERTAS.md](docs/PUERTAS.md).\n", encoding="utf-8"
     )
-    doc.write_text(manipulado, encoding="utf-8")
     monkeypatch.setattr(vault_gate, "REPO_ROOT", tmp_path)
 
+    doc.write_text(
+        vault_gate.puertas_doc().replace(
+            vault_gate.PUERTAS[0]["mide"], "mide otra cosa"),
+        encoding="utf-8",
+    )
     r = vault_gate.check_doc()
     assert r["ok"] is False
     assert r["checklist_drift"] == "bloque_desactualizado"
@@ -192,25 +198,30 @@ def test_editar_a_mano_el_bloque_lo_pone_en_rojo(tmp_path, monkeypatch):
 
 def test_fix_doc_conserva_los_finales_de_linea(tmp_path, monkeypatch):
     """CRLF: reescribir el bloque no puede producir un diff de fichero entero."""
-    doc = tmp_path / "AGENTS.md"
-    cuerpo = ("# Doc\n\n" + vault_gate.MARCA_INICIO + "\nviejo\n"
-              + vault_gate.MARCA_FIN + "\n\nfin\n")
-    doc.write_bytes(cuerpo.replace("\n", "\r\n").encode("utf-8"))
+    doc = tmp_path / "docs" / "PUERTAS.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_bytes(vault_gate.puertas_doc().replace("\n", "\r\n").encode("utf-8"))
     monkeypatch.setattr(vault_gate, "REPO_ROOT", tmp_path)
 
-    assert vault_gate.fix_doc()["changed"] is True
+    r = vault_gate.fix_doc()
+    assert r["ok"] is True
     crudo = doc.read_bytes().decode("utf-8")
     assert "\r\n" in crudo and "\n" not in crudo.replace("\r\n", "")
     assert vault_gate.PUERTAS[0]["mide"] in crudo
 
 
-def test_sin_marcas_el_fix_no_inventa_donde_escribir(tmp_path, monkeypatch):
-    doc = tmp_path / "AGENTS.md"
-    doc.write_text("# Doc sin marcas\n", encoding="utf-8")
+def test_fix_doc_no_toca_agents_y_crea_el_derivado(tmp_path, monkeypatch):
+    """El contrato de agente ya no guarda el checklist: el generador no lo toca."""
+    agents = tmp_path / "AGENTS.md"
+    agents.write_text("mio\n", encoding="utf-8")
     monkeypatch.setattr(vault_gate, "REPO_ROOT", tmp_path)
 
     r = vault_gate.fix_doc()
-    assert r["ok"] is False and r["error_code"] == "INVALID_INPUT"
+    assert r["ok"] is True
+    assert agents.read_text(encoding="utf-8") == "mio\n"
+    doc = tmp_path / "docs" / "PUERTAS.md"
+    assert doc.exists()
+    assert vault_gate.MARCA_INICIO in doc.read_text(encoding="utf-8")
 
 
 def test_la_corrida_no_hereda_el_limite_por_defecto_de_wrap_main():
@@ -261,11 +272,14 @@ def test_las_normas_citadas_existen_como_paquete():
 
 
 def test_editar_a_mano_las_razones_las_pone_en_rojo(tmp_path, monkeypatch):
-    (tmp_path / "AGENTS.md").write_text(vault_gate.checklist(), encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text(
+        "Checklist: [docs/PUERTAS.md](docs/PUERTAS.md).\n", encoding="utf-8")
     destino = tmp_path / vault_gate.RAZONES
     destino.parent.mkdir(parents=True)
-    destino.write_text(vault_gate.razones().replace("**Mide:**", "**Mide (a mano):**"),
-                       encoding="utf-8")
+    destino.write_text(
+        vault_gate.puertas_doc().replace("**Mide:**", "**Mide (a mano):**"),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(vault_gate, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(vault_gate, "_docstring", lambda s: "Resumen.\n\nPorque sí.")
 

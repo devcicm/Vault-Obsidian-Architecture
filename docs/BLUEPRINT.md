@@ -170,7 +170,7 @@ rojo, y una puerta en rojo se desactiva.
 | **PAT-6** — Semantic graph enrichment — enriquecimiento periodico del grafo | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-7** — Desacuerdo legítimo declarado — contradicts entre notas | recommended | `fuente_unica` | `test_audiencia_normas_fase_m0.py`, `test_fabrica_conocimiento_fase_q.py`, `test_karpathy_desacuerdos.py`, `test_seguridad_revision_adversarial.py` |
 | **PAT-8** — Respuesta compilada en el wiki | recommended | — | `test_parte_a_normas.py` |
-| **PAT-9** — Esquema del agente generado | recommended | — | `test_norms_coherence.py`, `test_parte_a_normas.py` |
+| **PAT-9** — Esquema del agente generado | recommended | `conteos` | `test_contexto_agentes.py`, `test_norms_coherence.py`, `test_parte_a_normas.py` |
 | **PAT-10** — Taxonomía de operaciones de lógica de negocio y catálogo oficial de patrones | recommended | — | `test_detector_features_y_flujos.py`, `test_onboard_v3_fase_m3.py` |
 | **PAT-11** — Navegación Grafo primero y análisis estructural compacto | recommended | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **SP-01** — Delete protocol — change_log obligatorio antes de eliminar | audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_mermaid_reglas_parsers.py`, `test_vault_norms.py` |
@@ -456,7 +456,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 |---|---|---|---|---|
 | `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 32 → 34 → 37 → 37 → 30 → 28 (encoge, Δ-9) |
 | `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
-| `scripts/blame-baseline.json` | AP-51 | 20 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 30 → 29 → 29 → 28 → 21 → 20 (encoge, Δ-10) |
+| `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |
 | `scripts/smoke-baseline.json` | AP-42 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_smoke → **cumple** | 0 → 0 (plana, Δ+0) |

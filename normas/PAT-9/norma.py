@@ -32,23 +32,30 @@ NORMA = {
         "declara y el protocolo de sesión. Es la capa de esquema de la LLM "
         "Wiki de Karpathy, y el AGENTS.md corto que dice dónde viven las "
         "decisiones de Torti Code. Tiene un presupuesto de líneas: un "
-        "esquema largo se lee en diagonal."
+        "esquema largo se lee en diagonal. En este repo, `AGENTS.md` y "
+        "`CLAUDE.md` son manuales y el mismo presupuesto se mide sobre ellos: "
+        "el detalle va a documentos enlazados."
     ),
     "signal": (
         "`vault_preferences --adapters` escribe los adaptadores con la "
         "política derivada y, si alguno pasaría de `LINEAS_MAXIMAS_ADAPTER` "
-        "líneas, no escribe ninguno y lo dice con `VALIDATION_FAILED`."
+        "líneas, no escribe ninguno y lo dice con `VALIDATION_FAILED`. "
+        "`vault_doc_counts --check` mide los ficheros raíz del repo contra "
+        "`vault.meta_toolkit.estandar.contexto_agentes.LIMITES` y falla si "
+        "superan el máximo de líneas o de palabras."
     ),
     "prevention": (
         "N/A — es el patrón correcto. Lo que crece con el vault —las "
         "preferencias del dueño— se recorta apuntando a la lista completa; "
         "si la parte derivada sola no cabe, se acorta el registro que la "
-        "produce, no el presupuesto. El adaptador es entrega, no enforcing: "
-        "la política se aplica en la frontera de mutación."
+        "produce, no el presupuesto. En el repo, lo que no cabe en el "
+        "contrato raíz se mueve a un documento enlazado con su dueño y su "
+        "fecha. El adaptador es entrega, no enforcing: la política se aplica "
+        "en la frontera de mutación."
     ),
     "tools_enforcing": [],
     "tools_detecting": [],
-    "tools_del_patron": ["vault_preferences"],
+    "tools_del_patron": ["vault_preferences", "vault_doc_counts"],
     "introduced_version": "v41.27",
-    "revisado_en": "2026-11-17",
+    "revisado_en": "2026-12-05",
 }

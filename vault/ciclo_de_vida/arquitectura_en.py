@@ -44,7 +44,7 @@ declaran `concerns:`, los intereses del registro que ninguno atiende y los
 puntos de vista (`viewpoint:`) usados. Es una lista de trabajo: `ok` no cae.
 
 No escribe notas. No acepta `--root` (regla 1): el vault sale de `vault_io.get_vault_root()`.
-Un error deja su entrada en `00_System/.tool-trace.json`, como en toda tool que emite por
+Un error deja su entrada en `00_System/errors-trace.jsonl`, como en toda tool que emite por
 `emit_error`: medido en la regla 7 contra la copia de /ans, que cambió de huella con un
 `VERSION_NOT_FOUND`. Para medir un vault ajeno, sobre una copia.
 """

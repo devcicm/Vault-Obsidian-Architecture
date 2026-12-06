@@ -792,17 +792,17 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
 | R11 | B5 = 6 (P2b parcial) | abierto (sesión PR #7) | 5.1 | **cerrado** — P2/P2b cerrado (2026-12-03), B5 = 0; 5.1 retirado |
 | R12 | RDD-10: requisitos/tests sin `relations:` | abierto (medición 2026-12-03) | 5.2 | verificado abierto (parcial) |
 | R13 | FLAG-011 aplicada a medias | abierto (bandera del vault) | 5.3 | **cerrado** — P9 cerrado; guard F10 `tests/test_regresion_por_bug.py`; 5.3 retirado |
-| R14 | `gaps.md` manual o derivado (resto P11) | abierto (sesión PR #7) | 5.4 | verificado abierto |
+| R14 | `gaps.md` manual o derivado (resto P11) | abierto (sesión PR #7) | 5.4 | **cerrado (3, 2026-12-05)** — D9 (2026-12-02): `docs/sdd/gaps.md` es manual; `vault_sdd_init` no lo pisa salvo `--regenerate-gaps` |
 | R15 | 37 cruces, 14 en `ciclo_de_vida`; objetivo 30 a 2027-03-31 | abierto (vault ADR-006, 2026-12-03) | 6.1 / 6.2 | verificado — `arch-baseline.crossings` = 37; «10 contextos, 183 módulos» |
 | R16 | 2 módulos sin hogar | abierto **[V]** | 6.3 | verificado — admitidos como `bridge_modules: 2`; punto pasa a revisión de admisión |
 | R17 | `rutas-baseline.json` creció 16 → 22 | abierto **[V]** | 6.4 | verificado — 21 sitios + 3 admitidos; el baseline encogió con los PR #7–#13 |
 | R18 | `vault_mcp_catalog` ~6.6k líneas | abierto (vault H7, 2026-12-02) **[V]** | 7.1 | verificado — 6.649 líneas |
-| R19 | `vault_onboard` ~4.9k líneas | abierto (vault H7) **[V]** | 7.2 | verificado — 4.882 líneas |
-| R20 | `vault_audit` ~4.4k líneas | abierto (vault H7) **[V]** | 7.3 | verificado — 4.447 líneas |
+| R19 | `vault_onboard` ~4.9k líneas | abierto (vault H7) **[V]** | 7.2 | **pendiente con dueño** — el presupuesto de S7 se agotó en 7.1; dueño `ciclo_de_vida — vault_onboard`, fecha 2027-03-31. El plan lo contempla: pasa al siguiente ciclo, no se congela en silencio |
+| R20 | `vault_audit` ~4.4k líneas | abierto (vault H7) **[V]** | 7.3 | **pendiente con dueño** — mismo motivo que R19; dueño `gobernanza — vault_audit`, fecha 2027-03-31 |
 | R21 | D5/L9 sin ejecutar | abierto (plan de cierre) | 8.1 | verificado abierto — arnés preparado |
 | R22 | D3 y cold-start Linux declarados sin decisión | abierto (ADR-0023) | 8.2 | **decidido (S8.2)** — ADR-0024: la traza real mide 2.085.783 bytes con 500 entradas (>1 MB), D3 pasa a A (JSONL append-only, rotación por tamaño) y el cold-start de Linux queda como propiedad descubierta en `vault_produccion`; implementación de D3 con dueño y fecha 2027-03-31 |
 | R23 | H2 (ruff F821) y H3–H10 del vault | **[V]** — posible cierre en PR #7 sprint 3 | 0.3 | **H2 cerrado** — hook con ruff + test de la selección F821; H3–H10 van al triaje del vault (S2.1) |
-| R24 | P9/P10/P12 | **[V]** — posible cierre en PR #7 sprint 7 | 0.3 | P9 y P10 **cerrados**; P12 verificado abierto → 3.1 |
+| R24 | P9/P10/P12 | **[V]** — posible cierre en PR #7 sprint 7 | 0.3 | P9 y P10 **cerrados**; P12 **cerrado (3, 2026-12-05)** — erratas verificadas en `docs/GLOSARIO.md`: Relación lee `vault_graph_merge`, Dueño/Origen, `scripts/vault_ontology.json`, `vault_history_compact` y `20_Quarantine`; los términos nuevos son P10 |
 | R25 | P1b (escritores sin identidad) | **[V]** — cerrado en PR #7 sprint 6 según el vault | 0.3 | **cerrado** — `tests/test_identidad_escritores_p1b.py` |
 
 ### Del análisis del vault
@@ -815,7 +815,7 @@ verificado» se rellena en 0.3 y se actualiza al cerrar cada sprint.
 | V4 | Sin `.vault-path` ni `.local/project-paths.json` | abierto (contrato AP-63) | 1.3 | **cerrado (S1.3)** — `vault_project --link` escribió `00_System/.local/project-paths.json` |
 | V5 | 26 inventarios del 2026-11-08 dentro de `99_Index` | abierto (listado) | 1.4 | **cerrado (S1.4-bis)** — movidos a `99_Index/historico-2026-11-08/`; `10_Migrated` estaba vetado por `no_borrar` (la gobernanza frenó el plan original) |
 | V6 | Notas de proyecto fuera de su carpeta | abierto (índices) | 1.5 | **cerrado (S1.5)** — 2 movidas a `01_Projects/vault-obsidian-architecture/`; el nombre de fichero se preservó y `links_updated: 20` |
-| V7 | `tag-index`/`tag-registry` del 11-23; índices del 12-02; recuento 386 vs 450 | abierto (fechas) | 1.6 | **parcial (S1.6)** — index/graph/search/hash frescos (2026-12-04); `tag-index.md` sigue del 11-23: la CLI de `vault_tags` aplicada no expone su escritura (residual) |
+| V7 | `tag-index`/`tag-registry` del 11-23; índices del 12-02; recuento 386 vs 450 | abierto (fechas) | 1.6 | **cerrado (3, 2026-12-05)** — `vault_tags` regeneró `tag-registry.json`, `tag-index.md` y `topic-index.md`: 380 tags, 413 notas y 1.549 usos |
 | V8 | 140 auditorías sin triaje (H1 el ejemplo) | abierto (lectura) | 2.1 | **cerrado (S2.1)** — triaje sobre 139 notas: 6 vivas, 4 superadas con `superseded_by` (vault_supersede), registros e históricas clasificados; ver [[triaje-de-auditorias-2026-12-04-vivas-superadas-y-registros]] |
 | V9 | `overview.md` sigue siendo stub; desfase de versión sin declarar | abierto (lectura) | 2.2 | **cerrado (S2.2)** — `vault_project_overview` con 5 secciones (estado del repo al `86db6b79`, 132 tools, v41.28 pendiente, convención de mantenimiento) |
 | V10 | Contraste regla 7 sin recibo registrado | abierto | 2.3 | **cerrado (S2.3)** — recibo en `docs/contrastes/ultimo-contraste.json` (2026-12-04): 0 sin resolver / 2.432, 0 ilegibles, 454 notas |

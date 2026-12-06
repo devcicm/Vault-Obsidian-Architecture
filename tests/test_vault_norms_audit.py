@@ -271,9 +271,9 @@ def test_trace_follows_set_vault_root(tmp_path):
     (target / "00_System").mkdir(parents=True)
     try:
         vault_io.set_vault_root(target)
-        assert trace_file() == target / "00_System" / ".tool-trace.json"
+        assert trace_file() == target / "00_System" / "errors-trace.jsonl"
         log_trace({"tool": "test", "ok": True})
-        assert (target / "00_System" / ".tool-trace.json").exists()
+        assert (target / "00_System" / "errors-trace.jsonl").exists()
     finally:
         vault_io.reset_vault_root()
 
