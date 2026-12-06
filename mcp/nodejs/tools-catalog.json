@@ -8645,11 +8645,18 @@
             "enum": [
               "resumen",
               "sintesis",
+              "sintesis_ejecutiva",
               "informe",
               "reporte",
               "decision",
               "auditoria",
-              "referencia"
+              "referencia",
+              "minuta",
+              "acta",
+              "ensayo",
+              "articulo",
+              "memoria",
+              "esquema"
             ]
           }
         },
