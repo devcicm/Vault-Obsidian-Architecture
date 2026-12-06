@@ -54,7 +54,7 @@ def test_shape_review_trae_presupuesto(tmp_path):
         "## Riesgos y remediacion",
         "",
         "Sin riesgos pendientes.",
-    ]) + "\n"
+    ])
     rc, r = _write(tmp_path, "auditoria-test", cuerpo, shape="auditoria")
     assert rc == 0, r
     review = r.get("shape_review")
@@ -77,7 +77,7 @@ def test_shape_review_sin_forma_no_trae_presupuesto(tmp_path):
         "Tercera línea de contenido del vault.",
         "Cuarta línea de relleno.",
         "Quinta línea para asegurar el mínimo.",
-    ]) + "\n"
+    ])
     rc, r = _write(tmp_path, "sin-shape", cuerpo)
     assert rc == 0 and r["ok"] is True
     assert "shape_review" not in r, "sin --shape no debe haber shape_review"
