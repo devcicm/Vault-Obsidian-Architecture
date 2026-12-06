@@ -134,7 +134,7 @@
     "scripts/vault_toolkit_audit.py::main": 175,
     "scripts/vault_validate.py::vault_validate": 165,
     "scripts/vault_write.py::main": 308,
-    "scripts/vault_write.py::vault_write": 801,
+    "scripts/vault_write.py::vault_write": 794,
     "vault/autoria/fix_brackets.py::_analyze_note": 179,
     "vault/autoria/listar.py::vault_list": 171,
     "vault/autoria/project_status.py::vault_project_status": 181,

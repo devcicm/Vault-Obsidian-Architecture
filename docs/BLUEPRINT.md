@@ -454,7 +454,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 34 → 37 → 37 → 30 → 28 → 28 (encoge, Δ-9) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 37 → 37 → 30 → 28 → 28 → 28 (encoge, Δ-9) |
 | `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
 | `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
