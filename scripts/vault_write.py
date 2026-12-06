@@ -919,6 +919,30 @@ def update_search_index(
     return "index_refreshed"
 
 
+def _guard_presupuesto_forma(content: str, shape: str) -> Optional[Dict[str, Any]]:
+    """PAT-12: si el contenido está bajo el presupuesto de su forma, devuelve el envelope."""
+    ev = evaluar_forma(
+        content, shape,
+        metricas={"lineas": len(lineas_reales(content or "")),
+                  "palabras": len(palabras_reales(content or ""))},
+    )
+    pres = ev["presupuesto"]
+    if pres["estado"] == "bajo":
+        return {
+            **emit_error(
+                "vault_write", "CONTENT_TOO_SHORT",
+                f"Por debajo del presupuesto de `{shape}`: "
+                f"{pres['lineas']} líneas / {pres['palabras']} palabras vs "
+                f"mínimo {pres['min_lineas']}/{pres['min_palabras']}. "
+                "Completa las secciones recomendadas o usa una forma más corta.",
+            ),
+            "shape_review": ev,
+            "norm_code": "PAT-12",
+            "norm_name": "Forma documental con presupuesto",
+        }
+    return None
+
+
 def vault_write(
     folder: str,
     title: str,
@@ -1076,30 +1100,12 @@ def vault_write(
             + ". If content is not ready, do not create the note.",
         }
 
-    # PAT-12: presupuesto por forma — el mínimo es duro cuando --shape está
-    # presente y la nota no es de sistema. El content gate genérico (3/10)
-    # aplica siempre; este piso es específico de la forma elegida.
+    # PAT-12: presupuesto por forma (guard delega en helper)
     _shape = (meta or {}).get("document_shape")
     if _shape and not folder.startswith("00_System"):
-        _ev = evaluar_forma(
-            content, _shape,
-            metricas={"lineas": len(lineas_reales(content or "")),
-                      "palabras": len(palabras_reales(content or ""))},
-        )
-        _pres = _ev["presupuesto"]
-        if _pres["estado"] == "bajo":
-            return {
-                **emit_error(
-                    "vault_write", "CONTENT_TOO_SHORT",
-                    f"Por debajo del presupuesto de `{_shape}`: "
-                    f"{_pres['lineas']} líneas / {_pres['palabras']} palabras vs "
-                    f"mínimo {_pres['min_lineas']}/{_pres['min_palabras']}. "
-                    "Completa las secciones recomendadas o usa una forma más corta.",
-                ),
-                "shape_review": _ev,
-                "norm_code": "PAT-12",
-                "norm_name": "Forma documental con presupuesto",
-            }
+        error = _guard_presupuesto_forma(content, _shape)
+        if error:
+            return error
 
     # AP-20 guard: deceptive skeleton — reject if >50% of bullets are empty
 
