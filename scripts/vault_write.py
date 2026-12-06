@@ -1076,6 +1076,31 @@ def vault_write(
             + ". If content is not ready, do not create the note.",
         }
 
+    # PAT-12: presupuesto por forma — el mínimo es duro cuando --shape está
+    # presente y la nota no es de sistema. El content gate genérico (3/10)
+    # aplica siempre; este piso es específico de la forma elegida.
+    _shape = (meta or {}).get("document_shape")
+    if _shape and not folder.startswith("00_System"):
+        _ev = evaluar_forma(
+            content, _shape,
+            metricas={"lineas": len(lineas_reales(content or "")),
+                      "palabras": len(palabras_reales(content or ""))},
+        )
+        _pres = _ev["presupuesto"]
+        if _pres["estado"] == "bajo":
+            return {
+                **emit_error(
+                    "vault_write", "CONTENT_TOO_SHORT",
+                    f"Por debajo del presupuesto de `{_shape}`: "
+                    f"{_pres['lineas']} líneas / {_pres['palabras']} palabras vs "
+                    f"mínimo {_pres['min_lineas']}/{_pres['min_palabras']}. "
+                    "Completa las secciones recomendadas o usa una forma más corta.",
+                ),
+                "shape_review": _ev,
+                "norm_code": "PAT-12",
+                "norm_name": "Forma documental con presupuesto",
+            }
+
     # AP-20 guard: deceptive skeleton — reject if >50% of bullets are empty
 
     bullets = vinetas_de_lista(content)
