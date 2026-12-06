@@ -1,8 +1,10 @@
 """vault.kernel.redaccion — contrato ejecutable de formas documentales, evidencia y citas APA.
 
 Hoja pura del núcleo (solo stdlib). Define en un único sitio (AP-57):
-- Las 7 formas documentales (`FORMAS_DE_DOCUMENTO`): `resumen`, `sintesis`, `informe`,
-  `reporte`, `decision`, `auditoria`, `referencia`.
+- Las 14 formas documentales (`FORMAS_DE_DOCUMENTO`): las 7 originales
+  (`resumen`, `sintesis`, `informe`, `reporte`, `decision`, `auditoria`,
+  `referencia`) mas las 7 de entrega y argumentacion (`sintesis_ejecutiva`,
+  `minuta`, `acta`, `ensayo`, `articulo`, `memoria`, `esquema`).
 - Los 5 niveles epistémicos (`NIVELES_EPISTEMICOS`): `observado`, `inferencia`,
   `propuesta`, `decision`, `desconocido`.
 - `evaluar_forma(texto, forma)`: evaluación determinista no destructiva de secciones
@@ -21,11 +23,18 @@ from typing import Any, Dict, List, Optional, Tuple
 FORMAS_DE_DOCUMENTO: Tuple[str, ...] = (
     "resumen",
     "sintesis",
+    "sintesis_ejecutiva",
     "informe",
     "reporte",
     "decision",
     "auditoria",
     "referencia",
+    "minuta",
+    "acta",
+    "ensayo",
+    "articulo",
+    "memoria",
+    "esquema",
 )
 
 #: Niveles epistémicos para separar hechos medidos de hipótesis y decisiones.
@@ -43,36 +52,99 @@ ESPECIFICACIONES_FORMA: Dict[str, Dict[str, Any]] = {
         "proposito": "Condensar una fuente o evento en idea principal y puntos clave.",
         "secciones_recomendadas": ("Idea principal", "Puntos clave"),
         "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 8, "nominal_lineas": 20, "max_lineas": 60,
+                        "min_palabras": 50, "nominal_palabras": 150, "max_palabras": 500},
+    },
+    "sintesis_ejecutiva": {
+        "proposito": "Una pagina con el veredicto y lo accionable para decidir rapido.",
+        "secciones_recomendadas": ("Veredicto", "Hallazgos clave", "Riesgos"),
+        "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 10, "nominal_lineas": 25, "max_lineas": 80,
+                        "min_palabras": 70, "nominal_palabras": 200, "max_palabras": 700},
     },
     "sintesis": {
         "proposito": "Integrar multiples fuentes destacando convergencias y tensiones.",
         "secciones_recomendadas": ("Tema transversal", "Convergencias", "Tensiones", "Fuentes"),
         "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 12, "nominal_lineas": 40, "max_lineas": 150,
+                        "min_palabras": 90, "nominal_palabras": 350, "max_palabras": 1200},
     },
     "informe": {
         "proposito": "Comunicar hallazgos estructurados con evidencia y conclusiones accionables.",
         "secciones_recomendadas": ("Resumen ejecutivo", "Hallazgos", "Evidencia", "Conclusiones"),
         "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 15, "nominal_lineas": 50, "max_lineas": 200,
+                        "min_palabras": 120, "nominal_palabras": 500, "max_palabras": 1800},
     },
     "reporte": {
         "proposito": "Presentar datos medidos, metricas, fuente/corte y observaciones.",
         "secciones_recomendadas": ("Resumen de datos", "Metricas", "Fuente y corte", "Observaciones"),
         "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 12, "nominal_lineas": 35, "max_lineas": 150,
+                        "min_palabras": 80, "nominal_palabras": 450, "max_palabras": 1500},
     },
     "decision": {
         "proposito": "Fijar contexto, decision y consecuencias verificables (ADR).",
         "secciones_recomendadas": ("Contexto", "Decision", "Consecuencias"),
         "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 10, "nominal_lineas": 25, "max_lineas": 80,
+                        "min_palabras": 60, "nominal_palabras": 180, "max_palabras": 1200},
     },
     "auditoria": {
         "proposito": "Evaluar cumplimiento contra criterio verificable con alcance, hallazgos y riesgos.",
         "secciones_recomendadas": ("Alcance", "Hallazgos", "Evidencia", "Riesgos y remediacion"),
         "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 20, "nominal_lineas": 50, "max_lineas": 250,
+                        "min_palabras": 150, "nominal_palabras": 750, "max_palabras": 2400},
     },
     "referencia": {
         "proposito": "Documentar contrato, parametros o interfaz consultable sin prosa narrativa.",
         "secciones_recomendadas": ("Proposito", "Contrato", "Ejemplos"),
         "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 8, "nominal_lineas": 30, "max_lineas": 150,
+                        "min_palabras": 50, "nominal_palabras": 300, "max_palabras": 1200},
+    },
+    "minuta": {
+        "proposito": "Registro breve de lo tratado y acordado en una reunion.",
+        "secciones_recomendadas": ("Asistentes", "Temas tratados", "Acuerdos", "Tareas"),
+        "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 8, "nominal_lineas": 20, "max_lineas": 60,
+                        "min_palabras": 50, "nominal_palabras": 150, "max_palabras": 500},
+    },
+    "acta": {
+        "proposito": "Acta formal de reunion con convocatoria, orden del dia y compromisos firmados.",
+        "secciones_recomendadas": ("Convocatoria", "Asistentes", "Orden del dia", "Acuerdos y compromisos"),
+        "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 10, "nominal_lineas": 25, "max_lineas": 90,
+                        "min_palabras": 70, "nominal_palabras": 200, "max_palabras": 700},
+    },
+    "ensayo": {
+        "proposito": "Argumentar una tesis con desarrollo, contraargumento y conclusion.",
+        "secciones_recomendadas": ("Tesis", "Argumento", "Contraargumento", "Conclusion"),
+        "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 25, "nominal_lineas": 60, "max_lineas": 220,
+                        "min_palabras": 200, "nominal_palabras": 500, "max_palabras": 1800},
+    },
+    "articulo": {
+        "proposito": "Texto publicado con planteamiento, desarrollo con evidencia y cierre.",
+        "secciones_recomendadas": ("Planteamiento", "Desarrollo", "Evidencia", "Cierre"),
+        "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 25, "nominal_lineas": 70, "max_lineas": 260,
+                        "min_palabras": 200, "nominal_palabras": 600, "max_palabras": 2200},
+    },
+    "memoria": {
+        "proposito": "Recopilar actividades y resultados de un periodo largo.",
+        "secciones_recomendadas": ("Periodo", "Actividades", "Resultados", "Pendientes"),
+        "requiere_evidencia": True,
+        "presupuesto": {"min_lineas": 30, "nominal_lineas": 100, "max_lineas": 350,
+                        "min_palabras": 250, "nominal_palabras": 900, "max_palabras": 3000},
+    },
+    "esquema": {
+        "proposito": "Organizar informacion en jerarquia visible (cuadro, mapa, vi?etas).",
+        "secciones_recomendadas": ("Jerarquia", "Detalle por rama"),
+        "requiere_evidencia": False,
+        "presupuesto": {"min_lineas": 6, "nominal_lineas": 15, "max_lineas": 60,
+                        "min_palabras": 30, "nominal_palabras": 100, "max_palabras": 500},
     },
 }
 
@@ -100,11 +172,25 @@ def _normalizar(texto: str) -> str:
     return " ".join(sin_acentos.lower().split())
 
 
-def evaluar_forma(texto: str, forma: str) -> Dict[str, Any]:
+def _estado_presupuesto(n: int, minimo: int, maximo: int) -> str:
+    """`bajo` | `en_rango` | `alto` contra el presupuesto de la forma."""
+    if n < minimo:
+        return "bajo"
+    if n > maximo:
+        return "alto"
+    return "en_rango"
+
+
+def evaluar_forma(
+    texto: str, forma: str, metricas: 'Optional[Dict[str, int]]' = None
+) -> Dict[str, Any]:
     """Evalúa un texto Markdown contra una forma documental sin mutar nada.
 
-    Devuelve secciones presentes/faltantes, marcadores epistémicos detectados,
-    evidencia observada y recomendaciones accionables.
+    Devuelve secciones presentes/faltantes, marcadores epist?micos
+    detectados, evidencia observada, presupuesto de l?neas/palabras y
+    recomendaciones accionables. `metricas` es opcional: quien llama con
+    los contadores del due?o (`vault_lib.lineas_reales/palabras_reales`,
+    como `vault_write`) evita el contador interno aproximado de esta hoja.
     """
     forma_norm = _normalizar(forma)
     if forma_norm not in ESPECIFICACIONES_FORMA:
@@ -113,6 +199,15 @@ def evaluar_forma(texto: str, forma: str) -> Dict[str, Any]:
         )
 
     spec = ESPECIFICACIONES_FORMA[forma_norm]
+    presupuesto = spec["presupuesto"]
+    metricas = metricas or {}
+    lineas = int(metricas.get("lineas") or sum(
+        1 for l in (texto or "").splitlines() if l.strip()))
+    palabras = int(metricas.get("palabras") or len((texto or "").split()))
+    estado_lineas = _estado_presupuesto(
+        lineas, presupuesto["min_lineas"], presupuesto["max_lineas"])
+    estado_palabras = _estado_presupuesto(
+        palabras, presupuesto["min_palabras"], presupuesto["max_palabras"])
     encabezados = [_normalizar(m.group(1)) for m in _RE_ENCABEZADO.finditer(texto or "")]
 
     presentes: List[str] = []
@@ -149,6 +244,18 @@ def evaluar_forma(texto: str, forma: str) -> Dict[str, Any]:
         recomendaciones.append(
             "Distingue hechos de hipotesis usando marcadores como Observado, Inferencia o Propuesta."
         )
+    if estado_lineas == "bajo" or estado_palabras == "bajo":
+        recomendaciones.append(
+            f"Por debajo del presupuesto de `{forma_norm}`: {lineas} lineas / "
+            f"{palabras} palabras vs minimo {presupuesto['min_lineas']}/"
+            f"{presupuesto['min_palabras']}."
+        )
+    elif estado_lineas == "alto" or estado_palabras == "alto":
+        recomendaciones.append(
+            f"Por encima del presupuesto de `{forma_norm}`: {lineas} lineas / "
+            f"{palabras} palabras vs maximo {presupuesto['max_lineas']}/"
+            f"{presupuesto['max_palabras']}. Considera dividir la nota (AP-23)."
+        )
 
     return {
         "forma": forma_norm,
@@ -157,6 +264,21 @@ def evaluar_forma(texto: str, forma: str) -> Dict[str, Any]:
         "secciones_faltantes": faltantes,
         "marcadores_epistemicos": marcadores,
         "tiene_evidencia": tiene_evidencia,
+        "presupuesto": {
+            "lineas": lineas,
+            "palabras": palabras,
+            "min_lineas": presupuesto["min_lineas"],
+            "nominal_lineas": presupuesto["nominal_lineas"],
+            "max_lineas": presupuesto["max_lineas"],
+            "min_palabras": presupuesto["min_palabras"],
+            "nominal_palabras": presupuesto["nominal_palabras"],
+            "max_palabras": presupuesto["max_palabras"],
+            "estado_lineas": estado_lineas,
+            "estado_palabras": estado_palabras,
+            "estado": ("bajo" if "bajo" in (estado_lineas, estado_palabras)
+                       else "alto" if "alto" in (estado_lineas, estado_palabras)
+                       else "en_rango"),
+        },
         "recomendaciones": recomendaciones,
     }
 

@@ -45,11 +45,18 @@ def test_kernel_redaccion_evalua_formas_y_formatea_apa_sin_inventar():
     assert set(FORMAS_DE_DOCUMENTO) == {
         "resumen",
         "sintesis",
+        "sintesis_ejecutiva",
         "informe",
         "reporte",
         "decision",
         "auditoria",
         "referencia",
+        "minuta",
+        "acta",
+        "ensayo",
+        "articulo",
+        "memoria",
+        "esquema",
     }
     assert set(NIVELES_EPISTEMICOS) == {
         "observado",
