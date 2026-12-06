@@ -1100,13 +1100,6 @@ def vault_write(
             + ". If content is not ready, do not create the note.",
         }
 
-    # PAT-12: presupuesto por forma (guard delega en helper)
-    _shape = (meta or {}).get("document_shape")
-    if _shape and not folder.startswith("00_System"):
-        error = _guard_presupuesto_forma(content, _shape)
-        if error:
-            return error
-
     # AP-20 guard: deceptive skeleton — reject if >50% of bullets are empty
 
     bullets = vinetas_de_lista(content)

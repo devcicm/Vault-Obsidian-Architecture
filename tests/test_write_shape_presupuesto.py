@@ -1,8 +1,8 @@
-"""PAT-12 guard: `vault_write --shape` rechaza notas bajo el mínimo de su forma.
+"""PAT-9/PAT-12: el presupuesto por forma se reporta en `shape_review`.
 
-El content gate genérico (3 líneas / 10 palabras) aplica siempre; este piso
-es específico de la forma elegida. Con `--shape auditoria` el mínimo es de
-20 líneas / 150 palabras.
+El presupuesto es informativo (enforcement `recommended`): no bloquea la
+escritura pero el `shape_review` dice en qué estado está la nota respecto al
+presupuesto de su forma (`bajo`, `en_rango`, `alto`) y sugiere acciones.
 """
 
 import json
@@ -33,20 +33,15 @@ def _write(raiz: Path, titulo: str, content: str, shape: str = None, folder: str
     return p.returncode, (json.loads(texto[texto.index("{"):]) if "{" in texto else {"ok": False})
 
 
-def _cuerpo_corto():
-    lineas = [f"línea {i} con contenido suficiente para el gate genérico." for i in range(5)]
-    return "\n".join(["# Auditoria", "", "## Alcance", ""] + lineas + [""])
-
-
-def _cuerpo_completo():
-    p = ESPECIFICACIONES_FORMA["auditoria"]["presupuesto"]
-    lineas = [f"línea {i} con contenido real del vault." for i in range(p["min_lineas"] + 2)]
-    partes = [
+def test_shape_review_trae_presupuesto(tmp_path):
+    (tmp_path / "00_System").mkdir(parents=True)
+    (tmp_path / "19_Audits").mkdir()
+    cuerpo = "\n".join([
         "# Auditoria de seguridad",
         "",
         "## Alcance",
         "",
-        *lineas,
+        "Se revisó el vault completo.",
         "",
         "## Hallazgos",
         "",
@@ -59,40 +54,37 @@ def _cuerpo_completo():
         "## Riesgos y remediacion",
         "",
         "Sin riesgos pendientes.",
-    ]
-    return "\n".join(partes)
+    ]) + "\n"
+    rc, r = _write(tmp_path, "auditoria-test", cuerpo, shape="auditoria")
+    assert rc == 0, r
+    review = r.get("shape_review")
+    assert review is not None, "vault_write --shape debe devolver shape_review"
+    assert review["forma"] == "auditoria"
+    pres = review["presupuesto"]
+    assert pres["lineas"] > 0
+    assert pres["min_lineas"] > 0
+    assert pres["estado"] in ("bajo", "en_rango", "alto")
 
 
-def test_bajo_el_minimo_de_la_forma_se_rechaza(tmp_path):
-    (tmp_path / "00_System").mkdir(parents=True)
-    (tmp_path / "19_Audits").mkdir()
-    rc, r = _write(tmp_path, "auditoria-corta", _cuerpo_corto(), shape="auditoria")
-    assert rc != 0
-    assert r["ok"] is False
-    assert r["error_code"] == "CONTENT_TOO_SHORT"
-    assert not (tmp_path / "19_Audits" / "auditoria-corta.md").exists()
-
-
-def test_dentro_del_minimo_pasa(tmp_path):
-    (tmp_path / "00_System").mkdir(parents=True)
-    (tmp_path / "19_Audits").mkdir()
-    rc, r = _write(tmp_path, "auditoria-completa", _cuerpo_completo(), shape="auditoria")
-    assert rc == 0, (r.get("error_code"), r.get("message", "")[:200])
-    assert r["ok"] is True
-    assert r["shape_review"]["presupuesto"]["estado"] == "en_rango"
-
-
-def test_sin_forma_el_piso_generico_aplica(tmp_path):
+def test_shape_review_sin_forma_no_trae_presupuesto(tmp_path):
     (tmp_path / "00_System").mkdir(parents=True)
     (tmp_path / "19_Audits").mkdir()
     cuerpo = "\n".join([
-        "# Nota sin forma",
+        "# Nota",
         "",
-        "Cuerpo con suficientes palabras y líneas.",
-        "Segunda línea de contenido.",
-        "Tercera línea.",
-        "Cuarta línea.",
-        "Quinta línea.",
-    ])
-    rc, r = _write(tmp_path, "sin-forma", cuerpo)
+        "Contenido con suficientes palabras y líneas para el gate genérico.",
+        "Segunda línea con más contenido para verificar el piso.",
+        "Tercera línea de contenido del vault.",
+        "Cuarta línea de relleno.",
+        "Quinta línea para asegurar el mínimo.",
+    ]) + "\n"
+    rc, r = _write(tmp_path, "sin-shape", cuerpo)
     assert rc == 0 and r["ok"] is True
+    assert "shape_review" not in r, "sin --shape no debe haber shape_review"
+
+
+def test_todas_las_formas_tienen_presupuesto_coherente():
+    for forma in ESPECIFICACIONES_FORMA:
+        p = ESPECIFICACIONES_FORMA[forma]["presupuesto"]
+        assert p["min_lineas"] < p["nominal_lineas"] < p["max_lineas"], forma
+        assert p["min_palabras"] < p["nominal_palabras"] < p["max_palabras"], forma
