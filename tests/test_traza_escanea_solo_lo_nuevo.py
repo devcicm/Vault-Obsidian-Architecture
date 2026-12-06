@@ -27,7 +27,7 @@ def traza(tmp_path, monkeypatch):
     vault_io.set_vault_root(raiz)
     fichero = errors_trace.trace_file()
     previas = [{"tool": "previa", "n": i, "ok": True} for i in range(300)]
-    fichero.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in previas),
+    fichero.write_text("".join(f"{json.dumps(p, ensure_ascii=False)}\n" for p in previas),
                      encoding="utf-8")
     return fichero
 
@@ -65,7 +65,7 @@ def test_un_secreto_puesto_a_mano_en_disco_ya_no_bloquea_lo_siguiente(traza):
     """
     entradas = errors_trace._leer_jsonl(traza)
     entradas.append({"tool": "a_mano", "clave": CLAVE})
-    traza.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entradas),
+    traza.write_text("".join(f"{json.dumps(e, ensure_ascii=False)}\n" for e in entradas),
                      encoding="utf-8")
 
     errors_trace._append_trace_entry([{"tool": "nueva", "ok": True}], use_atomic=True)
