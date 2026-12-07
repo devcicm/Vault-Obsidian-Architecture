@@ -8647,7 +8647,7 @@ temp/
 
 ---
 
-### v41.29 — 2026-12-07 `git: pending`
+### v41.29 — 2026-12-06 `git: edffc6601a0bd759ba3a919c4912a674e5de9aae`
 
 La fase de redaccion del plan PLAN-CURE, completa. La escritura gana vocabulario: 14 formas documentales (ESPECIFICACIONES_FORMA en vault/kernel/redaccion.py) con presupuesto min/nominal/max de lineas y palabras calibrado con percentiles de 418 notas reales del corpus (p50 nominal, p75-p90 techo; evidencia y metodo en audits/redaccion/calibracion-2026-12-07), 12 operaciones de redaccion y la skill vault-redaccion v1.1; vault_write --shape devuelve shape_review con el estado del presupuesto y PAT-12 entra al catalogo como norma formal (recommended): el guard duro se retiro porque la CI mostro que un minimo calibrado rechazaba contenido legitimo - el presupuesto informa, decide quien escribe. La consulta gana cobertura: el onboarding --esqueleto escribe una nota stub declarada (document_shape, expand_by, herramienta duena) en cada seccion del vault que quedaria sin ninguna (AP-45): cubre las secciones activas del vault, no la lista fija del estandar (AP-57), y 00_System/99_Index van a pendientes_por_dueno. La gobernanza se compacta: AGENTS.md 463 a 108 lineas con el detalle en docs/AGENTES/, traza de errores JSONL append-only con rotacion (D3-A), vault_move sin timeout de presupuesto y vault_append --content @file:. Normas del periodo: AP-69 al catalogo con baseline de higiene de tests que solo encoge.
 
