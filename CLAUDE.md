@@ -10,7 +10,6 @@
 |---|---|
 | Reglas no negociables, fuentes únicas y comandos de cierre | [AGENTS.md](AGENTS.md) · [docs/AGENTES/README.md](docs/AGENTES/README.md) |
 | **Inventario y control por capas (Capas 1–6) + dónde editar** | [docs/architecture/MAPA-CAPAS.md](docs/architecture/MAPA-CAPAS.md) |
-| Diagramas interactivos Archify (capas, contextos, cruces, onboarding) | [.archify/mapa-capas.html](.archify/mapa-capas.html) · [.archify/mapa-contextos.html](.archify/mapa-contextos.html) · [.archify/mapa-cruces.html](.archify/mapa-cruces.html) · [.archify/mapa-onboarding.html](.archify/mapa-onboarding.html) |
 | Contextos acotados, puertos y cruces medidos (derivado de `vault_arch`) | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) |
 | Plano de 7 capas, normas y deuda viva (derivado de `vault_blueprint`) | [docs/BLUEPRINT.md](docs/BLUEPRINT.md) |
 | Servicio, 3 capacidades, 5 naturalezas y exclusiones wheel (derivado) | [docs/GOBIERNO.md](docs/GOBIERNO.md) |

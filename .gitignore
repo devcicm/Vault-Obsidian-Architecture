@@ -1,15 +1,15 @@
-
+﻿
 __pycache__/
 *.pyc
 
-# Vault runtime content — este repo es spec, no vault
+# Vault runtime content â€” este repo es spec, no vault
 # Los scripts redirigen contenido a vault-sandbox/ cuando detectan el repo spec
 # (ver _detect_vault_root en vault_io.py)
 vault-sandbox/
 00_System/
 
-# Contrato canónico del estándar (AP-36): vive en el sandbox, pero se publica.
-# Se conserva la exclusión de todos los demás artefactos y notas de runtime.
+# Contrato canÃ³nico del estÃ¡ndar (AP-36): vive en el sandbox, pero se publica.
+# Se conserva la exclusiÃ³n de todos los demÃ¡s artefactos y notas de runtime.
 !vault-sandbox/
 vault-sandbox/*
 !vault-sandbox/00_System/
@@ -37,22 +37,22 @@ vault-sandbox/00_System/*
 .history/
 vault-backups/
 .vault-fix-backup-*/
-# Estado local del agente. Excepción: agent/skills/ SON parte del estándar —
-# la definición de una skill es tan canónica como su entry point en scripts/.
+# Estado local del agente. ExcepciÃ³n: agent/skills/ SON parte del estÃ¡ndar â€”
+# la definiciÃ³n de una skill es tan canÃ³nica como su entry point en scripts/.
 agent/*
 !agent/skills/
 debug_brackets.py
 
-# Análisis local, no forma parte del estándar
+# AnÃ¡lisis local, no forma parte del estÃ¡ndar
 ANALISIS-HISTORICO-manifiesto.md
 
-# Backups locales de otros proyectos — no forman parte del estándar
+# Backups locales de otros proyectos â€” no forman parte del estÃ¡ndar
 _backups-builderx/
 
-# Datasets de análisis — copias de vaults reales de otros proyectos.
-# NUNCA se versionan: son datos del usuario, ajenos al estándar, y contienen
+# Datasets de anÃ¡lisis â€” copias de vaults reales de otros proyectos.
+# NUNCA se versionan: son datos del usuario, ajenos al estÃ¡ndar, y contienen
 # material sensible (notas de proyectos privados, credenciales en runbooks,
-# datos de clientes). Se copian aquí solo para estudiar cómo se degradan los
+# datos de clientes). Se copian aquÃ­ solo para estudiar cÃ³mo se degradan los
 # vaults en uso real y volcar esas conclusiones en normas.
 _datasets/
 _datasets-reports/
@@ -60,7 +60,7 @@ _datasets-reports/
 # Artefacto de coverage.py: salida de una ejecucion local, no del estandar.
 .coverage
 
-# Egg-info de pip install -e . — genera PII local (Author del sistema)
+# Egg-info de pip install -e . â€” genera PII local (Author del sistema)
 vault_obsidian_architecture.egg-info/
 
 # Build artifacts from python -m build
@@ -71,28 +71,28 @@ dist_test/
 wheel/
 vault_regex/
 
-# Body del PR — temporal, no forma parte del estándar
+# Body del PR â€” temporal, no forma parte del estÃ¡ndar
 # superseded_by: docs/archivo/ (2026-10-01). El cuerpo del PR se archiva
-# versionado en vez de quedar suelto e ignorado en la raíz.
+# versionado en vez de quedar suelto e ignorado en la raÃ­z.
 # PR_BODY.md
 
 # Capturas y snapshots del agente de navegador (playwright MCP): QA local.
-# No forman parte del estándar; las capturas que sobreviven a una revisión
+# No forman parte del estÃ¡ndar; las capturas que sobreviven a una revisiÃ³n
 # viven en .archify/capturas/ con su recibo .visual-check.json.
 .playwright-mcp/
 
 # Analisis temporal generado durante revision
-# superseded_by: docs/auditorias/ (2026-10-01). Los análisis se archivan
-# versionados en vez de quedar sueltos e ignorados en la raíz.
+# superseded_by: docs/auditorias/ (2026-10-01). Los anÃ¡lisis se archivan
+# versionados en vez de quedar sueltos e ignorados en la raÃ­z.
 # auditado.md
 
 # Vault fantasma: lo sembraba un VAULT_ROOT sin expandir (`%V%`) hasta que
-# O1 (v40.34) dejó de crearlo. Se ignora por si un checkout viejo lo dejó.
+# O1 (v40.34) dejÃ³ de crearlo. Se ignora por si un checkout viejo lo dejÃ³.
 %V%/
 scripts/%V%/
 
-# Metadatos del IDE Visual Studio — nunca versionados: son de la máquina
-# del desarrollador, no del repositorio. Sin esta línea, un checkout en
+# Metadatos del IDE Visual Studio â€” nunca versionados: son de la mÃ¡quina
+# del desarrollador, no del repositorio. Sin esta lÃ­nea, un checkout en
 # Windows deja `.vs/` como untracked que aparece en todo `git status`.
 .vs/
 
@@ -100,5 +100,7 @@ scripts/%V%/
 tests/.spans/
 
 # Corrida acotada de vault_toolkit_audit (`--tools`/`--grupo`): no es la foto
-# del catálogo y no se versiona; el last-run global sí (B-05, 2026-10-31).
+# del catÃ¡logo y no se versiona; el last-run global sÃ­ (B-05, 2026-10-31).
 scripts/toolkit-audit-last-parcial.json
+.archify/*
+!.archify/extraccion-registro.json

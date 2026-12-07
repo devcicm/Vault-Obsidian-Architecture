@@ -34,7 +34,6 @@
   "vault_drift_detect.py::vault_drift_vigencia::b1d504ec",
   "vault_encoding.py::decode_safely::a4bd2975",
   "vault_encoding.py::log_encoding_fixes::a36080b0",
-  "vault_errors_trace.py::query_trace::08d90f38",
   "vault_fix_brackets.py::_collect_notes::c60dfb33",
   "vault_fix_brackets.py::_make_backup::f901c58d",
   "vault_frontmatter_heal.py::_cerrar_bloque::1995f2b5",

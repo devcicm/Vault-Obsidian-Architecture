@@ -6,8 +6,6 @@
 >
 > **Fuentes canónicas vivas (en caso de discrepancia, mandan los registros):** [docs/BLUEPRINT.md](../BLUEPRINT.md) · [docs/ARQUITECTURA.md](../ARQUITECTURA.md) · [docs/GOBIERNO.md](../GOBIERNO.md) · [docs/CARRILES.md](../CARRILES.md) · [docs/ENTORNO.md](../ENTORNO.md)
 >
-> **Vistas visuales interactivas (Archify):** [mapa-capas.html](../../.archify/mapa-capas.html) · [mapa-contextos.html](../../.archify/mapa-contextos.html) · [mapa-cruces.html](../../.archify/mapa-cruces.html) · [mapa-onboarding.html](../../.archify/mapa-onboarding.html)
->
 > **Índices de contexto para agentes:** [AGENTS.md](../../AGENTS.md) · [CLAUDE.md](../../CLAUDE.md) · [Índice de skills](../../agent/skills/)
 
 ---

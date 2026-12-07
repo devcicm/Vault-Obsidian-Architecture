@@ -148,6 +148,76 @@ ESPECIFICACIONES_FORMA: Dict[str, Dict[str, Any]] = {
     },
 }
 
+#: Las 12 operaciones del ciclo de redacción, agrupadas por etapa. Datos, no
+#: lógica: cada una dice qué produce y a qué formas alimenta. Las consume la
+#: skill `vault-redaccion` para guiar el escritor; `evaluar_forma` no las usa
+#: (mide el resultado, no el proceso).
+OPERACIONES_DE_REDACCION: Tuple[Dict[str, Any], ...] = (
+    # --- Etapa 1: comprensión y extracción ---
+    {"operacion": "sintetizar", "etapa": "comprension",
+     "proposito": "Unir ideas principales de varias fuentes en un concepto nuevo y breve.",
+     "produce": "Idea principal + Puntos clave",
+     "formas": ("resumen", "sintesis", "sintesis_ejecutiva"),
+     "criterio_salida": "El concepto nuevo es reconocible sin leer las fuentes."},
+    {"operacion": "analizar", "etapa": "comprension",
+     "proposito": "Desglosar un texto en partes para entender estructura, argumentos o datos clave.",
+     "produce": "Secciones de análisis dentro de la forma elegida",
+     "formas": ("informe", "auditoria", "ensayo"),
+     "criterio_salida": "Cada parte citada con su ubicación en el texto original."},
+    {"operacion": "extraer", "etapa": "comprension",
+     "proposito": "Sacar datos puntuales, cifras o citas textuales sin modificar el contenido.",
+     "produce": "Cifras, citas y datos en tabla o lista",
+     "formas": ("reporte", "referencia"),
+     "criterio_salida": "Cada dato lleva fuente (archivo:línea, comando, URL)."},
+    {"operacion": "esquematizar", "etapa": "comprension",
+     "proposito": "Organizar la información de forma jerárquica (cuadro, mapa, viñetas).",
+     "produce": "Jerarquía + Detalle por rama",
+     "formas": ("esquema",),
+     "criterio_salida": "La jerarquía se lee de arriba abajo sin ambigüedad."},
+    # --- Etapa 2: transformación y redacción ---
+    {"operacion": "parafrasear", "etapa": "redaccion",
+     "proposito": "Explicar las ideas del original con palabras propias, sin cambiar el significado.",
+     "produce": "Cuerpo de la forma elegida",
+     "formas": ("resumen", "informe", "ensayo"),
+     "criterio_salida": "El significado sobrevive la reescritura (contrastable con el original)."},
+    {"operacion": "condensar", "etapa": "redaccion",
+     "proposito": "Reducir un texto extenso a lo estrictamente esencial.",
+     "produce": "Idea principal + Puntos clave",
+     "formas": ("resumen", "sintesis_ejecutiva"),
+     "criterio_salida": "Nada esencial se perdió: cada punto clave responde a una idea del original."},
+    {"operacion": "desarrollar", "etapa": "redaccion",
+     "proposito": "Tomar una idea corta y explicarla con detalles, ejemplos y contexto.",
+     "produce": "Secciones de desarrollo y evidencia",
+     "formas": ("informe", "ensayo", "articulo"),
+     "criterio_salida": "La idea original es reconocible dentro del desarrollo expandido."},
+    {"operacion": "documentar", "etapa": "redaccion",
+     "proposito": "Registrar información, hechos o procesos de manera formal y ordenada.",
+     "produce": "Contrato + Ejemplos",
+     "formas": ("referencia", "reporte"),
+     "criterio_salida": "Alguien que no estuvo presente puede seguir el proceso."},
+    # --- Etapa 3: pulido y entrega ---
+    {"operacion": "estructurar", "etapa": "pulido",
+     "proposito": "Darle orden lógico al documento (introducción, desarrollo, conclusiones).",
+     "produce": "Secciones recomendadas de la forma, en orden",
+     "formas": FORMAS_DE_DOCUMENTO,
+     "criterio_salida": "Las secciones recomendadas de la forma están presentes y en orden."},
+    {"operacion": "revisar", "etapa": "pulido",
+     "proposito": "Verificar ortografía, gramática, coherencia y estilo antes de entregar.",
+     "produce": "Texto corregido sin cambios de significado",
+     "formas": FORMAS_DE_DOCUMENTO,
+     "criterio_salida": "Cero hallazgos de `vault_validate` y `shape_review` sin recomendaciones."},
+    {"operacion": "editar", "etapa": "pulido",
+     "proposito": "Modificar, recortar o reorganizar partes del texto para mejorar claridad e impacto.",
+     "produce": "Texto reorganizado dentro del presupuesto",
+     "formas": FORMAS_DE_DOCUMENTO,
+     "criterio_salida": "El presupuesto de la forma se respeta sin perder las secciones recomendadas."},
+    {"operacion": "dictaminar", "etapa": "pulido",
+     "proposito": "Emitir una valoración, diagnóstico o cierre basado en los datos del documento.",
+     "produce": "Veredicto + Conclusiones / Riesgos",
+     "formas": ("informe", "auditoria", "decision", "sintesis_ejecutiva"),
+     "criterio_salida": "El veredicto es trazable a la evidencia citada en el propio documento."},
+)
+
 _RE_ENCABEZADO = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 _RE_ANIO = re.compile(r"\b(\d{4})\b")
 _RE_FECHA_ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
@@ -355,6 +425,7 @@ __all__ = [
     "FORMAS_DE_DOCUMENTO",
     "NIVELES_EPISTEMICOS",
     "ESPECIFICACIONES_FORMA",
+    "OPERACIONES_DE_REDACCION",
     "evaluar_forma",
     "formatear_cita_apa",
     "auditar_cita_bibliografica",
