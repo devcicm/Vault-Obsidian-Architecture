@@ -60,25 +60,36 @@ def test_pat12_el_presupuesto_vive_en_su_dueno_y_es_coherente():
         assert p["min_palabras"] < p["nominal_palabras"] < p["max_palabras"], forma
 
 
-def test_pat12_el_veredicto_es_informativo(tmp_path):
-    """Bajo el mínimo la tool NO rechaza: informa en `shape_review`."""
-    (tmp_path / "00_System").mkdir(parents=True)
-    (tmp_path / "19_Audits").mkdir()
-    cuerpo = "\n".join(
-        ["# Auditoria", "", "## Alcance", ""]
-        + [f"linea {i} con contenido suficiente para el gate generico." for i in range(5)]
-    )
-    env = {**os.environ, "VAULT_ROOT": str(tmp_path), "VAULT_STRICT_ROOT": "1",
-           "PYTHONIOENCODING": "utf-8"}
-    p = subprocess.run(
-        [sys.executable, str(RAIZ / "scripts" / "vault_write.py"),
-         "--folder", "19_Audits", "--title", "auditoria-corta",
-         "--content", cuerpo, "--tags", "prueba", "--agent", "test",
-         "--shape", "auditoria"],
-        env=env, cwd=str(RAIZ / "scripts"), capture_output=True,
-        text=True, encoding="utf-8", timeout=300,
-    )
-    texto = p.stdout.strip()
-    salida = json.loads(texto[texto.index("{"):]) if "{" in texto else {}
-    assert salida.get("ok") is True, salida
-    assert salida.get("shape_review", {}).get("presupuesto", {}).get("estado") == "bajo"
+def test_pat12_el_veredicto_es_informativo():
+    """Bajo el mínimo la tool NO rechaza: informa en `shape_review`.
+
+    Sin fixtures a propósito: `tests/test_normas_paquete.py` llama esta
+    función sin argumentos y el paquete se ejecuta igual desde ahí que con
+    `pytest normas/`.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        raiz = Path(tmp)
+        (raiz / "00_System").mkdir(parents=True)
+        (raiz / "19_Audits").mkdir()
+        cuerpo = "\n".join(
+            ["# Auditoria", "", "## Alcance", ""]
+            + [f"linea {i} con contenido suficiente para el gate generico."
+               for i in range(5)]
+        )
+        env = {**os.environ, "VAULT_ROOT": str(raiz), "VAULT_STRICT_ROOT": "1",
+               "PYTHONIOENCODING": "utf-8"}
+        p = subprocess.run(
+            [sys.executable, str(RAIZ / "scripts" / "vault_write.py"),
+             "--folder", "19_Audits", "--title", "auditoria-corta",
+             "--content", cuerpo, "--tags", "prueba", "--agent", "test",
+             "--shape", "auditoria"],
+            env=env, cwd=str(RAIZ / "scripts"), capture_output=True,
+            text=True, encoding="utf-8", timeout=300,
+        )
+        texto = p.stdout.strip()
+        salida = json.loads(texto[texto.index("{"):]) if "{" in texto else {}
+        assert salida.get("ok") is True, salida
+        presupuesto = salida.get("shape_review", {}).get("presupuesto", {})
+        assert presupuesto.get("estado") == "bajo", presupuesto
