@@ -919,30 +919,6 @@ def update_search_index(
     return "index_refreshed"
 
 
-def _guard_presupuesto_forma(content: str, shape: str) -> Optional[Dict[str, Any]]:
-    """PAT-12: si el contenido está bajo el presupuesto de su forma, devuelve el envelope."""
-    ev = evaluar_forma(
-        content, shape,
-        metricas={"lineas": len(lineas_reales(content or "")),
-                  "palabras": len(palabras_reales(content or ""))},
-    )
-    pres = ev["presupuesto"]
-    if pres["estado"] == "bajo":
-        return {
-            **emit_error(
-                "vault_write", "CONTENT_TOO_SHORT",
-                f"Por debajo del presupuesto de `{shape}`: "
-                f"{pres['lineas']} líneas / {pres['palabras']} palabras vs "
-                f"mínimo {pres['min_lineas']}/{pres['min_palabras']}. "
-                "Completa las secciones recomendadas o usa una forma más corta.",
-            ),
-            "shape_review": ev,
-            "norm_code": "PAT-12",
-            "norm_name": "Forma documental con presupuesto",
-        }
-    return None
-
-
 def vault_write(
     folder: str,
     title: str,
@@ -1722,6 +1698,10 @@ def vault_write(
         result["ghost_links"] = ghost_links
 
     if meta.get("document_shape"):
+        # PAT-12: el presupuesto de la forma es informativo - shape_review,
+        # no error. El guard duro se retiro porque el CI mostro que un
+        # minimo calibrado con percentiles rechazaba contenido legitimo con
+        # todas las secciones correctas; ver normas/PAT-12/porque.md.
         result["shape_review"] = evaluar_forma(content, str(meta["document_shape"]))
 
     if tag_suggestions:

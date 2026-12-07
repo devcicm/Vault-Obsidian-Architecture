@@ -53,7 +53,7 @@ regenera.*
 | Contexto | Puertos | Módulos | Sin hogar | Lógica en `scripts/` | Prohíbe |
 |---|---|---|---|---|---|
 | **Kernel** (`kernel`) | 4 | 25 | 1 | 2652 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 10 | 47 | 0 | 11731 | — |
+| **Autoría** (`autoria`) | 10 | 47 | 0 | 11710 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | 3769 | — |
 | **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6938 | — |
 | **Índices** (`indices`) | 13 | 7 | 0 | 1276 | — |
@@ -65,13 +65,13 @@ regenera.*
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 40125 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 40104 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
 *Registros: `vault_norms_catalog.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*
 
-106 de 106 normas tienen puerta o test que las nombre.
+107 de 107 normas tienen puerta o test que las nombre.
 **Es la única capa con baseline**, y por un motivo concreto: las demás se midieron
 en cero el día que se declararon porque sus datos ya existían y solo faltaba
 atarlos. Ésta no. Exigir cero aquí el primer día habría hecho nacer la puerta en
@@ -101,7 +101,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-20** — Deceptive skeleton (empty-list) | guard | — | `test_ap20_esqueleto_de_lista.py` |
 | **AP-21** — Path-anchored wiki-links | guard+audit | — | `test_ap21_dentro_de_fence.py`, `test_ap21_ruta_necesaria.py`, `test_flujo_recuperaciones.py`, `test_hardening_fase_h.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_vault_regex.py` |
 | **AP-22** — Wiki-link vacío — [[]] sin destino | guard+audit | — | `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_norms_coherence.py`, `test_vault_regex.py` |
-| **PAT-1** — Canonical source anchoring | recommended | — | `test_audiencia_normas_fase_m0.py`, `test_detector_features_y_flujos.py`, `test_id_normas_spec05_spec06_graphify.py`, `test_norms_coherence.py`, `test_onboard_v3_fase_m3.py` |
+| **PAT-1** — Canonical source anchoring | recommended | — | `test_audiencia_normas_fase_m0.py`, `test_detector_features_y_flujos.py`, `test_id_normas_spec05_spec06_graphify.py`, `test_norms_coherence.py`, `test_onboard_v3_fase_m3.py`, `test_write_shape_presupuesto.py` |
 | **PAT-2** — Stub enrichment gradient | recommended | — | `test_pat2_stub_con_plazo.py` |
 | **PAT-3** — Duplicate chain resolution | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-4** — Phased audit execution | recommended | — | `test_capa4_audit_ejercitada.py` |
@@ -173,6 +173,7 @@ rojo, y una puerta en rojo se desactiva.
 | **PAT-9** — Esquema del agente generado | recommended | `conteos` | `test_contexto_agentes.py`, `test_norms_coherence.py`, `test_parte_a_normas.py` |
 | **PAT-10** — Taxonomía de operaciones de lógica de negocio y catálogo oficial de patrones | recommended | — | `test_detector_features_y_flujos.py`, `test_onboard_v3_fase_m3.py` |
 | **PAT-11** — Navegación Grafo primero y análisis estructural compacto | recommended | — | `test_id_normas_spec05_spec06_graphify.py` |
+| **PAT-12** — Forma documental con presupuesto | recommended | — | `test_write_shape_presupuesto.py` |
 | **SP-01** — Delete protocol — change_log obligatorio antes de eliminar | audit | `framework` | `test_audiencia_normas_fase_m0.py`, `test_mermaid_reglas_parsers.py`, `test_vault_norms.py` |
 | **SP-02** — Forward-link verification — buscar antes de linkar | guard | — | `test_normas_enlaces_sin_solape.py`, `test_vault_norms.py` |
 | **SP-03** — Session snapshot pattern — delta antes de operaciones masivas | audit | — | `test_sp03_snapshot_en_lote.py`, `test_vault_norms.py` |
@@ -454,7 +455,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 37 → 30 → 28 → 28 → 28 → 28 (encoge, Δ-9) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 30 → 28 → 28 → 28 → 28 → 28 (encoge, Δ-9) |
 | `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
 | `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |

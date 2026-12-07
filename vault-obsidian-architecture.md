@@ -4099,7 +4099,7 @@ Lo ingerido entra con `status: draft` y `cia_integrity: low`, de modo que el rer
 
 #### `vault_norms(list?, show?, scan?, apply?, rebuild?)`
 
-Catálogo embebido de las **106 normas** del estándar (83 AP + 11 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
+Catálogo embebido de las **107 normas** del estándar (83 AP + 11 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
 
 > **AP-26..AP-30 (v39):** completitud de frontmatter — tags, `type`, bloque YAML, `status` y clasificación CIA. Estaban **aplicados por `vault_audit` desde v30** (penalizan el health score y tienen etiqueta propia en su salida) pero nunca se registraron en el catálogo: `vault_norms --list` no los mostraba. El hueco lo detectó el chequeo de contiguidad de `vault_sdd_init` al dejar de estar clavado en `AP-01..AP-25`. Registrados sin alterar el comportamiento del audit.
 
@@ -12747,3 +12747,16 @@ compacto (`vault_subgraph --report`: *God Nodes*, comunidades *Label Propagation
 puentes y confianza epistémica), explica nodos clave (`--explain`) o traza rutas mínimas
 (`--path A B`). `vault_preferences --adapters` publica la directiva *Grafo primero* en los
 adaptadores generados para clientes externos.
+
+### PAT-12 - Forma documental con presupuesto
+
+**Enforcement:** `recommended` · **Audiencia:** `consumidor` · **Introducido:** v41.29 (2026-12-07)
+
+Toda nota documental que un agente escribe puede declarar su forma (`document_shape`) entre las del
+dueño (`vault.kernel.redaccion.ESPECIFICACIONES_FORMA`), y cada forma lleva un presupuesto de líneas
+y palabras min/nominal/max calibrado con percentiles del corpus de notas reales —p50 nominal,
+p75-p90 techo—, no a ojo. `vault_write --shape informe` devuelve `shape_review` con el estado
+(`bajo`/`en_rango`/`alto`) y las secciones recomendadas; `vault_audit` diagnostica sin penalizar.
+El presupuesto es informativo: el guard duro se retiró porque la CI mostró que un mínimo calibrado
+con percentiles rechazaba contenido legítimo con todas las secciones correctas — quien escribe
+decide. Evidencia y método: `audits/redaccion/calibracion-2026-12-07/`.

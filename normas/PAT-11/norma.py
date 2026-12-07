@@ -13,6 +13,11 @@ NORMA = {
             "guía en `vault_preferences --adapters`) que ahorra tokens antes de "
             "recurrir a barridos ciegos con grep/Glob."
         ),
+        "PAT-12": (
+            "PAT-11 presupuesta la ventana del agente al consultar (offload y "
+            "navegacion grafo primero). PAT-12 presupuesta el documento que "
+            "el agente escribe, no la ventana en la que lee."
+        ),
     },
     "name": "Navegación Grafo primero y análisis estructural compacto",
     "type": "pattern",
