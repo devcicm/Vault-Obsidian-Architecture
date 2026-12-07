@@ -3874,6 +3874,14 @@ python scripts/vault_preferences.py --set --title "<preferencia>" \\
 _PRIMER_DE_INIT = re.compile(r"00-.+-primer")
 
 
+#: Secciones donde el esqueleto NO aterriza aunque el vault las deje vacias.
+#: 00_System y 99_Index tienen dueno que crea estructura e indices
+#: (vault_init / vault_reindex); 14_Requirements exige contrato de requisito
+#: en cada nota de la seccion: un placeholder sin contrato rompia el censo y
+#: vault_requirement_save fallaba INDEX_STALE (bug del 2026-12-07, vault dev).
+_SECCIONES_SIN_ESQUELETO = frozenset({"00_System", "99_Index", "14_Requirements"})
+
+
 def _seccion_con_notas(raiz: Path, folder: str) -> bool:
     """¿Tiene la sección contenido del proyecto, más allá del andamio?
 
@@ -3974,10 +3982,11 @@ def _onboard_esqueleto(
     cobertura: la ausencia declarada es información, el stub que la tapa no
     (AP-45).
 
-    00_System y 99_Index no reciben esqueleto aunque estén vacías: las crea y
-    mantiene vault_init / vault_reindex, y el hueco se declara en
-    `pendientes_por_dueno` con el motivo del registro. El resto de secciones
-    dirigidas por eventos (12, 18-21) SÍ reciben esqueleto: ahí la nota que
+    00_System, 99_Index y 14_Requirements no reciben esqueleto aunque estén
+    vacías: los dos primeros tienen dueño que crea estructura e índices
+    (vault_init / vault_reindex) y el tercero exige contrato de requisito en
+    cada nota (su censo rompía INDEX_STALE con un placeholder). El resto de
+    secciones dirigidas por eventos (12, 18-21) SÍ reciben esqueleto: ahí la nota que
     dice "esto lo escribe vault_bug_save cuando ocurra" es exactamente lo que
     quien abre el vault necesita saber.
 
@@ -3999,10 +4008,18 @@ def _onboard_esqueleto(
         if _seccion_con_notas(raiz, folder):
             resumen["cubiertas"][folder] = "con_notas"
             continue
-        if folder in _SECCIONES_NO_POBLADAS and section_tool_hint(folder) is None:
-            # 00_System y 99_Index: su dueño crea la estructura y los índices;
-            # un esqueleto de sistema es ruido donde el dueño es otra tool.
-            resumen["pendientes_por_dueno"][folder] = _SECCIONES_NO_POBLADAS[folder]
+        if folder in _SECCIONES_SIN_ESQUELETO:
+            # Secciones donde un placeholder hace dano. 00_System y 99_Index
+            # tienen dueno que crea estructura e indices; 14_Requirements
+            # exige contrato de requisito en cada nota de la seccion y un
+            # placeholder sin contrato rompia el censo (vault_requirement_save
+            # fallaba INDEX_STALE; bug del 2026-12-07 en el vault dev).
+            motivo = _SECCIONES_NO_POBLADAS.get(folder) or (
+                "se puebla con vault_requirement_save; su censo exige contrato "
+                "de requisito en cada nota de la seccion, asi que no recibe "
+                "placeholder"
+            )
+            resumen["pendientes_por_dueno"][folder] = motivo
             continue
         nombre = section_name(folder) or folder
         body = _esqueleto_body(project, folder, resolved_mode, lenguaje,
