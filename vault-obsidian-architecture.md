@@ -1,7 +1,7 @@
 # Vault Obsidian Architecture — Agente LLM con Memoria Documental
 
 **Autor:** CARLOS IVAN CM  
-**Versión:** v41.28 - 2026-12-04  
+**Versión:** v41.29 - 2026-12-07  
 **Aplicable a:** Cualquier agente LLM con acceso a sistema de archivos (Node.js, Python, Go, Rust)
 
 ---
@@ -4099,7 +4099,7 @@ Lo ingerido entra con `status: draft` y `cia_integrity: low`, de modo que el rer
 
 #### `vault_norms(list?, show?, scan?, apply?, rebuild?)`
 
-Catálogo embebido de las **106 normas** del estándar (83 AP + 11 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
+Catálogo embebido de las **107 normas** del estándar (83 AP + 12 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
 
 > **AP-26..AP-30 (v39):** completitud de frontmatter — tags, `type`, bloque YAML, `status` y clasificación CIA. Estaban **aplicados por `vault_audit` desde v30** (penalizan el health score y tienen etiqueta propia en su salida) pero nunca se registraron en el catálogo: `vault_norms --list` no los mostraba. El hueco lo detectó el chequeo de contiguidad de `vault_sdd_init` al dejar de estar clavado en `AP-01..AP-25`. Registrados sin alterar el comportamiento del audit.
 
@@ -8283,6 +8283,7 @@ El estándar sigue versionado simplificado `vNN` (entero incremental). Cada vers
 | v41.26 | 2026-11-02 | **La rama `reestructura/teseo` sube**: 63 commits que midieron el repo contra sí mismo antes de tocarlo. **La auditoría es lo que decide**: `audits/reestructura/AUDITORIA.md` clasifica cada hallazgo como PURE_REFACTOR, COMPATIBLE_EVOLUTION o NOT_APPLICABLE, y lo que no se puede decidir leyendo se midió —las tres capas de fachada quedan CANDIDATE con su consumidor medido, no retiradas—. **A-1** se descartó: los dos `tools-catalog.json` son proyecciones de un único `TOOLS_CATALOG`. **A-2** fundió un cuerpo duplicado. **A-5** cruzó el catálogo por un puerto declarado. **B-1** movió seis catálogos a `vault/kernel/normativa/`, fuera de la wheel. **C-1** cuenta también el `get_vault_root()` que se dispara al importar. **C-2 (tanda 1)** pasa el comportamiento de los tests a ejecución en proceso —13 ejemplos AP-42 y el barrido de flags de 30 tools— conservando el contrato CLI en un subproceso por tool: `test_comandos_publicados` de 86,0 s a 34,5 s y `test_ap52` de 69,0 s a 52,1 s. **AP-69** entra al catálogo: higiene de los tests, con `tests/apoyo.py` como casa del apoyo compartido. **El instrumento**: `paridad.py` gana la vista `escritos`, que mide el digest de lo que cada tool deja escrito; el golden comparaba envelopes y no el contenido, así que una tool que escribiera el mismo path con otro cuerpo salía verde, y la prueba de sensibilidad lo demuestra. Lo que queda abierto se declara con su nombre: A-3 y A-4 esperan la raíz de composición de `VaultContext` (C-2 tanda 2) y C-4 sigue pendiente. |
 | v41.27 | 2026-11-16 | Cierre workspace-miniserver: aislamiento de procesos (A-06), indices con huellas de contenido, ledger de requisitos reproducible, contrato v42 opt-in, evidencia de release atada al SHA, descubrimiento MCP parcial, politica de mutacion con fallo cerrado, identidad de insights, onboarding por seccion; normas de las transcripciones Karpathy (AP-71, PAT-7, ingesta con fuente archivada y bitacora, BM25 opcional) y Torti Code (ADR con --adr, sustitucion opt-in, AP-72, revision por fecha). |
 | v41.28 | 2026-12-04 | Los PR #7-#13 del lote collaboration-agent: historial para los 18 escritores de dominio (RDD-7), slug acotado (BUG-040), regresion por bug nombrada (FLAG-011), matriz de trazabilidad requisito-test-ADR (RDD-10) con vault_metricas --trazabilidad, identidad de escritores (P1b), P9 y P10, B5=0; ESC-8 y ESC-9: precalentado del MCP con worker reservado (D1, ~300 ms por llamada) y coherencia de indices por stat (D2), inventario de caches con guard, hook pre-commit portable (interprete resuelto, no fijado); normas nuevas del periodo (transparencia ADR-0019 con silencio declarado RDD-23, topico del conocimiento ADR-0020, idioma de identificadores ADR-0021, un solo significado de capa ADR-0022, calentamiento ADR-0023), vault_silencio (puerta 31), vault_code_review y vault_infografia; PLAN-CURE: cifras manuales al canon (132 tools / 101 expuestas / 30 de mantenimiento) con el guard de conteos extendido a las frases sueltas del mapa por capas y del inventario (resto de P11), P-02 cerrado (la skill vault-sesion llama a vault_ronda), observaciones de suite en METRICAS y contraste de la regla 7 sellado con el vault dev-codex (0 wikilinks sin resolver sobre 2.432, recibo en docs/contrastes). |
+| v41.29 | 2026-12-07 | La fase de redaccion del plan PLAN-CURE, completa. La escritura gana vocabulario: 14 formas documentales (ESPECIFICACIONES_FORMA en vault/kernel/redaccion.py) con presupuesto min/nominal/max de lineas y palabras calibrado con percentiles de 418 notas reales del corpus (p50 nominal, p75-p90 techo; evidencia y metodo en audits/redaccion/calibracion-2026-12-07), 12 operaciones de redaccion y la skill vault-redaccion v1.1; vault_write --shape devuelve shape_review con el estado del presupuesto y PAT-12 entra al catalogo como norma formal (recommended): el guard duro se retiro porque la CI mostro que un minimo calibrado rechazaba contenido legitimo - el presupuesto informa, decide quien escribe. La consulta gana cobertura: el onboarding --esqueleto escribe una nota stub declarada (document_shape, expand_by, herramienta duena) en cada seccion del vault que quedaria sin ninguna (AP-45): cubre las secciones activas del vault, no la lista fija del estandar (AP-57), y 00_System/99_Index van a pendientes_por_dueno. La gobernanza se compacta: AGENTS.md 463 a 108 lineas con el detalle en docs/AGENTES/, traza de errores JSONL append-only con rotacion (D3-A), vault_move sin timeout de presupuesto y vault_append --content @file:. Normas del periodo: AP-69 al catalogo con baseline de higiene de tests que solo encoge. |
 
 **El defecto: `vault run` no pedia `--json` a las tools que hablan en prosa.** El servidor MCP lo pasa por el campo `json_flag` del catalogo, criterio cuyo dueno es `vault_mcp_catalog.acepta_modo_json`; `vault run` viaja en el mismo catálogo empaquetado y no consultaba el campo — la conversion a ToolProducto lo llevaba pero lo soltaba. Medido e2e: `vault run vault_move` respondia 'Movido: …' en texto plano al consumidor al que la guia manda leer JSON, siete tools afectadas. La reparacion pregunta al dueno por las dos vias, MCP y CLI; dos tests nuevos en el fichero que guarda el contrato del modo JSON.
 
@@ -8645,6 +8646,11 @@ temp/
 > Solo se corrigen errores factuales (hashes, rutas, conteos) y se añaden las que falten.
 
 ---
+
+### v41.29 — 2026-12-06 `git: edffc6601a0bd759ba3a919c4912a674e5de9aae`
+
+La fase de redaccion del plan PLAN-CURE, completa. La escritura gana vocabulario: 14 formas documentales (ESPECIFICACIONES_FORMA en vault/kernel/redaccion.py) con presupuesto min/nominal/max de lineas y palabras calibrado con percentiles de 418 notas reales del corpus (p50 nominal, p75-p90 techo; evidencia y metodo en audits/redaccion/calibracion-2026-12-07), 12 operaciones de redaccion y la skill vault-redaccion v1.1; vault_write --shape devuelve shape_review con el estado del presupuesto y PAT-12 entra al catalogo como norma formal (recommended): el guard duro se retiro porque la CI mostro que un minimo calibrado rechazaba contenido legitimo - el presupuesto informa, decide quien escribe. La consulta gana cobertura: el onboarding --esqueleto escribe una nota stub declarada (document_shape, expand_by, herramienta duena) en cada seccion del vault que quedaria sin ninguna (AP-45): cubre las secciones activas del vault, no la lista fija del estandar (AP-57), y 00_System/99_Index van a pendientes_por_dueno. La gobernanza se compacta: AGENTS.md 463 a 108 lineas con el detalle en docs/AGENTES/, traza de errores JSONL append-only con rotacion (D3-A), vault_move sin timeout de presupuesto y vault_append --content @file:. Normas del periodo: AP-69 al catalogo con baseline de higiene de tests que solo encoge.
+
 
 ### v41.28 — 2026-12-04 `git: 5c740939`
 
@@ -12747,3 +12753,16 @@ compacto (`vault_subgraph --report`: *God Nodes*, comunidades *Label Propagation
 puentes y confianza epistémica), explica nodos clave (`--explain`) o traza rutas mínimas
 (`--path A B`). `vault_preferences --adapters` publica la directiva *Grafo primero* en los
 adaptadores generados para clientes externos.
+
+### PAT-12 - Forma documental con presupuesto
+
+**Enforcement:** `recommended` · **Audiencia:** `consumidor` · **Introducido:** v41.29 (2026-12-07)
+
+Toda nota documental que un agente escribe puede declarar su forma (`document_shape`) entre las del
+dueño (`vault.kernel.redaccion.ESPECIFICACIONES_FORMA`), y cada forma lleva un presupuesto de líneas
+y palabras min/nominal/max calibrado con percentiles del corpus de notas reales —p50 nominal,
+p75-p90 techo—, no a ojo. `vault_write --shape informe` devuelve `shape_review` con el estado
+(`bajo`/`en_rango`/`alto`) y las secciones recomendadas; `vault_audit` diagnostica sin penalizar.
+El presupuesto es informativo: el guard duro se retiró porque la CI mostró que un mínimo calibrado
+con percentiles rechazaba contenido legítimo con todas las secciones correctas — quien escribe
+decide. Evidencia y método: `audits/redaccion/calibracion-2026-12-07/`.

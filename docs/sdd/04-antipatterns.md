@@ -1,15 +1,15 @@
 # Antipatterns -- Antipatrones
 
 > Documento bilingüe. Catálogo de normas completo: antipatrones AP-01..AP-83 más
-> las familias PAT, SP y CN. Por familia: AP 83, CN 5, PAT 11, SP 7.
+> las familias PAT, SP y CN. Por familia: AP 83, CN 5, PAT 12, SP 7.
 > Bilingual document. Full norm catalog: antipatterns AP-01..AP-83 plus the PAT,
-> SP and CN families. By family: AP 83, CN 5, PAT 11, SP 7.
+> SP and CN families. By family: AP 83, CN 5, PAT 12, SP 7.
 
 ---
 
 ## ES
 
-Total de normas registradas: 106 (AP 83, CN 5, PAT 11, SP 7)
+Total de normas registradas: 107 (AP 83, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -1053,6 +1053,16 @@ Antes de lanzar búsquedas amplias sobre decenas de archivos crudos quemando ven
 
 **Prevención:** N/A -- es el patrón correcto. Reduce el consumo de tokens de exploración manteniendo 100 % ejecución local en Python stdlib sin BD ni embeddings.
 
+### PAT-12: Forma documental con presupuesto
+
+- **Severidad:** N/A
+- **Enforcement:** recommended
+- **Detectado por:** vault_write, vault_audit
+
+Toda nota documental que un agente escribe puede declarar su forma (`document_shape`) entre las del dueno (`vault.kernel.redaccion.ESPECIFICACIONES_FORMA`), y cada forma lleva un presupuesto de lineas y palabras min/nominal/max calibrado con percentiles del corpus de notas reales -p50 nominal, p75-p90 techo-, no a ojo. La forma exige secciones concretas (alcance, hallazgos, evidencia...), estampa vocabulario epistemico y da al escritor un molde verificable en vez de una pagina en blanco.
+
+**Prevención:** El presupuesto se calibra contra el corpus y vive en su dueno (`redaccion.py`); ninguna tool lo duplica ni lo copia a mano. La entrega del veredicto es `shape_review`, no un error: quien escribe decide si completa las secciones recomendadas o elige una forma mas corta. Consistente con PAT-9 en el criterio (presupuesto medido, no intuicion) y distinto en la frontera de mutacion: el esquema generado tiene maximo duro porque lo escribe una tool; la nota documental informa porque escribe un agente con criterio.
+
 ### PAT-2: Stub enrichment gradient
 
 - **Severidad:** N/A
@@ -1207,7 +1217,7 @@ Esperar a que la ventana se llene al 100% para resumir 'todo o nada' y confiar �
 
 ## EN
 
-Total registered norms: 106 (AP 83, CN 5, PAT 11, SP 7)
+Total registered norms: 107 (AP 83, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -2250,6 +2260,16 @@ Todo escaneo de capacidades, flujos y patrones sobre un repositorio (propio o de
 Antes de lanzar búsquedas amplias sobre decenas de archivos crudos quemando ventana de contexto, el agente consulta el reporte estructural compacto (`vault_subgraph --report`: God Nodes, comunidades y puentes), explica nodos clave (`--explain`) o traza rutas mínimas (`--path A B`). `vault_preferences --adapters` publica la directiva 'Grafo primero' en los adaptadores generados para clientes externos.
 
 **Prevention:** N/A -- es el patrón correcto. Reduce el consumo de tokens de exploración manteniendo 100 % ejecución local en Python stdlib sin BD ni embeddings.
+
+### PAT-12: Forma documental con presupuesto
+
+- **Severity:** N/A
+- **Enforcement:** recommended
+- **Detected by:** vault_write, vault_audit
+
+Toda nota documental que un agente escribe puede declarar su forma (`document_shape`) entre las del dueno (`vault.kernel.redaccion.ESPECIFICACIONES_FORMA`), y cada forma lleva un presupuesto de lineas y palabras min/nominal/max calibrado con percentiles del corpus de notas reales -p50 nominal, p75-p90 techo-, no a ojo. La forma exige secciones concretas (alcance, hallazgos, evidencia...), estampa vocabulario epistemico y da al escritor un molde verificable en vez de una pagina en blanco.
+
+**Prevention:** El presupuesto se calibra contra el corpus y vive en su dueno (`redaccion.py`); ninguna tool lo duplica ni lo copia a mano. La entrega del veredicto es `shape_review`, no un error: quien escribe decide si completa las secciones recomendadas o elige una forma mas corta. Consistente con PAT-9 en el criterio (presupuesto medido, no intuicion) y distinto en la frontera de mutacion: el esquema generado tiene maximo duro porque lo escribe una tool; la nota documental informa porque escribe un agente con criterio.
 
 ### PAT-2: Stub enrichment gradient
 

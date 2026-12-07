@@ -985,10 +985,11 @@ def _detect_ingestas_sin_bitacora(barrido: Optional[List[Path]] = None) -> Dict[
 
 
 def _detect_redaccion_y_citas(barrido: Optional[List[Path]] = None) -> Dict[str, Any]:
-    """Diagnostico informativo (sin penalizacion) de formas documentales y citas APA.
+    """Diagnostico informativo (sin penalizacion) de formas documentales (PAT-12) y citas APA.
 
     Revisa:
-    - Notas que declaran `document_shape:` contra `vault.kernel.redaccion.evaluar_forma`.
+    - Notas que declaran `document_shape:` contra `vault.kernel.redaccion.evaluar_forma`
+      (PAT-12: presupuesto de la forma, reportado sin penalizar).
     - Notas de `12_Bibliography/` contra `auditar_cita_bibliografica` (autor, fecha, URL, APA).
     Solo lectura y sin peso en `healthIndex` para no castigar notas legadas.
     """
@@ -1015,6 +1016,8 @@ def _detect_redaccion_y_citas(barrido: Optional[List[Path]] = None) -> Dict[str,
         forma = str(fm.get("document_shape") or "").strip().lower()
         if forma and forma in FORMAS_DE_DOCUMENTO:
             formas_revisadas += 1
+            # PAT-12: la forma declarada se diagnostica sin penalizar - el
+            # presupuesto informa, no castiga (ver normas/PAT-12/porque.md).
             ev = evaluar_forma(cuerpo, forma)
             if ev["secciones_faltantes"] or ev["recomendaciones"]:
                 formas_con_brechas.append({

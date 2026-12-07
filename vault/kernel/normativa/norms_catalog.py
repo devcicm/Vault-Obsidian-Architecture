@@ -338,6 +338,8 @@ NORM_CATALOG: List[Dict[str, Any]] = [
     _desde_paquete("PAT-10"),
     # ── Patrón PAT-11 — navegación Grafo primero y análisis estructural compacto (2026-11-26)
     _desde_paquete("PAT-11"),
+
+    _desde_paquete("PAT-12"),
     # ── Protocolo de sesión SP-XX ──────────────────────────────────────────────
     _desde_paquete("SP-01"),
     _desde_paquete("SP-02"),

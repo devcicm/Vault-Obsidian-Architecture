@@ -18,6 +18,12 @@ NORMA = {
             "sesión. PAT-10 clasifica la lógica de negocio detectada en código "
             "en ocho operaciones universales y fija nombres oficiales de patrones."
         ),
+        "PAT-12": (
+            "PAT-9 presupuesta el esquema generado que el agente lee "
+            "(máximo duro, lo escribe una tool). PAT-12 presupuesta las "
+            "notas documentales que el agente escribe (informativo, decide "
+            "quien escribe)."
+        ),
     },
     "name": "Esquema del agente generado",
     "type": "pattern",

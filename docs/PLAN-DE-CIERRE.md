@@ -103,6 +103,7 @@ con su dueño:
 
 | Pendiente | Estado | Qué falta | Quién |
 |---|---|---|---|
+| FLAG-010 (smart-pos-cr) | **Abierto - ajeno al repo** (2026-12-07) | El repo consumidor tiene el README de este estandar copiado en su propio repo; quitar la copia o declararla es decision del dueno sobre un repo ajeno. Detalle: `docs/PLAN-CURE.md` - pendientes ajenos al repo | dueno |
 | P2 / P2b (RDD-8) | **Cerrado (2026-12-03)**: B5 = 0 | — | agente |
 | P8 (RDD-10) | Hecho (2026-12-02) | La matriz existe; RDD-10 queda parcial hasta que las notas de requisito y test lleven `relations:` | responsable: decidir qué test valida cada SPEC y qué ADR lo originó. Medido el 2026-12-03: las notas no traen esa evidencia y el agente no la inventa |
 | P9 (RDD-21) | **Cerrado (2026-12-03)**: F10 con guard (FLAG-011) y RDD-20 cubierto por ADR-0016 (B) | — | agente |

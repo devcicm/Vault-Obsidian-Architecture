@@ -63,7 +63,13 @@ def test_shape_review_trae_presupuesto(tmp_path):
     pres = review["presupuesto"]
     assert pres["lineas"] > 0
     assert pres["min_lineas"] > 0
-    assert pres["estado"] in ("bajo", "en_rango", "alto")
+    assert pres["estado"] in ("bajo", "en_rango", "alto"), (
+        "PAT-12: el presupuesto informa su estado, nunca bloquea la escritura"
+    )
+    assert r.get("error_code") is None, (
+        "PAT-12: bajo el minimo la tool informa; el rechazo CONTENT_TOO_SHORT "
+        "se retiro porque castigaba contenido legitimo del corpus"
+    )
 
 
 def test_shape_review_sin_forma_no_trae_presupuesto(tmp_path):

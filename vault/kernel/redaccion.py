@@ -256,6 +256,10 @@ def evaluar_forma(
 ) -> Dict[str, Any]:
     """Evalúa un texto Markdown contra una forma documental sin mutar nada.
 
+    PAT-12: la forma lleva un presupuesto de líneas/palabras calibrado con
+    percentiles del corpus de notas reales; el veredicto es informativo
+    (`presupuesto.estado`), quien escribe decide.
+
     Devuelve secciones presentes/faltantes, marcadores epist?micos
     detectados, evidencia observada, presupuesto de l?neas/palabras y
     recomendaciones accionables. `metricas` es opcional: quien llama con
@@ -315,6 +319,8 @@ def evaluar_forma(
             "Distingue hechos de hipotesis usando marcadores como Observado, Inferencia o Propuesta."
         )
     if estado_lineas == "bajo" or estado_palabras == "bajo":
+        # PAT-12: el veredicto del presupuesto es informativo - una
+        # recomendacion, nunca un error; quien escribe decide.
         recomendaciones.append(
             f"Por debajo del presupuesto de `{forma_norm}`: {lineas} lineas / "
             f"{palabras} palabras vs minimo {presupuesto['min_lineas']}/"

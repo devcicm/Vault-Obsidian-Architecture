@@ -25,8 +25,8 @@
 
 ### Metadata
 
-- **Vault version:** v41.28
-- **Generated at:** 2026-12-04T10:24:09.000Z
+- **Vault version:** v41.29
+- **Generated at:** 2026-12-07T03:50:30.000Z
 - **Skill:** vault-sdd-init v2.1
 - **Total documents:** 14
 
@@ -52,7 +52,7 @@
 
 ### Metadata
 
-- **Vault version:** v41.28
-- **Generated at:** 2026-12-04T10:24:09.000Z
+- **Vault version:** v41.29
+- **Generated at:** 2026-12-07T03:50:30.000Z
 - **Skill:** vault-sdd-init v2.1
 - **Total documents:** 14
