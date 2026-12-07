@@ -1009,8 +1009,10 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "así se declara en sections_left_empty_by_design",
             "--esqueleto escribe notas stub declaradas (document_shape + "
             "expand_by + herramienta dueña) solo donde el vault quedaría sin "
-            "ninguna nota; 00_System y 99_Index las cubren sus dueños "
-            "(vault_init / vault_reindex) y se reportan en pendientes_por_dueno",
+            "ninguna nota; 00_System, 99_Index y 14_Requirements van a "
+            "pendientes_por_dueno (sus dueños son vault_init, vault_reindex y "
+            "vault_requirement_save: el censo de requisitos exige contrato en "
+            "cada nota y un placeholder lo rompía"
         ],
         "side_effects": [
             "Crea notas en las secciones 01…17 del vault destino",

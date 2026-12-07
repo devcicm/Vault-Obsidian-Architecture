@@ -24,7 +24,7 @@ from vault_registry import ORDERED_SECTIONS  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"
 
-SECCIONES_ANDAMIO = {"99_Index"}  # su dueno es vault_reindex, no el onboard
+SECCIONES_ANDAMIO = {"99_Index", "14_Requirements"}  # dueno estricto, sin esqueleto
 
 
 def _py(path: Path, lineas: int = 6) -> None:
@@ -123,6 +123,21 @@ def test_99_index_se_declara_a_su_dueno_y_no_recibe_esqueleto(vault_esq):
     assert "99_Index" in esq["pendientes_por_dueno"]
     assert "vault_reindex" in esq["pendientes_por_dueno"]["99_Index"]
     assert not (vault / "99_Index" / "demo-esq-esqueleto.md").exists()
+
+
+def test_14_requirements_no_recibe_esqueleto_por_su_censo_estricto(vault_esq):
+    """El placeholder sin contrato rompia el censo de requisitos (INDEX_STALE).
+
+    Hallado en la prueba real contra morluto/rea: el esqueleto aterrizaba en
+    14_Requirements y vault_requirement_save dejaba de funcionar en un vault
+    recien creado. Ahora la seccion va a pendientes_por_dueno y el esqueleto
+    no aterriza.
+    """
+    vault, salida = vault_esq
+    esq = salida["created"]["esqueleto"]
+    assert "14_Requirements" in esq["pendientes_por_dueno"]
+    assert "vault_requirement_save" in esq["pendientes_por_dueno"]["14_Requirements"]
+    assert not (vault / "14_Requirements" / "demo-esq-esqueleto.md").exists()
 
 
 def test_las_secciones_dirigidas_por_eventos_reciben_esqueleto(vault_esq):
