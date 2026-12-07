@@ -2,7 +2,7 @@
 name: vault-onboard
 description: Populates a vault from a code project that has none — git archaeology, module map, retroactive ADRs, environment and infrastructure notes. Use when a project has code but no vault, when the user asks to "onboard", "bootstrap a vault", "poblar el vault" or "document this repo", or right after vault_init on an empty vault.
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
-argument-hint: "--project NAME --path REPO [--mode auto|greenfield|brownfield] [--deep-ast] [--post-check] [--dry-run] [--depth N] [--max-commits N] [--skip NN ...]"
+argument-hint: "--project NAME --path REPO [--mode auto|greenfield|brownfield] [--deep-ast] [--post-check] [--esqueleto] [--dry-run] [--depth N] [--max-commits N] [--skip NN ...]"
 version: "2.3"
 ---
 
@@ -66,6 +66,7 @@ owns them. This table must list exactly the flags of the argparse —
 | `--mode` | Onboarding mode: `auto` (detects greenfield vs brownfield; the evidence and reason land in `mode_resolution`), `greenfield` (emits `greenfield_checklist` without inventing notes), or `brownfield` (emits `brownfield_checklist`: verify claims, `--deep-ast`, retroactive ADRs, sanación when prior notes exist, drift baseline). With prior notes in brownfield the measured, read-only sanación plan lands in `sanacion_plan` (`phases_apply`, `next`); otherwise `ran: false` with the reason. A forced mode that contradicts the evidence is reported in `warnings` |
 | `--deep-ast` | Enables deterministic AST analysis (`PAT-10`) for official patterns in `05_Patterns` and value-stream flows in `13_Flows` |
 | `--post-check` | After writing (non-dry-run), runs `vault_audit` (including `toReach100`) and takes an initial `vault_drift_detect --mode snapshot` |
+| `--esqueleto` | Writes one stub skeleton note per section that would end with no notes (AP-45): registry description, what the scan measured, the owning tool (`tool_hint`) and `expand_by`. Born `stub` with `document_shape: esquema`, it declares the gap instead of faking coverage. Opt-in: without the flag onboarding is unchanged. `00_System`/`99_Index` are not skeletoned - their owners (`vault_init`/`vault_reindex`) are reported in `esqueleto.pendientes_por_dueno` |
 
 ## Read the envelope, not just `ok`
 

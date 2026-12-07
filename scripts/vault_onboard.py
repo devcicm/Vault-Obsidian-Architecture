@@ -3869,6 +3869,10 @@ python scripts/vault_preferences.py --set --title "<preferencia>" \\
 
 # ── Index update ──────────────────────────────────────────────────────────────
 
+#: Andamio de vault_init: los primers llevan `00-<seccion>-primer.md`.
+#: Compilado una vez fuera del bucle (el guard de regex en bucles lo exige).
+_PRIMER_DE_INIT = re.compile(r"00-.+-primer")
+
 
 def _seccion_con_notas(raiz: Path, folder: str) -> bool:
     """¿Tiene la sección contenido del proyecto, más allá del andamio?
@@ -3886,7 +3890,7 @@ def _seccion_con_notas(raiz: Path, folder: str) -> bool:
     for p in d.rglob("*.md"):
         if p.name.lower() == "index.md":
             continue
-        if re.fullmatch(r"00-.+-primer", p.stem):
+        if _PRIMER_DE_INIT.fullmatch(p.stem):
             continue
         return True
     return False
