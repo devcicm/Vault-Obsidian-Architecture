@@ -993,6 +993,12 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
                 "description": "Ejecutar vault_audit (con toReach100) y snapshot inicial de vault_drift_detect al cerrar",
                 "validators": [],
             },
+            "esqueleto": {
+                "type": "boolean",
+                "required": False,
+                "description": "Escribe una nota esqueleto (stub, document_shape: esquema, expand_by, herramienta dueña) en cada sección que quedaría sin notas (AP-45). Opt-in: sin el flag el onboarding no cambia",
+                "validators": [],
+            },
         },
         "guards": [
             "AP-45: no escribe una nota sin evidencia detrás; lo omitido se "
@@ -1001,6 +1007,10 @@ TOOLS_CATALOG: Dict[str, Dict[str, Any]] = {
             "los diagramas pasan por vault_mermaid_check antes de escribirse",
             "18_Bugs, 19_Audits y 20_Quarantine se dejan vacías por diseño y "
             "así se declara en sections_left_empty_by_design",
+            "--esqueleto escribe notas stub declaradas (document_shape + "
+            "expand_by + herramienta dueña) solo donde el vault quedaría sin "
+            "ninguna nota; 00_System y 99_Index las cubren sus dueños "
+            "(vault_init / vault_reindex) y se reportan en pendientes_por_dueno",
         ],
         "side_effects": [
             "Crea notas en las secciones 01…17 del vault destino",
