@@ -5047,6 +5047,10 @@
             "type": "boolean",
             "description": "Ejecutar vault_audit (con toReach100) y snapshot inicial de vault_drift_detect al cerrar"
           },
+          "esqueleto": {
+            "type": "boolean",
+            "description": "Escribe una nota esqueleto (stub, document_shape: esquema, expand_by, herramienta dueña) en cada sección que quedaría sin notas (AP-45). Opt-in: sin el flag el onboarding no cambia"
+          },
           "heal-legacy": {
             "type": "boolean",
             "description": "Recorre el vault y cura el frontmatter legacy de cada nota (cita titles con `:`, rellena `status`/`tags`/`updatedAt` si faltan). No hace onboard; es una pasada de mantenimiento."
@@ -5057,7 +5061,8 @@
       "guards": [
         "AP-45: no escribe una nota sin evidencia detrás; lo omitido se reporta en skipped_no_evidence en vez de rellenarse",
         "AP-44: relee del disco y valida el frontmatter con yaml.safe_load; los diagramas pasan por vault_mermaid_check antes de escribirse",
-        "18_Bugs, 19_Audits y 20_Quarantine se dejan vacías por diseño y así se declara en sections_left_empty_by_design"
+        "18_Bugs, 19_Audits y 20_Quarantine se dejan vacías por diseño y así se declara en sections_left_empty_by_design",
+        "--esqueleto escribe notas stub declaradas (document_shape + expand_by + herramienta dueña) solo donde el vault quedaría sin ninguna nota; 00_System y 99_Index las cubren sus dueños (vault_init / vault_reindex) y se reportan en pendientes_por_dueno"
       ],
       "side_effects": [
         "Crea notas en las secciones 01…17 del vault destino",

@@ -9,6 +9,7 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 
 GUARD = [
     'scripts/vault_onboard.py::_write',
+    'scripts/vault_onboard.py::_esqueleto_body',
     'scripts/vault_onboard.py::vault_onboard',
     'scripts/vault_onboard.py::main',
     'scripts/vault_write.py::_check_content_gate',

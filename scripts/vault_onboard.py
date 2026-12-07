@@ -70,7 +70,15 @@ from vault_raiz import leer_puntero
 from vault.kernel import features_y_flujos, patrones_diseno, procesos_git, proyectos, rutas
 from vault.kernel.fallos import FalloDeDominio
 from vault.kernel import huella_de_plan
-from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado, tipo_por_carpeta
+from vault_registry import (
+    ORDERED_SECTIONS,
+    es_artefacto_derivado,
+    secciones_activas_del_vault,
+    section_description,
+    section_name,
+    section_tool_hint,
+    tipo_por_carpeta,
+)
 
 #: Secciones que un onboard NO puebla, con el motivo de cada una. Se derivan
 #: restándolas de `ORDERED_SECTIONS`, para que una sección nueva del registro
@@ -81,7 +89,7 @@ from vault_registry import ORDERED_SECTIONS, es_artefacto_derivado, tipo_por_car
 _SECCIONES_NO_POBLADAS: Dict[str, str] = {
     "00_System": "la crea y la mantiene vault_init, no el onboard",
     "10_Migrated": "la puebla vault_migrate_docs, que corre antes que esto",
-    "99_Index": "la generan los índices, no se escribe a mano",
+    "99_Index": "la generan los indices (vault_reindex), no se escribe a mano",
     "12_Bibliography": "se puebla con referencias externas reales",
     "18_Bugs": "se puebla cuando aparece un bug (vault_bug_save)",
     "19_Audits": "se puebla al ejecutar una auditoría (vault_tags --audit)",
@@ -3861,13 +3869,185 @@ python scripts/vault_preferences.py --set --title "<preferencia>" \\
 
 # ── Index update ──────────────────────────────────────────────────────────────
 
+#: Andamio de vault_init: los primers llevan `00-<seccion>-primer.md`.
+#: Compilado una vez fuera del bucle (el guard de regex en bucles lo exige).
+_PRIMER_DE_INIT = re.compile(r"00-.+-primer")
+
+
+def _seccion_con_notas(raiz: Path, folder: str) -> bool:
+    """¿Tiene la sección contenido del proyecto, más allá del andamio?
+
+    El andamio de vault_init no cuenta: `index.md` es navegación que se
+    regenera, y los primers (`00-<seccion>-primer.md`) son boilerplate
+    genérico de sección - justo lo que el onboarding de un proyecto no debe
+    dar por contenido. En un vault brownfield una sección puede quedar sin
+    notas en esta pasada y seguir teniendo notas reales de antes: esas sí
+    cuentan, porque el vacío que importa es el del vault, no el de la corrida.
+    """
+    d = raiz / folder
+    if not d.is_dir():
+        return False
+    for p in d.rglob("*.md"):
+        if p.name.lower() == "index.md":
+            continue
+        if _PRIMER_DE_INIT.fullmatch(p.stem):
+            continue
+        return True
+    return False
+
+
+def _esqueleto_body(
+    project: str,
+    folder: str,
+    resolved_mode: str,
+    lenguaje: str,
+    n_modulos: int,
+    n_fases: int,
+    slug: str,
+    raiz: Optional[Path] = None,
+) -> str:
+    """Cuerpo de una nota esqueleto: registro + hechos del escaneo + dueño.
+
+    Nada de boilerplate: la descripción de la sección sale del registro
+    (`vault_registry`, con `raiz` para leer la de una sección propia), los
+    comandos de su `tool_hint`, y el estado que se cuenta es el que esta
+    corrida midió. Lo único que la nota no tiene es contenido verificado, y
+    lo dice dos veces: `status: stub` y la sección de cierre.
+    """
+    descripcion = section_description(folder, raiz)
+    herramienta = section_tool_hint(folder)
+    motivo = _SECCIONES_NO_POBLADAS.get(folder)
+    lineas = [
+        "## Para que existe esta seccion",
+        "",
+        descripcion,
+        "",
+        "## Lo que el escaneo sabe del proyecto",
+        "",
+        f"Proyecto [[{slug}-overview]] onboardado en modo {resolved_mode}.",
+        f"Lenguaje detectado: {lenguaje}.",
+        f"Modulos mapeados para 11_Code: {n_modulos}.",
+        f"Fases de historia reconstruidas: {n_fases}.",
+        "",
+        "## Que falta aqui y quien lo escribe",
+        "",
+    ]
+    if motivo:
+        lineas.append(f"Esta seccion no la puebla el onboarding: {motivo}.")
+    else:
+        lineas.append(
+            "Los builders del onboarding no encontraron evidencia suficiente "
+            "para escribir aqui en esta corrida (AP-45): sin evidencia no hay "
+            "nota, y el hueco declarado es informacion."
+        )
+    if herramienta:
+        lineas.append(f"Herramienta que la puebla: `{herramienta}`.")
+    lineas += [
+        "",
+        "## Siguiente paso",
+        "",
+        "Enriquecer esta nota antes del plazo declarado (`expand_by`) o dejar "
+        "que la herramienta dueña escriba la nota real. El esqueleto declara "
+        "el hueco, no lo tapa: nace `stub`, nadie debe citarlo como contenido "
+        "verificado y `vault_audit` lo reporta mientras siga sin enriquecer.",
+    ]
+    return "\n".join(lineas) + "\n"
+
+
+def _onboard_esqueleto(
+    project: str,
+    meta: Dict[str, Any],
+    modules: List[Dict[str, Any]],
+    phases: List[Dict[str, Any]],
+    resolved_mode: str,
+    agent: str,
+    dry_run: bool,
+) -> Tuple[List[Tuple[str, str]], Dict[str, Any]]:
+    """--esqueleto: una nota por sección que quedaría sin ninguna.
+
+    El gate AP-45 (`_write`) salta toda nota sin nada que afirmar y, sobre un
+    proyecto pobre, eso deja secciones enteras vacías: el onboard "no genera
+    nada". El esqueleto es la salida opt-in y honesta: cada nota declara para
+    qué existe la sección (descripción del registro), lo que el escaneo SÍ
+    sabe del proyecto, quién es la herramienta que la puebla y el plazo
+    (`expand_by`). Nace `stub` con `document_shape: esquema`; no finge
+    cobertura: la ausencia declarada es información, el stub que la tapa no
+    (AP-45).
+
+    00_System y 99_Index no reciben esqueleto aunque estén vacías: las crea y
+    mantiene vault_init / vault_reindex, y el hueco se declara en
+    `pendientes_por_dueno` con el motivo del registro. El resto de secciones
+    dirigidas por eventos (12, 18-21) SÍ reciben esqueleto: ahí la nota que
+    dice "esto lo escribe vault_bug_save cuando ocurra" es exactamente lo que
+    quien abre el vault necesita saber.
+
+    Devuelve (pares para `_record`, resumen para el envelope).
+    """
+    raiz = _raiz()
+    slug = _slug(project)
+    lenguaje = meta.get("language") or "no detectado (--lang lo indica)"
+    resumen: Dict[str, Any] = {
+        "escritas": [],
+        "cubiertas": {},
+        "pendientes_por_dueno": {},
+    }
+    pares: List[Tuple[str, str]] = []
+    # AP-57: las secciones de ESTE vault (estandar activo + propias activas),
+    # no la lista fija del estandar: una seccion propia del vault merece
+    # esqueleto igual que una estandar, y una deshabilitada no admite escritura.
+    for folder in secciones_activas_del_vault(raiz):
+        if _seccion_con_notas(raiz, folder):
+            resumen["cubiertas"][folder] = "con_notas"
+            continue
+        if folder in _SECCIONES_NO_POBLADAS and section_tool_hint(folder) is None:
+            # 00_System y 99_Index: su dueño crea la estructura y los índices;
+            # un esqueleto de sistema es ruido donde el dueño es otra tool.
+            resumen["pendientes_por_dueno"][folder] = _SECCIONES_NO_POBLADAS[folder]
+            continue
+        nombre = section_name(folder) or folder
+        body = _esqueleto_body(project, folder, resolved_mode, lenguaje,
+                               len(modules), len(phases), slug, raiz)
+        lead = (
+            f"Esqueleto declarado por el onboarding para {nombre}: la seccion "
+            f"quedo sin notas y esta nota dice que hace falta, quien la escribe "
+            f"y para cuando. Proyecto [[{slug}-overview]]. Nace `stub` con "
+            "`expand_by`; no cuenta como contenido verificado."
+        )
+        pares.append(
+            _write(
+                folder,
+                f"{slug}-esqueleto.md",
+                f"{project} - Esqueleto de {nombre}",
+                ["onboarding", "esqueleto", project],
+                {
+                    "agent": agent,
+                    "project": project,
+                    # Una seccion propia sin tipos declarados no tiene entrada
+                    # en tipo_por_carpeta: sin fallback la nota naceria sin
+                    # `type` y el write path la rechazaria.
+                    "type": tipo_por_carpeta(folder) or "note",
+                    "document_shape": "esquema",
+                    "esqueleto": "pendiente_de_enriquecer",
+                    # E-08: los hechos que cita son reales, pero la nota como
+                    # conjunto es andamiaje sin verificar - nunca mas
+                    # confianza que la que el estado `stub` declara.
+                    "confidence": "media",
+                },
+                body,
+                dry_run,
+                lead=lead,
+            )
+        )
+        resumen["escritas"].append(f"{folder}/{slug}-esqueleto.md")
+    return pares, resumen
+
 
 def _indices_previstos(sections: List[str]) -> List[str]:
     """Lo que un dry-run publicaría: los `index.md` de las secciones pobladas.
 
     Hasta v41.28 esta función tenía una rama de escritura que importaba
-    `vault_section_index`; esa rama era **inalcanzable** —el único llamador
-    pasaba `dry_run=True` y la función regresaba antes del import—, así que
+    `vault_section_index`; esa rama era **inalcanzable** -el único llamador
+    pasaba `dry_run=True` y la función regresaba antes del import-, así que
     `vault_onboard` cargaba una tool de Índices solo para una lista. El camino
     real de reconstrucción es `vault_reindex` (paso 5b), que ya regenera todas
     las secciones y el maestro. El import se retira y el cruce desaparece.
@@ -4230,6 +4410,7 @@ def vault_onboard(
     mode: str = "auto",
     deep_ast: bool = False,
     post_check: bool = False,
+    esqueleto: bool = False,
 ) -> Dict[str, Any]:
     if mode not in _MODOS_ONBOARDING:
         return emit_error(
@@ -4473,6 +4654,21 @@ def vault_onboard(
         # inside the batch so the card is indexed with the rest.
         project_link = _registrar_y_enlazar(project, project_path, dry_run, agent, skip,
                                             warnings)
+        # 4c. --esqueleto (Fase 3 del plan de redaccion): cubrir las secciones
+        # que quedarian sin ninguna nota. Opt-in explicito: sin el flag, el
+        # comportamiento por defecto no cambia y AP-45 manda igual que siempre.
+        if esqueleto:
+            pares_esq, resumen_esq = _onboard_esqueleto(
+                project, meta, modules, phases, resolved_mode, agent, dry_run,
+            )
+            _record(pares_esq, "esqueleto")
+            created["esqueleto"] = resumen_esq
+            if resumen_esq["pendientes_por_dueno"]:
+                for sec, motivo in resumen_esq["pendientes_por_dueno"].items():
+                    warnings.append(
+                        f"{sec} sin notas y su dueno es otra tool: {motivo}. "
+                        "No recibe esqueleto."
+                    )
 
     # 5. Update indexes
     #
@@ -4825,6 +5021,14 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
         help="Al cerrar (sin --dry-run) ejecuta vault_audit y snapshot inicial de vault_drift_detect",
     )
     parser.add_argument(
+        "--esqueleto",
+        dest="esqueleto",
+        action="store_true",
+        help="Escribe una nota esqueleto (stub, document_shape, expand_by, herramienta "
+             "dueña) en cada sección que quedaría sin notas (AP-45). Opt-in: sin el "
+             "flag el onboarding no cambia",
+    )
+    parser.add_argument(
         "--heal-legacy", action="store_true",
         help="Recorre el vault y cura el frontmatter legacy de cada nota "
              "(cita titles con `:`, rellena `status`/`tags`/`updatedAt` si "
@@ -4866,6 +5070,7 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
         mode=args.mode,
         deep_ast=args.deep_ast,
         post_check=args.post_check,
+        esqueleto=args.esqueleto,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1
