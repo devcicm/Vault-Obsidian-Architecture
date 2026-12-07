@@ -73,6 +73,7 @@ from vault.kernel import huella_de_plan
 from vault_registry import (
     ORDERED_SECTIONS,
     es_artefacto_derivado,
+    secciones_activas_del_vault,
     section_description,
     section_name,
     section_tool_hint,
@@ -3899,16 +3900,17 @@ def _esqueleto_body(
     n_modulos: int,
     n_fases: int,
     slug: str,
+    raiz: Optional[Path] = None,
 ) -> str:
     """Cuerpo de una nota esqueleto: registro + hechos del escaneo + dueño.
 
     Nada de boilerplate: la descripción de la sección sale del registro
-    (`vault_registry`), los comandos de su `tool_hint`, y el estado que se
-    cuenta es el que esta corrida midió. Lo único que la nota no tiene es
-    contenido verificado, y lo dice dos veces: `status: stub` y la sección de
-    cierre.
+    (`vault_registry`, con `raiz` para leer la de una sección propia), los
+    comandos de su `tool_hint`, y el estado que se cuenta es el que esta
+    corrida midió. Lo único que la nota no tiene es contenido verificado, y
+    lo dice dos veces: `status: stub` y la sección de cierre.
     """
-    descripcion = section_description(folder)
+    descripcion = section_description(folder, raiz)
     herramienta = section_tool_hint(folder)
     motivo = _SECCIONES_NO_POBLADAS.get(folder)
     lineas = [
@@ -3986,7 +3988,10 @@ def _onboard_esqueleto(
         "pendientes_por_dueno": {},
     }
     pares: List[Tuple[str, str]] = []
-    for folder in ORDERED_SECTIONS:
+    # AP-57: las secciones de ESTE vault (estandar activo + propias activas),
+    # no la lista fija del estandar: una seccion propia del vault merece
+    # esqueleto igual que una estandar, y una deshabilitada no admite escritura.
+    for folder in secciones_activas_del_vault(raiz):
         if _seccion_con_notas(raiz, folder):
             resumen["cubiertas"][folder] = "con_notas"
             continue
@@ -3997,7 +4002,7 @@ def _onboard_esqueleto(
             continue
         nombre = section_name(folder) or folder
         body = _esqueleto_body(project, folder, resolved_mode, lenguaje,
-                               len(modules), len(phases), slug)
+                               len(modules), len(phases), slug, raiz)
         lead = (
             f"Esqueleto declarado por el onboarding para {nombre}: la seccion "
             f"quedo sin notas y esta nota dice que hace falta, quien la escribe "
@@ -4013,6 +4018,10 @@ def _onboard_esqueleto(
                 {
                     "agent": agent,
                     "project": project,
+                    # Una seccion propia sin tipos declarados no tiene entrada
+                    # en tipo_por_carpeta: sin fallback la nota naceria sin
+                    # `type` y el write path la rechazaria.
+                    "type": tipo_por_carpeta(folder) or "note",
                     "document_shape": "esquema",
                     "esqueleto": "pendiente_de_enriquecer",
                     # E-08: los hechos que cita son reales, pero la nota como

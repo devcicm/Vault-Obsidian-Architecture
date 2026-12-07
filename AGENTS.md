@@ -21,7 +21,7 @@ vaults. Es spec + toolkit. Confundir ambas cosas es el error más caro que se pu
 | `vault-obsidian-architecture.md` | **El manifiesto.** Representación pública del estándar (~13.000 líneas). Fuente normativa. |
 | `scripts/*.py` | ~176 scripts, 132 tools activas en 37 grupos. Sin dependencias fuera de stdlib + PyYAML. |
 | `scripts/README.md` | Referencia de tools por grupo, con ejemplos de CLI. |
-| `tests/` | Suite pytest (9355 tests). Toda norma con guard debe tener test. |
+| `tests/` | Suite pytest (9356 tests). Toda norma con guard debe tener test. |
 | `normas/` | Normas como paquete (`norma.py`, `porque.md`, `guard.py`, `heal.py`, `test_*.py`); las carga `vault_norms_catalog`. |
 | `cli/` · `mcp/nodejs/` | CLI consolidada + `safety.py`; servidor MCP y `tools-catalog.json` sincronizado. |
 | `vault-sandbox/` | **Único** vault de pruebas del repo. Todo runtime va aquí. |

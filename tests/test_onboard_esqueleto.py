@@ -55,7 +55,7 @@ def proyecto(tmp_path_factory):
     return p
 
 
-def _init_y_onboard(vault: Path, proyecto: Path, *extra: str) -> dict:
+def _init(vault: Path) -> None:
     env = {
         **os.environ,
         "VAULT_ROOT": str(vault),
@@ -68,6 +68,15 @@ def _init_y_onboard(vault: Path, proyecto: Path, *extra: str) -> dict:
         env=env, capture_output=True, timeout=600,
     )
     assert json.loads(r.stdout).get("ok"), r.stdout[-400:]
+
+
+def _onboard(vault: Path, proyecto: Path, *extra: str) -> dict:
+    env = {
+        **os.environ,
+        "VAULT_ROOT": str(vault),
+        "PYTHONIOENCODING": "utf-8",
+        "VAULT_TOOL_TIMEOUT": "600",
+    }
     r = vault_subproceso.ejecutar(
         [sys.executable, str(SCRIPTS / "vault_onboard.py"),
          "--project", "demo-esq", "--path", str(proyecto),
@@ -77,6 +86,11 @@ def _init_y_onboard(vault: Path, proyecto: Path, *extra: str) -> dict:
     salida = json.loads(r.stdout)
     assert salida.get("ok"), salida
     return salida
+
+
+def _init_y_onboard(vault: Path, proyecto: Path, *extra: str) -> dict:
+    _init(vault)
+    return _onboard(vault, proyecto, *extra)
 
 
 @pytest.fixture(scope="module")
@@ -174,3 +188,28 @@ def test_segunda_corrida_no_reescribe_ni_duplica(vault_esq, proyecto):
     assert nota.read_text(encoding="utf-8") == antes
     duplicados = [p for p in (vault / "18_Bugs").glob("*esqueleto*")]
     assert duplicados == [nota]
+
+
+def test_una_seccion_propia_tambien_recibe_esqueleto(tmp_path_factory, proyecto):
+    """AP-57: el esqueleto cubre las secciones de ESTE vault, no la lista fija.
+
+    Un vault con secciones propias (CN-02) deja sus carpetas fuera del
+    recorrido si el onboard pregunta por `ORDERED_SECTIONS`; con
+    `secciones_activas_del_vault(raiz)` la propia recibe esqueleto y su
+    descripcion sale de lo que el vault declaro, no de un fallback.
+    """
+    import vault_section
+
+    v = tmp_path_factory.mktemp("vault-propia")
+    _init(v)
+    alta = vault_section.anadir(
+        "22_Notas", "guia",
+        description="Notas de trabajo que no encajan en el estandar",
+        raiz=v,
+    )
+    assert alta.get("ok", True), alta
+    salida = _onboard(v, proyecto, "--esqueleto")
+    esq = salida["created"]["esqueleto"]
+    assert "22_Notas/demo-esq-esqueleto.md" in esq["escritas"], esq["escritas"]
+    texto = (v / "22_Notas" / "demo-esq-esqueleto.md").read_text(encoding="utf-8")
+    assert "Notas de trabajo que no encajan en el estandar" in texto
