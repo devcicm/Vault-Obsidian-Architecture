@@ -82,10 +82,17 @@ queda fuera de los cupos.
 
 **Test.**
 - Fixture con `src/orderService.ts` (producción), `src/order.test.ts` y
-  `src/legacy/LegacyServiceTest.java` (tests).
+  `src/legacy/legacy.spec.ts` (tests: los dos patrones que `clasificar_test`
+  reconoce hoy).
 - Afirmar que solo el primero está en `modulos` y que los dos últimos aparecen en
   `informe["test_files_excluded"]`.
 - Afirmar que un `tests/` completo se cuenta en `test_dirs_skipped`.
+
+**Límite conocido (no se toca en P1).** `clasificar_test` no reconoce la
+convención Java `*Test.java` (camelCase): solo `.test.`, `.spec.`, `test_` y
+`_test.`. El síntoma de `rea` es TypeScript (`*.test.ts`) y queda cubierto; si
+aparece un repo Java con `FooServiceTest.java`, se anota como hallazgo de C-03
+antes de ampliar el dueño, no se parchea aquí.
 
 **Aceptación.** Un onboarding de `rea` no escribe ninguna nota `*servicetest` en
 `11_Code`; el envelope declara cuántos tests quedaron fuera.
@@ -129,8 +136,10 @@ y escribe decenas de notas, se quedó con el default genérico.
   `VAULT_TOOL_TIMEOUT` mayor (ya cubierto por el patrón; añadir la aserción si no
   existe).
 - En `test_dry_run_avisa_si_la_escritura_no_cabe_en_el_timeout`, monkeypatchear
-  `presupuesto_de_vault` a 60 para que el aviso siga siendo comprobable; el test
-  actual parchea `TOOL_TIMEOUT_SECONDS` y dejaría de disparar el aviso.
+  `vault_errors.presupuesto_de_vault` a `lambda: 60` y ajustar la aserción
+  `tool_timeout_seconds` a ese presupuesto. El test actual parchea
+  `TOOL_TIMEOUT_SECONDS`; con `max(..., 3600)` ese parche quedaría anulado y el
+  aviso no se dispararía.
 
 **Aceptación.** Un onboarding de un monorepo comparable termina con el default
 (nuevo presupuesto) sin exigir que el usuario descubra la variable de entorno.
@@ -262,8 +271,9 @@ las correcciones; el bug del timeout se cierra con P2 y el del residuo con P3.
 ### P6 — Deuda de curación del vault `rea` (validación del plan)
 
 **Estado.** `healthIndex` 91; 0 huérfanas; 6 notas sin tags, 4 sombras canónicas,
-1 enlace ambiguo, AP-31 en 0.00 de relaciones tipadas. No son bugs del estándar:
-son trabajo de enriquecimiento y de integración en el grafo.
+1 enlace ambiguo y AP-31 con 5 elementos (ratio de relaciones tipadas 0.002).
+No son bugs del estándar: son trabajo de enriquecimiento y de integración en el
+grafo.
 
 **Pasos concretos.**
 1. **Tags (AP-26).** Sembrar un vocabulario mínimo y real en las 6 notas sin tags
