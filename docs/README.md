@@ -70,6 +70,7 @@ cada cambio.
 | [Glosario del baúl](GLOSARIO.md) | Cada concepto (memoria, recuerdo, dueño, origen, estado, grafo, norma, guard, hook…) uno a uno con su mecanismo, y las brechas medidas |
 | [RDD del baúl](RDD.md) | Qué es VOA, ventajas y límites, y los requisitos de dominio derivados del glosario (borrador) |
 | [Plan de cierre](PLAN-DE-CIERRE.md) | Cada brecha del glosario y requisito del RDD con su cambio, su prueba, su carril y su estado |
+| [Plan de robustez del onboarding](PLAN-ONBOARD-ROBUSTEZ.md) | Soluciones a los hallazgos de la prueba real (morluto/rea): timeout, residuo de 0 bytes, tests como módulos y curación del vault |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
 | [Mapa de capas](architecture/MAPA-CAPAS.md) | Inventario y control por capas (1–6) y dónde se edita cada pieza |
 | [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de arquitectura que no se negocian |

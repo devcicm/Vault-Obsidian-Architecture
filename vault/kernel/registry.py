@@ -430,6 +430,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "MODO-AGENTICO-SANACION.md": ("guia", "adaptar un vault preexistente sin borrar nada"),
     "PLAN-CURE.md": ("registro", "plan teseo de puesta en orden del repo y del vault dev-codex, con estado verificado por hallazgo"),
     "PLAN-DE-CIERRE.md": ("registro", "plan de cierre de las brechas del glosario y del RDD, con estado por fila"),
+    "PLAN-ONBOARD-ROBUSTEZ.md": ("registro", "soluciones a los hallazgos de la prueba real de onboarding: timeout, residuo de 0 bytes y tests como módulos, con estado por problema"),
     "PUERTAS.md": ("referencia", "qué mide cada puerta y cómo se arregla, derivado"),
     "RDD.md": ("explicacion", "requisitos de dominio en borrador; cada cambio de esquema pasa por ADR"),
     "README.md": ("indice", "índice de docs/, escrito a mano"),
