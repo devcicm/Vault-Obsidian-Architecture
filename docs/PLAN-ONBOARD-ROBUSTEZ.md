@@ -18,7 +18,7 @@
 | Hecho | Evidencia | Estado |
 |---|---|---|
 | El `--esqueleto` rompía `vault_requirement_save` (`INDEX_STALE`) | Corrida real; fix `_SECCIONES_SIN_ESQUELETO` en `92692ead`; test nuevo | **Cerrado** |
-| El onboarding de un monorepo murió con `TOOL_TIMEOUT` a 600 s | Primera corrida real; con `VAULT_TOOL_TIMEOUT=3600` terminó | **Abierto** |
+| El onboarding de un monorepo murió con `TOOL_TIMEOUT` con `VAULT_TOOL_TIMEOUT=600` | Primera corrida real; con `VAULT_TOOL_TIMEOUT=3600` terminó | **Abierto** |
 | La corrida dejó/expuso un `rea-overview.md` de 0 bytes en la raíz | Fichero vacío; el autocommit lo barrió en `b73c817`; el audit lo penalizó | **Abierto** |
 | El onboarding eligió `*ServiceTest` como módulos `service` | `11_Code/rea/adbdeviceanalysisservicetest.md` documenta `src/application/adb/AdbDeviceAnalysisService.test.ts` | **Abierto** |
 | El audit no distingue un fichero de 0 bytes de una nota | El residuo pasó por metadatos y por el índice de enlaces; la cuarentena lo convirtió en nota | **Abierto** |
@@ -102,8 +102,9 @@ antes de ampliar el dueño, no se parchea aquí.
 ### P2 — El timeout por defecto no cubre el trabajo real del onboarding
 
 **Síntoma.** `vault_onboard` sobre un monorepo de ~10.400 ficheros respondió
-`TOOL_TIMEOUT` con el default de 600 s; la misma corrida terminó con
-`VAULT_TOOL_TIMEOUT=3600`.
+`TOOL_TIMEOUT` con `VAULT_TOOL_TIMEOUT=600`; la misma corrida terminó con
+`VAULT_TOOL_TIMEOUT=3600`. El default real del registro es 60 s, no 600: la
+corrida ya había subido el límite y aun así no alcanzó.
 
 **Causa raíz.** `vault_onboard` llama a `wrap_main(main, "vault_onboard")` sin
 presupuesto propio. Las tools que recorren el vault entero (`vault_init`,
@@ -222,10 +223,13 @@ solo distingue secciones cuando el título termina en `NN_Nombre`
 (`_separar_sufijo_seccion`), y el título generado no lo lleva.
 
 **Solución.**
-- Titular el esqueleto con el código de sección al final:
-  `f"{project} - Esqueleto de {folder}"` (por ejemplo,
-  «rea - Esqueleto de 18_Bugs»). El cuerpo sigue explicando la sección con
-  `section_description`, así que no se pierde legibilidad.
+- Titular el esqueleto con el código de sección al final, tras un separador:
+  `f"{project} - Esqueleto - {folder}"` (por ejemplo,
+  «rea - Esqueleto - 18_Bugs»). El guion no es cosmético:
+  `_separar_sufijo_seccion` exige que el prefijo acabe en guion o dos puntos;
+  `"Esqueleto de 18_Bugs"` deja el prefijo en «... de» y el detector no lo
+  reconoce. El cuerpo sigue explicando la sección con `section_description`,
+  así que no se pierde legibilidad.
 - Test que fija el título y que dos esqueletos de secciones distintas no producen
   par AP-17 (o, como mínimo, que el título termina en `folder`).
 - Para los esqueletos ya escritos en `rea`, retitular en la fase de curación (P6).
@@ -332,7 +336,7 @@ la versión siguiente.
 
 | Riesgo | Mitigación |
 |---|---|
-| Subir el presupuesto del onboarding retrasa detectar una tool colgada | Solo se aplica al onboarding (y ya es el patrón de las tools de vault entero); el default global sigue en 600 s. |
+| Subir el presupuesto del onboarding retrasa detectar una tool colgada | Solo se aplica al onboarding (y ya es el patrón de las tools de vault entero); el default global sigue en 60 s. |
 | Excluir ficheros de test oculta un módulo legítimo con «test» en el nombre | Se usa `clasificar_test`, no un patrón nuevo; las exclusiones se cuentan y se publican en el informe. |
 | La penalización de 0 bytes baja la salud de vaults consumidores | Es el objetivo: un residuo vacío es deuda. Se anota en el changelog y la remediación es explícita; no hay puerta de salud que rompa la CI. |
 | El merge del duplicado de bibliografía pierde una URL o una cita | `vault_merge` conserva el cuerpo; si hay duda, se compara antes y se conserva la nota con la URL. |
@@ -345,7 +349,7 @@ la versión siguiente.
 
 1. **Presupuesto del onboarding:** ¿se adopta `presupuesto_de_vault()` (3600 s
    por defecto) o se prefiere solo documentar `VAULT_TOOL_TIMEOUT` y dejar el
-   default en 600? *Recomendado: adoptarlo; el usuario no debería descubrir la
+   default en 60? *Recomendado: adoptarlo; el usuario no debería descubrir la
    variable para que el caso normal funcione.*
 2. **Peso de `empty_files`:** propuesta 5 puntos por fichero, tope 20, familia
    `contenido`, norma AP-11. *Recomendado: adoptarlo; un residuo vacío es un

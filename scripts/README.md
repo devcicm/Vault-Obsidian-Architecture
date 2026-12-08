@@ -2236,6 +2236,10 @@ python vault_onboard.py --project mi-api --path ../mi-api --esqueleto
 
 `--max-commits` acota la ventana de historia. Cuando se alcanza, la salida lo dice en `warnings`: el tope es un parámetro de la invocación, no un hecho del proyecto, y confundirlos convierte «500 commits» en un dato falso.
 
+**Presupuesto de tiempo.** El onboarding escanea un proyecto externo y escribe decenas de notas, así que usa el presupuesto de las tools de vault entero (`presupuesto_de_vault()` = `max(VAULT_TOOL_TIMEOUT, 3600)`), no el timeout genérico. La prueba real con ~10.400 ficheros murió con 600 s y terminó con 3600. El `--dry-run` estima la escritura y avisa si no cabe en ese presupuesto; `--max-modules` reduce el plan. No se descubre el límite matando una corrida a mitad de escritura.
+
+**Los tests no son módulos.** Un fichero de test fuera de un directorio de tests (`.test.ts`, `.spec.ts`, `test_*.py`, `*_test.py`) se clasifica con `clasificar_test` (C-03) y no consume cupos de `--max-modules`; el envelope lo declara en `module_scan.test_files_excluded`, `test_files_excluded_count` y `test_dirs_skipped`. Antes, `AdbDeviceAnalysisService.test.ts` entraba como `service` y desplazaba al módulo real. La convención Java `*Test.java` no está cubierta por `clasificar_test`; si aparece, se registra como hallazgo de C-03.
+
 Criterio de aceptación, verificado en `tests/test_vault_onboard.py` contra un repo con git real: **un vault recién onboardeado no necesita sanación**. Cero deuda de metadatos, cero violaciones de norma, Mermaid limpio.
 
 ---

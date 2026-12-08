@@ -41,6 +41,27 @@ def test_lo_que_queda_fuera_se_cuenta(tmp_path):
     assert informe["beyond_depth_sample"] == ["a/b/c/d/e/hondo.py"]
 
 
+def test_los_tests_no_ocupan_cupos_de_modulo_y_se_declaran(tmp_path):
+    """El ciego de `rea`: `*Service.test.ts` se colaba como módulo `service`.
+
+    `_infer_module_type` busca «service» en el stem antes de preguntar si el
+    fichero es un test; con el cupo lleno, el núcleo quedaba fuera. El dueño
+    de la clasificación es `clasificar_test` (C-03): se consume, no se copia.
+    """
+    _py(tmp_path / "src" / "orderService.ts", 30)
+    _py(tmp_path / "src" / "order.test.ts")
+    _py(tmp_path / "src" / "legacy" / "legacy.spec.ts")
+    _py(tmp_path / "tests" / "setup.ts")
+    informe: dict = {}
+    modulos = vault_onboard._scan_modules(tmp_path, 3, "typescript", 20, informe)
+    assert [m["file_path"] for m in modulos] == ["src/orderService.ts"]
+    assert set(informe["test_files_excluded"]) == {
+        "src/legacy/legacy.spec.ts", "src/order.test.ts",
+    }
+    assert informe["test_files_excluded_count"] == 2
+    assert informe["test_dirs_skipped"] == 1
+
+
 def test_confianza_declarada_solo_puede_bajar():
     cuerpo = "Fase del proyecto [[x-overview]] reconstruida."
     media = vault_onboard._make_frontmatter("t", "04_Sessions", [], {"confidence": "media"}, cuerpo)

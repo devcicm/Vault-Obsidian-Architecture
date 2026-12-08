@@ -3,7 +3,7 @@ name: vault-onboard
 description: Populates a vault from a code project that has none — git archaeology, module map, retroactive ADRs, environment and infrastructure notes. Use when a project has code but no vault, when the user asks to "onboard", "bootstrap a vault", "poblar el vault" or "document this repo", or right after vault_init on an empty vault.
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
 argument-hint: "--project NAME --path REPO [--mode auto|greenfield|brownfield] [--deep-ast] [--post-check] [--esqueleto] [--dry-run] [--depth N] [--max-commits N] [--skip NN ...]"
-version: "2.3"
+version: "2.4"
 ---
 
 # vault-onboard
@@ -11,8 +11,8 @@ version: "2.3"
 Take a code project (greenfield or brownfield) and populate or enrich a vault,
 respecting the norms from the first note.
 
-Version 2.3. Previous definitions remain next to this one as `SKILL-v1.0.md`,
-`SKILL-v2.0.md`, `SKILL-v2.1.md` and `SKILL-v2.2.md`.
+Version 2.4. Previous definitions remain next to this one as `SKILL-v1.0.md`,
+`SKILL-v2.0.md`, `SKILL-v2.1.md`, `SKILL-v2.2.md` and `SKILL-v2.3.md`.
 
 ## Usage
 
@@ -67,6 +67,24 @@ owns them. This table must list exactly the flags of the argparse —
 | `--deep-ast` | Enables deterministic AST analysis (`PAT-10`) for official patterns in `05_Patterns` and value-stream flows in `13_Flows` |
 | `--post-check` | After writing (non-dry-run), runs `vault_audit` (including `toReach100`) and takes an initial `vault_drift_detect --mode snapshot` |
 | `--esqueleto` | Writes one stub skeleton note per section that would end with no notes (AP-45): registry description, what the scan measured, the owning tool (`tool_hint`) and `expand_by`. Born `stub` with `document_shape: esquema`, it declares the gap instead of faking coverage. Opt-in: without the flag onboarding is unchanged. `00_System`/`99_Index`/`14_Requirements` are not skeletoned - the first two have owners (`vault_init`/`vault_reindex`) and the third requires the requirement contract on every note (a placeholder broke the census with `INDEX_STALE`); all are reported in `esqueleto.pendientes_por_dueno` |
+
+## Large repositories: time and module slots
+
+`vault_onboard` uses the vault-wide budget (`presupuesto_de_vault()` =
+`max(VAULT_TOOL_TIMEOUT, 3600)`), not the generic per-tool timeout: it scans an
+external project and writes dozens of notes. On a 10,400-file monorepo, 600 s
+was not enough and 3,600 s finished. `--dry-run` estimates the write time and
+warns when it does not fit; `--max-modules` shrinks the plan. Do not discover
+the limit by killing a half-written run.
+
+Test files that live outside test directories are not modules: they are
+classified with the canonical `clasificar_test` (`.test.`, `.spec.`, `test_`,
+`_test.`) and published in `module_scan.test_files_excluded` and
+`test_files_excluded_count`; test directories are counted in
+`test_dirs_skipped`. A `*Service.test.ts` no longer takes the slot of the
+service it tests. Java's `*Test.java` convention is not covered by
+`clasificar_test` yet; report it as a finding instead of assuming it is
+excluded.
 
 ## Read the envelope, not just `ok`
 

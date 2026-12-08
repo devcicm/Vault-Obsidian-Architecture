@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import emit_error, presupuesto_de_vault, wrap_main
 from vault_entorno import agente_por_defecto
 from vault_lib import Config, slugify_strict, utcnow
 from vault_io import (
@@ -1239,6 +1239,11 @@ def _scan_modules(
     E-04 (2026-11-29): el escaneo paraba en `depth` y truncaba a
     `max_modules` sin decirlo; en `ans` quedaron fuera los 255 `.py` del
     código propio. Ahora lo omitido se cuenta (F12: nada se omite en silencio).
+
+    Los ficheros de test que viven fuera de `SKIP_DIRS_TEST` no son módulos:
+    se clasifican con `clasificar_test` (dueño C-03) y se declaran en
+    `test_files_excluded`. Sin esto, `AdbDeviceAnalysisService.test.ts` entraba
+    como `service` y desplazaba al módulo real en `MODULE_PRIORITY`.
     """
     relevant_exts = {
         ext for ext, lang in LANG_BY_EXT.items() if lang == language
@@ -1246,11 +1251,14 @@ def _scan_modules(
     found = []
     mas_profundos: List[str] = []
     toolkit: List[str] = []
+    test_files: List[str] = []
+    test_dirs = 0
 
     def _rel(entry: Path) -> str:
         return str(entry.relative_to(project_path)).replace("\\", "/")
 
     def _scan(dir_path: Path, d: int) -> None:
+        nonlocal test_dirs
         try:
             entries = sorted(dir_path.iterdir())
         except PermissionError:
@@ -1260,6 +1268,8 @@ def _scan_modules(
                 continue
             if entry.is_dir():
                 nombre = entry.name.lower()
+                if nombre in SKIP_DIRS_TEST:
+                    test_dirs += 1
                 if (nombre in SKIP_DIRS | SKIP_DIRS_TEST
                         or nombre.endswith(".egg-info")):
                     continue
@@ -1268,10 +1278,13 @@ def _scan_modules(
                     continue
                 _scan(entry, d if nombre in _DIRS_DE_LAYOUT else d + 1)
             elif entry.is_file() and entry.suffix.lower() in relevant_exts:
-                if d > depth:
-                    mas_profundos.append(_rel(entry))
+                rel = _rel(entry)
+                if clasificar_test(rel):
+                    test_files.append(rel)
                     continue
-                rel = str(entry.relative_to(project_path)).replace("\\", "/")
+                if d > depth:
+                    mas_profundos.append(rel)
+                    continue
                 found.append(
                     {
                         "name": entry.stem,
@@ -1319,6 +1332,9 @@ def _scan_modules(
             "truncated_by_max_modules": max(0, len(unicos) - max_modules),
             "beyond_depth": len(mas_profundos),
             "beyond_depth_sample": mas_profundos[:5],
+            "test_files_excluded": test_files,
+            "test_files_excluded_count": len(test_files),
+            "test_dirs_skipped": test_dirs,
             "toolkit_copies_skipped": toolkit,
             "depth": depth,
             "max_modules": max_modules,
@@ -4034,7 +4050,12 @@ def _onboard_esqueleto(
             _write(
                 folder,
                 f"{slug}-esqueleto.md",
-                f"{project} - Esqueleto de {nombre}",
+                # El codigo de seccion al final, tras un separador, es lo que
+                # AP-17 usa para distinguir dos esqueletos del mismo proyecto
+                # (`_separar_sufijo_seccion` exige que el prefijo acabe en
+                # guion o dos puntos): sin el, "Bugs" y "QA" superan el 85% de
+                # similitud y se reportan como sombra canonica.
+                f"{project} - Esqueleto - {folder}",
                 ["onboarding", "esqueleto", project],
                 {
                     "agent": agent,
@@ -4928,7 +4949,7 @@ def _avisar_si_no_cabe_en_el_timeout(resultado: Dict[str, Any]) -> None:
     import vault_errors
 
     estimado = int(round(resultado.get("plan_size", 0) * SEGUNDOS_POR_ENTRADA_DEL_PLAN))
-    limite = int(vault_errors.TOOL_TIMEOUT_SECONDS)
+    limite = int(vault_errors.presupuesto_de_vault())
     resultado["estimated_write_seconds"] = estimado
     resultado["tool_timeout_seconds"] = limite
     if estimado > limite:
@@ -5094,4 +5115,4 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
 
 
 if __name__ == "__main__":
-    sys.exit(wrap_main(main, "vault_onboard"))
+    sys.exit(wrap_main(main, "vault_onboard", timeout=presupuesto_de_vault()))

@@ -167,6 +167,25 @@ def test_la_nota_esqueleto_declara_su_estado(vault_esq):
         assert fragmento in texto, fragmento
 
 
+def test_el_titulo_lleva_el_codigo_de_seccion_para_ap17(vault_esq):
+    """Dos esqueletos del mismo proyecto no son sombra canónica (AP-17).
+
+    El título anterior («demo-esq - Esqueleto de Bugs») no distinguía la
+    sección: `_separar_sufijo_seccion` solo reconoce el sufijo `NN_Nombre`.
+    Con el código al final, «18_Bugs» y «21_QA» sí se distinguen.
+    """
+    import vault_audit
+
+    vault, _ = vault_esq
+    for folder in ("18_Bugs", "21_QA"):
+        texto = (vault / folder / "demo-esq-esqueleto.md").read_text(encoding="utf-8")
+        assert f"title: demo-esq - Esqueleto - {folder}" in texto, folder
+    assert vault_audit._distintos_por_convencion(
+        "demo-esq - Esqueleto - 18_Bugs",
+        "demo-esq - Esqueleto - 21_QA",
+    ) is not None
+
+
 def test_sin_el_flag_no_hay_esqueletos(vault_std):
     vault, salida = vault_std
     assert "esqueleto" not in salida.get("created", {})
