@@ -48,7 +48,12 @@ NORMA = {
         "Límites declarados: la norma sabe que la entrada existe y tiene "
         "cuerpo, no que sea cierta ni que resuma bien la nota; las notas que "
         "ya existían se informan para subirlas, nunca se rechazan, y "
-        "`vault_write` no gana ninguna puerta nueva."
+        "`vault_write` no gana ninguna puerta nueva.\n\n"
+        "El criterio de «contenido real» es el de AP-11 y el del núcleo "
+        "(`vault.kernel.contenido`): las mismas líneas y las mismas palabras. "
+        "Los umbrales sí difieren y a propósito —la puerta bloquea la nota "
+        "vacía, esta mide el nivel de una nota que ya existe—, pero las dos "
+        "medidas no pueden divergir sobre qué es contenido (AP-57)."
     ),
     "tools_enforcing": [],
     "tools_detecting": ["vault_audit"],

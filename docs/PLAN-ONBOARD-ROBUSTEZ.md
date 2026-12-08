@@ -267,7 +267,7 @@ tras el onboarding de las 03:28 y su primer commit es un autocommit de
 (el audit no detecta residuos) sigue vivo.
 
 **Solución.**
-- Editar la nota `18_Bugs/root-causes/...timeout...md` en `B:\vault-dev-codex` y
+- Editar la nota `18_Bugs/root-causes/...timeout...md` en el vault `dev-codex` y
   la nota equivalente del vault `rea`:
   - separar «timeout» (verificado) de «residuo» (verificado como síntoma, no
     como origen);
@@ -283,7 +283,7 @@ propia) y la regla de trazabilidad del ciclo de bug.
 **Aceptación.** Las dos notas distinguen lo verificado de lo inferido y apuntan a
 las correcciones; el bug del timeout se cierra con P2 y el del residuo con P3.
 
-**Resultado (2026-12-08).** `BUG-048` de `B:\vault-dev-codex` está en fase
+**Resultado (2026-12-08).** `BUG-048` del vault `dev-codex` está en fase
 `fixed` (`bug_state: fixed`, `status: verified`), con la causa raíz reescrita
 para separar lo verificado (el timeout con 600 s; el default real es 60 s) de
 lo inferido (el origen del residuo), y la corrección apuntando a P2, P3 y sus
@@ -360,6 +360,7 @@ la tool queda como propuesta priorizada.
 | **A** | P1 (tests como módulos), P2 (presupuesto del onboarding), P4 (título del esqueleto) | PR de código + tests + docs + catálogo | — | **Hecha** (`7053e28c`) |
 | **B** | P3 (detección de 0 bytes como AP-11) | PR de código + norma + tests + docs | — (paralela a A) | **Hecha** |
 | **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo | **Hecha** |
+| **D2** | Lote de bajo riesgo de los hallazgos de `rea` (P2, P4, P6, P8, P10) y la medida de AP-31 | PR de código + tests + normas + docs | Decisión del responsable (2026-12-08) | **Hecha** |
 | **D** | Diferidos: D5/L9 (OAuth), FLAG-010, S7.2/S7.3, vaults consumidores | Nota de estado, sin código nuevo | Decisión del responsable | Bloqueada |
 
 **Orden recomendado:** A y B en paralelo (dos PR pequeños, cada uno con su test),
@@ -418,12 +419,12 @@ Documentación derivada regenerada con su dueño (`vault_doc_counts --fix`,
 **Fase C:**
 
 ```bash
-VAULT_ROOT="C:\Users\Carlos Ivan\.vault-master\rea" python scripts/vault_reindex.py
-VAULT_ROOT="C:\Users\Carlos Ivan\.vault-master\rea" python scripts/vault_audit.py
+VAULT_ROOT="<ruta del vault rea>" python scripts/vault_reindex.py
+VAULT_ROOT="<ruta del vault rea>" python scripts/vault_audit.py
 ```
 
 Auditoría antes/después con `healthIndex`, bloqueos, muestras y puntos
-recuperados. El cierre se registra en `B:\vault-dev-codex` (sesión + bugs) y en
+recuperados. El cierre se registra en el vault `dev-codex` (sesión + bugs) y en
 el vault `rea`.
 
 **Criterio global:** ningún bug se declara `fixed` sin test que falle antes y

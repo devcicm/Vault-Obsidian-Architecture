@@ -44,12 +44,22 @@ NORMA = {
     "signal": (
         "vault_audit detecta edges sin predicate o con predicate='wiki-link' como "
         "unico tipo en graph.json. Penaliza -3 por cada 100 edges sin predicates "
-        "tipados (solo si existen relaciones de entidad o codigo sin mergear)."
+        "tipados (solo si existen relaciones de entidad o codigo sin mergear).\n\n"
+        "El numerador del ratio son las aristas de relacion: las que tienen un "
+        "predicado de la ontologia (`scripts/vault_ontology.json`), y `wiki_link` "
+        "queda fuera porque es navegacion, no semantica. Una nota borrada "
+        "(`deleted_node`) no es una relacion y tampoco cuenta: antes si, y en un "
+        "vault recien onboardeado eso hacia que el unico «tipado» del grafo fuera "
+        "una nota que ya no existia (medido en la curacion de `rea`, 2026-12-08)."
     ),
     "prevention": (
         "Ejecutar vault_graph --typed o vault_graph_merge periodicamente para "
         "enriquecer el grafo con predicates. Toda relacion registrada via "
-        "vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json."
+        "vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.\n\n"
+        "El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo "
+        "grafo tiene relacion semantica declarada; uno construido solo con "
+        "wikilinks no puede alcanzarlo declarando una por una, y esa deuda se "
+        "documenta con su norma en vez de forzarse."
     ),
     "tools_enforcing": [],
     "tools_detecting": ["vault_audit", "vault_graph_merge"],

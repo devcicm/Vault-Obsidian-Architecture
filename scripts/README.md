@@ -76,6 +76,22 @@ Crea o actualiza una nota con frontmatter YAML correcto. Versiona en `.history/`
 
 Si la nota se guardó pero falla el refresco del índice de búsqueda, el resultado incluye `index_warning` con la recomendación de ejecutar `vault_reindex`; la advertencia no implica que se haya revertido la nota.
 
+**Actualizar el frontmatter no vuelve a medir el cuerpo (P6, 2026-12-08).** Sin
+`--content` la tool conserva el cuerpo de la nota que ya existe; el gate de
+AP-11 no vuelve a exigir tres líneas reales y diez palabras de ese cuerpo,
+porque la operación no lo toca. Antes, una nota de dos líneas reales —un H1 y
+un párrafo— no podía ni recibir tags: el gate rechazaba el re-guardado con
+`content_too_short` (medido en la curación de `rea`, donde cinco notas de
+concepto hubo que enriquecerlas solo para poderles poner tags). El gate sigue
+valiendo donde vale: al crear una nota o al cambiar su cuerpo.
+
+**«Contenido real» tiene un dueño (P10, 2026-12-08).** El gate y la medida de
+profundidad de AP-79 usan las mismas dos funciones del núcleo,
+`vault.kernel.contenido.lineas_reales` y `palabras_reales`. Los umbrales
+difieren y a propósito —esta puerta bloquea la nota que no dice nada, AP-79
+informa del nivel de la que ya existe—; lo que no puede ser es que las dos
+medidas diverjan sobre qué es contenido (AP-57).
+
 ```bash
 python vault_write.py --folder "01_Projects/mi-api" --title "Status" --content "# Status\n\nActivo"
 python vault_write.py --adr --folder "03_Decisions" --title "Serializar escrituras" --tags "arch,backend" --content @file:adr.md
@@ -575,6 +591,15 @@ En el mismo paso se corrigió que `vault_graph` devolviera `savedTo: "99_Index\g
 **Un solo escaneo.** `vault_graph` y `vault_graph_merge` leen las notas con `vault_escaneo_grafo.escanear_wikilinks`: el frontmatter con `parse_frontmatter` y los enlaces con el resolvedor de Obsidian; cada uno solo proyecta su esquema (`type: "wiki-link"` aquí, `predicate: "wiki_link"` en el enriquecido). Hasta ahora `title:` y `tags:` se leían con un regex por líneas que dejaba vacías las etiquetas en lista de bloque, sin comillas o de una nota CRLF: contrastado contra `/vcloud`, 86 de 145 notas salían sin etiquetas y 9 sin su título.
 
 **Un solo enumerador.** Los dos productores enumeran con `vault.kernel.enumeracion.notas_en_disco`, el mismo que usa `vault_subgraph` para declarar el desfase. Hasta ahora descartaban las notas con un tramo oculto mirando la ruta **absoluta**: un vault colgado de `~/.claude/` —donde vive `vault-standard`— salía con cero nodos y sin error (AP-44).
+
+**El ratio de AP-31 cuenta relaciones, no notas borradas (2026-12-08).** El
+numerador de `typed_edges` son las aristas cuyo predicado está en la ontología
+(`scripts/vault_ontology.json`); `wiki_link` queda fuera porque es
+navegación, no semántica. Antes contaba cualquier predicado que no fuera
+`wiki_link`, y eso incluía `deleted_node`: en el vault `rea` recién onboardeado
+`typed_edges` era 1 con `predicate_counts: {"wiki_link": 568}` —el único
+«tipado» era una nota que ya no existía— y el ratio publicaba 0,002 como si
+el grafo tuviera una relación (medido en la curación de `rea`).
 
 **Nota a nota en cada escritura.** `vault_io.atomic_write_text` pone la nota escrita en `graph.json` (gancho `_auto_grafo`, AP-47): una nota de `vault_write`, `vault_ingest` o cualquier `*_save` existe para `vault_subgraph` sin reconstruir. Solo se lee la nota escrita; los nodos guardan `aliases` y `links`, y con eso la resolución se repite en memoria para el vault entero, así que una nota nueva arregla los enlaces rotos de otras y una homónima vuelve ambiguo un enlace que antes resolvía (AP-17). La reconstrucción y el refresco ensamblan con el mismo `vault.grafo.refresco.ensamblar_grafo`, y un test exige que dejen el mismo grafo. No crea un `graph.json` que no existe, y uno anterior sin `aliases` en sus nodos no se toca: devuelve `graph_without_aliases` con la pista de reconstruir. A mano: `refrescar_nota_en_grafo(ruta)`.
 
@@ -1090,6 +1115,15 @@ python vault_code_relation.py --project mi-api \
 |---|---|
 | `imports`, `calls`, `uses`, `extends`, `implements`, `re-exports`, `depends_on` | |
 
+**El mapa es una nota del vault, y cumple su contrato (P2, 2026-12-08).** Antes
+`vault_code_relation` escribía `code-map.md` con cuatro campos (`title`,
+`project`, `type`, `updatedAt`) y el audit lo contaba con seis bloqueos
+(`missing_id`, `missing_created`, `missing_status`, `missing_agent`,
+`missing_cia`, `missing_tags`): la tool escribía una nota y esa nota era
+deudora. Ahora el bloque base lo pone su dueño en el núcleo (AP-57) y
+regenerar el mapa lo edita, no crea otra nota: su `id` y su `createdAt` se
+conservan y sus `tags` no se pierden.
+
 ---
 
 ### `vault_code_map.py`
@@ -1470,6 +1504,14 @@ python vault_requirement_save.py --project mi-api --title "REQ-NF-002 Cifrado en
 ### `vault_test_save.py`
 Documenta casos de test en `15_Tests/` (ISO 29119).
 
+**El vocabulario lo resuelve el dueño, como en `vault_write` (P8, 2026-12-08).**
+Esta tool escribía el tag `not_run` y `vault_write` escribía `not-run` para lo
+mismo: dos vocabularios en el mismo vault. Medido en la curación de `rea`, donde
+el conflicto lo tuvo que cancelar `vault_tags --rename` a mano. Ahora
+`vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save`
+resuelven sus tags —los que reciben y los que derivan del dominio— con el
+mismo dueño de AP-39 antes de escribir.
+
 ```bash
 python vault_test_save.py --project mi-api --title "TC-001 Login exitoso" \
   --test_type unit --status pass \
@@ -1840,6 +1882,18 @@ La ronda la abre **el agente**, vía MCP; nadie la abre por él, y sin `--abrir`
 
 ### `vault_tags.py`
 Registro canónico de tags. Construye y mantiene `00_System/tag-registry.json` escaneando todos los frontmatter. Detecta tags huérfanos, near-duplicados y notas sin tags. Genera `99_Index/tag-index.md` con backlinks por tag.
+
+**El audit mide las notas, no el registro (P4, 2026-12-08).** `--audit` leía
+`00_System/tag-registry.json` y publicaba sus cifras. El registro es un
+artefacto derivado (AP-47): en el vault `rea` estaba en otro formato y la
+audit decía «0 tags · 0 huerfanos · 0 near-dupes · 0 notas sin tag» con
+**salud 100/100**, mientras `vault_audit` contaba las seis notas sin tags del
+mismo vault. Dos tools, dos medidas del mismo hecho (AP-57), y una que
+reportaba verde por no haber mirado (AP-44). Ahora `--audit` escanea las
+notas con el parser real (`tags_de_frontmatter`), igual que `vault_audit`, y
+publica además `registry_stale` y `registry_drift` cuando el registro no
+describe el disco: el desfase es un estado a reconciliar, no un hecho del
+vault.
 
 ```bash
 python vault_tags.py                          # rebuildar registry + tag-index.md

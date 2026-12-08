@@ -968,25 +968,6 @@ def vault_write(
         return emit_error("vault_write", "INVALID_INPUT", f"CN-01: {motivo}.",
                           pista="Usar un título con al menos una letra o cifra, en una línea.")
 
-    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
-    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
-    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
-    # cuerpo que conservar y se rechaza.
-    if content is None:
-        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
-        if not previa.is_file():
-            return emit_error(
-                "vault_write", "MISSING_REQUIRED_ARG",
-                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
-                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
-            )
-        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
-            previa.read_text(encoding="utf-8"))
-        content = cuerpo_previo.lstrip("\n")
-        if not tags:
-            previas = (fm_cuerpo or {}).get("tags") or []
-            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
-
     # Antes de tocar nada: un `--meta` que pisa la identidad, imita un campo con
     # una errata o trae un valor fuera de vocabulario se rechaza entero, con
     # todos sus problemas a la vez (CN-01, CN-02, CN-03, AP-13).
@@ -1060,9 +1041,9 @@ def vault_write(
                 "findings": [f.to_dict() for f in bloqueantes_poison],
             }
 
-    # Content gate: new notes must pass strict content quality gate (00_System exempt)
-
-    if not _check_content_gate(content, folder):
+    # El gate mide el cuerpo que se escribe; sin `content` solo cambia el
+    # frontmatter y el cuerpo no se toca (P6; la norma: AP-11).
+    if content is not None and not _check_content_gate(content, folder):
         reason = _content_gate_reason(content, folder) or "insufficient content"
 
         return {
@@ -1075,6 +1056,25 @@ def vault_write(
             + reason
             + ". If content is not ready, do not create the note.",
         }
+
+    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
+    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
+    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
+    # cuerpo que conservar y se rechaza.
+    if content is None:
+        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
+        if not previa.is_file():
+            return emit_error(
+                "vault_write", "MISSING_REQUIRED_ARG",
+                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
+                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
+            )
+        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
+            previa.read_text(encoding="utf-8"))
+        content = cuerpo_previo.lstrip("\n")
+        if not tags:
+            previas = (fm_cuerpo or {}).get("tags") or []
+            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
 
     # AP-20 guard: deceptive skeleton — reject if >50% of bullets are empty
 

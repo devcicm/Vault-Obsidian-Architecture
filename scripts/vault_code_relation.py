@@ -44,6 +44,7 @@ from vault_io import (
     guardar_indice,
     write_report,
     indice_compartido,
+    owner_por_defecto,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -196,13 +197,31 @@ def save_code_map(project: str, mermaid_content: str) -> Path:
 
     timestamp = utcnow()
 
+    # El mapa es una nota del vault, no un artefacto suelto: sin `id`, `status`,
+    # CIA, `agent` ni `tags` el audit lo cuenta como deudora (AP-12, AP-13,
+    # AP-16, AP-26, AP-29, AP-30) y su autor no se sabe. El bloque base lo
+    # escribe su dueño en el nucleo (AP-57) y conserva el `id` y el `createdAt`
+    # de la nota previa: regenerar el mapa lo edita, no crea otra nota.
+    previo: Dict[str, Any] = {}
+    if map_path.is_file():
+        from vault.kernel.frontmatter_parsing import parse_frontmatter
+        previo = parse_frontmatter(
+            map_path.read_text(encoding="utf-8", errors="replace")) or {}
+    tags_previos = previo.get("tags") if isinstance(previo.get("tags"), list) else []
+
     # AP-46: el bloque lo escribe su dueño; aquí solo se declaran los campos.
     frontmatter = [
         Frontmatter()
         .set("title", f"Code Map - {project}")
         .set("project", project, texto=True)
         .set("type", "code-map")
-        .set("updatedAt", timestamp)
+        .base(
+            "11_Code",
+            timestamp,
+            tags={safe_project, "code-map", *[str(t) for t in tags_previos]},
+            previo=previo,
+        )
+        .identidad("session", owner_por_defecto(_raiz()), previo=previo)
         .render()
     ]
 

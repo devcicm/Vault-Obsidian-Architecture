@@ -714,6 +714,24 @@ def _build_predicate_topology(edges: List[Dict]) -> Dict[str, int]:
     return dict(counts)
 
 
+def _aristas_de_relacion(all_edges: List[Dict], ontology: Dict[str, Any]) -> int:
+    """Cuántas aristas son relaciones (AP-31, 2026-12-08).
+
+    El numerador del ratio de AP-31 son las aristas cuyo predicado está en la
+    ontología; `wiki_link` queda fuera porque es navegación, no semántica.
+    Antes contaba cualquier predicado que no fuera `wiki_link`, y eso incluía
+    `deleted_node` —una nota borrada, no una relación—. En el vault `rea` al
+    onboarding eso daba `typed_edges: 1` con `predicate_counts: {"wiki_link":
+    568}`: el único «tipado» era una nota que ya no existía, y el ratio
+    publicaba 0,002 como si el grafo tuviera una relación (medido en la
+    curación de `rea`).
+    """
+    predicados_de_relacion = {
+        p for p in set(ontology.get("predicates", {}).keys()) if p != "wiki_link"
+    }
+    return len([e for e in all_edges if e.get("predicate") in predicados_de_relacion])
+
+
 def vault_graph_merge(
     project: Optional[str] = None,
     predicate_filter: Optional[List[str]] = None,
@@ -799,7 +817,7 @@ def vault_graph_merge(
     now_iso = _tiempo.instante()
 
     total_edges = len(all_edges)
-    typed_edges = len([e for e in all_edges if e.get("predicate") != "wiki_link"])
+    typed_edges = _aristas_de_relacion(all_edges, ontology)
 
     enriched = {
         "metadata": {

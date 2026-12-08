@@ -4,9 +4,9 @@
 
 > **Estado:** HALLAZGOS. Ninguna de las propuestas de la sección 8 está
 > implementada; requieren el OK del responsable.
-> **Origen:** iteración sobre el repo `rea` (`C:\Users\Carlos Ivan\Documents\GitHub\rea`,
-> 8.997 ficheros de código analizados en lectura) y sobre el vault curado
-> (`C:\Users\Carlos Ivan\.vault-master\rea`, 176 notas).
+> **Origen:** iteración sobre el repo `rea` (el repo del consumidor, 8.997
+> ficheros de código analizados en lectura) y sobre el vault curado `rea`
+> (176 notas).
 > **Regla de este documento:** cada hallazgo lleva evidencia reproducible —
 > ruta y línea, o comando y salida. Lo que no se pudo comprobar no se escribe;
 > los falsos positivos se anotan como descartados (H-C4).
@@ -360,20 +360,29 @@ y grafo regenerados.
 - No propone cambiar el umbral de AP-31 sin evidencia de lo que mide: H-G1
   describe el conflicto; la decisión es del responsable.
 
-## 8. Propuestas priorizadas (requieren OK)
+## 8. Propuestas priorizadas (estado tras la decisi?n del responsable)
 
-| P | Propuesta | Cierra | Tamaño | Riesgo |
-|---|---|---|---|---|
-| 1 | `vault_move --title` (o `vault_rename`): mover + reescribir backlinks + cambiar `title:` + bitácora | H-N2 | media | medio: toca el write path |
-| 2 | `vault_code_relation` completa el contrato de la nota que escribe | H-N3 | pequeña | bajo |
-| 3 | AP-31 cuenta solo predicados de relación y el onboarding declara las relaciones que puede leer del repo | H-N8, H-G1, H-O4 | media | medio: cambia una medida publicada |
-| 4 | `vault_tags --audit` mide con `yaml.safe_load`; test que compare con `vault_audit` | H-N1, H-N7 | pequeña | bajo |
-| 5 | `vault_merge --dedup-pare A B`; nunca fusionar notas de secciones distintas | H-N4 | media | bajo |
-| 6 | Actualizar el frontmatter no vuelve a exigir ≥3 líneas reales del cuerpo | H-N6 | pequeña | bajo |
-| 7 | Migración de vaults ya escritos al formato vigente | H-O2, H-O8 | media | medio: escribe en vaults ajenos |
-| 8 | Unificar la normalización de tags entre todas las tools de save | H-N5 | pequeña | bajo |
-| 9 | `vault_delete` reescribe enlaces entrantes (o se niega a borrar) | H-N10 | media | medio |
-| 10 | AP-11 y AP-79 con el mismo criterio de «contenido real» | H-T1 | pequeña | bajo |
+El 2026-12-08 el responsable eligi? el **lote de bajo riesgo** (P2, P4, P6, P8,
+P10) y, para AP-31, **corregir la medida y declarar la deuda**. Eso es lo que
+est? hecho:
 
-Cada propuesta sigue el ciclo del repo: norma → guard → test → doc. Ninguna se
-implementa sin el OK del responsable.
+| P | Propuesta | Cierra | Estado |
+|---|---|---|---|
+| 2 | `vault_code_relation` completa el contrato de la nota que escribe | H-N3 | **Hecha** ? `scripts/vault_code_relation.py` pone el bloque base del n?cleo y conserva `id`/`createdAt`/`tags` al regenerar el mapa (`tests/test_code_relation_contrato.py`) |
+| 4 | `vault_tags --audit` mide con el parser real y declara el desfase del registro | H-N1, H-N7 | **Hecha** ? la audit escanea las notas y publica `registry_stale`/`registry_drift`; test que la contrasta con `vault_audit` (`tests/test_tags_audit_misma_medida.py`) |
+| 6 | Actualizar el frontmatter no vuelve a exigir ?3 l?neas reales del cuerpo | H-N6 | **Hecha** ? `vault_write` solo mide el cuerpo que escribe (`tests/test_write_actualizar_frontmatter.py`) |
+| 8 | Unificar la normalizaci?n de tags entre las tools de save | H-N5 | **Hecha** ? `vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save` resuelven el vocabulario con el due?o (`tests/test_tags_vocabulario_unico.py`) |
+| 10 | AP-11 y AP-79 con el mismo criterio de contenido real | H-T1 | **Hecha** ? el criterio ya ten?a un due?o (`vault.kernel.contenido`); ahora est? blindado con un test y escrito en las dos normas (`tests/test_contenido_real_un_dueno.py`) |
+| 3 | AP-31: el numerador del ratio son las aristas de relaci?n | H-N8, H-G3 | **Parcial** ? corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`). **Pendiente:** que el onboarding declare las relaciones que puede leer del repo |
+| 1 | `vault_move --title`: mover + cambiar el t?tulo + bit?cora | H-N2 | Pendiente (alto impacto) |
+| 5 | `vault_merge --dedup-pare A B` | H-N4 | Pendiente |
+| 7 | Migraci?n de los vaults ya escritos al formato vigente | H-O2, H-O8 | Pendiente |
+| 9 | `vault_delete` reescribe enlaces entrantes | H-N10 | Pendiente |
+
+**La deuda de AP-31 queda declarada, no forzada.** Con la medida corregida, el
+vault `rea` tiene 7 aristas tipadas de 710 (ratio 0,010) y sigue bloqueado:
+el umbral del 10 % pide ~71 relaciones sem?nticas, y `rea` es un vault de
+navegaci?n. Declarar 71 relaciones a mano para mover un n?mero no es curar;
+queda escrito en la norma AP-31 y en este documento. La parte que s? depende
+del est?ndar ?que el onboarding declare las relaciones que puede leer del
+repo? sigue pendiente (P3, la mitad que no es la medida).

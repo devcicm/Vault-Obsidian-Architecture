@@ -119,7 +119,9 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevención:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+**Prevención:** vault_write exige ≥3 líneas y ≥10 palabras de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+
+El criterio de "contenido real" tiene un dueño: `vault.kernel.contenido` (`lineas_reales` y `palabras_reales`), el mismo que mide la profundidad de AP-79. Los umbrales son distintos y a propósito: esta puerta bloquea la nota que no dice nada; AP-79 informa del nivel de la nota que ya existe. Lo que no puede ser es que las dos medidas diverjan sobre qué es contenido (AP-57). El guard solo mide el cuerpo que se escribe: actualizar el frontmatter de una nota existente no vuelve a exigir su cuerpo.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
@@ -320,6 +322,8 @@ Nota sin `cia_integrity` / `cia_availability` / `cia_sensitivity`. Sin clasifica
 Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semántica: depends_on, implements, extends, calls, documents, etc. Sin predicates tipados, el analisis de impacto y las busquedas semanticas no pueden filtrar por tipo de relacion. La solucion es mergear las relaciones de entidad (vault_relation_add) y codigo (vault_code_relation) en el grafo para enriquecerlo con predicates.
 
 **Prevención:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
+
+El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 
 ### AP-32: Relaciones tipadas sin predicate valido en la ontologia
 
@@ -933,6 +937,8 @@ Una nota que abre con una o tres líneas cortas obliga a quien no estuvo en la c
 
 Límites declarados: la norma sabe que la entrada existe y tiene cuerpo, no que sea cierta ni que resuma bien la nota; las notas que ya existían se informan para subirlas, nunca se rechazan, y `vault_write` no gana ninguna puerta nueva.
 
+El criterio de "contenido real" es el de AP-11 y el del núcleo (`vault.kernel.contenido`): las mismas líneas y las mismas palabras. Los umbrales sí difieren y a propósito --la puerta bloquea la nota vacía, esta mide el nivel de una nota que ya existe--, pero las dos medidas no pueden divergir sobre qué es contenido (AP-57).
+
 ### AP-80: Arista de grafo sin sello epistémico ni confianza
 
 - **Severidad:** medium
@@ -1327,7 +1333,9 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevention:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+**Prevention:** vault_write exige ≥3 líneas y ≥10 palabras de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+
+El criterio de "contenido real" tiene un dueño: `vault.kernel.contenido` (`lineas_reales` y `palabras_reales`), el mismo que mide la profundidad de AP-79. Los umbrales son distintos y a propósito: esta puerta bloquea la nota que no dice nada; AP-79 informa del nivel de la nota que ya existe. Lo que no puede ser es que las dos medidas diverjan sobre qué es contenido (AP-57). El guard solo mide el cuerpo que se escribe: actualizar el frontmatter de una nota existente no vuelve a exigir su cuerpo.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
@@ -1528,6 +1536,8 @@ Nota sin `cia_integrity` / `cia_availability` / `cia_sensitivity`. Sin clasifica
 Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semántica: depends_on, implements, extends, calls, documents, etc. Sin predicates tipados, el analisis de impacto y las busquedas semanticas no pueden filtrar por tipo de relacion. La solucion es mergear las relaciones de entidad (vault_relation_add) y codigo (vault_code_relation) en el grafo para enriquecerlo con predicates.
 
 **Prevention:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
+
+El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 
 ### AP-32: Relaciones tipadas sin predicate valido en la ontologia
 
@@ -2140,6 +2150,8 @@ Una nota que abre con una o tres líneas cortas obliga a quien no estuvo en la c
 **Prevention:** Escribir primero la entrada y después las capas, solo cuando hay algo que decir en ellas: lo que todavía falta se declara en la nota como esbozo (`status: stub` con `expand_by`, PAT-2) y no se rellena (AP-45). Un registro de evento corto enlaza con su nota padre. `vault_audit` publica la profundidad en `notesDepth` (recuento por nivel, por tipo y la mediana de palabras de la entrada), la lista en `issues.notesWithoutLead` y las primeras en `nextActions` (categoría `note_without_lead`).
 
 Límites declarados: la norma sabe que la entrada existe y tiene cuerpo, no que sea cierta ni que resuma bien la nota; las notas que ya existían se informan para subirlas, nunca se rechazan, y `vault_write` no gana ninguna puerta nueva.
+
+El criterio de "contenido real" es el de AP-11 y el del núcleo (`vault.kernel.contenido`): las mismas líneas y las mismas palabras. Los umbrales sí difieren y a propósito --la puerta bloquea la nota vacía, esta mide el nivel de una nota que ya existe--, pero las dos medidas no pueden divergir sobre qué es contenido (AP-57).
 
 ### AP-80: Arista de grafo sin sello epistémico ni confianza
 
