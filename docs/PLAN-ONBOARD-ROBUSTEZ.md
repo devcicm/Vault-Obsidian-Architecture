@@ -2,7 +2,7 @@
 
 <!-- propiedad: CARLOS IVAN CM — revisión: manual — revisado: 2026-12-07 -->
 
-> **Estado:** PLANEACIÓN. No se ejecuta ningún cambio de código sin el OK del responsable.
+> **Estado:** EJECUCIÓN. Fases A y B cerradas; fase C abierta.
 > Este plan nace de la prueba de fuego del onboarding contra `morluto/rea` (10.400
 > ficheros) y de la curación manual del vault `rea` en `.vault-master`. No añade
 > trabajo fuera de los hallazgos de esa prueba.
@@ -18,10 +18,10 @@
 | Hecho | Evidencia | Estado |
 |---|---|---|
 | El `--esqueleto` rompía `vault_requirement_save` (`INDEX_STALE`) | Corrida real; fix `_SECCIONES_SIN_ESQUELETO` en `92692ead`; test nuevo | **Cerrado** |
-| El onboarding de un monorepo murió con `TOOL_TIMEOUT` con `VAULT_TOOL_TIMEOUT=600` | Primera corrida real; con `VAULT_TOOL_TIMEOUT=3600` terminó | **Abierto** |
-| La corrida dejó/expuso un `rea-overview.md` de 0 bytes en la raíz | Fichero vacío; el autocommit lo barrió en `b73c817`; el audit lo penalizó | **Abierto** |
-| El onboarding eligió `*ServiceTest` como módulos `service` | `11_Code/rea/adbdeviceanalysisservicetest.md` documenta `src/application/adb/AdbDeviceAnalysisService.test.ts` | **Abierto** |
-| El audit no distingue un fichero de 0 bytes de una nota | El residuo pasó por metadatos y por el índice de enlaces; la cuarentena lo convirtió en nota | **Abierto** |
+| El onboarding de un monorepo murió con `TOOL_TIMEOUT` con `VAULT_TOOL_TIMEOUT=600` | Primera corrida real; con `VAULT_TOOL_TIMEOUT=3600` terminó | **Cerrado** (P2, `7053e28c`) |
+| La corrida dejó/expuso un `rea-overview.md` de 0 bytes en la raíz | Fichero vacío; el autocommit lo barrió en `b73c817`; el audit no lo detectaba como residuo | **Cerrado** (P3) |
+| El onboarding eligió `*ServiceTest` como módulos `service` | `11_Code/rea/adbdeviceanalysisservicetest.md` documenta `src/application/adb/AdbDeviceAnalysisService.test.ts` | **Cerrado** (P1, `7053e28c`) |
+| El audit no distingue un fichero de 0 bytes de una nota | El residuo pasó por metadatos y por el índice de enlaces; la cuarentena lo convirtió en nota | **Cerrado** (P3) |
 | El vault `rea` quedó en `healthIndex` 91 y 0 huérfanas | `vault_audit`: 6 notas sin tags, 4 sombras canónicas, AP-31 y 1 enlace ambiguo | **Deuda de curación** |
 
 **Corrección de atribución (importante):** el historial del vault demuestra que
@@ -178,8 +178,9 @@ El `--dry-run` avisa si el plan estimado no cabe en ese mismo presupuesto.
 - Añadir la guía en `_GUIA_PENALIZACION` de `vault_audit.py`:
   «Eliminar el fichero (0 bytes no es información) o escribirlo con `vault_write`;
   no cuarentenar un residuo vacío».
-- Publicar `issues.empty_files` y `emptyFiles` en el envelope; añadir la muestra
-  al `toReach100` como el resto de bloqueos.
+- Publicar `issues.emptyFiles` (lista con ruta y `bytes`) y la clave de conteo
+  `empty_files` que consume `calcular_salud`; añadir la muestra al `toReach100`
+  como el resto de bloqueos.
 - Ampliar AP-11 en `normas/AP-11/norma.py`: el fichero de 0 bytes es el caso
   extremo del cuerpo vacío (ni siquiera hay frontmatter). Regenerar las caras
   derivadas con `vault_norms_engine.escribir_caras_derivadas`; no editar
@@ -187,12 +188,21 @@ El `--dry-run` avisa si el plan estimado no cabe en ese mismo presupuesto.
 - Documentar en `scripts/README.md` (sección de audit) y en el `porque.md` de
   AP-11.
 
+**Implementación (2026-12-08).** Hecha con el diseño de arriba, sin desviaciones:
+`_detect_empty_files` filtra por `_is_skipped` (instantáneas y rutas saltadas) y
+solo mide `.md`; la resta se aplica a `notas_del_vault` y no a `all_notes`; la
+penalización vive en `PENALIZACIONES` y su guía en `_GUIA_PENALIZACION`. AP-11
+declara `vault_audit` en `tools_detecting` y `guard.py` se regeneró con su dueño.
+El test vive en `tests/test_audit_ficheros_vacios.py` (5 casos: detector,
+exclusión de metadatos y publicación, AP-21 con colisión de nombre, registro y
+saturación de salud).
+
 **Norma.** AP-11 (skeleton files: contenido vacío), precisada para el caso de
 0 bytes.
 
 **Ficheros.** `scripts/vault_audit.py`, `vault/kernel/normativa/audit_catalog.py`,
 `normas/AP-11/norma.py`, `normas/AP-11/porque.md`, `scripts/README.md`,
-`tests/test_audit_empty_files.py`.
+`tests/test_audit_ficheros_vacios.py`.
 
 **Test.**
 - Vault de fixture con una nota normal y un `.md` de 0 bytes dentro de una sección.
@@ -316,12 +326,12 @@ recuperados por bloqueo; sin huérfanas ni enlaces rotos nuevos.
 
 ## 3. Fases, orden y dependencias
 
-| Fase | Contenido | Entregable | Depende de |
-|---|---|---|---|
-| **A** | P1 (tests como módulos), P2 (presupuesto del onboarding), P4 (título del esqueleto) | PR de código + tests + docs + catálogo | — |
-| **B** | P3 (detección de 0 bytes como AP-11) | PR de código + norma + tests + docs | — (paralela a A) |
-| **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo |
-| **D** | Diferidos: D5/L9 (OAuth), FLAG-010, S7.2/S7.3, vaults consumidores | Nota de estado, sin código nuevo | Decisión del responsable |
+| Fase | Contenido | Entregable | Depende de | Estado |
+|---|---|---|---|---|
+| **A** | P1 (tests como módulos), P2 (presupuesto del onboarding), P4 (título del esqueleto) | PR de código + tests + docs + catálogo | — | **Hecha** (`7053e28c`) |
+| **B** | P3 (detección de 0 bytes como AP-11) | PR de código + norma + tests + docs | — (paralela a A) | **Hecha** |
+| **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo | Pendiente |
+| **D** | Diferidos: D5/L9 (OAuth), FLAG-010, S7.2/S7.3, vaults consumidores | Nota de estado, sin código nuevo | Decisión del responsable | Bloqueada |
 
 **Orden recomendado:** A y B en paralelo (dos PR pequeños, cada uno con su test),
 C después de fusionar A y B, D cuando el responsable lo decida.

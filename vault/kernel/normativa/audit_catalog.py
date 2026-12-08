@@ -187,6 +187,11 @@ PENALIZACIONES: List[Dict[str, Any]] = [
     {"id": "ap22", "familia": "conectividad", "norma": "AP-22", "por_unidad": 2, "tope": 5},
     {"id": "ap24", "familia": "conectividad", "norma": "AP-24", "por_unidad": 5, "tope": 15},
     {"id": "empty_indexes", "familia": "estructura", "norma": "AP-03", "por_unidad": 2, "tope": 10},
+    # Un `.md` de 0 bytes es el extremo de AP-11: no hay ni frontmatter ni
+    # cuerpo. Pesa más que un Mermaid roto porque no hay nada que leer, y su
+    # remediación no es cuarentenar (eso lo convierte en nota): se elimina o se
+    # escribe. Medido en la prueba real de onboarding con `rea`.
+    {"id": "empty_files", "familia": "contenido", "norma": "AP-11", "por_unidad": 5, "tope": 20},
     {"id": "mermaid_errors", "familia": "contenido", "norma": "AP-25", "por_unidad": 2, "tope": 20},
     {"id": "missing_agent", "familia": "metadatos", "norma": "AP-16", "por_unidad": 1, "tope": 10},
     {"id": "missing_tags", "familia": "metadatos", "norma": "AP-26", "por_unidad": 2, "tope": 15},

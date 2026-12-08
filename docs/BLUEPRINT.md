@@ -55,7 +55,7 @@ regenera.*
 | **Kernel** (`kernel`) | 4 | 25 | 1 | 2652 | depender de cualquier contexto de dominio |
 | **Autoría** (`autoria`) | 10 | 47 | 0 | 11710 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | 3769 | — |
-| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6938 | — |
+| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6974 | — |
 | **Índices** (`indices`) | 13 | 7 | 0 | 1276 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
 | **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 7768 | — |
@@ -65,7 +65,7 @@ regenera.*
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 40121 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 40157 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
@@ -89,7 +89,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-08** — Documentación anclada a versiones obsoletas | audit | — | `test_ap08_version_pinned.py`, `test_ap08_vigencia.py`, `test_parte_a_normas.py` |
 | **AP-09** — Runbooks fuera de estructura | audit | `framework` | `test_extensiones_normas_y_tools.py`, `test_vault_norms_audit.py` |
 | **AP-10** — Migración sin plan de rollback | audit | `framework` | `test_norms_coherence.py` |
-| **AP-11** — Skeleton files — frontmatter válido, contenido vacío | guard | `framework` | `test_envelope_forma.py`, `test_hardening_fase_h.py`, `test_voice.py`, `test_voz_solo_normas_relevantes.py` |
+| **AP-11** — Skeleton files — frontmatter válido, contenido vacío | guard | `framework` | `test_audit_ficheros_vacios.py`, `test_envelope_forma.py`, `test_hardening_fase_h.py`, `test_voice.py`, `test_voz_solo_normas_relevantes.py` |
 | **AP-12** — Frontmatter inconsistente entre notas del mismo tipo | audit | — | `test_capa4_audit_ejercitada.py` |
 | **AP-13** — Timestamps inválidos o incompletos en frontmatter | audit | `framework` | `test_audit_missing_created.py`, `test_meta_contrato.py`, `test_tiempo.py` |
 | **AP-14** — Wiki-links rotos o vacíos | guard+audit | — | `test_adr0010_subtipo_ganchos_excepciones.py`, `test_audit_acciones_de_movimiento.py`, `test_normas_caras.py`, `test_normas_enlaces_sin_solape.py`, `test_norms_coherence.py` |

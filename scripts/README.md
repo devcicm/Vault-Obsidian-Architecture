@@ -485,6 +485,8 @@ entran en `nextActions` con la categoría `note_without_lead` y el `vault_write`
 reescribe esa misma nota: primero la entrada, después las capas cuando haya algo que
 decir en ellas, nunca relleno.
 
+**`issues.emptyFiles` (AP-11; 2026-12-08).** Un `.md` de 0 bytes no es una nota: no tiene frontmatter ni cuerpo. El audit lo publica en `issues.emptyFiles` (`path`, `bytes`, `norm_code: AP-11`) y lo resta de las notas auditadas —no se le piden tags, type, status ni contrato—, con una penalización de **5 puntos por fichero, tope 20**, en la familia `contenido` (`empty_files`). No se excluye del índice de enlaces: si su nombre compite con una nota real, AP-21 sigue reportando el enlace ambiguo, que es lo que ve el lector. La remediación es eliminar el residuo o escribirlo con `vault_write`; cuarentenarlo lo convierte en nota. Medido en la curación de `rea`.
+
 **La fila `linted`.** Solo la corrida que puede escribir en el vault —`--refresh-dq`,
 la que refresca `quality-index.json`— deja una fila `linted` en la bitácora de
 cambios, por el puerto `bitacora_cambios`; el envelope trae `change_log` o

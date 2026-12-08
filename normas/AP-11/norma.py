@@ -37,12 +37,14 @@ NORMA = {
     "description": (
         "Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. "
         "El agente indexa la nota pero no recibe información útil de ella. "
+        "Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni "
+        "cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. "
         "Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto."
     ),
-    "signal": "vault_write rechaza con error_code: content_too_short.",
-    "prevention": "vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas.",
+    "signal": "vault_write rechaza con error_code: content_too_short; vault_audit reporta `issues.emptyFiles` para los `.md` de 0 bytes.",
+    "prevention": "vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.",
     "tools_enforcing": ["vault_write"],
-    "tools_detecting": ["vault_norms"],
+    "tools_detecting": ["vault_norms", "vault_audit"],
     "introduced_version": "v19",
     "revisado_en": "2026-10-09",
 }

@@ -115,11 +115,11 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 - **Severidad:** critical
 - **Enforcement:** guard
-- **Detectado por:** vault_norms
+- **Detectado por:** vault_norms, vault_audit
 
-Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
+Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevención:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas.
+**Prevención:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
@@ -1323,11 +1323,11 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 - **Severity:** critical
 - **Enforcement:** guard
-- **Detected by:** vault_norms
+- **Detected by:** vault_norms, vault_audit
 
-Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
+Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevention:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas.
+**Prevention:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
