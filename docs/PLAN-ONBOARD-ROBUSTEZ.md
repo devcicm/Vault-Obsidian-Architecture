@@ -2,7 +2,10 @@
 
 <!-- propiedad: CARLOS IVAN CM — revisión: manual — revisado: 2026-12-07 -->
 
-> **Estado:** EJECUCIÓN. Fases A y B cerradas; fase C abierta.
+> **Estado:** EJECUCIÓN. Fases A, B y C cerradas; fase D bloqueada a la espera
+> del responsable.
+> Los hallazgos que la fase C dejó al descubierto, con evidencia, están en
+> [HALLAZGOS-REA-2026-12.md](HALLAZGOS-REA-2026-12.md).
 > Este plan nace de la prueba de fuego del onboarding contra `morluto/rea` (10.400
 > ficheros) y de la curación manual del vault `rea` en `.vault-master`. No añade
 > trabajo fuera de los hallazgos de esa prueba.
@@ -22,7 +25,7 @@
 | La corrida dejó/expuso un `rea-overview.md` de 0 bytes en la raíz | Fichero vacío; el autocommit lo barrió en `b73c817`; el audit no lo detectaba como residuo | **Cerrado** (P3) |
 | El onboarding eligió `*ServiceTest` como módulos `service` | `11_Code/rea/adbdeviceanalysisservicetest.md` documenta `src/application/adb/AdbDeviceAnalysisService.test.ts` | **Cerrado** (P1, `7053e28c`) |
 | El audit no distingue un fichero de 0 bytes de una nota | El residuo pasó por metadatos y por el índice de enlaces; la cuarentena lo convirtió en nota | **Cerrado** (P3) |
-| El vault `rea` quedó en `healthIndex` 91 y 0 huérfanas | `vault_audit`: 6 notas sin tags, 4 sombras canónicas, AP-31 y 1 enlace ambiguo | **Deuda de curación** |
+| El vault `rea` quedó en `healthIndex` 91 y 0 huérfanas | `vault_audit`: 6 notas sin tags, 4 sombras canónicas, AP-31 y 1 enlace ambiguo | **Curado** (P6: 95/98, 1 bloqueo) |
 
 **Corrección de atribución (importante):** el historial del vault demuestra que
 `rea-overview.md` no estaba en el árbol tras el onboarding de las 03:28 y que su
@@ -280,6 +283,15 @@ propia) y la regla de trazabilidad del ciclo de bug.
 **Aceptación.** Las dos notas distinguen lo verificado de lo inferido y apuntan a
 las correcciones; el bug del timeout se cierra con P2 y el del residuo con P3.
 
+**Resultado (2026-12-08).** `BUG-048` de `B:\vault-dev-codex` está en fase
+`fixed` (`bug_state: fixed`, `status: verified`), con la causa raíz reescrita
+para separar lo verificado (el timeout con 600 s; el default real es 60 s) de
+lo inferido (el origen del residuo), y la corrección apuntando a P2, P3 y sus
+commits (`7053e28c`, `ecd55c67`). En el vault `rea` **no existía nota
+equivalente**: su único bug es el del `--esqueleto` (BUG-001, ya cerrado en
+`92692ead`), así que no había nada que corregir. El residuo de 14 notas de test
+y 7 esqueletos con el título viejo es lo que P6 curationó.
+
 ---
 
 ### P6 — Deuda de curación del vault `rea` (validación del plan)
@@ -322,6 +334,23 @@ grafo.
 **Aceptación.** Auditoría antes/después en el vault `rea`, con muestras y puntos
 recuperados por bloqueo; sin huérfanas ni enlaces rotos nuevos.
 
+**Resultado (2026-12-08).** `rea` pasó de `healthScore` 70 / `healthIndex` 91 a
+**95 / 98**, con 4 bloqueos → 1. Resueltos: `missing_tags` 6→0,
+`canonical_shadow` 4→0 y `ambiguous_links` 1→0. Sigue `ap31` (5): el grafo de
+`rea` tiene 710 aristas y 9 tipadas, y AP-31 pide el 10 % — deuda genuina del
+vault, documentada en H-G1 de los hallazgos, no forzada. El objetivo de
+`healthIndex ≥ 97` se cumple. Respaldo previo:
+`vault-2026-12-08-084041-antes-p6-curacion` (merkle `ec5814e2`).
+
+**Desviación del plan, y por qué.** El paso 2 pedía consolidar el duplicado de
+bibliografía con `vault_merge`. Su `--action dedup` no se puede dirigir: en
+`rea` proponía conservar la nota de cuarentena —cuyo cuerpo dice «Ver el cuerpo
+de la nota original»— y borrar la que sí tiene el resumen real, además de
+fusionar cinco esqueletos de secciones distintas y el runbook de mantenimiento
+(H-N4). La consolidación se hizo con `vault_delete` (SP-01, recuperable por
+`vault_undo`) conservando la nota original, como decide el plan; la Laguna de
+la tool queda como propuesta priorizada.
+
 ---
 
 ## 3. Fases, orden y dependencias
@@ -330,7 +359,7 @@ recuperados por bloqueo; sin huérfanas ni enlaces rotos nuevos.
 |---|---|---|---|---|
 | **A** | P1 (tests como módulos), P2 (presupuesto del onboarding), P4 (título del esqueleto) | PR de código + tests + docs + catálogo | — | **Hecha** (`7053e28c`) |
 | **B** | P3 (detección de 0 bytes como AP-11) | PR de código + norma + tests + docs | — (paralela a A) | **Hecha** |
-| **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo | Pendiente |
+| **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo | **Hecha** |
 | **D** | Diferidos: D5/L9 (OAuth), FLAG-010, S7.2/S7.3, vaults consumidores | Nota de estado, sin código nuevo | Decisión del responsable | Bloqueada |
 
 **Orden recomendado:** A y B en paralelo (dos PR pequeños, cada uno con su test),

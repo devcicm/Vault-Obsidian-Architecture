@@ -71,6 +71,7 @@ cada cambio.
 | [RDD del baúl](RDD.md) | Qué es VOA, ventajas y límites, y los requisitos de dominio derivados del glosario (borrador) |
 | [Plan de cierre](PLAN-DE-CIERRE.md) | Cada brecha del glosario y requisito del RDD con su cambio, su prueba, su carril y su estado |
 | [Plan de robustez del onboarding](PLAN-ONBOARD-ROBUSTEZ.md) | Soluciones a los hallazgos de la prueba real (morluto/rea): timeout, residuo de 0 bytes, tests como módulos y curación del vault |
+| [Hallazgos de `rea`](HALLAZGOS-REA-2026-12.md) | Iteración con evidencia sobre el repo y el vault de `rea`: código, normas, onboarding, texto, grafo y salud, con 10 propuestas priorizadas |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
 | [Mapa de capas](architecture/MAPA-CAPAS.md) | Inventario y control por capas (1–6) y dónde se edita cada pieza |
 | [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de arquitectura que no se negocian |

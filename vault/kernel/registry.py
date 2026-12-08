@@ -419,6 +419,7 @@ DOCS_DEL_REPO: Dict[str, tuple] = {
     "AUDITORIA-DE-GOBIERNO.md": ("registro", "auditoría de normas, lógica de negocio, memoria y procedimientos contra lo que se hace cumplir"),
     "INVENTARIO-DE-PROCESOS.md": ("registro", "inventario de procesos y ciclos de vida: etapas, cableado y veredicto por proceso"),
     "INVENTARIO-DE-CARACTERISTICAS.md": ("registro", "inventario de características del baúl: tools, módulos, cableado y seguimiento"),
+    "HALLAZGOS-REA-2026-12.md": ("registro", "hallazgos verificados de la iteración sobre el repo y el vault de `rea`: código, normas, onboarding, texto, grafo y salud, con propuestas priorizadas"),
     "HOTFIX.md": ("guia", "corregir una versión ya publicada sin saltarse puertas ni autorización"),
     "INSIGHTS.md": ("guia", "cómo inventariar y comparar vaults con vault_insights"),
     "INSTALACION-LIMPIA.md": ("guia", "quitar lo previo, instalar la wheel y registrar el MCP"),
