@@ -42,6 +42,8 @@
 | H-O12 | onboarding | El CHANGELOG se lee solo para fabricar un ADR que promete 3.078 líneas | media | `ADR-007 — CHANGELOG.md (retroactivo)` |
 | H-O13 | onboarding | 5 de las 8 «decisiones» son mensajes de commit | alta | `ADR-002`…`ADR-006`; 0 de las 14 decisiones reales de `docs/` onboardeadas |
 | H-N13 | normas | La divergencia MCP↔script estaba en el lado equivocado | media | el MCP ya aplicaba la regla de P6; su comentario E-17 la daba por rota en la CLI |
+| H-O14 | onboarding | El descriptor del MCP del proyecto y sus skills no están onboardeados | media | `mcp.json`/`server.json` (v7.0.0, stdio) y 17 skills: 1 citada de 17 |
+| H-C5 | código `rea` | Descartado: el «63 % de `src/` sin test» no es un agujero | — | `AnalysisProvider.ts` no tiene test por nombre y lo mencionan 240 ficheros de test |
 | H-T4 | texto | La capa `## Fuentes` no la produce ninguna tool | media | 56 usos de `nota_escalonada` y 0 escrituras de `## Fuentes`; 0 de 166 notas |
 
 ---
@@ -560,3 +562,43 @@ algunas fuentes del repo y no declara las que no lee.
 - Los **workflows** citados por las notas de `13_Flows` existen (37 en el repo).
 - El vault no inventa: su defecto es la profundidad y el silencio, no la
   invención.
+---
+
+## 10. Iteración 3 (2026-12-09): el descriptor que falta y el agujero que no era
+
+### H-O14 — El descriptor del MCP del proyecto y sus skills no están onboardeados
+
+- **Evidencia:** el repo publica `mcp.json` (`npx -y rea-agents@7.0.0 mcp`) y
+  `server.json` (`io.github.morluto/rea`, versión 7.0.0, transporte `stdio`,
+  `runtimeHint: npx`), más **17 skills de agente** en `.agents/skills/` y 9
+  documentos de plugin en `.cursor-plugin/`. En el vault `rea` el descriptor no
+  aparece y de las 17 skills se cita **1** (por el nombre de un fichero, en la
+  nota de la curación manual).
+- **Por qué importa:** el vault tiene un requisito entero sobre «integración con
+  agentes vía MCP y CLI» (REQ-004) y una nota de concepto sobre «CLI y servidor
+  MCP: un catálogo, dos superficies», pero **no tiene el descriptor** que
+  define esa superficie: ni el nombre del servidor, ni la versión, ni el
+  transporte, ni el comando de arranque. Una nota que describe la superficie sin
+  su descriptor obliga a quien lee a buscarlo fuera del vault.
+- **Propuesta:** que `vault_onboard` recoja `mcp.json`/`server.json` como
+  entrada de la superficie MCP (el nombre del servidor, su versión y su
+  comando), y que las skills del repo se declaren como lo que son: ficheros
+  que el proyecto publica para los agentes, contadas en el envelope.
+
+### H-C5 — Descartado: el 63 % de `src/` «sin test» no es un agujero
+
+- **Medida (y por qué se descartó):** por convención de nombre, 1.290 de 3.518
+  ficheros de producción de `src/` tienen su `.test.ts` y 2.228 (63 %) no: el
+  peor es `src/ports` (96 % sin test por convención). La cifra parece un
+  agujero y no lo es: `src/ports/AnalysisProvider.ts` no tiene
+  `AnalysisProvider.test.ts`, pero **240** ficheros de test lo mencionan;
+  `src/process/ProcessOwnership.ts`, 197; `src/ghidra/GhidraClient.ts`, 22.
+  El repo prueba **por comportamiento** (aceptación, proceso, frontera,
+  propiedad), no por convención de nombre.
+- **Por qué lo anoto igual:** es la clase de error que este informe quiere
+  evitar —una cifra que parece una laguna y que se desarma al comprobarla— y
+  además explica por qué el vault `15_Tests` documenta **fronteras**
+  (aceptación, proceso, MCP, dominio) y no ficheros: porque en `rea` el test
+  no tiene nombre de módulo. El onboarding no puede derivar cobertura por
+  nombre, y el vault no debe fingir que sí.
+
