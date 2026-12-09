@@ -1,4 +1,4 @@
-<!-- propiedad: CARLOS IVAN CM — revisión: manual — revisado: 2026-12-08 -->
+<!-- propiedad: CARLOS IVAN CM — revisión: manual — revisado: 2026-12-09 -->
 
 # HALLAZGOS-REA-2026-12 — Lo que la curación de `rea` dejó al descubierto
 
@@ -36,6 +36,13 @@
 | H-G4 | grafo | Los nombres duplicados fabrican ambigüedad | alta | 7 ficheros `rea-esqueleto.md` → 18 enlaces ambiguos |
 | H-C1 | código `rea` | Ficheros de producción de 3.385 líneas | media | 542 ficheros de producción ≥700 líneas |
 | H-C2 | código `rea` | `as unknown as` sobre JSON sin validar | baja | `src/mcpDoctor.ts:580` |
+| H-C3 | onboarding | Los disparadores de un workflow se publican como sus jobs | alta | `rea-ci.md` dice «41 jobs»; el CI tiene 36, y 5 de los 8 listados son eventos |
+| H-O10 | onboarding | El envelope no declara las fuentes del repo que no leyó | alta | `AGENTS.md`, `SECURITY.md`, `docs/` (211), `bridge/` (50), `CHANGELOG.md`: ninguna declarada |
+| H-O11 | onboarding | La autoridad del repo no llega al vault | alta | 10 reglas obligatorias en `AGENTS.md`; el vault tiene 4 requisitos, todos del README |
+| H-O12 | onboarding | El CHANGELOG se lee solo para fabricar un ADR que promete 3.078 líneas | media | `ADR-007 — CHANGELOG.md (retroactivo)` |
+| H-O13 | onboarding | 5 de las 8 «decisiones» son mensajes de commit | alta | `ADR-002`…`ADR-006`; 0 de las 14 decisiones reales de `docs/` onboardeadas |
+| H-N13 | normas | La divergencia MCP↔script estaba en el lado equivocado | media | el MCP ya aplicaba la regla de P6; su comentario E-17 la daba por rota en la CLI |
+| H-T4 | texto | La capa `## Fuentes` no la produce ninguna tool | media | 56 usos de `nota_escalonada` y 0 escrituras de `## Fuentes`; 0 de 166 notas |
 
 ---
 
@@ -360,29 +367,196 @@ y grafo regenerados.
 - No propone cambiar el umbral de AP-31 sin evidencia de lo que mide: H-G1
   describe el conflicto; la decisión es del responsable.
 
-## 8. Propuestas priorizadas (estado tras la decisi?n del responsable)
+## 8. Propuestas priorizadas (estado tras la decisión del responsable)
 
-El 2026-12-08 el responsable eligi? el **lote de bajo riesgo** (P2, P4, P6, P8,
+El 2026-12-08 el responsable eligió el **lote de bajo riesgo** (P2, P4, P6, P8,
 P10) y, para AP-31, **corregir la medida y declarar la deuda**. Eso es lo que
-est? hecho:
+está hecho:
 
 | P | Propuesta | Cierra | Estado |
 |---|---|---|---|
-| 2 | `vault_code_relation` completa el contrato de la nota que escribe | H-N3 | **Hecha** ? `scripts/vault_code_relation.py` pone el bloque base del n?cleo y conserva `id`/`createdAt`/`tags` al regenerar el mapa (`tests/test_code_relation_contrato.py`) |
-| 4 | `vault_tags --audit` mide con el parser real y declara el desfase del registro | H-N1, H-N7 | **Hecha** ? la audit escanea las notas y publica `registry_stale`/`registry_drift`; test que la contrasta con `vault_audit` (`tests/test_tags_audit_misma_medida.py`) |
-| 6 | Actualizar el frontmatter no vuelve a exigir ?3 l?neas reales del cuerpo | H-N6 | **Hecha** ? `vault_write` solo mide el cuerpo que escribe (`tests/test_write_actualizar_frontmatter.py`) |
-| 8 | Unificar la normalizaci?n de tags entre las tools de save | H-N5 | **Hecha** ? `vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save` resuelven el vocabulario con el due?o (`tests/test_tags_vocabulario_unico.py`) |
-| 10 | AP-11 y AP-79 con el mismo criterio de contenido real | H-T1 | **Hecha** ? el criterio ya ten?a un due?o (`vault.kernel.contenido`); ahora est? blindado con un test y escrito en las dos normas (`tests/test_contenido_real_un_dueno.py`) |
-| 3 | AP-31: el numerador del ratio son las aristas de relaci?n | H-N8, H-G3 | **Parcial** ? corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`). **Pendiente:** que el onboarding declare las relaciones que puede leer del repo |
-| 1 | `vault_move --title`: mover + cambiar el t?tulo + bit?cora | H-N2 | Pendiente (alto impacto) |
+| 2 | `vault_code_relation` completa el contrato de la nota que escribe | H-N3 | **Hecha** — `scripts/vault_code_relation.py` pone el bloque base del núcleo y conserva `id`/`createdAt`/`tags` al regenerar el mapa (`tests/test_code_relation_contrato.py`) |
+| 4 | `vault_tags --audit` mide con el parser real y declara el desfase del registro | H-N1, H-N7 | **Hecha** — la audit escanea las notas y publica `registry_stale`/`registry_drift`; test que la contrasta con `vault_audit` (`tests/test_tags_audit_misma_medida.py`) |
+| 6 | Actualizar el frontmatter no vuelve a exigir ≥3 líneas reales del cuerpo | H-N6 | **Hecha** — `vault_write` solo mide el cuerpo que escribe (`tests/test_write_actualizar_frontmatter.py`); el MCP ya lo hacía (H-N13) |
+| 8 | Unificar la normalización de tags entre las tools de save | H-N5 | **Hecha** — `vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save` resuelven el vocabulario con el dueño (`tests/test_tags_vocabulario_unico.py`) |
+| 10 | AP-11 y AP-79 con el mismo criterio de contenido real | H-T1 | **Hecha** — el criterio ya tenía un dueño (`vault.kernel.contenido`); ahora está blindado con un test y escrito en las dos normas (`tests/test_contenido_real_un_dueno.py`) |
+| 3 | AP-31: el numerador del ratio son las aristas de relación | H-N8, H-G3 | **Parcial** — corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`). **Pendiente:** que el onboarding declare las relaciones que puede leer del repo |
+| 1 | `vault_move --title`: mover + cambiar el título + bitácora | H-N2 | Pendiente (alto impacto) |
 | 5 | `vault_merge --dedup-pare A B` | H-N4 | Pendiente |
-| 7 | Migraci?n de los vaults ya escritos al formato vigente | H-O2, H-O8 | Pendiente |
+| 7 | Migración de los vaults ya escritos al formato vigente | H-O2, H-O8 | Pendiente |
 | 9 | `vault_delete` reescribe enlaces entrantes | H-N10 | Pendiente |
+
+### Propuestas de la iteración 2 (2026-12-09)
+
+El responsable decidió **anotar y seguir** con el defecto de los jobs de CI
+(H-C3); el resto queda pendiente de su OK:
+
+| P | Propuesta | Cierra | Estado |
+|---|---|---|---|
+| 12 | El onboarding lee el workflow por estructura: `on:` da los disparadores y `jobs:` da los jobs | H-C3 | Pendiente (decisión: anotar y seguir) |
+| 13 | El envelope declara `sources_not_read[]` | H-O10 | Pendiente |
+| 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | Pendiente |
+| 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | Pendiente |
+| 16 | `nota_escalonada` deriva `## Fuentes`, o AP-79 mide un campo | H-T4 | Pendiente |
 
 **La deuda de AP-31 queda declarada, no forzada.** Con la medida corregida, el
 vault `rea` tiene 7 aristas tipadas de 710 (ratio 0,010) y sigue bloqueado:
-el umbral del 10 % pide ~71 relaciones sem?nticas, y `rea` es un vault de
-navegaci?n. Declarar 71 relaciones a mano para mover un n?mero no es curar;
-queda escrito en la norma AP-31 y en este documento. La parte que s? depende
-del est?ndar ?que el onboarding declare las relaciones que puede leer del
-repo? sigue pendiente (P3, la mitad que no es la medida).
+el umbral del 10 % pide ~71 relaciones semánticas, y `rea` es un vault de
+navegación. Declarar 71 relaciones a mano para mover un número no es curar;
+queda escrito en la norma AP-31 y en este documento. La parte que sí depende
+del estándar —que el onboarding declare las relaciones que puede leer del
+repo— sigue pendiente (P3, la mitad que no es la medida).
+## 9. Iteración 2 (2026-12-09): lo que la curación no miró
+
+La primera iteración preguntó «qué está mal en lo que hay». Esta preguntó
+**«qué no llegó»**, contrastando el vault con el repo real, fichero a
+fichero. Resultado: el vault de `rea` es **fiel** en lo que afirma (los 23
+ficheros citados por sus notas de código existen, los comandos `npm run` que
+cita existen) y **mudo** en lo que no recogió. Los cinco hallazgos de aquí
+son de ese segundo tipo, y todos tienen la misma raíz: el onboarding lee
+algunas fuentes del repo y no declara las que no lee.
+
+### H-O10 — El envelope no declara las fuentes del repo que no leyó
+
+- **Evidencia:** el envelope publica `skipped_no_evidence` (notas concretas que
+  no se escribieron), `omitidas_por_politica`, `sections_left_empty_by_design`
+  y `degraded` (pasos que fallaron). Ninguno dice qué fuentes del repo no se
+  abrieron. En `rea` eso son, sin declarar: `AGENTS.md` (13.985 B),
+  `SECURITY.md` (8.027 B), `CONTRIBUTING.md` (30.546 B), `docs/` (211 `.md`),
+  `bridge/` (50 ficheros), `native/` (12), `licenses/` (24),
+  `THIRD_PARTY_NOTICES.md` (28.498 B) y `CHANGELOG.md` (583.761 B) como
+  historial.
+- **Por qué importa:** F12 dice «nada se omite en silencio». Hoy se declara lo
+  excluido *dentro de lo que se escaneó* (los tests, los directorios de test,
+  P1) y no lo excluido *por no haberlo mirado*. Un vault recién onboardeado
+  parece completo y no dice que no ha visto el 60 % de las fuentes de su
+  proyecto.
+- **Propuesta:** que el envelope declare `sources_not_read[]` con la ruta y el
+  motivo, y que la nota de overview lo diga también: un hueco nombrado
+  dirige el siguiente trabajo.
+
+### H-O11 — La autoridad del repo no llega al vault
+
+- **Evidencia:** el `AGENTS.md` de `rea` declara **10 reglas obligatorias**:
+  Ghidra usa bases efímeras y no modifica bytes ni controla GUI, IDA es de
+  solo lectura, `npx rea-agents setup` es la ruta de onboarding que no puede
+  romperse, los cambios de configuración son aditivos e idempotentes con
+  respaldo, cada interpretación y recurso tiene un dueño, la prueba de
+  propiedad va separada de la validez, los JSON Schemas se validan tras la
+  conversión, las claves de caché cubren las entradas que afectan al
+  resultado, `docs/public/product-catalog.json` y `skills/` son salidas
+  ignoradas, y el diseño de tools sigue `docs/development/tool-design.md`.
+  El vault tiene **4 requisitos, todos derivados del README**, y ninguno de
+  estas reglas. `SECURITY.md` (8.027 B) tampoco se lee: `vault_onboard` no
+  menciona ese fichero ni una vez (las tres apariciones de «SECURITY» son la
+  palabra *security* en la detección de tipos de módulo).
+- **Por qué importa:** el documento que un agente del repo lee primero es su
+  fuente de autoridad. El vault declara el proyecto sin su autoridad: no sabe
+  qué tiene derecho a hacer el producto ni qué rutas son canónicas.
+- **Propuesta:** que `vault_onboard` recoja `AGENTS.md`/`CLAUDE.md` como fuente
+  de requisitos, con la cita literal —el mismo mecanismo que ya usa con el
+  README («Derivado del README: …»)—, y que una regla con «must» produzca un
+  requisito con su cita, no una nota de contexto.
+
+### H-O12 — El CHANGELOG se lee solo para fabricar un ADR que promete 3.078 líneas
+
+- **Evidencia:** `vault_onboard` lee `CHANGELOG.md` en un único sitio
+  (`scripts/vault_onboard.py:2603`, dentro del extractor de ADRs
+  retroactivos). En `rea` eso produjo **ADR-007 — CHANGELOG.md (retroactivo)**:
+  «Registro retroactivo del fichero `CHANGELOG.md` que el onboarding encontró
+  en la raíz del proyecto rea, con 3078 líneas. Recoge su comienzo literal
+  para que las decisiones que contiene se extraigan una a una como ADR».
+  La nota promete 3.078 líneas y no extrae ninguna; el fichero tiene 584 KB.
+- **Por qué importa:** una decisión cuya decisión es «este fichero» no es una
+  decisión: ocupa una plaza y promete un trabajo que nadie hizo.
+- **Propuesta:** que el `CHANGELOG.md` de la raíz sea una fuente de *historial*
+  (04_Sessions o 19_Audits) y no de decisiones, y que si se usa para extraer
+  ADR, se extraigan o no se afirme que se van a extraer.
+
+### H-O13 — Cinco de las ocho «decisiones» del vault son mensajes de commit
+
+- **Evidencia:** `03_Decisions` del vault tiene 9 notas: `ADR-001` (historia
+  oculta de ramas, del onboarding), `ADR-002`…`ADR-006` (retroactivos de
+  commits: «tally environment comparison report facts once (#17845)», «reuse
+  native matching page selection (#17843)», «collect CI job timing facts in
+  one pass (#17842)», «share skill manifest tool-count validation (#17840)»,
+  «share managed unread inventory fields (#17838)») y `ADR-007` (el
+  `CHANGELOG.md`). El propio texto lo admite: «El commit registra el cambio,
+  pero el porqué de la decisión no está escrito en el proyecto».
+  Enfrente, el repo **sí** documenta sus decisiones: `docs/development/`
+  (7 documentos: `tool-design`, `testing`, `releasing`, `documentation`,
+  `client-verification`, `artifact-formats`, `reconstruction-readiness`) y
+  `docs/reference/` (7: `mcp-contracts`, `directory-identity`,
+  `limits-and-recovery`, `rea-limit-inventory`, `supported-targets`,
+  `target-failures`, `reconstruction-obligation-ledgers`).
+- **Contraste medido:** de los 14 documentos de decisión y límite del repo,
+  **0** están onboardeados (las 4 coincidencias que aparecen al buscar sus
+  nombres son la palabra suelta en un índice o en otra nota). Y su contenido
+  es justo lo que un vault necesita decir: «decrypting or otherwise recovering
+  protected content is not [in contribution scope], and needs a maintainer
+  decision first»; «its temporary-filesystem coverage verifies REA's
+  configuration and applicability boundaries only; it does not establish that
+  FreeBuff consumes the written registration or skill».
+- **Propuesta:** que `docs/development/` y `docs/reference/` del repo se
+  onboardeen como decisiones y límites (con cita), y que un mensaje de commit
+  no se registre como decisión sino como *cambio* (04_Sessions o 13_Flows).
+
+### H-C3 — El onboarding confunde los disparadores de un workflow con sus jobs
+
+- **Evidencia (código):** `scripts/vault_onboard.py:251` usa
+  `_RE_VAULT_ONBOARD_12 = re.compile('^\\s{2}([\\w-]+):\\s*$')` para «jobs»:
+  captura **toda clave con dos espacios**, que en un workflow de GitHub son
+  los hijos de `on:` (los disparadores) y los hijos de `jobs:` (los jobs), y no
+  distingue unas de otras. Los jobs reales (cuatro espacios, bajo `jobs:`)
+  no se ven. El regex de disparadores (`_RE_VAULT_ONBOARD_13`) solo conoce
+  `push|pull_request|workflow_dispatch|schedule|release`: no incluye
+  `workflow_run` ni `workflow_call`.
+- **Evidencia (efecto en el vault):** 4 de las 5 notas de flujo de `rea`
+  afirman una estructura del CI que no es la real:
+  - `rea-ci.md`: publica como «jobs» `push`, `pull_request`, `schedule`,
+    `workflow_dispatch`, `workflow_call`, `changes`, `static`, `static-deep`
+    — cinco de los ocho son disparadores — y su lead dice «ejecuta 41 jobs»
+    cuando el workflow tiene **36** (41 = 5 disparadores + 36 jobs).
+  - `rea-codeql.md`: «6 jobs» (4 disparadores + 2 reales; el workflow tiene 2).
+  - `rea-ci-full-pr.md`: «2 jobs» (1 + 1; tiene 1).
+  - `rea-ci-timings.md`: «3 jobs» (2 + 1; tiene 1).
+  - `rea-cache-retention.md`: «**Trigger:** — No detectados» cuando el
+    workflow se dispara con `workflow_run`; y `rea-ci.md` no declara
+    `workflow_call`.
+- **Por qué importa:** el vault afirma un número de jobs que el repo desmiente,
+  y como el parser «detecta» algo, el mecanismo que declara lo que falta
+  (`falta=`) no se activa: la nota se da por completa.
+- **Propuesta:** leer el workflow por estructura —`on:` da los disparadores,
+  `jobs:` da los jobs— y no afirmar ningún número que no se haya leído. Es un
+  cambio local a `_onboard_13_flows` (dos regex por un parser) con un test.
+
+### H-T4 — La capa `## Fuentes` de la nota escalonada no la produce ninguna tool
+
+- **Evidencia (código):** 56 usos de `nota_escalonada` (el generador de la
+  forma escalonada: `vault_ai_decision`, `vault_bibliography_save`,
+  `vault_bug_save`, `vault_code_module`, `vault_diagram_save`,
+  `vault_env_save`, `vault_flow_save`…) y **ninguna** escribe `## Fuentes`: la
+  única aparición de la cadena en todo el código es prosa de un mensaje del
+  audit (`scripts/vault_audit.py:2885`: «`## Contexto, ## Detalle y ## Fuentes`
+  cuando haya algo que decir»).
+- **Evidencia (efecto):** en el vault `rea`, **0 de 166** notas tienen
+  `## Fuentes`, y la profundidad lo confirma: `byLevel: {"0": 6, "1": 96,
+  "2": 5, "3": 0}`. El nivel 3 de AP-79 es **inalcanzable por construcción**.
+- **Por qué importa:** la norma define un techo y ninguna puerta de escritura
+  permite alcanzarlo. `vault_write --shape` tampoco lo propone entre las
+  formas. Una capa que nadie puede escribir no es una capa: es un techo
+  fantasma, y quien lo ve concluye que el vault está lejos del máximo cuando
+  en realidad no existe el camino.
+- **Propuesta:** que `nota_escalonada` derive `## Fuentes` de lo que la nota
+  ya cita (enlaces, rutas, commits), o que AP-79 mida «la fuente declarada»
+  como un campo, no como una sección que nadie escribe.
+
+### Lo que esta iteración NO encuentra
+
+- Los **23** ficheros citados por las notas de `11_Code` existen en el repo.
+- Los **comandos** `npm run …` y `verify:…` citados por las notas existen en
+  `package.json` (253 scripts); tres falsos positivos de mi extracción
+  corregidos.
+- Los **workflows** citados por las notas de `13_Flows` existen (37 en el repo).
+- El vault no inventa: su defecto es la profundidad y el silencio, no la
+  invención.
