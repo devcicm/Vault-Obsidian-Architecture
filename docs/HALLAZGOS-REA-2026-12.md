@@ -402,7 +402,7 @@ El responsable decidió **anotar y seguir** con el defecto de los jobs de CI
 |---|---|---|---|
 | 12 | El onboarding lee el workflow por estructura: `on:` da los disparadores y `jobs:` da los jobs | H-C3 | **Hecha** — el lector vive en el núcleo (`vault.kernel.features_y_flujos.disparadores_y_jobs_de_workflow`) y separa lo que un patrón mezclaba: los disparadores ya no salían como jobs, y `workflow_run`/`workflow_call` por fin se declaran (`tests/test_onboard_lectura_del_repo.py`) |
 | 13 | El envelope declara `sources_not_read[]` | H-O10 | **Hecha** — `sources_not_read` nombra cada fuente no leída con `path`, `kind`, `files` y `reason`; solo se declara lo que existe en el repo (`tests/test_onboard_lectura_del_repo.py`) |
-| 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | Pendiente |
+| 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | **Hecha** — las reglas normativas del repo llegan como requisitos de tipo `constraint` con su cita (`AGENTS.md — párrafo N`), y **los escribe su dueño** (`vault_requirement_save`): la nota nace con `req_id`/`project` válidos y `leer_requisitos_de_dominio()` no la marca inválida (H-O15) (`tests/test_onboard_lectura_del_repo.py`) |
 | 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | Pendiente |
 | 16 | `nota_escalonada` deriva `## Fuentes`, o AP-79 mide un campo | H-T4 | Pendiente |
 

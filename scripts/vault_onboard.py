@@ -1999,6 +1999,29 @@ def _declarar_fuentes_no_leidas(project_path: Path) -> None:
         })
 
 
+def _anotar_vocabulario(
+    dry_run: bool, warnings: List[str], created: Dict[str, Any],
+) -> None:
+    """Anota en la bitácora el vocabulario que este onboard introduce (AP-39).
+
+    Un onboard mete de golpe decenas de términos nuevos —el lenguaje, el
+    framework, los tipos de módulo, el nombre del proyecto— y sin bitácora
+    quedan como vocabulario aparecido de la nada: nadie sabe quién los metió
+    ni cuándo. Es la tool que los introduce la que tiene el contexto para
+    anotarlos, y este es el único momento en que lo tiene.
+    """
+    if dry_run:
+        return
+    try:
+        r = _repo().anotar_vocabulario_existente()
+        created["vocabulary_recorded"] = r.get("recorded", 0)
+    except (ImportError, TypeError, OSError, ValueError) as exc:
+        warnings.append(
+            f"No se pudo anotar el vocabulario nuevo en la bitácora ({exc}): "
+            "correr `vault_tags --backfill-ledger` a mano (AP-39)."
+        )
+
+
 def _informe_por_seccion(
     acciones_por_seccion: Dict[str, List[str]], skip: set, dry_run: bool,
 ) -> Dict[str, Dict[str, Any]]:
@@ -3687,11 +3710,91 @@ python scripts/vault_flow_save.py --project {project} \\
     return results
 
 
-def _onboard_14_requirements(
-    project: str, project_path: Path, meta: Dict, agent: str, dry_run: bool
-) -> List[Tuple[str, str]]:
-    results = []
-    readme_text, _ = _read_readme(project_path)
+#: Las marcas que hacen de un párrafo una regla. Sin una de ellas, un párrafo
+#: es contexto, no una norma: subirlo a requisito sería declarar una
+#: restricción donde el repo no puso ninguna.
+_MARCAS_NORMATIVAS = re.compile(
+    r"\b(must(?:\s+not)?|never|do\s+not|don'?t|always|shall|require[sd]?|required|"
+    r"prohibit(?:s|ed)?|nunca|siempre|debe(?:n)?|prohibid[oa]s?|obligatori[oa]s?|"
+    r"mant[eé]n|conserva(?:r|se)?)\b",
+    re.IGNORECASE,
+)
+
+#: Cuántos requisitos se escriben por fuente. El tope no es un capricho: sin
+#: él, un `AGENTS.md` de mil líneas deja el vault con más requisitos que
+#: anybody va a leer, y lo que no se lee no gobierna.
+_TOPE_REQUISITOS_POR_FUENTE = 12
+
+
+def _parrafos_normativos(texto: str) -> List[str]:
+    """Los párrafos del texto que enuncian una regla.
+
+    Un párrafo es un bloque separado por líneas en blanco. Los encabezados no
+    son reglas: son títulos de sección, y un título no obliga a nada. Una
+    lista de viñetas son **varias** reglas, no una: en un bloque de viñetas,
+    cada línea es su propio enunciado.
+    """
+    reglas: List[str] = []
+    for bloque in re.split(r"\n\s*\n", texto or ""):
+        limpio = bloque.strip()
+        if not limpio or limpio.startswith("#"):
+            continue
+        for parte in re.split(r"\n(?=\s*(?:[-*+]\s|\d+[.)]\s))", limpio):
+            enunciado = " ".join(parte.split())
+            if enunciado and _MARCAS_NORMATIVAS.search(enunciado):
+                reglas.append(enunciado)
+    return reglas
+
+
+def _sin_vineta(texto: str) -> str:
+    """El enunciado sin la viñeta de la lista: `- ` no es parte de la regla."""
+    return re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", texto or "").strip()
+
+
+def _titulo_de_regla(regla: str, palabras: int = 14) -> str:
+    """Un título corto y fiel a la regla: sus primeras palabras."""
+    limpio = _sin_vineta(regla)
+    partes = limpio.split()
+    if len(partes) <= palabras:
+        return limpio.rstrip(" .,;:")
+    return " ".join(partes[:palabras]).rstrip(" .,;:") + "…"
+
+
+def _reglas_del_repo(project_path: Path) -> List[Dict[str, str]]:
+    """Las reglas normativas de `AGENTS.md`/`CLAUDE.md`, con su cita (H-O11).
+
+    El repo declara sus reglas en el fichero que sus agentes leen; el vault
+    no las conocía y por eso las decisiones del repo llegaban sin su
+    fundamento. Cada regla conserva la cita de su origen: una norma sin
+    fuente es una opinión con formato de norma.
+    """
+    reglas: List[Dict[str, str]] = []
+    for nombre in ("AGENTS.md", "CLAUDE.md"):
+        ruta = project_path / nombre
+        if not ruta.exists():
+            continue
+        try:
+            texto = ruta.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                       f"{nombre} no se pudo leer: {exc}")
+            continue
+        parrafos = _parrafos_normativos(texto)
+        if not parrafos:
+            continue
+        _FUENTES_LEIDAS.add(nombre)
+        for i, parrafo in enumerate(parrafos[:_TOPE_REQUISITOS_POR_FUENTE], 1):
+            reglas.append({
+                "titulo": _titulo_de_regla(parrafo),
+                "descripcion": _sin_vineta(parrafo),
+                "tipo": "constraint",
+                "fuente": f"{nombre} — párrafo {i}",
+            })
+    return reglas
+
+
+def _features_del_readme(project_path: Path, meta: Dict) -> List[Dict[str, str]]:
+    """Las funcionalidades que el README declara, con su sección de origen."""
     headers = meta.get("readme_headers", [])
     feature_headers = [
         h
@@ -3700,78 +3803,98 @@ def _onboard_14_requirements(
     ]
     if not feature_headers:
         return []
-
     readme = project_path / "README.md"
-    if readme.exists():
-        try:
-            full_text = readme.read_text(encoding="utf-8", errors="replace")
-            for fh in feature_headers[:2]:
-                section_match = re.search(
-                    rf"^## {re.escape(fh)}\s*\n(.*?)(?=^## |\Z)",
-                    full_text,
-                    re.MULTILINE | re.DOTALL,
-                )
-                if not section_match:
-                    continue
-                bullets = _RE_VAULT_ONBOARD_14.findall(section_match.group(1))
-                for i, bullet in enumerate(bullets[:10], 1):
-                        req_id = f"REQ-{i:03d}"
-                        body = f"""# {req_id} — {bullet[:80]}
+    if not readme.exists():
+        return []
+    full_text = readme.read_text(encoding="utf-8", errors="replace")
+    features: List[Dict[str, str]] = []
+    for fh in feature_headers[:2]:
+        section_match = re.search(
+            rf"^## {re.escape(fh)}\s*\n(.*?)(?=^## |\Z)",
+            full_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        if not section_match:
+            continue
+        bullets = _RE_VAULT_ONBOARD_14.findall(section_match.group(1))
+        for bullet in bullets[:10]:
+            features.append({
+                "titulo": _titulo_de_regla(bullet.rstrip("."), palabras=20),
+                "descripcion": bullet.strip(),
+                "tipo": "functional",
+                "fuente": f"README.md — sección `## {fh}`",
+            })
+    return features
 
-> Requerimiento detectado desde README. Verificar implementación.
 
-**ID:** {req_id}
-**Tipo:** functional
-**Prioridad:** must-have
-**Status:** stub
-**Fuente:** README.md — sección `## {fh}`
+def _escribir_requisito(
+    project: str, regla: Dict[str, str], dry_run: bool,
+) -> Tuple[str, str]:
+    """Manda el requisito a su dueño (`vault_requirement_save`).
 
-## Descripción
+    Por subproceso, como los fixes de `vault_standard_upgrade`: el requisito
+    es de Autoría y este onboarding es de Ciclo de Vida, e importarlo sería un
+    cruce de contexto por una escritura puntual. El dueño reserva el
+    correlativo `REQ-NNN`, escribe el bloque de dominio y deja la nota en
+    `14_Requirements/<proyecto>/`: una nota de requisito escrita a mano nace
+    sin `req_id` y la auditoría la marca inválida (H-O15).
+    """
+    if dry_run:
+        return "", "dry_run"
+    scripts_dir = Path(__file__).resolve().parent
+    cmd = [
+        sys.executable, str(scripts_dir / "vault_requirement_save.py"),
+        "--project", project,
+        "--title", regla["titulo"],
+        "--description", regla["descripcion"],
+        "--type", regla["tipo"],
+        "--priority", "must-have",
+        "--source", regla["fuente"],
+    ]
+    import vault_subproceso
 
-{bullet}
+    try:
+        corrida = vault_subproceso.ejecutar(
+            cmd, cwd=str(scripts_dir), capture_output=True, timeout=120)
+    except Exception as exc:  # noqa: BLE001 - un requisito que no sale no tumba el onboard
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"vault_requirement_save no arrancó: {type(exc).__name__}: {exc}")
+        return "", "failed"
+    salida = (corrida.stdout or "").strip()
+    if "{" not in salida:
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"vault_requirement_save no devolvió un sobre: {(corrida.stderr or '')[-300:]}")
+        return "", "failed"
+    try:
+        sobre = json.loads(salida[salida.index("{"):])
+    except json.JSONDecodeError as exc:
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"el sobre del requisito no se pudo leer: {exc}")
+        return "", "failed"
+    if not sobre.get("ok"):
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   str(sobre.get("message") or sobre.get("error_code") or "el requisito no se escribió"))
+        return "", "failed"
+    return str(sobre.get("path") or ""), "created"
 
-## Criterios de aceptación
 
-_Pendiente de definir._
+def _onboard_14_requirements(
+    project: str, project_path: Path, meta: Dict, agent: str, dry_run: bool
+) -> List[Tuple[str, str]]:
+    """Los requisitos del proyecto: las reglas del repo y las features del README.
 
-## Para enriquecer
-
-```bash
-python scripts/vault_requirement_save.py --project {project} \\
-  --title "{req_id} — ..." --req_type functional --priority must-have
-```
-"""
-                        lead = (
-                            f"Requerimiento funcional {req_id} del proyecto {project}, tomado "
-                            f"de la sección `## {fh}` de su README: {bullet.rstrip('.')}. "
-                            "Se registra porque el README lo declara como funcionalidad del "
-                            "proyecto. "
-                            "Se detectó en el onboarding y nadie ha verificado su implementación."
-                        )
-                        results.append(
-                            _write(
-                                f"14_Requirements/{project}",
-                                f"{_slug(req_id)}.md",
-                                f"{req_id} — {bullet[:60]}",
-                                ["requirement", "functional", project],
-                                {
-                                    "agent": agent,
-                                    "project": project,
-                                    "req_type": "functional",
-                                    "priority": "must-have",
-                                },
-                                body,
-                                dry_run,
-                                lead=lead,
-                                falta="sus criterios de aceptación",
-                            )
-                        )
-        except _OnboardNotaBloqueada:
-            raise
-        except Exception as exc:
-            emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR", str(exc))
-
-    return results[:10]
+    Los escribe el dueño (`vault_requirement_save`); este paso decide *qué* es
+    requisito y de dónde sale, no con qué forma se guarda.
+    """
+    results: List[Tuple[str, str]] = []
+    reglas = _reglas_del_repo(project_path) + _features_del_readme(project_path, meta)
+    for regla in reglas:
+        # `_escribir_requisito` declara sus propios fallos; lo que se escape
+        # es un error de programación y debe verse con traza, no tragarse.
+        rel, accion = _escribir_requisito(project, regla, dry_run)
+        if accion != "failed":
+            results.append((rel, accion))
+    return results
 
 
 def _onboard_15_tests(
@@ -4821,8 +4944,6 @@ def vault_onboard(
                 ),
                 "flows",
             )
-        if "14" not in skip:
-            _record(_onboard_14_requirements(project, project_path, meta, agent, dry_run), "requirements")
         if "15" not in skip:
             _record(_onboard_15_tests(project, project_path, meta, agent, dry_run, infra=infra), "tests")
         if "16" not in skip:
@@ -4841,6 +4962,16 @@ def vault_onboard(
         # inside the batch so the card is indexed with the rest.
         project_link = _registrar_y_enlazar(project, project_path, dry_run, agent, skip,
                                             warnings)
+        # 4b-bis. Los requisitos van despues del registro: los escribe su
+        # dueno (`vault_requirement_save`), y el dueno exige que el proyecto
+        # este registrado (AP-63). Antes de esto, la nota de requisito se
+        # escribia a mano y nacia sin `req_id`: la auditoria la marcaba
+        # invalida (H-O15).
+        if "14" not in skip:
+            _record(
+                _onboard_14_requirements(project, project_path, meta, agent, dry_run),
+                "requirements",
+            )
         # 4c. --esqueleto (Fase 3 del plan de redaccion): cubrir las secciones
         # que quedarian sin ninguna nota. Opt-in explicito: sin el flag, el
         # comportamiento por defecto no cambia y AP-45 manda igual que siempre.
@@ -4938,15 +5069,7 @@ def vault_onboard(
     # que dude no tiene a qué agarrarse. Es la tool que los introduce la que
     # tiene el contexto para anotarlos, y este es el único momento en que lo
     # tiene.
-    if not dry_run:
-        try:
-            r = _repo().anotar_vocabulario_existente()
-            created["vocabulary_recorded"] = r.get("recorded", 0)
-        except (ImportError, TypeError, OSError, ValueError) as exc:
-            warnings.append(
-                f"No se pudo anotar el vocabulario nuevo en la bitácora ({exc}): "
-                "correr `vault_tags --backfill-ledger` a mano (AP-39)."
-            )
+    _anotar_vocabulario(dry_run, warnings, created)
 
     _declarar_fuentes_no_leidas(project_path)
     informe_secciones = _informe_por_seccion(acciones_por_seccion, skip, dry_run)

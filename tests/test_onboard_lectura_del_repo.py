@@ -1,6 +1,6 @@
-"""P12 y P13 — el onboarding lee el workflow por estructura y declara lo que no leyó.
+"""P12, P13 y P14 — el onboarding lee el repo de verdad y lo declara.
 
-Dos propuestas del mismo hallazgo: **el onboarding miraba el repo a través de
+Tres propuestas del mismo hallazgo: **el onboarding miraba el repo a través de
 un patrón, no de su estructura, y callaba lo que no miraba.**
 
 - **P12** — los workflows de CI se leen por estructura: `on:` da los
@@ -11,6 +11,9 @@ un patrón, no de su estructura, y callaba lo que no miraba.**
 - **P13** — el envelope declara `sources_not_read[]`: qué del repo no se leyó,
   de qué clase es y por qué. Un informe que calla lo que no miró parece un
   informe completo.
+- **P14** — `AGENTS.md`/`CLAUDE.md` del repo son requisitos: sus reglas
+  normativas llegan como notas de requisito **del dueño** (`req_id` y
+  `project` válidos), no como notas huérfanas que la auditoría marca inválidas.
 
 Los tests afirman sobre **el vault resultante**, no sobre `ok: true` (AP-44):
 un `ok: true` solo dice que la tool terminó.
@@ -47,6 +50,22 @@ jobs:
     runs-on: ubuntu-latest
 """
 
+AGENTS = """# AGENTS
+
+Reglas del repo para los agentes.
+
+## Reglas
+
+- Nunca se commitea un secreto: usa el gestor de secretos del CI.
+- Always run the verification suite before pushing.
+- Do not edit the generated catalog by hand.
+- La documentación se escribe en español.
+
+## Contexto
+
+El repo es un proyecto de demostración.
+"""
+
 
 def _git(cwd, *args):
     subprocess.run(
@@ -75,6 +94,7 @@ def proyecto(tmp_path_factory):
         encoding="utf-8")
     (p / ".github" / "workflows").mkdir(parents=True)
     (p / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW, encoding="utf-8")
+    (p / "AGENTS.md").write_text(AGENTS, encoding="utf-8")
     (p / "SECURITY.md").write_text("# Seguridad\n\nReporta vulnerabilidades.\n",
                                    encoding="utf-8")
     (p / "CHANGELOG.md").write_text("# Changelog\n\n## 1.0.0\n\nPrimera versión.\n",
@@ -163,3 +183,32 @@ def test_el_envelope_declara_las_fuentes_que_no_leyo(vault):
 
     seguridad = next(e for e in fuentes if e["path"] == "SECURITY.md")
     assert seguridad["files"] == ["SECURITY.md"], seguridad
+
+
+# ── P14 ──────────────────────────────────────────────────────────────────────
+
+
+def test_las_reglas_del_agents_llegan_como_requisitos_validos(vault):
+    v, _ = vault
+    import vault_io
+
+    censo = vault_io.leer_requisitos_de_dominio(v)
+    assert censo["invalidas"] == [], censo["invalidas"]
+    assert censo["requirements"], censo
+
+    tipos = {str(r.get("req_type")) for r in censo["requirements"].values()}
+    assert "constraint" in tipos, tipos
+
+    # La cita dice de dónde sale la regla: una norma sin fuente es una
+    # opinión con formato de norma.
+    citas = []
+    for datos in censo["requirements"].values():
+        texto = (v / datos["relPath"]).read_text(encoding="utf-8")
+        citas.append(texto)
+    assert any("AGENTS.md" in t for t in citas), "ningún requisito cita su fuente"
+
+
+def test_leer_las_reglas_saca_el_agents_de_las_fuentes_no_leidas(vault):
+    _, salida = vault
+    caminos = {e["path"] for e in salida.get("sources_not_read", [])}
+    assert "AGENTS.md" not in caminos, caminos

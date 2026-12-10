@@ -3516,7 +3516,7 @@ Documenta un proyecto **existente** al vault en un solo paso. Cubre 13 secciones
 | `09_Infrastructure` | Docker Compose, env vars detectadas, esquemas de BD | `09` |
 | `11_Code` | Stubs IEEE 1016 por módulo detectado (priorizado por tipo: service > controller > ...) | `11` |
 | `13_Flows` | GitHub Actions / CI workflows → notas de flujo con Mermaid. El workflow se lee **por estructura**: `on:` da los disparadores y `jobs:` da los jobs | `13` |
-| `14_Requirements` | Features/user stories del README → requerimientos ISO 29148 | `14` |
+| `14_Requirements` | Features/user stories del README y reglas normativas de `AGENTS.md`/`CLAUDE.md` → requerimientos ISO 29148, escritos por su dueño (`vault_requirement_save`) | `14` |
 | `15_Tests` | Inventario de archivos de test por tipo (unit/integration/e2e) | `15` |
 
 **Lo que no se leyó (`sources_not_read`):** el envelope declara qué tenía el
@@ -3524,6 +3524,13 @@ repo y el onboarding **no** leyó, con su clase y el motivo: `path`, `kind`,
 `files` y `reason`. Un informe que calla lo que no miró parece un informe
 completo (H-O10). Solo se declara lo que existe: nombrar una fuente que el
 repo no tiene sería inventar un hueco.
+
+**Los requisitos los escribe su dueño:** `vault_requirement_save` reserva el
+correlativo `REQ-NNN` y escribe el bloque de dominio (`req_id`, `project`,
+`req_type`, `priority`, `status`), así que la nota que nace es legible por
+`leer_requisitos_de_dominio`. El onboarding solo decide *qué* es requisito y
+de dónde sale: las features del README son `functional` y las reglas
+normativas de `AGENTS.md`/`CLAUDE.md` son `constraint`, cada una con su cita.
 
 **Parámetros:**
 | Parámetro | Tipo | Default | Descripción |
