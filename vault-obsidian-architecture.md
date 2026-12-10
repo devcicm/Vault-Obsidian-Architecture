@@ -2062,7 +2062,11 @@ Fusiona un vault externo en el vault activo, o detecta/fusiona notas duplicadas 
 - Elimina las notas no-canonical
 - Retorna: `{ merged: N }` — **irreversible**, hacer `vault_backup` antes
 
-**Comportamiento de fusión por par (`action:"dedup-pare"`, P5):**
+##### Fusión por par
+
+La acción `dedup-pare` fusiona **exactamente dos notas nombradas**, y es lo
+que usa cuando el agente sabe cuáles son y cuál conserva la identidad.
+
 - A diferencia de `dedup` —que agrupa por stem y elige la más reciente—, aquí el agente nombra las dos notas y cuál conserva la identidad
 - La fusión es por secciones `##`: las que el ganador no tiene se añaden; los `tags` y las `relations:` se unen siempre
 - Si una sección existe en ambas con contenido distinto, **aborta con el informe** (`error_code: "CONFLICT"` y `conflict_detail`) y no escribe nada; con `force` conserva la del ganador y adjunta la del perdedor en `## Aportes de <nota>`
@@ -3511,7 +3515,7 @@ Documenta un proyecto **existente** al vault en un solo paso. Cubre 13 secciones
 | `04_Sessions` | Una nota por fase temporal del proyecto (gap >45 días = nueva fase) | `04` |
 | `05_Patterns` | Patrones inferidos por naming de archivos (service, repository, factory...) | `05` |
 | `06_Diagrams` | Arquitectura Mermaid desde estructura de carpetas `src/` | `06` |
-| `07_Knowledge` | Conceptos desde headers del README + dependencias clave (frameworks) | `07` |
+| `07_Knowledge` | Conceptos desde headers del README + dependencias clave (frameworks) + la documentación del repo (`docs/development`, `docs/reference`), con su fuente | `07` |
 | `08_Runbooks` | Scripts `npm run`, `Makefile`, CI jobs → runbooks paso a paso | `08` |
 | `09_Infrastructure` | Docker Compose, env vars detectadas, esquemas de BD | `09` |
 | `11_Code` | Stubs IEEE 1016 por módulo detectado (priorizado por tipo: service > controller > ...) | `11` |

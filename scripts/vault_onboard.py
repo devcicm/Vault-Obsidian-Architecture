@@ -3199,9 +3199,13 @@ python scripts/vault_diagram_save.py --project {project} \\
 
 
 def _onboard_07_knowledge(
-    project: str, meta: Dict, agent: str, dry_run: bool
+    project: str, meta: Dict, agent: str, dry_run: bool, project_path: Path = None
 ) -> List[Tuple[str, str]]:
     results = []
+    # P15: la documentación del repo (`docs/development`, `docs/reference`)
+    # es conocimiento del proyecto, y el onboarding solo miraba el README.
+    results.extend(
+        _onboard_07b_docs_del_repo(project, project_path, agent, dry_run))
     all_deps = meta.get("all_deps", [])
 
     # README headers → concepts
@@ -3312,6 +3316,143 @@ python scripts/vault_knowledge_save.py --category framework \\
         )
 
     return results[:15]
+
+
+#: Las carpetas del repo cuya documentación es conocimiento del proyecto
+#: (P15). Son las que el repo usa para explicar cómo se trabaja y qué se
+#: garantiza; el onboarding solo miraba el README y se las perdía.
+CARPETAS_DE_DOCUMENTACION = ("docs/development", "docs/reference")
+
+#: Cuántos documentos se onboardean por carpeta. Un repo con cuarenta
+#: documentos de desarrollo no se documenta con cuarenta notas: lo que no se
+# lee no gobierna, y un vault de notas que nadie abre es ruido.
+_TOPE_DOCUMENTOS_POR_CARPETA = 7
+
+#: Cuánto se copia de cada sección del documento. Es un resumen con su
+#: fuente, no una copia: el documento entero se queda en el repo, donde
+#: sigue vivo y se actualiza.
+_CHARS_POR_SECCION = 400
+
+
+def _resumen_de_documento(ruta: Path) -> Dict[str, Any]:
+    """El H1, la introducción y las secciones de un documento del repo.
+
+    Se copia lo que el documento dice —sus títulos y su prosa—, no lo que
+    parece que debería decir: un resumen inventado es una afirmación sin
+    fuente, y aquí la fuente es el punto.
+    """
+    texto = ruta.read_text(encoding="utf-8", errors="replace")
+    lineas = texto.splitlines()
+    titulo = ""
+    introduccion: List[str] = []
+    secciones: List[Dict[str, str]] = []
+    actual: Optional[Dict[str, Any]] = None
+    for linea in lineas:
+        if linea.startswith("# ") and not titulo:
+            titulo = linea[2:].strip()
+            continue
+        if linea.startswith("## "):
+            actual = {"heading": linea[3:].strip(), "lineas": []}
+            secciones.append(actual)
+            continue
+        if actual is not None:
+            actual["lineas"].append(linea)
+        elif not titulo or introduccion:
+            introduccion.append(linea)
+
+    def _texto_de(lineas_: List[str], limite: int) -> str:
+        limpio = "\n".join(lineas_).strip()
+        if len(limpio) <= limite:
+            return limpio
+        return limpio[:limite].rsplit(" ", 1)[0].rstrip() + "…"
+
+    resumenes = [
+        {"heading": s["heading"], "texto": _texto_de(s["lineas"], _CHARS_POR_SECCION)}
+        for s in secciones if s["lineas"] and "".join(s["lineas"]).strip()
+    ]
+    return {
+        "titulo": titulo or ruta.stem,
+        "introduccion": _texto_de(introduccion, _CHARS_POR_SECCION),
+        "secciones": resumenes,
+    }
+
+
+def _onboard_07b_docs_del_repo(
+    project: str, project_path: Optional[Path], agent: str, dry_run: bool,
+) -> List[Tuple[str, str]]:
+    """La documentación del repo (`docs/development`, `docs/reference`).
+
+    El repo explica en esos ficheros cómo se trabaja y qué se garantiza; el
+    vault solo miraba el README, así que la autoridad del repo no llegaba
+    (H-O11). Cada nota conserva su fuente —el camino del documento— y su
+    contenido es un resumen de lo que el documento dice.
+    """
+    if project_path is None:
+        return []
+    results: List[Tuple[str, str]] = []
+    for carpeta in CARPETAS_DE_DOCUMENTACION:
+        base = project_path / carpeta
+        if not base.is_dir():
+            continue
+        documentos = sorted(p for p in base.glob("*.md") if p.is_file())
+        for documento in documentos[:_TOPE_DOCUMENTOS_POR_CARPETA]:
+            rel = documento.relative_to(project_path).as_posix()
+            try:
+                resumen = _resumen_de_documento(documento)
+            except OSError as exc:
+                emit_error("vault_onboard", "KNOWLEDGE_CREATE_ERROR",
+                           f"{rel} no se pudo leer: {exc}")
+                continue
+            _FUENTES_LEIDAS.add(rel)
+            titulo = resumen["titulo"]
+            secciones_md = "\n\n".join(
+                f"### {s['heading']}\n\n{s['texto']}" for s in resumen["secciones"])
+            # Los valores salen antes del f-string: un subscript con comillas
+            # simples seguido de un literal con comillas dobles hace que
+            # CPython 3.14 compile mal el campo siguiente (H-O16).
+            introduccion = resumen["introduccion"] or (
+                f"El documento `{rel}` forma parte de la documentación del repositorio.")
+            detalle = secciones_md or (
+                "El documento no tiene secciones: es una prosa continua.")
+            cuerpo = f"""# {titulo}
+
+> Documento del repositorio: `{rel}`.
+
+## Contexto
+
+{introduccion}
+
+## Detalle
+
+{detalle}
+
+## Fuentes
+
+- `{rel}`
+"""
+            lead = (
+                f"`{rel}` del proyecto {project}: {titulo}. "
+                "Es documentación del propio repositorio, y se registra porque "
+                "el vault no la conocía: lo que el repo garantiza y lo que "
+                "exige se decide aquí. "
+                "Nace como resumen con su fuente; el documento entero sigue "
+                "en el repo, donde se actualiza."
+            )
+            results.append(
+                _write(
+                    "07_Knowledge/concepts",
+                    f"{_slug(documento.stem)}.md",
+                    titulo,
+                    ["concept", project, "docs"],
+                    {"agent": agent, "project": project, "category": "concept",
+                     "source_file": rel},
+                    cuerpo,
+                    dry_run,
+                    lead=lead,
+                    falta="el detalle completo del documento",
+                )
+            )
+    return results
 
 
 def _onboard_08_runbooks(
@@ -3726,6 +3867,14 @@ _MARCAS_NORMATIVAS = re.compile(
 _TOPE_REQUISITOS_POR_FUENTE = 12
 
 
+#: Los párrafos de un texto (bloques separados por líneas en blanco) y el
+#: corte de una lista de viñetas en enunciados sueltos. Se compilan una vez:
+#: dentro de un bucle, un patrón literal se busca en la caché de `re` por
+#: cada elemento.
+_RE_PARRAFO = re.compile(r"\n\s*\n")
+_RE_VINETA = re.compile(r"\n(?=\s*(?:[-*+]\s|\d+[.)]\s))")
+
+
 def _parrafos_normativos(texto: str) -> List[str]:
     """Los párrafos del texto que enuncian una regla.
 
@@ -3735,11 +3884,11 @@ def _parrafos_normativos(texto: str) -> List[str]:
     cada línea es su propio enunciado.
     """
     reglas: List[str] = []
-    for bloque in re.split(r"\n\s*\n", texto or ""):
+    for bloque in _RE_PARRAFO.split(texto or ""):
         limpio = bloque.strip()
         if not limpio or limpio.startswith("#"):
             continue
-        for parte in re.split(r"\n(?=\s*(?:[-*+]\s|\d+[.)]\s))", limpio):
+        for parte in _RE_VINETA.split(limpio):
             enunciado = " ".join(parte.split())
             if enunciado and _MARCAS_NORMATIVAS.search(enunciado):
                 reglas.append(enunciado)
@@ -4926,7 +5075,7 @@ def vault_onboard(
                 "diagrams",
             )
         if "07" not in skip:
-            _record(_onboard_07_knowledge(project, meta, agent, dry_run), "knowledge")
+            _record(_onboard_07_knowledge(project, meta, agent, dry_run, project_path), "knowledge")
         if "08" not in skip:
             _record(
                 _onboard_08_runbooks(project, meta, project_path, agent, dry_run),

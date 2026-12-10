@@ -403,7 +403,7 @@ El responsable decidió **anotar y seguir** con el defecto de los jobs de CI
 | 12 | El onboarding lee el workflow por estructura: `on:` da los disparadores y `jobs:` da los jobs | H-C3 | **Hecha** — el lector vive en el núcleo (`vault.kernel.features_y_flujos.disparadores_y_jobs_de_workflow`) y separa lo que un patrón mezclaba: los disparadores ya no salían como jobs, y `workflow_run`/`workflow_call` por fin se declaran (`tests/test_onboard_lectura_del_repo.py`) |
 | 13 | El envelope declara `sources_not_read[]` | H-O10 | **Hecha** — `sources_not_read` nombra cada fuente no leída con `path`, `kind`, `files` y `reason`; solo se declara lo que existe en el repo (`tests/test_onboard_lectura_del_repo.py`) |
 | 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | **Hecha** — las reglas normativas del repo llegan como requisitos de tipo `constraint` con su cita (`AGENTS.md — párrafo N`), y **los escribe su dueño** (`vault_requirement_save`): la nota nace con `req_id`/`project` válidos y `leer_requisitos_de_dominio()` no la marca inválida (H-O15) (`tests/test_onboard_lectura_del_repo.py`) |
-| 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | Pendiente |
+| 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | **Hecha** — la documentación del repo llega como conocimiento con su fuente: H1, lead, `## Contexto`, `## Detalle` y `## Fuentes` con el camino del documento. El resumen copia lo que el documento dice (sus títulos y su prosa), no una paráfrasis inventada (`tests/test_onboard_lectura_del_repo.py`) |
 | 16 | `nota_escalonada` deriva `## Fuentes`, o AP-79 mide un campo | H-T4 | Pendiente |
 
 **La deuda de AP-31 queda declarada, no forzada.** Con la medida corregida, el
@@ -606,4 +606,26 @@ algunas fuentes del repo y no declara las que no lee.
   (aceptación, proceso, MCP, dominio) y no ficheros: porque en `rea` el test
   no tiene nombre de módulo. El onboarding no puede derivar cobertura por
   nombre, y el vault no debe fingir que sí.
+
+---
+
+## 11. Iteración 4 (2026-12-10): el runtime que compila mal un f-string
+
+### H-O16 — En Python 3.14.3, un f-string puede compilarse mal y caer en el campo equivocado
+
+- **Evidencia:** al escribir el resumen de los documentos del repo (P15) el
+  onboarding falló con `NameError: name 'secciones_md' is not defined`, sin
+  que ese nombre estuviera mal escrito. Aislado en un fichero de seis líneas:
+  un f-string **triple** con un subscript de comillas **simples**
+  (`datos['clave']`) y, en otro campo, un literal de comillas **dobles**
+  (`or "uno"`) hace que el campo siguiente reciba un nombre equivocado.
+- **Por qué lo anoto:** no es un defecto de `rea` ni del estándar, es del
+  runtime que ejecuta el toolkit, y por eso es más peligroso: no se ve al
+  leer el código y estalla en producción. El bytecode generado lleva un
+  `COPY 1` que hace underflow de pila. Con comillas dobles en el subscript
+  (`datos["clave"]`) no falla: el patrón que rompe es el de comillas simples.
+- **Qué se hace:** el código affected saca los valores a variables antes del
+  f-string, y `tests/test_fstrings_seguros.py` busca el patrón en todo el
+  repo con AST, para que nadie lo reintroduzca. Hoy el repo tiene **0**
+  sitios con ese patrón.
 

@@ -101,7 +101,13 @@ def proyecto(tmp_path_factory):
                                     encoding="utf-8")
     (p / "docs" / "development").mkdir(parents=True)
     (p / "docs" / "development" / "guia.md").write_text(
-        "# Guía de desarrollo\n\nCómo se hace una cosa.\n", encoding="utf-8")
+        "# Guía de desarrollo\n\nCómo se hace una cosa en este repo.\n\n"
+        "## Antes de empezar\n\nHay que leer el AGENTS.md.\n\n"
+        "## Pasos\n\nUno, dos y tres.\n", encoding="utf-8")
+    (p / "docs" / "reference").mkdir(parents=True)
+    (p / "docs" / "reference" / "contrato.md").write_text(
+        "# Contrato de referencia\n\nLos límites del runtime.\n\n"
+        "## Límites\n\nEl presupuesto de agentes es fijo.\n", encoding="utf-8")
     (p / "docs" / "otro.md").write_text("# Otro\n\nSin leer.\n", encoding="utf-8")
     (p / "bridge").mkdir()
     (p / "bridge" / "puente.py").write_text("def puente():\n    return 1\n", encoding="utf-8")
@@ -212,3 +218,36 @@ def test_leer_las_reglas_saca_el_agents_de_las_fuentes_no_leidas(vault):
     _, salida = vault
     caminos = {e["path"] for e in salida.get("sources_not_read", [])}
     assert "AGENTS.md" not in caminos, caminos
+
+
+# ── P15 ──────────────────────────────────────────────────────────────────────
+
+
+def test_los_docs_del_repo_llegan_como_conocimiento_con_su_fuente(vault):
+    v, _ = vault
+    import yaml
+
+    encontradas = {}
+    for nota in (v / "07_Knowledge").rglob("*.md"):
+        if nota.name == "index.md":
+            continue  # el índice cita las notas; no es una nota de conocimiento
+        texto = nota.read_text(encoding="utf-8")
+        for origen in ("docs/development/guia.md", "docs/reference/contrato.md"):
+            if origen in texto:
+                encontradas[origen] = (nota, texto)
+    assert set(encontradas) == {"docs/development/guia.md", "docs/reference/contrato.md"}, \
+        set(encontradas)
+
+    for origen, (nota, texto) in encontradas.items():
+        assert "## Fuentes" in texto, nota
+        assert "## Contexto" in texto, nota
+        assert "## Detalle" in texto, nota
+        datos = yaml.safe_load(texto.split("---", 2)[1]) or {}
+        assert datos.get("project") == "demo-lectura", datos
+
+
+def test_lo_que_no_se_onboardea_sigue_declarado_como_no_leido(vault):
+    _, salida = vault
+    docs = next(e for e in salida["sources_not_read"] if e["path"] == "docs/")
+    # `docs/development` y `docs/reference` sí se leyeron; el resto, no.
+    assert docs["files"] == ["docs/otro.md"], docs

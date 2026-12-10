@@ -936,6 +936,10 @@ def detectar_features_y_flujos(
 # un parser YAML.
 
 
+#: La clave de primer nivel de un bloque YAML: `jobs:` y sus hijas.
+_RE_CLAVE_YAML = re.compile(r"^\s*([\w.\-/]+):")
+
+
 def _claves_de_bloque(lineas: List[str], clave: str) -> List[str]:
     """Las claves de primer nivel del bloque `clave:` de un YAML por l?neas."""
     nombres: List[str] = []
@@ -957,7 +961,7 @@ def _claves_de_bloque(lineas: List[str], clave: str) -> List[str]:
             sangria_hija = sangria
         if sangria != sangria_hija:
             continue
-        m = re.match(r"^\s*([\w.\-/]+):", linea)
+        m = _RE_CLAVE_YAML.match(linea)
         if m:
             nombres.append(m.group(1))
     return nombres
