@@ -373,11 +373,19 @@ def resolver_wikilink(
 #: patrón del dueño (`vault_regex`) conozca, y la reescritura tiene que
 #: conservarlo. Dueño único desde 2026-12-10: lo leen `vault_move` y
 #: `vault_delete` (P1/P9), que antes habrían tenido una copia cada uno.
-RE_WIKILINK_ENTERO = re.compile(r"(!?)\[\[([^\]\[]+?)\]\]")
+#:
+#: Los cuantificadores son **posesivos** (`*+`, `++`): el filtro de
+#: expresiones regulares del repo midió que la vuelta atrás de un grupo lazy
+#: hace que el patrón escale peor que linealmente con una entrada hostil
+#: (una nota con mil `[` sin cerrar). Con posesivos no hay vuelta atrás: el
+#: grupo se queda con lo que cogió y el motor sigue.
+RE_WIKILINK_ENTERO = re.compile(r"(!?)\[\[([^\]\[]++)\]\]")
 #: Destino de un enlace markdown: `[texto](destino)`.
-RE_ENLACE_MD = re.compile(r"(\]\()([^)\s]+)(\))")
-#: Un enlace markdown entero, con su texto visible e imagen opcional.
-RE_ENLACE_MD_ENTERO = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
+RE_ENLACE_MD = re.compile(r"(\]\()([^)\s]++)(\))")
+#: Un enlace markdown entero, con su texto visible e imagen opcional. El
+#: texto visible tampoco puede contener `[`: sin esa excluyente, una nota con
+#: mil corchetes sin cerrar hace que el motor rescanee desde cada posición.
+RE_ENLACE_MD_ENTERO = re.compile(r"(!?)\[([^\]\[]*+)\]\(([^)\s]++)\)")
 #: El lookbehind no cambia lo que encuentra `.match` (al inicio no hay nada
 #: detrás) y deja el patrón lineal también con `search`: sin él, una tirada
 #: de letras sin `:` se re-escanea desde cada posición (cuadrático).

@@ -9176,7 +9176,7 @@
           "--force"
         ],
         "hint": "Revisar conflict_detail o repetir con --force: conserva la sección del ganador y adjunta la del perdedor en '## Aportes de <nota>'.",
-        "docs": "vault-obsidian-architecture.md §vault_merge"
+        "docs": "vault-obsidian-architecture.md §Fusión por par"
       }
     },
     "CONFLICTING_ARGS": {
@@ -10030,6 +10030,16 @@
         "docs": null
       }
     },
+    "KNOWLEDGE_CREATE_ERROR": {
+      "category": "io",
+      "severity": "warning",
+      "message": "No se pudo leer un documento del repositorio durante el onboarding.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+        "docs": null
+      }
+    },
     "LIFECYCLE_UNAVAILABLE": {
       "category": "dependency",
       "severity": "warning",
@@ -10493,6 +10503,16 @@
       "recovery": {
         "action": "run_tool",
         "hint": "Ejecutar vault_reindex.",
+        "docs": null
+      }
+    },
+    "RELATION_CREATE_ERROR": {
+      "category": "io",
+      "severity": "warning",
+      "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
         "docs": null
       }
     },

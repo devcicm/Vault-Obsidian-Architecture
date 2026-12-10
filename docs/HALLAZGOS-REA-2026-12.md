@@ -382,7 +382,7 @@ está hecho:
 | 6 | Actualizar el frontmatter no vuelve a exigir ≥3 líneas reales del cuerpo | H-N6 | **Hecha** — `vault_write` solo mide el cuerpo que escribe (`tests/test_write_actualizar_frontmatter.py`); el MCP ya lo hacía (H-N13) |
 | 8 | Unificar la normalización de tags entre las tools de save | H-N5 | **Hecha** — `vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save` resuelven el vocabulario con el dueño (`tests/test_tags_vocabulario_unico.py`) |
 | 10 | AP-11 y AP-79 con el mismo criterio de contenido real | H-T1 | **Hecha** — el criterio ya tenía un dueño (`vault.kernel.contenido`); ahora está blindado con un test y escrito en las dos normas (`tests/test_contenido_real_un_dueno.py`) |
-| 3 | AP-31: el numerador del ratio son las aristas de relación | H-N8, H-G3 | **Parcial** — corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`). **Pendiente:** que el onboarding declare las relaciones que puede leer del repo |
+| 3 | AP-31: el numerador del ratio son las aristas de relación | H-N8, H-G3 | **Hecha** — corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`) **y** el onboarding ya contribute las relaciones: registra en `11_Code/.code-index.json` los módulos que documenta y los imports reales que existen entre ellos, declara `owns` en el registro de entidades y regenera el grafo enriquecido (`tests/test_onboard_lectura_del_repo.py`). La deuda que queda (alcanzar el 10 % en `rea`) es del vault, no del estándar |
 | 1 | `vault_move --title`: mover + cambiar el título + bitácora | H-N2 | **Hecha** — `vault_move --from NOTA [--to NOTA] --title TÍTULO`: cambia `title:` y, solo si coincidía, el H1; refresca `updatedAt`, grafo e índice de búsqueda y deja fila `curated` en el change-log (`tests/test_move_titulo.py`) |
 | 5 | `vault_merge --dedup-pare A B` | H-N4 | **Hecha** — `--action dedup-pare --pare A B [--keep A\|B] [--force]`: fusiona por secciones `##`, une `tags` y `relations:`, aborta con informe si una sección choca y borra el perdedor reescribiendo sus enlaces (`tests/test_merge_dedup_pare.py`) |
 | 7 | Migración de los vaults ya escritos al formato vigente | H-O2, H-O8 | **Hecha (parcial)** — `vault_standard_upgrade --upgrade-notes` retitula los esqueletos viejos (`"<project> - Esqueleto de <Sección>"` → `"<project> - Esqueleto - <Folder>"`) por el dueño del título; las notas de 0 bytes se nombran y no se reescriben (`tests/test_upgrade_notes_esqueleto.py`). El resto de la migración (P13–P16) sigue pendiente |
@@ -400,11 +400,11 @@ El responsable decidió **anotar y seguir** con el defecto de los jobs de CI
 
 | P | Propuesta | Cierra | Estado |
 |---|---|---|---|
-| 12 | El onboarding lee el workflow por estructura: `on:` da los disparadores y `jobs:` da los jobs | H-C3 | Pendiente (decisión: anotar y seguir) |
-| 13 | El envelope declara `sources_not_read[]` | H-O10 | Pendiente |
-| 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | Pendiente |
-| 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | Pendiente |
-| 16 | `nota_escalonada` deriva `## Fuentes`, o AP-79 mide un campo | H-T4 | Pendiente |
+| 12 | El onboarding lee el workflow por estructura: `on:` da los disparadores y `jobs:` da los jobs | H-C3 | **Hecha** — el lector vive en el núcleo (`vault.kernel.features_y_flujos.disparadores_y_jobs_de_workflow`) y separa lo que un patrón mezclaba: los disparadores ya no salían como jobs, y `workflow_run`/`workflow_call` por fin se declaran (`tests/test_onboard_lectura_del_repo.py`) |
+| 13 | El envelope declara `sources_not_read[]` | H-O10 | **Hecha** — `sources_not_read` nombra cada fuente no leída con `path`, `kind`, `files` y `reason`; solo se declara lo que existe en el repo (`tests/test_onboard_lectura_del_repo.py`) |
+| 14 | `AGENTS.md`/`CLAUDE.md` del repo como fuente de requisitos, con cita | H-O11 | **Hecha** — las reglas normativas del repo llegan como requisitos de tipo `constraint` con su cita (`AGENTS.md — párrafo N`), y **los escribe su dueño** (`vault_requirement_save`): la nota nace con `req_id`/`project` válidos y `leer_requisitos_de_dominio()` no la marca inválida (H-O15) (`tests/test_onboard_lectura_del_repo.py`) |
+| 15 | `docs/development/` y `docs/reference/` como decisiones y límites del repo | H-O13 | **Hecha** — la documentación del repo llega como conocimiento con su fuente: H1, lead, `## Contexto`, `## Detalle` y `## Fuentes` con el camino del documento. El resumen copia lo que el documento dice (sus títulos y su prosa), no una paráfrasis inventada (`tests/test_onboard_lectura_del_repo.py`) |
+| 16 | `nota_escalonada` deriva `## Fuentes`, o AP-79 mide un campo | H-T4 | **Hecha** — la capa `## Fuentes` la compone el núcleo (`nota_escalonada(fuentes=…)`) y la ponen las tools que escriben desde una fuente: el onboarding (README, el fichero de código, el workflow, los docs del repo), `vault_code_module` y `vault_requirement_save`. La nota del repo llega al nivel 3 que `profundidad_de_nota` mide (`tests/test_onboard_lectura_del_repo.py`) |
 
 **La deuda de AP-31 queda declarada, no forzada.** Con la medida corregida, el
 vault `rea` tiene 7 aristas tipadas de 710 (ratio 0,010) y sigue bloqueado:
@@ -606,4 +606,26 @@ algunas fuentes del repo y no declara las que no lee.
   (aceptación, proceso, MCP, dominio) y no ficheros: porque en `rea` el test
   no tiene nombre de módulo. El onboarding no puede derivar cobertura por
   nombre, y el vault no debe fingir que sí.
+
+---
+
+## 11. Iteración 4 (2026-12-10): el runtime que compila mal un f-string
+
+### H-O16 — En Python 3.14.3, un f-string puede compilarse mal y caer en el campo equivocado
+
+- **Evidencia:** al escribir el resumen de los documentos del repo (P15) el
+  onboarding falló con `NameError: name 'secciones_md' is not defined`, sin
+  que ese nombre estuviera mal escrito. Aislado en un fichero de seis líneas:
+  un f-string **triple** con un subscript de comillas **simples**
+  (`datos['clave']`) y, en otro campo, un literal de comillas **dobles**
+  (`or "uno"`) hace que el campo siguiente reciba un nombre equivocado.
+- **Por qué lo anoto:** no es un defecto de `rea` ni del estándar, es del
+  runtime que ejecuta el toolkit, y por eso es más peligroso: no se ve al
+  leer el código y estalla en producción. El bytecode generado lleva un
+  `COPY 1` que hace underflow de pila. Con comillas dobles en el subscript
+  (`datos["clave"]`) no falla: el patrón que rompe es el de comillas simples.
+- **Qué se hace:** el código affected saca los valores a variables antes del
+  f-string, y `tests/test_fstrings_seguros.py` busca el patrón en todo el
+  repo con AST, para que nadie lo reintroduzca. Hoy el repo tiene **0**
+  sitios con ese patrón.
 

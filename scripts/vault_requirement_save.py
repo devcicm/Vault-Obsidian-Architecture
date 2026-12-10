@@ -343,6 +343,40 @@ def _hay_evidencia_tdd_en_verde(raiz: Path, req_id: str, title_slug: str) -> boo
     return False
 
 
+def _capas_del_requisito(
+    description: str,
+    acceptance_criteria: Optional[List[str]],
+    related_code: Optional[List[str]],
+    source: Optional[str],
+    status: str,
+) -> List[str]:
+    """Las capas del cuerpo de un requisito: descripción, criterios, fuente y estado.
+
+    La capa `## Fuentes` es la que el estándar declara (AP-79): una nota de
+    requisito viene de un sitio, y el sitio se escribe en la capa.
+    """
+    body_sections = [f"## Descripcion\n\n{description}"]
+
+    if acceptance_criteria:
+        lines = ["## Criterios de Aceptacion\n"]
+        for i, criterion in enumerate(acceptance_criteria, 1):
+            lines.append(f"{i}. {criterion}")
+        body_sections.append("\n".join(lines))
+
+    if related_code:
+        rows = ["## Trazabilidad\n", "| Archivo | Rol |", "|---|---|"]
+        for code_file in related_code:
+            rows.append(f"| `{code_file}` | implementacion |")
+        body_sections.append("\n".join(rows))
+
+    if source:
+        body_sections.append(f"## Fuentes\n\n{source}")
+
+    status_line = " | ".join(f"**{s}**" if s == status else s for s in STATUSES)
+    body_sections.append(f"## Estado\n\n**Estado:** {status_line}")
+    return body_sections
+
+
 def vault_requirement_save(
     project: str,
     title: str,
@@ -592,34 +626,8 @@ def vault_requirement_save(
             frontmatter.set("relations", relaciones)
 
 
-        body_sections = []
-
-        body_sections.append(f"## Descripcion\n\n{description}")
-
-        if acceptance_criteria:
-            lines = ["## Criterios de Aceptacion\n"]
-
-            for i, criterion in enumerate(acceptance_criteria, 1):
-                lines.append(f"{i}. {criterion}")
-
-            body_sections.append("\n".join(lines))
-
-        if related_code:
-            rows = ["## Trazabilidad\n", "| Archivo | Rol |", "|---|---|"]
-
-            for code_file in related_code:
-                rows.append(f"| `{code_file}` | implementacion |")
-
-            body_sections.append("\n".join(rows))
-
-        if source:
-            body_sections.append(f"## Fuente\n\n{source}")
-
-        # Status badge
-
-        status_line = " | ".join(f"**{s}**" if s == status else s for s in STATUSES)
-
-        body_sections.append(f"## Estado\n\n**Estado:** {status_line}")
+        body_sections = _capas_del_requisito(
+            description, acceptance_criteria, related_code, source, status)
 
         # nota-escalonada S4: the lead says what the requirement is from its arguments.
         lead = (f"{title} es un requisito de tipo {req_type} y prioridad {priority} "

@@ -56,6 +56,12 @@ NORMA = {
         "Ejecutar vault_graph --typed o vault_graph_merge periodicamente para "
         "enriquecer el grafo con predicates. Toda relacion registrada via "
         "vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.\n\n"
+        "El onboarding ya contributes las relaciones que el repo declara: "
+        "registra en `11_Code/.code-index.json` los modulos que documenta y los "
+        "imports que existen entre ellos, y declara en el registro de entidades "
+        "que el proyecto es dueno de sus modulos (P3). Con eso, un vault "
+        "onboardeado nace con aristas semanticas de verdad y no con un "
+        "esqueleto de modulos sin relacion entre si.\n\n"
         "El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo "
         "grafo tiene relacion semantica declarada; uno construido solo con "
         "wikilinks no puede alcanzarlo declarando una por una, y esa deuda se "
@@ -64,5 +70,5 @@ NORMA = {
     "tools_enforcing": [],
     "tools_detecting": ["vault_audit", "vault_graph_merge"],
     "introduced_version": "v37",
-    "revisado_en": "2026-10-09",
+    "revisado_en": "2026-12-10",
 }

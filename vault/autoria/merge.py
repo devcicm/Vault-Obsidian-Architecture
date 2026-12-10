@@ -386,6 +386,11 @@ def _relaciones(fm: Dict[str, Any]) -> Dict[str, List[str]]:
     return {str(k): _lista_de(v) for k, v in crudo.items() if _lista_de(v)}
 
 
+#: El encabezado de una sección `##`. Se compila una vez: dentro de un bucle,
+#: un patrón literal se busca en la caché de `re` por cada elemento.
+_RE_H2 = re.compile(r"^##\s+\S")
+
+
 def _secciones(cuerpo: str) -> List[Dict[str, Any]]:
     """El cuerpo en bloques `##`: el preámbulo (heading "") y cada H2.
 
@@ -398,7 +403,7 @@ def _secciones(cuerpo: str) -> List[Dict[str, Any]]:
         lineas = lineas[1:]
     bloques: List[Dict[str, Any]] = [{"heading": "", "lineas": []}]
     for linea in lineas:
-        if re.match(r"^##\s+\S", linea):
+        if _RE_H2.match(linea):
             bloques.append({"heading": linea.strip(), "lineas": []})
         else:
             bloques[-1]["lineas"].append(linea)

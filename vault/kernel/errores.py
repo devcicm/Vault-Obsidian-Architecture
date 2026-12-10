@@ -940,7 +940,7 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "args": ["--action", "dedup-pare", "--force"],
             "hint": "Revisar conflict_detail o repetir con --force: conserva la sección del "
                     "ganador y adjunta la del perdedor en '## Aportes de <nota>'.",
-            "docs": "vault-obsidian-architecture.md §vault_merge",
+            "docs": "vault-obsidian-architecture.md §Fusión por par",
         },
     },
     # ADR-0004 (2026-11-30): verificador de evaluación de skills, meta_toolkit.
@@ -1450,6 +1450,26 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "category": "io",
         "severity": "warning",
         "message": "No se pudo crear una nota de requisito durante el onboarding.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+            "docs": None,
+        },
+    },
+    "KNOWLEDGE_CREATE_ERROR": {
+        "category": "io",
+        "severity": "warning",
+        "message": "No se pudo leer un documento del repositorio durante el onboarding.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+            "docs": None,
+        },
+    },
+    "RELATION_CREATE_ERROR": {
+        "category": "io",
+        "severity": "warning",
+        "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
         "recovery": {
             "action": "manual",
             "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
