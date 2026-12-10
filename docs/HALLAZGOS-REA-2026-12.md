@@ -609,6 +609,25 @@ algunas fuentes del repo y no declara las que no lee.
 
 ---
 
+### La validacion del lote 2 contra el repo real (`rea`)
+
+Onboard completo de `rea` con el toolkit del lote 2 (2026-12-10):
+
+- **Workflows:** las cinco notas declaran sus disparadores por estructura;
+  `ci.yml` declara `pull_request, push, schedule, workflow_call,
+  workflow_dispatch` y `cache-retention.yml` declara `workflow_run` —los dos
+  que el patron no conocia. Ningun disparador sale como job.
+- **Requisitos:** 12 reglas normativas del `AGENTS.md`, todas de tipo
+  `constraint` y con su cita; **cero inválidas** (H-O15 era el bloqueo).
+- **Documentacion:** 16 notas de conocimiento citan un documento de
+  `docs/development/` o `docs/reference/`.
+- **Relaciones:** 20 modulos registrados y 10 relaciones `imports` reales en
+  `.code-index.json`; 20 declaraciones de `owns` en el registro de entidades.
+- **Lo no leido:** el envelope nombra `SECURITY.md`, `CHANGELOG.md`, los 50
+  documentos de `docs/` que no se onboardearon, los 50 ficheros de `bridge/`
+  y las 24 licencias.
+
+
 ## 11. Iteración 4 (2026-12-10): el runtime que compila mal un f-string
 
 ### H-O16 — En Python 3.14.3, un f-string puede compilarse mal y caer en el campo equivocado
