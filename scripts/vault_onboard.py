@@ -2153,7 +2153,7 @@ def _omitir_diagrama_invalido(
     )
 
 
-def _escalonar(body: str, lead: str, falta: str = "") -> str:
+def _escalonar(body: str, lead: str, falta: str = "", fuentes: str = "") -> str:
     """Put the lead (and what is missing) between the body's H1 and the rest.
 
     nota-escalonada S4: a reader without context learns what the note is
@@ -2162,6 +2162,11 @@ def _escalonar(body: str, lead: str, falta: str = "") -> str:
     the lead lives before the first H2, so it reaches new notes only and an
     existing note is never rewritten. The lead and the pending marker are
     composed by the kernel owner (`contenido.nota_escalonada`).
+
+    `fuentes` es la cita de donde sale la nota (P16): se compone como la
+    capa `## Fuentes`, que es la que el estándar declara. Sin ella, la nota
+    afirma sin decir de dónde: una afirmación sin fuente es una opinión con
+    formato de afirmación.
     """
     from vault.kernel.contenido import nota_escalonada
 
@@ -2170,8 +2175,12 @@ def _escalonar(body: str, lead: str, falta: str = "") -> str:
     cabeza = nota_escalonada("", lead, falta=falta or None).strip()
     primera, _, resto = body.partition("\n")
     if not primera.startswith("# "):
-        return cabeza + "\n\n" + body.lstrip("\n")
-    return primera + "\n\n" + cabeza + "\n\n" + resto.lstrip("\n")
+        texto = cabeza + "\n\n" + body.lstrip("\n")
+    else:
+        texto = primera + "\n\n" + cabeza + "\n\n" + resto.lstrip("\n")
+    if fuentes and "## Fuentes" not in texto:
+        texto = texto.rstrip() + "\n\n## Fuentes\n\n" + fuentes.strip()
+    return texto
 
 
 def _hasta_palabra(texto: str, limite: int) -> str:
@@ -2203,6 +2212,7 @@ def _write(
     dry_run: bool,
     lead: str = "",
     falta: str = "",
+    fuentes: str = "",
 ) -> Tuple[str, str]:
     """Write one onboarding note: evidence first, then the layered body.
 
@@ -2211,6 +2221,9 @@ def _write(
     rendered as a pending marker. Neither decides AP-45: the evidence gate and
     the declared confidence judge the builder's `body`, so a lead never turns
     a note without evidence into one that gets written.
+
+    `fuentes` is the citation of where the note comes from (P16): it becomes
+    the `## Fuentes` layer, the one the standard declares.
     """
     path = _raiz() / folder / filename
     rel = str(path.relative_to(_raiz())).replace("\\", "/")
@@ -2227,7 +2240,7 @@ def _write(
 
     content = body
     fm = _make_frontmatter(title, folder, tags, extra, content)
-    full = fm + "\n\n" + _escalonar(body, lead, falta)
+    full = fm + "\n\n" + _escalonar(body, lead, falta, fuentes)
     action = _merge_stub(path, full, dry_run)
     if action == "omitida_por_politica":
         _OMITIDAS_POR_POLITICA.append({
@@ -3258,6 +3271,7 @@ _Pendiente. Leer la sección del README y documentar aquí._
                 dry_run,
                 lead=lead,
                 falta="qué dice el README de este concepto: leer su sección y documentarlo",
+                fuentes=f"README.md — sección `## {header}`",
             )
         )
 
@@ -3312,6 +3326,7 @@ python scripts/vault_knowledge_save.py --category framework \\
                 dry_run,
                 lead=lead,
                 falta="cómo usa el proyecto este framework y en qué versión",
+                fuentes=f"{meta.get('source', 'package.json')} — dependencia declarada",
             )
         )
 
@@ -3425,10 +3440,6 @@ def _onboard_07b_docs_del_repo(
 ## Detalle
 
 {detalle}
-
-## Fuentes
-
-- `{rel}`
 """
             lead = (
                 f"`{rel}` del proyecto {project}: {titulo}. "
@@ -3450,6 +3461,7 @@ def _onboard_07b_docs_del_repo(
                     dry_run,
                     lead=lead,
                     falta="el detalle completo del documento",
+                    fuentes=f"- `{rel}`",
                 )
             )
     return results
@@ -3719,6 +3731,7 @@ python scripts/vault_code_module.py \\
                 dry_run,
                 lead=lead,
                 falta="el propósito del módulo: leer el fichero y documentarlo con vault_code_module",
+                fuentes=f"`{mod['file_path']}`",
             )
         )
     return results
@@ -3784,6 +3797,7 @@ python scripts/vault_flow_save.py --project {project} \\
                         lead=lead,
                         falta="" if (triggers and jobs) else (
                             "qué lo dispara y qué jobs ejecuta: el onboarding no los detectó en el workflow"),
+                        fuentes=f"`.github/workflows/{wf_file.name}`",
                     )
                 )
             except _OnboardNotaBloqueada:
@@ -4115,6 +4129,8 @@ python scripts/vault_test_save.py --project {project} \\
                 body,
                 dry_run,
                 lead=lead,
+                fuentes=f"Ficheros de test del repositorio ({len(files)}): "
+                        + ", ".join(f"`{f}`" for f in files[:5]),
             )
         )
 

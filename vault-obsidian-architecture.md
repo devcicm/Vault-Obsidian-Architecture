@@ -12692,7 +12692,10 @@ los generadores que componen la nota y para `vault_audit`, que publica en `notes
 profundidad por nivel y por tipo, en `issues.notesWithoutLead` la nota de artículo sin
 entrada y el registro de evento sin entrada ni enlace a su nota padre, y las primeras en
 `nextActions`. Es lista de trabajo, no puerta: no pesa en el `healthScore` ni en el
-`healthIndex`, y `vault_write` no rechaza las notas que ya existen.
+`healthIndex`, y `vault_write` no rechaza las notas que ya existen. La nota que viene de
+una fuente la cita: `## Fuentes` dice de dónde sale, y las tools que escriben desde el
+repo —el onboarding, `vault_code_module`, `vault_requirement_save`— ponen la capa con la
+ruta, el documento o el fichero de donde sale.
 
 ### PAT-7 - Desacuerdo legítimo declarado: contradicts entre notas
 

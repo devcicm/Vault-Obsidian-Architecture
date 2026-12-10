@@ -251,3 +251,42 @@ def test_lo_que_no_se_onboardea_sigue_declarado_como_no_leido(vault):
     docs = next(e for e in salida["sources_not_read"] if e["path"] == "docs/")
     # `docs/development` y `docs/reference` sí se leyeron; el resto, no.
     assert docs["files"] == ["docs/otro.md"], docs
+
+
+# ── P16 ──────────────────────────────────────────────────────────────────────
+
+
+def test_las_notas_del_repo_declaran_su_fuente_y_alcanzan_el_nivel_3(vault):
+    """El nivel 3 es lead + `## Contexto`/`## Detalle` + `## Fuentes`.
+
+    `profundidad_de_nota` es el criterio del núcleo (AP-79): una nota que
+    afirma sin decir de dónde no está escalonada, por muy bien escrita que
+    esté.
+    """
+    v, _ = vault
+    from vault.kernel.contenido import profundidad_de_nota
+
+    niveles = []
+    for nota in (v / "07_Knowledge").rglob("*.md"):
+        if nota.name == "index.md":
+            continue
+        texto = nota.read_text(encoding="utf-8")
+        if "## Fuentes" not in texto:
+            continue
+        # El criterio mide el CUERPO: el frontmatter no es prosa (AP-79).
+        cuerpo = texto.split("---", 2)[2] if texto.startswith("---") else texto
+        niveles.append((nota, profundidad_de_nota(cuerpo)["nivel"]))
+    assert niveles, "no hay notas con `## Fuentes`"
+    assert max(n for _, n in niveles) == 3, niveles
+
+
+def test_el_requisito_tambien_declara_su_fuente(vault):
+    """La capa es la del estándar: `## Fuentes`, en plural."""
+    v, _ = vault
+    import vault_io
+
+    censo = vault_io.leer_requisitos_de_dominio(v)
+    assert censo["requirements"], censo
+    for datos in censo["requirements"].values():
+        texto = (v / datos["relPath"]).read_text(encoding="utf-8")
+        assert "## Fuentes" in texto, datos["relPath"]

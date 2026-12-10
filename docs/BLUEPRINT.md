@@ -53,19 +53,19 @@ regenera.*
 | Contexto | Puertos | Módulos | Sin hogar | Lógica en `scripts/` | Prohíbe |
 |---|---|---|---|---|---|
 | **Kernel** (`kernel`) | 4 | 25 | 1 | 2771 | depender de cualquier contexto de dominio |
-| **Autoría** (`autoria`) | 10 | 47 | 0 | 12014 | — |
-| **Grafo** (`grafo`) | 4 | 16 | 0 | 3785 | — |
+| **Autoría** (`autoria`) | 10 | 47 | 0 | 12023 | — |
+| **Grafo** (`grafo`) | 4 | 16 | 0 | 3777 | — |
 | **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6974 | — |
 | **Índices** (`indices`) | 13 | 7 | 0 | 1301 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
-| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 8046 | — |
+| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 8056 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | 230 | escribir fuera de la raíz del vault (AP-36) |
 | **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 2586 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
 | **CLI** (`cli`) | 0 | 8 | 0 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 40899 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 40910 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
