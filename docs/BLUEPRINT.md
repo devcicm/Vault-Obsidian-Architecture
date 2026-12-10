@@ -58,14 +58,14 @@ regenera.*
 | **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6974 | — |
 | **Índices** (`indices`) | 13 | 7 | 0 | 1301 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
-| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 8056 | — |
+| **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 8204 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | 230 | escribir fuera de la raíz del vault (AP-36) |
 | **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 2586 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
 | **CLI** (`cli`) | 0 | 8 | 0 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 40910 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 41058 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
@@ -456,7 +456,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
 | `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 28 → 28 → 28 → 28 → 28 → 28 (encoge, Δ-9) |
-| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-8) |
+| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-6) |
 | `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |

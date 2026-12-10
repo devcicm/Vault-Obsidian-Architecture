@@ -290,3 +290,38 @@ def test_el_requisito_tambien_declara_su_fuente(vault):
     for datos in censo["requirements"].values():
         texto = (v / datos["relPath"]).read_text(encoding="utf-8")
         assert "## Fuentes" in texto, datos["relPath"]
+
+
+# ── P3 ──────────────────────────────────────────────────────────────────────
+
+
+def test_las_relaciones_del_repo_llegan_al_indice_de_codigo(vault):
+    """Los módulos y los imports reales se registran en el índice de código.
+
+    Sin esto, las notas de módulo son islas: el mapa de código no tiene
+    nodos y el grafo no tiene aristas entre los módulos que el vault dice
+    conocer.
+    """
+    v, _ = vault
+    indice = v / "11_Code" / ".code-index.json"
+    assert indice.is_file(), "el índice de código no se escribió"
+    datos = json.loads(indice.read_text(encoding="utf-8"))
+
+    assert datos["modules"], datos
+    assert datos["relations"], datos
+
+    pares = {(r["from"], r["to"], r["type"]) for r in datos["relations"]}
+    assert ("src/app.ts", "src/util.ts", "imports") in pares, pares
+    # La relación sale del fichero real, no de una regla sobre el nombre.
+    modulos = {m["filePath"] for m in datos["modules"]}
+    assert {"src/app.ts", "src/util.ts"} <= modulos, modulos
+
+
+def test_el_proyecto_declara_sus_modulos_en_el_registro_de_entidades(vault):
+    v, _ = vault
+    registro = v / "06_Diagrams" / "entity" / "demo-lectura-relations.json"
+    assert registro.is_file(), "el registro de entidades no se escribió"
+    datos = json.loads(registro.read_text(encoding="utf-8"))
+    owns = [r for r in datos["relations"] if r.get("relationType") == "owns"]
+    assert owns, datos
+    assert {r["fromEntity"] for r in owns} == {"demo-lectura-overview"}, owns

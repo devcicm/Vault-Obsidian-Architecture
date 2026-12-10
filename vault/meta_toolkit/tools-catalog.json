@@ -10506,6 +10506,16 @@
         "docs": null
       }
     },
+    "RELATION_CREATE_ERROR": {
+      "category": "io",
+      "severity": "warning",
+      "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+        "docs": null
+      }
+    },
     "REPARACION_NO_PUDO": {
       "category": "infrastructure",
       "severity": "error",

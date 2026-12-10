@@ -323,6 +323,8 @@ Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semán
 
 **Prevención:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
 
+El onboarding ya contributes las relaciones que el repo declara: registra en `11_Code/.code-index.json` los modulos que documenta y los imports que existen entre ellos, y declara en el registro de entidades que el proyecto es dueno de sus modulos (P3). Con eso, un vault onboardeado nace con aristas semanticas de verdad y no con un esqueleto de modulos sin relacion entre si.
+
 El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 
 ### AP-32: Relaciones tipadas sin predicate valido en la ontologia
@@ -1538,6 +1540,8 @@ Nota sin `cia_integrity` / `cia_availability` / `cia_sensitivity`. Sin clasifica
 Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semántica: depends_on, implements, extends, calls, documents, etc. Sin predicates tipados, el analisis de impacto y las busquedas semanticas no pueden filtrar por tipo de relacion. La solucion es mergear las relaciones de entidad (vault_relation_add) y codigo (vault_code_relation) en el grafo para enriquecerlo con predicates.
 
 **Prevention:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
+
+El onboarding ya contributes las relaciones que el repo declara: registra en `11_Code/.code-index.json` los modulos que documenta y los imports que existen entre ellos, y declara en el registro de entidades que el proyecto es dueno de sus modulos (P3). Con eso, un vault onboardeado nace con aristas semanticas de verdad y no con un esqueleto de modulos sin relacion entre si.
 
 El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 

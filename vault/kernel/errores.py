@@ -1466,6 +1466,16 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    "RELATION_CREATE_ERROR": {
+        "category": "io",
+        "severity": "warning",
+        "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+            "docs": None,
+        },
+    },
     "QUEUE_READ_ERROR": {
         "category": "io",
         "severity": "warning",

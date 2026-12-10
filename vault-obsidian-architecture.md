@@ -5325,7 +5325,10 @@ Todas las aristas usan el mismo tipo `wiki-link` sin distinguir semántica: `dep
 impacto no puede filtrar por tipo de relación — y "¿qué se rompe si cambio esto?" deja de
 tener respuesta útil cuando toda relación pesa igual.
 
-**Prevención:** `vault_graph --typed` o `vault_graph_merge` periódicamente.
+**Prevención:** `vault_graph --typed` o `vault_graph_merge` periódicamente. El onboarding ya
+contribuye las relaciones que el repo declara: registra en `11_Code/.code-index.json` los
+módulos que documenta y los imports que existen entre ellos, y declara en el registro de
+entidades que el proyecto es dueño de sus módulos.
 **Detección:** `vault_audit`, −3 por cada 100 edges sin tipar, solo si existen relaciones
 de entidad o de código que mergear.
 

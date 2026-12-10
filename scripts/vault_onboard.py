@@ -1999,6 +1999,82 @@ def _declarar_fuentes_no_leidas(project_path: Path) -> None:
         })
 
 
+def _reindexar_busqueda(
+    dry_run: bool, writes: int, created: Dict[str, Any], warnings: List[str],
+) -> None:
+    """Reconstruye el buscador y los índices de sección (AP-47).
+
+    Los `index.md` de sección son navegación; `99_Index/search-index.json` es
+    lo que responde a `vault_search`, y ninguna de las ~40 tools `*_save` que
+    este onboard invoca lo actualiza. Medido antes de añadir esto: 67 notas en
+    disco y 41 indexadas al terminar — un tercio del vault recién creado era
+    invisible desde el primer minuto, y el agente que no encontrara una nota
+    la habría vuelto a escribir. Es el mismo criterio que
+    `sections_left_empty_by_design`: el onboard no puede dejar deuda que él
+    mismo sabe cerrar.
+    """
+    if dry_run or writes <= 0:
+        return
+    try:
+        from vault_reindex import vault_reindex
+
+        resultado_reindex = vault_reindex()
+        created["search_index"] = resultado_reindex
+        # `indexes_updated` publica lo que de verdad se regeneró: esta
+        # pasada rehace todas las secciones y el maestro, así que la lista
+        # son los `index.md` que existen, no los que se tocaron uno a uno.
+        creados_ahora = [
+            f"{s}/index.md" for s in ORDERED_SECTIONS
+            if s not in ("00_System", "99_Index")
+            and (_raiz() / s / "index.md").exists()
+        ]
+        created["indexes_updated"] = creados_ahora
+        if not resultado_reindex.get("ok"):
+            warnings.append(
+                "search-index returned ok=False; ejecuta `vault_reindex` "
+                "antes de buscar en el vault (AP-47)"
+            )
+    except Exception as exc:  # noqa: BLE001 — no tumbar el onboard por esto
+        warnings.append(
+            f"search-index no reconstruido ({type(exc).__name__}: {exc}); "
+            "ejecuta `vault_reindex` antes de buscar en el vault (AP-47)"
+        )
+
+
+def _regenerar_grafo_enriquecido(
+    dry_run: bool, writes: int, created: Dict[str, Any], warnings: List[str],
+) -> None:
+    """Regenera el grafo enriquecido: las relaciones del repo, ya mezcladas.
+
+    Las relaciones del repo solo son aristas cuando el grafo las mezcla con
+    las notas: hasta aquí, el vault afirmaba tener el código del proyecto y no
+    tenía ninguna relación entre sus módulos (P3). Por subproceso, como los
+    fixes del upgrade: el grafo es de Grafo y este onboarding es de Ciclo
+    de Vida.
+    """
+    if dry_run or writes <= 0:
+        return
+    import vault_subproceso
+
+    scripts_dir = Path(__file__).resolve().parent
+    try:
+        corrida = vault_subproceso.ejecutar(
+            [sys.executable, str(scripts_dir / "vault_graph_merge.py")],
+            cwd=str(scripts_dir), capture_output=True, timeout=300)
+        salida = (corrida.stdout or "").strip()
+        if "{" in salida:
+            sobre = json.loads(salida[salida.index("{"):])
+            created["graph_enriched"] = {
+                "edges": sobre.get("edges") or sobre.get("total_edges") or 0,
+                "ok": bool(sobre.get("ok", True)),
+            }
+    except (OSError, ValueError) as exc:
+        warnings.append(
+            f"El grafo enriquecido no se regeneró ({type(exc).__name__}: {exc}); "
+            "ejecuta `vault_graph_merge` a mano (P3)."
+        )
+
+
 def _anotar_vocabulario(
     dry_run: bool, warnings: List[str], created: Dict[str, Any],
 ) -> None:
@@ -3679,6 +3755,194 @@ python scripts/vault_env_save.py --project {project} --environment dev --vars '[
     ]
 
 
+#: Los imports que declara un fichero, con la forma en que los escribe cada
+#: lenguaje: TS/JS con `from '...'` o `require('...')`, Python con
+#: `from x import y` o `import x`. Se leen del fichero real: una relación
+#: entre módulos inventada sería una arista del grafo que no existe (P3).
+_RE_IMPORT_DESDE = re.compile(r"""\bfrom\s+['"]([^'"]+)['"]""")
+_RE_IMPORT_REQUIRE = re.compile(r"""\brequire\(\s*['"]([^'"]+)['"]\s*\)""")
+_RE_IMPORT_PY = re.compile(
+    r"^\s*(?:from\s+([.\w]+)\s+import|import\s+([.\w]+))", re.MULTILINE)
+
+#: Las extensiones con las que un módulo puede existir en el repo. El import
+#: de TypeScript suele llevar `.js` aunque el fichero sea `.ts`, así que se
+#: prueban las dos.
+_EXTENSIONES_DE_MODULO = (".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".json")
+
+
+def _imports_de_fichero(ruta: Path) -> List[str]:
+    """Los módulos que el fichero importa, tal como los escribe."""
+    try:
+        texto = ruta.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        # No se calla: un fichero que no se pudo leer es un módulo cuyos
+        # imports no se conocen, y eso sale en `degraded[]` (AP-37).
+        _registrar_degradacion(f"imports de {ruta.name}", exc)
+        return []
+    specs: List[str] = []
+    for patron in (_RE_IMPORT_DESDE, _RE_IMPORT_REQUIRE):
+        specs.extend(m.group(1) for m in patron.finditer(texto))
+    for m in _RE_IMPORT_PY.finditer(texto):
+        specs.append(m.group(1) or m.group(2))
+    return [s for s in specs if s]
+
+
+def _candidatos_de_import(base: Path) -> List[Path]:
+    """Dónde puede estar el módulo importado: con extensión o como paquete."""
+    candidatos = [base]
+    for ext in _EXTENSIONES_DE_MODULO:
+        if base.suffix != ext:
+            candidatos.append(base.with_suffix(ext))
+    candidatos.append(base / "index.ts")
+    candidatos.append(base / "index.js")
+    candidatos.append(base / "__init__.py")
+    return candidatos
+
+
+def _resolver_import(spec: str, origen: Path, raiz: Path) -> Optional[str]:
+    """La ruta del repo del módulo importado, si existe; si no, `None`.
+
+    Solo se resuelven los imports que apuntan a un fichero del repo: un
+    paquete de npm o un alias de `tsconfig` no es un módulo de este proyecto,
+    y una arista hacia él no existiría.
+    """
+    if spec.startswith("."):
+        base = (origen.parent / spec).resolve()
+    else:
+        base = (raiz / spec).resolve()
+    for candidato in _candidatos_de_import(base):
+        if candidato.is_file():
+            # La ruta relativa no lanza: el candidato siempre nace dentro de la
+            # raíz del repo, así que `relative_to` sería una excepción que
+            # solo puede aparecer si el código está mal.
+            return Path(os.path.relpath(candidato, raiz)).as_posix()
+    return None
+
+
+def _registrar_codigo_del_repo(
+    project: str, project_path: Path, modules: List[Dict], agent: str, dry_run: bool,
+) -> Dict[str, Any]:
+    """Registra en el índice de código los módulos y las relaciones reales.
+
+    P3: el onboarding escribía las notas de módulo pero no las registraba en
+    `11_Code/.code-index.json`, así que el mapa de código no tenía nodos y el
+    grafo no tenía aristas: el vault afirmaba tener el código del proyecto y
+    no tenía ninguna relación entre sus módulos. Aquí se registra lo que el
+    repo dice: los módulos que se onboardearon y los imports que de verdad
+    existen entre ellos.
+
+    El índice lo escribe su dueño (`vault_io.indice_compartido`), y las
+    relaciones de entidad, el suyo (`vault_relation_add`), por subproceso: son
+    de Autoría y este onboarding es de Ciclo de Vida.
+    """
+    from vault_io import indice_compartido
+    from vault.kernel.frontmatter_parsing import parse_frontmatter_with_body
+
+    if dry_run or not modules:
+        return {"modules": 0, "relations": 0, "owns": 0}
+
+    por_ruta = {mod["file_path"]: mod for mod in modules}
+    resueltos: Dict[str, str] = {}
+    relaciones: List[Dict[str, Any]] = []
+    for mod in modules:
+        origen = project_path / mod["file_path"]
+        for spec in _imports_de_fichero(origen):
+            destino = _resolver_import(spec, origen, project_path)
+            if destino and destino in por_ruta:
+                relaciones.append({
+                    "from": mod["file_path"],
+                    "to": destino,
+                    "type": "imports",
+                    "cardinality": "N:1",
+                    "label": "importa",
+                    "project": project,
+                })
+        resueltos[mod["file_path"]] = mod["slug"]
+
+    entradas: List[Dict[str, Any]] = []
+    for mod in modules:
+        nota = _raiz() / "11_Code" / project / f"{mod['slug']}.md"
+        doc_id = ""
+        if nota.is_file():
+            try:
+                datos, _ = parse_frontmatter_with_body(nota.read_text(encoding="utf-8"))
+                doc_id = str((datos or {}).get("id") or "")
+            except (OSError, ValueError):
+                doc_id = ""
+        entradas.append({
+            "docId": doc_id,
+            "project": project,
+            "filePath": mod["file_path"],
+            "title": Path(mod["file_path"]).name,
+            "relPath": str(nota.relative_to(_raiz())).replace("\\", "/"),
+            "exports": [],
+            "language": mod.get("language") or "",
+            "source": "vault_onboard",
+        })
+
+    with indice_compartido(_index_de_codigo(), {"modules": [], "relations": []}) as index:
+        modules_index = index.setdefault("modules", [])
+        relations_index = index.setdefault("relations", [])
+        por_clave = {m.get("filePath"): i for i, m in enumerate(modules_index)}
+        for entrada in entradas:
+            if entrada["filePath"] in por_clave:
+                modules_index[por_clave[entrada["filePath"]]] = entrada
+            else:
+                modules_index.append(entrada)
+        vistas = {(r.get("from"), r.get("to"), r.get("type")) for r in relations_index}
+        for relacion in relaciones:
+            clave = (relacion["from"], relacion["to"], relacion["type"])
+            if clave in vistas:
+                continue
+            vistas.add(clave)
+            relations_index.append({
+                "id": str(uuid.uuid4()),
+                **relacion,
+                "addedAt": utcnow(),
+            })
+
+    owns = _anadir_owns(project, modules)
+    return {"modules": len(entradas), "relations": len(relaciones), "owns": owns}
+
+
+def _index_de_codigo() -> Path:
+    """La ruta del índice de código: la de su dueño (`vault_io`)."""
+    return _raiz() / "11_Code" / ".code-index.json"
+
+
+def _anadir_owns(project: str, modules: List[Dict]) -> int:
+    """Declara que el proyecto es dueño de sus módulos, en el registro de entidades.
+
+    Va por subproceso (`vault_relation_add`), que es su dueño: el registro de
+    entidades tiene su lock, su formato y su ERD, y escribirlos desde aquí
+    sería una segunda copia de todo eso.
+    """
+    import vault_subproceso
+
+    scripts_dir = Path(__file__).resolve().parent
+    proyecto = _slug(project)
+    anadidas = 0
+    for mod in modules:
+        cmd = [
+            sys.executable, str(scripts_dir / "vault_relation_add.py"),
+            "--project", project,
+            "--from", f"{proyecto}-overview",
+            "--to", mod["slug"],
+            "--relation_type", "owns",
+            "--label", f"módulo {mod['file_path']}",
+        ]
+        try:
+            corrida = vault_subproceso.ejecutar(
+                cmd, cwd=str(scripts_dir), capture_output=True, timeout=60)
+        except (OSError, ValueError) as exc:
+            emit_error("vault_onboard", "RELATION_CREATE_ERROR",
+                       f"vault_relation_add no arrancó: {type(exc).__name__}: {exc}")
+            continue
+        if (corrida.stdout or "").strip().startswith("{"):
+            anadidas += 1
+    return anadidas
+
+
 def _onboard_11_code(
     project: str, modules: List[Dict], language: str, agent: str, dry_run: bool
 ) -> List[Tuple[str, str]]:
@@ -5101,6 +5365,11 @@ def vault_onboard(
             _record(_onboard_09_infrastructure(project, infra, agent, dry_run), "infra")
         if "11" not in skip:
             _record(_onboard_11_code(project, modules, language, agent, dry_run), "modules")
+            # P3: el indice de codigo y las relaciones del repo. Sin esto, las
+            # notas de modulo son islands: el mapa de codigo no tiene nodos y
+            # el grafo no tiene aristas entre los modulos que si conoce.
+            created["code_relations"] = _registrar_codigo_del_repo(
+                project, project_path, modules, agent, dry_run)
         if "13" not in skip:
             _record(
                 _onboard_13_flows(
@@ -5193,39 +5462,12 @@ def vault_onboard(
         created["indexes_updated"] = []
         created["indexes_rebuilt_by"] = "vault_reindex (paso 5b)"
 
-    # 5b. Reconstruir el buscador (AP-47). Los `index.md` de sección son
-    # navegación; `99_Index/search-index.json` es lo que responde a
-    # `vault_search`, y ninguna de las ~40 tools `*_save` que este onboard invoca
-    # lo actualiza. Medido antes de añadir esto: 67 notas en disco y 41 indexadas
-    # al terminar — un tercio del vault recién creado era invisible desde el
-    # primer minuto, y el agente que no encontrara una nota la habría vuelto a
-    # escribir. Es el mismo criterio que `sections_left_empty_by_design`: el
-    # onboard no puede dejar deuda que él mismo sabe cerrar.
-    if not dry_run and writes > 0:
-        try:
-            from vault_reindex import vault_reindex
+    # 5b. Reconstruir el buscador y los indices (AP-47).
+    _reindexar_busqueda(dry_run, writes, created, warnings)
 
-            resultado_reindex = vault_reindex()
-            created["search_index"] = resultado_reindex
-            # `indexes_updated` publica lo que de verdad se regeneró: esta
-            # pasada rehace todas las secciones y el maestro, así que la lista
-            # son los `index.md` que existen, no los que se tocaron uno a uno.
-            creados_ahora = [
-                f"{s}/index.md" for s in ORDERED_SECTIONS
-                if s not in ("00_System", "99_Index")
-                and (_raiz() / s / "index.md").exists()
-            ]
-            created["indexes_updated"] = creados_ahora
-            if not resultado_reindex.get("ok"):
-                warnings.append(
-                    "search-index returned ok=False; ejecuta `vault_reindex` "
-                    "antes de buscar en el vault (AP-47)"
-                )
-        except Exception as exc:  # noqa: BLE001 — no tumbar el onboard por esto
-            warnings.append(
-                f"search-index no reconstruido ({type(exc).__name__}: {exc}); "
-                f"ejecuta `vault_reindex` antes de buscar en el vault (AP-47)"
-            )
+    # 5c. El grafo enriquecido (P3): las relaciones del repo, ya mezcladas
+    # con las notas.
+    _regenerar_grafo_enriquecido(dry_run, writes, created, warnings)
 
     # 6. Anotar el vocabulario introducido (AP-39). Un onboard mete de golpe
     # decenas de términos nuevos —el lenguaje, el framework, los tipos de
