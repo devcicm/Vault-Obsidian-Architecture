@@ -362,7 +362,7 @@ la tool queda como propuesta priorizada.
 | **C** | P5 (corregir notas de bug) y P6 (curar `rea`) | Vault `dev-codex` y vault `rea` actualizados; auditoría final | A y B para validar con el audit nuevo | **Hecha** |
 | **D2** | Lote de bajo riesgo de los hallazgos de `rea` (P2, P4, P6, P8, P10) y la medida de AP-31 | PR de código + tests + normas + docs | Decisión del responsable (2026-12-08) | **Hecha** |
 | **E** | Lote 1 de los hallazgos de `rea`: P1 (`vault_move --title`), P5 (`vault_merge --action dedup-pare`), P7 (`--upgrade-notes`, la migración de lo ya escrito) y P9 (`vault_delete --rewrite-links`) | PR de código + tests + docs + manifiesto | Decisión del responsable (2026-12-09) | **Hecha** |
-| **F** | Lote 2: P12 (workflows por estructura), P13 (`sources_not_read[]`), P14 (`AGENTS.md` como requisitos), P15 (`docs/development` y `docs/reference`), P16 (`## Fuentes`) y P3 (relaciones del repo en el grafo) | PR de código + tests + normas + docs | Decisión del responsable (2026-12-09) | En curso |
+| **F** | Lote 2: P12 (workflows por estructura), P13 (`sources_not_read[]`), P14 (`AGENTS.md` como requisitos), P15 (`docs/development` y `docs/reference`), P16 (`## Fuentes`) y P3 (relaciones del repo en el grafo) | PR de código + tests + normas + docs | Decisión del responsable (2026-12-09) | **Hecha** (`6a4c9dd9`) |
 | **D** | Diferidos: D5/L9 (OAuth), FLAG-010, S7.2/S7.3, vaults consumidores | Nota de estado, sin código nuevo | Decisión del responsable | Bloqueada |
 
 **Orden recomendado:** A y B en paralelo (dos PR pequeños, cada uno con su test),

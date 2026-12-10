@@ -147,10 +147,18 @@ def test_onboard_v3_brownfield_deep_ast_infra_bd_qa_adrs_scripts_y_post_check(tm
         adrs_txt = (vault / "03_Decisions" / "tienda-py-adrs-existentes.md").read_text(encoding="utf-8")
         assert "docs/adr/0001-elegir-fastapi.md" in adrs_txt
 
-        # 4. 14_Requirements nace stub en cuerpo Markdown (nunca implemented)
-        req_txt = (vault / "14_Requirements" / "tienda-py" / "req-001.md").read_text(encoding="utf-8")
-        assert "**Status:** stub" in req_txt
-        assert "**Status:** implemented" not in req_txt
+        # 4. 14_Requirements lo escribe su dueño (P14): el nombre lleva el
+        #    slug del título y el estado vive en el frontmatter y en la capa
+        #    `## Estado`; nunca nace `implemented`.
+        reqs = list((vault / "14_Requirements" / "tienda-py").glob("req-001-*.md"))
+        assert reqs, "el requisito no se escribió"
+        req_txt = reqs[0].read_text(encoding="utf-8")
+        assert "req_id: REQ-001" in req_txt
+        assert "status: draft" in req_txt
+        estado = next(linea for linea in req_txt.splitlines()
+                      if linea.startswith("**Estado:**"))
+        assert "**draft**" in estado, estado
+        assert "implemented" not in estado.split("|")[0], estado
 
         # 5. 15_Tests registra quality gates detectados (pytest.ini)
         qa_txt = (vault / "15_Tests" / "qa" / "tienda-py-quality-gates.md").read_text(encoding="utf-8")

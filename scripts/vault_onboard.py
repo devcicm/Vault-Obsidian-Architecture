@@ -74,6 +74,7 @@ from vault_registry import (
     ORDERED_SECTIONS,
     es_artefacto_derivado,
     secciones_activas_del_vault,
+    secciones_del_vault,
     section_description,
     section_name,
     section_tool_hint,
@@ -2024,7 +2025,7 @@ def _reindexar_busqueda(
         # pasada rehace todas las secciones y el maestro, así que la lista
         # son los `index.md` que existen, no los que se tocaron uno a uno.
         creados_ahora = [
-            f"{s}/index.md" for s in ORDERED_SECTIONS
+            f"{s}/index.md" for s in secciones_del_vault(_raiz())
             if s not in ("00_System", "99_Index")
             and (_raiz() / s / "index.md").exists()
         ]
@@ -2060,7 +2061,8 @@ def _regenerar_grafo_enriquecido(
     try:
         corrida = vault_subproceso.ejecutar(
             [sys.executable, str(scripts_dir / "vault_graph_merge.py")],
-            cwd=str(scripts_dir), capture_output=True, timeout=300)
+            cwd=str(scripts_dir), capture_output=True, timeout=300,
+            env=_entorno_del_hijo())
         salida = (corrida.stdout or "").strip()
         if "{" in salida:
             sobre = json.loads(salida[salida.index("{"):])
@@ -2109,7 +2111,7 @@ def _informe_por_seccion(
     un informe que calla lo que no miró parece un informe completo.
     """
     informe: Dict[str, Dict[str, Any]] = {}
-    for seccion in ORDERED_SECTIONS:
+    for seccion in secciones_del_vault(_raiz()):
         acciones = acciones_por_seccion.get(seccion, [])
         if seccion[:2] in skip:
             estado, motivo = "skipped", "Sección omitida por selección explícita."
@@ -3933,7 +3935,8 @@ def _anadir_owns(project: str, modules: List[Dict]) -> int:
         ]
         try:
             corrida = vault_subproceso.ejecutar(
-                cmd, cwd=str(scripts_dir), capture_output=True, timeout=60)
+                cmd, cwd=str(scripts_dir), capture_output=True, timeout=60,
+                env=_entorno_del_hijo())
         except (OSError, ValueError) as exc:
             emit_error("vault_onboard", "RELATION_CREATE_ERROR",
                        f"vault_relation_add no arrancó: {type(exc).__name__}: {exc}")
@@ -4254,6 +4257,16 @@ def _features_del_readme(project_path: Path, meta: Dict) -> List[Dict[str, str]]
     return features
 
 
+def _entorno_del_hijo() -> Dict[str, str]:
+    """El entorno de un subproceso que tiene que trabajar en **este** vault.
+
+    La variable no basta: cuando el onboarding se llama en proceso (la API,
+    los tests), el vault está en un puntero y no en el entorno, y el hijo
+    acabaría en otro vault —o en el sandbox— sin que nadie lo note.
+    """
+    return dict(os.environ, VAULT_ROOT=str(_raiz()), VAULT_STRICT_ROOT="1")
+
+
 def _escribir_requisito(
     project: str, regla: Dict[str, str], dry_run: bool,
 ) -> Tuple[str, str]:
@@ -4282,7 +4295,8 @@ def _escribir_requisito(
 
     try:
         corrida = vault_subproceso.ejecutar(
-            cmd, cwd=str(scripts_dir), capture_output=True, timeout=120)
+            cmd, cwd=str(scripts_dir), capture_output=True, timeout=120,
+            env=_entorno_del_hijo())
     except Exception as exc:  # noqa: BLE001 - un requisito que no sale no tumba el onboard
         emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
                    f"vault_requirement_save no arrancó: {type(exc).__name__}: {exc}")
@@ -4302,6 +4316,13 @@ def _escribir_requisito(
         emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
                    str(sobre.get("message") or sobre.get("error_code") or "el requisito no se escribió"))
         return "", "failed"
+    # El dueño dice si la nota se creó, se cambió o se quedó igual: una segunda
+    # corrida que dice "creó" lo que ya estaba es una mentira (AP-37).
+    accion = str(sobre.get("action") or "created")
+    if accion == "unchanged":
+        return str(sobre.get("path") or ""), "skipped"
+    if accion == "updated":
+        return str(sobre.get("path") or ""), "merged"
     return str(sobre.get("path") or ""), "created"
 
 
