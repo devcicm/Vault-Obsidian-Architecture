@@ -3515,9 +3515,15 @@ Documenta un proyecto **existente** al vault en un solo paso. Cubre 13 secciones
 | `08_Runbooks` | Scripts `npm run`, `Makefile`, CI jobs → runbooks paso a paso | `08` |
 | `09_Infrastructure` | Docker Compose, env vars detectadas, esquemas de BD | `09` |
 | `11_Code` | Stubs IEEE 1016 por módulo detectado (priorizado por tipo: service > controller > ...) | `11` |
-| `13_Flows` | GitHub Actions / CI workflows → notas de flujo con Mermaid | `13` |
+| `13_Flows` | GitHub Actions / CI workflows → notas de flujo con Mermaid. El workflow se lee **por estructura**: `on:` da los disparadores y `jobs:` da los jobs | `13` |
 | `14_Requirements` | Features/user stories del README → requerimientos ISO 29148 | `14` |
 | `15_Tests` | Inventario de archivos de test por tipo (unit/integration/e2e) | `15` |
+
+**Lo que no se leyó (`sources_not_read`):** el envelope declara qué tenía el
+repo y el onboarding **no** leyó, con su clase y el motivo: `path`, `kind`,
+`files` y `reason`. Un informe que calla lo que no miró parece un informe
+completo (H-O10). Solo se declara lo que existe: nombrar una fuente que el
+repo no tiene sería inventar un hueco.
 
 **Parámetros:**
 | Parámetro | Tipo | Default | Descripción |
@@ -3574,6 +3580,9 @@ Documenta un proyecto **existente** al vault en un solo paso. Cubre 13 secciones
     "modules": ["11_Code/my-api/auth-service.md", "11_Code/my-api/user-repository.md"]
   },
   "merge_stats": { "created": 10, "merged": 2, "skipped": 0, "dry_run": 0 },
+  "sources_not_read": [
+    { "path": "SECURITY.md", "kind": "politica", "files": ["SECURITY.md"], "files_count": 1, "reason": "la politica de seguridad del repo no se traduce sola a requisitos" }
+  ],
   "warnings": [],
   "next_steps": [
     "vault_project_overview --project my-api  # enriquecer overview",

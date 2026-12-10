@@ -1,0 +1,165 @@
+"""P12 y P13 — el onboarding lee el workflow por estructura y declara lo que no leyó.
+
+Dos propuestas del mismo hallazgo: **el onboarding miraba el repo a través de
+un patrón, no de su estructura, y callaba lo que no miraba.**
+
+- **P12** — los workflows de CI se leen por estructura: `on:` da los
+  disparadores y `jobs:` da los jobs. Antes se contaban las claves de dos
+  espacios, así que `on:` y `jobs:` salían mezclados en la misma lista y un
+  workflow con `workflow_run` o `workflow_call` no declaraba ningún
+  disparador: el patrón solo conocía cinco.
+- **P13** — el envelope declara `sources_not_read[]`: qué del repo no se leyó,
+  de qué clase es y por qué. Un informe que calla lo que no miró parece un
+  informe completo.
+
+Los tests afirman sobre **el vault resultante**, no sobre `ok: true` (AP-44):
+un `ok: true` solo dice que la tool terminó.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from apoyo import correr_python
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = REPO_ROOT / "scripts"
+
+WORKFLOW = """name: CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-latest
+"""
+
+
+def _git(cwd, *args):
+    subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    )
+
+
+@pytest.fixture(scope="module")
+def proyecto(tmp_path_factory):
+    """Un repo de verdad, con las fuentes que el onboarding debe leer y declarar."""
+    p = tmp_path_factory.mktemp("proyecto-lectura")
+    (p / "src").mkdir()
+    (p / "src" / "app.ts").write_text(
+        "import { helper } from './util.js';\n\nexport const app = helper();\n",
+        encoding="utf-8")
+    (p / "src" / "util.ts").write_text("export const helper = () => 1;\n", encoding="utf-8")
+    (p / "package.json").write_text(json.dumps({
+        "name": "demo-lectura",
+        "version": "1.0.0",
+        "description": "Demo para la lectura del repo",
+    }), encoding="utf-8")
+    (p / "README.md").write_text(
+        "# demo-lectura\n\nUn proyecto de demostración.\n\n"
+        "## Features\n\n- Exporta un helper\n\n## Instalación\n\nnpm i\n",
+        encoding="utf-8")
+    (p / ".github" / "workflows").mkdir(parents=True)
+    (p / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW, encoding="utf-8")
+    (p / "SECURITY.md").write_text("# Seguridad\n\nReporta vulnerabilidades.\n",
+                                   encoding="utf-8")
+    (p / "CHANGELOG.md").write_text("# Changelog\n\n## 1.0.0\n\nPrimera versión.\n",
+                                    encoding="utf-8")
+    (p / "docs" / "development").mkdir(parents=True)
+    (p / "docs" / "development" / "guia.md").write_text(
+        "# Guía de desarrollo\n\nCómo se hace una cosa.\n", encoding="utf-8")
+    (p / "docs" / "otro.md").write_text("# Otro\n\nSin leer.\n", encoding="utf-8")
+    (p / "bridge").mkdir()
+    (p / "bridge" / "puente.py").write_text("def puente():\n    return 1\n", encoding="utf-8")
+    (p / "licenses").mkdir()
+    (p / "licenses" / "MIT.txt").write_text("MIT\n", encoding="utf-8")
+
+    _git(p, "init", "-b", "main")
+    _git(p, "config", "user.email", "t@example.com")
+    _git(p, "config", "user.name", "Tester")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-m", "feat: proyecto de lectura")
+    return p
+
+
+@pytest.fixture(scope="module")
+def vault(tmp_path_factory, proyecto):
+    """`vault_init` + `vault_onboard` sobre el repo de arriba."""
+    v = tmp_path_factory.mktemp("vault-lectura")
+    env = {
+        **os.environ,
+        "VAULT_ROOT": str(v),
+        "PYTHONIOENCODING": "utf-8",
+        "VAULT_TOOL_TIMEOUT": "600",
+    }
+    correr_python(str(SCRIPTS / "vault_init.py"), env=env, modo="bytes", timeout=600)
+    import vault_subproceso
+
+    r = vault_subproceso.ejecutar(
+        [sys.executable, str(SCRIPTS / "vault_onboard.py"),
+         "--project", "demo-lectura", "--path", str(proyecto)],
+        env=env, capture_output=True, timeout=600,
+    )
+    salida = json.loads(r.stdout)
+    assert salida.get("ok"), salida
+    return v, salida
+
+
+def _nota(vault_root: Path, *partes: str) -> str:
+    return (vault_root.joinpath(*partes)).read_text(encoding="utf-8")
+
+
+# ── P12 ──────────────────────────────────────────────────────────────────────
+
+
+def test_los_disparadores_y_los_jobs_se_leen_por_estructura(vault):
+    v, _ = vault
+    texto = _nota(v, "13_Flows", "pipeline", "demo-lectura-ci.md")
+
+    trigger = next(linea for linea in texto.splitlines() if linea.startswith("**Trigger:**"))
+    assert "workflow_call" in trigger, trigger
+    assert "workflow_dispatch" in trigger, trigger
+    assert "push" in trigger, trigger
+
+    jobs = texto.split("## Jobs detectados", 1)[1]
+    assert "`build`" in jobs, jobs
+    assert "`test`" in jobs, jobs
+    # Un disparador no es un job: `on:` y `jobs:` no se mezclan.
+    assert "`push`" not in jobs, jobs
+    assert "`workflow_call`" not in jobs, jobs
+
+
+# ── P13 ──────────────────────────────────────────────────────────────────────
+
+
+def test_el_envelope_declara_las_fuentes_que_no_leyo(vault):
+    _, salida = vault
+    fuentes = salida.get("sources_not_read")
+    assert fuentes, "el envelope no declara lo que no leyó"
+
+    for entrada in fuentes:
+        assert set(entrada) >= {"path", "kind", "files", "reason"}, entrada
+        assert entrada["reason"].strip(), entrada
+
+    caminos = {e["path"] for e in fuentes}
+    assert "SECURITY.md" in caminos, caminos
+    assert "CHANGELOG.md" in caminos, caminos
+    assert "licenses/" in caminos, caminos
+    assert "bridge/" in caminos, caminos
+
+    seguridad = next(e for e in fuentes if e["path"] == "SECURITY.md")
+    assert seguridad["files"] == ["SECURITY.md"], seguridad

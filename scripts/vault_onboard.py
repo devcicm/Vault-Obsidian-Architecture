@@ -49,7 +49,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from vault_errors import emit_error, presupuesto_de_vault, wrap_main
 from vault_entorno import agente_por_defecto
@@ -248,6 +248,13 @@ _RE_VAULT_ONBOARD_8 = re.compile('"?(\\d+:\\d+)"?')
 _RE_VAULT_ONBOARD_9 = re.compile('^FROM\\s+(\\S+)', re.MULTILINE)
 _RE_VAULT_ONBOARD_10 = re.compile('^EXPOSE\\s+(\\d+)', re.MULTILINE)
 _RE_VAULT_ONBOARD_11 = re.compile('^## (.+)')
+# superseded_by: vault.kernel.features_y_flujos.disparadores_y_jobs_de_workflow
+#
+# Los dos contaban claves de dos espacios, así que `on:` y `jobs:` salían
+# mezclados en la misma lista y el patrón de disparadores solo conocía cinco
+# eventos: un workflow con `workflow_run` o `workflow_call` no declaraba
+# ninguno. Se conservan con su contrato intacto (no-derogación); su criterio
+# vive ahora en el lector por estructura del núcleo.
 _RE_VAULT_ONBOARD_12 = re.compile('^\\s{2}([\\w-]+):\\s*$', re.MULTILINE)
 _RE_VAULT_ONBOARD_13 = re.compile(r"^\s+(push|pull_request|workflow_dispatch|schedule|release):", re.MULTILINE)
 _RE_VAULT_ONBOARD_14 = re.compile(r"^[-*]\s+(.+)$", re.MULTILINE)
@@ -1883,6 +1890,149 @@ _OMITIDAS_POR_POLITICA = _ListaContextual("omitidas_onboard")
 _SIN_EVIDENCIA = _ListaContextual("sin_evidencia_onboard")
 
 
+#: Lo que el repo tenía y el onboarding **no leyó** (H-O10). Se declara en el
+#: envelope (`sources_not_read`): un informe que calla lo que no miró parece un
+#: informe completo, y quien decide qué curar después no tiene por dónde
+#: empezar. Cada entrada nombra el camino, la clase de fuente, los ficheros que
+#: había y el motivo.
+#:
+#: Lo que sí se leyó no aparece: `_FUENTES_LEIDAS` recoge las rutas leídas y
+#: el registro las excluye al declararse. Por eso `AGENTS.md` (P14) y
+#: `docs/development`/`docs/reference` (P15) desaparecen de esta lista en
+#: cuanto hay un lector que los lee.
+TABLA_FUENTES_NO_LEIDAS: Tuple[Dict[str, Any], ...] = (
+    {
+        "path": "AGENTS.md",
+        "kind": "reglas",
+        "motivo": "las reglas del repo para los agentes todavía no se leen",
+    },
+    {
+        "path": "CLAUDE.md",
+        "kind": "reglas",
+        "motivo": "las reglas del repo para los agentes todavía no se leen",
+    },
+    {
+        "path": "SECURITY.md",
+        "kind": "politica",
+        "motivo": "la política de seguridad del repo no se traduce sola a requisitos",
+    },
+    {
+        "path": "CHANGELOG.md",
+        "kind": "historial",
+        "motivo": "el historial de versiones no se convierte en notas: el ADR lo fabrica",
+    },
+    {
+        "path": "docs/",
+        "kind": "documentacion",
+        "motivo": "la documentación del repo se onboardea documento a documento",
+    },
+    {
+        "path": "bridge/",
+        "kind": "codigo",
+        "motivo": "el código de puente se escanea, pero no se documenta módulo a módulo",
+    },
+    {
+        "path": "licenses/",
+        "kind": "licencias",
+        "motivo": "las licencias de terceros no son conocimiento del proyecto",
+    },
+)
+
+#: Las fuentes que este onboarding sí leyó. Se rellena al leerlas y se usa
+#: para no declarar como "no leída" lo que ya está en el vault.
+_FUENTES_LEIDAS: Set[str] = set()
+
+#: Lo que no se leyó, ya resuelto contra el repo real (solo lo que existe).
+_FUENTES_NO_LEIDAS: List[Dict[str, Any]] = []
+
+
+def _ficheros_de_directorio(ruta: Path, project_path: Path, tope: int = 50) -> List[str]:
+    """Los ficheros de un directorio del repo, podando el ruido.
+
+    Se cuentan los de todo tipo —en `bridge/` hay código, no prosa— y se
+    saltan los directorios que no son fuente: recorrerlos para contarlos
+    sería caro y su contenido no es una fuente que nadie vaya a leer.
+    """
+    ignorados = {
+        ".git", ".hg", ".svn", "node_modules", "__pycache__", ".pytest_cache",
+        ".mypy_cache", ".ruff_cache", ".venv", "venv", "dist", "build",
+        "target", "out", "coverage", ".history", ".locks",
+    }
+    encontrados: List[str] = []
+    for carpeta, dirs, ficheros in os.walk(ruta, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in ignorados]
+        for nombre in sorted(ficheros):
+            f = Path(carpeta) / nombre
+            encontrados.append(Path(os.path.relpath(f, project_path)).as_posix())
+            if len(encontrados) >= tope:
+                return sorted(encontrados)
+    return sorted(encontrados)
+
+
+def _declarar_fuentes_no_leidas(project_path: Path) -> None:
+    """Registra las fuentes del repo que el onboarding no leyó (H-O10).
+
+    Solo se declara lo que existe: nombrar una fuente que el repo no tiene
+    sería inventar un hueco. De un directorio se listan los ficheros que no se
+    leyeron —los que P14 y P15 leen quedan fuera—.
+    """
+    _FUENTES_NO_LEIDAS.clear()
+    for entrada in TABLA_FUENTES_NO_LEIDAS:
+        ruta = project_path / entrada["path"]
+        if not ruta.exists():
+            continue
+        if ruta.is_file():
+            if entrada["path"] in _FUENTES_LEIDAS:
+                continue
+            ficheros = [entrada["path"]]
+        else:
+            ficheros = [f for f in _ficheros_de_directorio(ruta, project_path)
+                        if f not in _FUENTES_LEIDAS]
+            if not ficheros:
+                continue
+        _FUENTES_NO_LEIDAS.append({
+            "path": entrada["path"],
+            "kind": entrada["kind"],
+            "files": ficheros[:50],
+            "files_count": len(ficheros),
+            "reason": entrada["motivo"],
+        })
+
+
+def _informe_por_seccion(
+    acciones_por_seccion: Dict[str, List[str]], skip: set, dry_run: bool,
+) -> Dict[str, Dict[str, Any]]:
+    """Qué pasó en cada sección: su estado, el motivo y las omisiones.
+
+    Se declara después de los pasos, cuando ya se sabe qué se escribió, qué se
+    omitió por política y qué secciones quedaron vacías a propósito. También
+    es donde se declara lo que el repo tenía y el onboarding no leyó (H-O10):
+    un informe que calla lo que no miró parece un informe completo.
+    """
+    informe: Dict[str, Dict[str, Any]] = {}
+    for seccion in ORDERED_SECTIONS:
+        acciones = acciones_por_seccion.get(seccion, [])
+        if seccion[:2] in skip:
+            estado, motivo = "skipped", "Sección omitida por selección explícita."
+        elif seccion in _SECCIONES_NO_POBLADAS:
+            estado, motivo = "by_design", _SECCIONES_NO_POBLADAS[seccion]
+        elif any(a in ("created", "merged", "skipped", "dry_run") for a in acciones):
+            estado = "planned" if dry_run else "processed"
+            motivo = ("Se planificaron notas; no se escribió por dry-run." if dry_run
+                      else "La estrategia procesó notas de esta sección.")
+        elif "omitida_por_politica" in acciones:
+            estado, motivo = "policy", "La política impidió modificar notas existentes."
+        else:
+            estado = "no_notes"
+            motivo = ("La estrategia no produjo notas; consulte las omisiones y "
+                      "los pasos degradados antes de concluir que falta evidencia.")
+        omisiones_politica = [item["path"] for item in _OMITIDAS_POR_POLITICA
+                              if item["path"].split("/", 1)[0] == seccion]
+        informe[seccion] = {"status": estado, "reason": motivo,
+                            "policy_omissions": omisiones_politica}
+    return informe
+
+
 def _tiene_evidencia(body: str) -> bool:
     """¿El cuerpo afirma algo, o es andamiaje anunciando lo que no hay?
 
@@ -3424,10 +3574,9 @@ def _onboard_13_flows(
         for wf_file in sorted(workflows_dir.glob("*.yml"))[:5]:
             try:
                 text = wf_file.read_text(encoding="utf-8", errors="replace")
-                triggers = _RE_VAULT_ONBOARD_13.findall(text)
-                jobs = _RE_VAULT_ONBOARD_12.findall(text)
+                triggers, jobs = features_y_flujos.disparadores_y_jobs_de_workflow(text)
                 jobs_md = "\n".join(f"- `{j}`" for j in jobs[:8]) or "— No detectados"
-                triggers_md = ", ".join(set(triggers)) or "— No detectados"
+                triggers_md = ", ".join(triggers) or "— No detectados"
                 wf_name = wf_file.stem
                 body = f"""# CI: {wf_name}
 
@@ -3449,7 +3598,7 @@ python scripts/vault_flow_save.py --project {project} \\
 """
                 detectado = []
                 if triggers:
-                    detectado.append(f"se dispara con {', '.join(sorted(set(triggers)))}")
+                    detectado.append(f"se dispara con {', '.join(triggers)}")
                 if jobs:
                     detectado.append(f"ejecuta {len(jobs)} jobs ({', '.join(jobs[:4])})")
                 lead = (
@@ -4799,27 +4948,8 @@ def vault_onboard(
                 "correr `vault_tags --backfill-ledger` a mano (AP-39)."
             )
 
-    informe_secciones = {}
-    for seccion in ORDERED_SECTIONS:
-        acciones = acciones_por_seccion.get(seccion, [])
-        if seccion[:2] in skip:
-            estado, motivo = "skipped", "Sección omitida por selección explícita."
-        elif seccion in _SECCIONES_NO_POBLADAS:
-            estado, motivo = "by_design", _SECCIONES_NO_POBLADAS[seccion]
-        elif any(a in ("created", "merged", "skipped", "dry_run") for a in acciones):
-            estado = "planned" if dry_run else "processed"
-            motivo = ("Se planificaron notas; no se escribió por dry-run." if dry_run
-                      else "La estrategia procesó notas de esta sección.")
-        elif "omitida_por_politica" in acciones:
-            estado, motivo = "policy", "La política impidió modificar notas existentes."
-        else:
-            estado = "no_notes"
-            motivo = ("La estrategia no produjo notas; consulte las omisiones y "
-                      "los pasos degradados antes de concluir que falta evidencia.")
-        omisiones_politica = [item["path"] for item in _OMITIDAS_POR_POLITICA
-                              if item["path"].split("/", 1)[0] == seccion]
-        informe_secciones[seccion] = {"status": estado, "reason": motivo,
-                                      "policy_omissions": omisiones_politica}
+    _declarar_fuentes_no_leidas(project_path)
+    informe_secciones = _informe_por_seccion(acciones_por_seccion, skip, dry_run)
 
     post_check_report: Optional[Dict[str, Any]] = None
     if post_check and not dry_run:
@@ -4897,7 +5027,9 @@ def vault_onboard(
         # hace creer que ya está hecho.
         "skipped_no_evidence": list(_SIN_EVIDENCIA),
             "omitidas_por_politica": list(_OMITIDAS_POR_POLITICA),
-        # Vacías a propósito, y por eso se declaran: son secciones dirigidas por
+        # Lo que el repo tenía y no se leyó (H-O10): un informe que calla lo
+        # que no miró parece un informe completo.
+        "sources_not_read": list(_FUENTES_NO_LEIDAS),        # Vacías a propósito, y por eso se declaran: son secciones dirigidas por
         # eventos. Poblarlas en el arranque sería inventar bugs, auditorías y
         # cuarentenas que no han ocurrido — exactamente AP-45.
         "sections_left_empty_by_design": dict(_SECCIONES_NO_POBLADAS),

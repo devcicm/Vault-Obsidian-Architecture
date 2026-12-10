@@ -107,7 +107,7 @@
     "scripts/vault_onboard.py::_onboard_01_projects": 163,
     "scripts/vault_onboard.py::_onboard_03_decisions": 267,
     "scripts/vault_onboard.py::_onboard_05_patterns": 161,
-    "scripts/vault_onboard.py::vault_onboard": 495,
+    "scripts/vault_onboard.py::vault_onboard": 478,
     "scripts/vault_pattern_save.py::vault_pattern_save": 232,
     "scripts/vault_preferences.py::vault_preferences_set": 171,
     "scripts/vault_privacy_save.py::vault_privacy_save": 252,
