@@ -243,12 +243,17 @@ python vault_diff.py --path "01_Projects/mi-api/overview.md" --version "2"
 ---
 
 ### `vault_merge.py`
-Detecta y resuelve duplicados entre vaults o dentro del mismo vault.
+Detecta y resuelve duplicados entre vaults o dentro del mismo vault. `--action dedup` agrupa por stem y conserva la más reciente; `--action dedup-pare` fusiona exactamente dos notas nombradas con `--pare A B [--keep A|B]`: une tags y `relations:`, añade las secciones que faltan y borra el perdedor reescribiendo sus enlaces al ganador. Si una sección existe en ambas con contenido distinto, aborta con el informe salvo `--force`, que conserva la del ganador y adjunta la del perdedor en `## Aportes de <nota>`.
 
 ```bash
 python vault_merge.py --action detect
 python vault_merge.py --source "/path/to/other-vault" --action merge --conflict skip
 python vault_merge.py --action dedup   # hacer vault_backup primero
+
+# Fusionar dos notas nombradas y borrar la perdedora sin dejar enlaces rotos
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md --keep B
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md --force
 ```
 
 ---
@@ -260,11 +265,22 @@ Reubica una nota o una carpeta entera y **arrastra las referencias**: reescribe 
 python vault_move.py --from "01_Projects/old/note.md" --to "03_Decisions/note.md"
 python vault_move.py --folder "01_Projects/old" --to-folder "01_Projects/new"
 python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --dry-run
+python vault_move.py --from "01_Projects/foo.md" --title "Foo, la decisión"
+python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --title "Foo, la decisión"
 python vault_move.py --impact --from "01_Projects/foo.md" --to "03_Decisions/foo.md"
 python vault_move.py --from "03_Decisions/foo.md" --to "07_Knowledge/foo.md" --type concept
+python vault_move.py --upgrade-skeleton-titles --dry-run
+python vault_move.py --upgrade-skeleton-titles
 ```
 
 `--impact` responde "¿a cuántas notas afecta esto?" sin tocar nada; `--dry-run` simula el movimiento completo.
+`--title` (con `--from`, y `--to` opcional) retitula por el dueño del bloque: cambia
+`title:` y, si coincide, el H1; refresca `updatedAt`, grafo e índice de búsqueda, y deja
+fila `curated` en el change-log. Sin `--to` la nota no se mueve: solo cambia de título.
+`--upgrade-skeleton-titles` migra las notas que quedaron con el título viejo
+`"<project> - Esqueleto de <Sección>"` al nombre estable `"<project> - Esqueleto - <Folder>"`:
+cada nota pasa por el mismo dueño del título, y las de 0 bytes se nombran en
+`notes_empty` sin reescribirse.
 
 Mover a otra sección es reclasificar, y se juzga con el mismo criterio que `vault_write`
 (CN-02): el destino tiene que ser una sección del vault —del estándar o propia y activa;
@@ -1639,7 +1655,13 @@ python vault_standard_upgrade.py --from v20 --to v25
 
 # Aplicar todas las pendientes
 python vault_standard_upgrade.py --to latest
+
+# Migrar los títulos de esqueleto ya escritos al nombre estable con el folder
+python vault_standard_upgrade.py --upgrade-notes --dry-run
+python vault_standard_upgrade.py --upgrade-notes
 ```
+
+`--upgrade-notes` retitula solo las notas con `title: "<project> - Esqueleto de <Sección>"` al nombre estable `"<project> - Esqueleto - <Folder>"`, usando el dueño del título (`vault_move.retitle_note`): fila `curated` en el change-log y sin tocar enlaces. Las notas de 0 bytes se listan en `notes_empty` y no se reescriben; con `--dry-run` o `--check` informa sin escribir.
 
 **Migraciones disponibles:** v21, v22, v23, v24, v25
 
@@ -1831,6 +1853,15 @@ python vault_delete.py --path "07_Knowledge/old-note.md" \
 # Forzar sin change-log (uso interno)
 python vault_delete.py --path "07_Knowledge/old-note.md" \
   --reason "Recovery" --force
+
+# Fusionar sin dejar enlaces rotos: reapuntar al destino y borrar
+python vault_delete.py --path "07_Knowledge/duplicada.md" \
+  --reason "Fusionada en la canónica" \
+  --rewrite-links --to "07_Knowledge/canonica.md"
+
+# Borrar desenlazando: el enlace se sustituye por su texto visible
+python vault_delete.py --path "07_Knowledge/old-note.md" \
+  --reason "Outdated" --rewrite-links
 ```
 
 | Parámetro | Descripción |
@@ -1840,6 +1871,9 @@ python vault_delete.py --path "07_Knowledge/old-note.md" \
 | `--trash-only` | Retener en `20_Quarantine/unclassified/` (ledger de `vault_quarantine`) en vez de eliminar |
 | `--dry-run` | Simular sin escribir nada |
 | `--force` | Omitir creación de change-log (uso interno) |
+| `--refuse-if-linked` | No borrar si otras notas la enlazan (evita enlaces rotos) |
+| `--rewrite-links` | Antes de borrar, reescribir los enlaces entrantes: con `--to` apuntan al destino; sin `--to` se sustituyen por su texto visible. Los ambiguos no se tocan y salen en `rewrite_ambiguous` |
+| `--to` | Con `--rewrite-links`: nota `.md` existente a la que apuntar los enlaces |
 | `--agent` | Nombre del agente (default: `claude`) |
 
 ---

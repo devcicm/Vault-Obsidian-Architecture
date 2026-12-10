@@ -21,8 +21,7 @@ import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
-from urllib.parse import quote, unquote
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
 from vault.kernel import tiempo as _tiempo  # noqa: E402
@@ -35,7 +34,11 @@ from vault_io import (
     motivo_proteccion_nota,  # guard único AP-73/AP-75/no_borrar/inmutable
     NotaInmutableError,  # el veto del dueño de la escritura
 )
-from vault_lib import indice_de_nombres, resolver_wikilink, utcnow
+from vault_lib import (  # el reescritor de enlaces tiene un solo dueño (AP-57)
+    RE_WIKILINK_ENTERO as _RE_WIKILINK_ENTERO,
+    indice_de_nombres, reescribir_enlaces as _reescribir_enlaces,
+    resolver_wikilink, sin_sufijo_md as _sin_md, utcnow,
+)
 from vault_registry import motivo_de_destino_invalido, section_types, type_misfiled_in
 
 
@@ -148,38 +151,8 @@ def append_move_log(record: Dict[str, Any]) -> None:
     _repo().anotar_movimiento(record, timeout=_LOCK_TIMEOUT)
 
 
-#: Un wikilink entero, con su `!` de incrustación: el interior se parte a mano
-#: porque la barra escapada de una celda de tabla no es un separador que el patrón del
-#: dueño (`vault_regex`) conozca, y la reescritura tiene que conservarlo.
-_RE_WIKILINK_ENTERO = re.compile(r"(!?)\[\[([^\]\[]+?)\]\]")
-#: Destino de un enlace markdown: `[texto](destino)`.
-_RE_ENLACE_MD = re.compile(r"(\]\()([^)\s]+)(\))")
-#: El lookbehind no cambia lo que encuentra `.match` (al inicio no hay nada
-#: detrás) y deja el patrón lineal también con `search`: sin él, una tirada
-#: de letras sin `:` se re-escanea desde cada posición (cuadrático).
-_RE_ESQUEMA = re.compile(r"(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:", re.IGNORECASE)
-_BARRA = chr(92)
-
-
-def _sin_md(ruta: str) -> str:
-    return ruta[:-3] if ruta.lower().endswith(".md") else ruta
-
-
-def _destino_nuevo(escrito: str, desde: str, new_rel: str) -> str:
-    """El destino que sustituye a `escrito`, en su misma forma.
-
-    Desnudo sigue desnudo, con carpeta lleva la ruta nueva desde la raíz y
-    relativo (`./`, `../`) sigue relativo a la nota que enlaza.
-    """
-    sufijo = escrito[-3:] if escrito.lower().endswith(".md") else ""
-    nuevo = _sin_md(new_rel)
-    if escrito.startswith(("./", "../")):
-        nuevo = posixpath.relpath(nuevo, posixpath.dirname(desde) or ".")
-        if not nuevo.startswith(".."):
-            nuevo = "./" + nuevo
-    elif "/" not in escrito:
-        nuevo = posixpath.basename(nuevo)
-    return nuevo + sufijo
+#: El H1 de la nota: solo la primera línea que abre con `# `.
+_RE_H1 = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
 
 
 def update_wiki_links_in_file(
@@ -216,60 +189,6 @@ def update_wiki_links_in_file(
         return {"updated": not dry_run, "links_changed": True, "ambiguous": ambiguo}
 
     return {"updated": False, "links_changed": False, "ambiguous": ambiguo}
-
-
-def _reescribir_enlaces(
-    content: str, desde: str, old_rel: str, new_rel: str, indice: Dict[str, List[str]],
-):
-    """`(texto, enlaces que resuelven a old_rel, hubo alguno ambiguo)`. Puro."""
-    ambiguo = False
-    cambios = 0
-
-    def wikilink(m: "re.Match[str]") -> str:
-        nonlocal ambiguo, cambios
-        interior = m.group(2)
-        corte = next((i for i, c in enumerate(interior) if c in "#|"), len(interior))
-        destino, resto = interior[:corte], interior[corte:]
-        escape = ""
-        if destino.endswith(_BARRA) and resto.startswith("|"):
-            destino, escape = destino[:-1], _BARRA
-        ruta, candidatos = resolver_wikilink(destino, Path(desde), indice)
-        if ruta != old_rel:
-            ambiguo = ambiguo or (not ruta and old_rel in candidatos)
-            return m.group(0)
-        cambios += 1
-        nuevo = _destino_nuevo(destino.strip(), desde, new_rel)
-        return f"{m.group(1)}[[{nuevo}{escape}{resto}]]"
-
-    def enlace_md(m: "re.Match[str]") -> str:
-        nonlocal ambiguo, cambios
-        href = m.group(2)
-        ruta_href, almohadilla, ancla = href.partition("#")
-        if _RE_ESQUEMA.match(href) or not ruta_href.lower().endswith(".md"):
-            return m.group(0)
-        claro = unquote(ruta_href)
-        if claro.startswith("/"):
-            junto = posixpath.normpath(claro.lstrip("/"))
-        else:
-            junto = posixpath.normpath(posixpath.join(posixpath.dirname(desde), claro))
-        if junto == old_rel:
-            nuevo = new_rel if claro.startswith("/") else posixpath.relpath(
-                new_rel, posixpath.dirname(desde) or ".")
-            nuevo = ("/" + nuevo) if claro.startswith("/") else nuevo
-        else:
-            # Formato «ruta más corta» de Obsidian: se resuelve como un wikilink.
-            ruta, candidatos = resolver_wikilink(claro, Path(desde), indice)
-            if ruta != old_rel:
-                ambiguo = ambiguo or (not ruta and old_rel in candidatos)
-                return m.group(0)
-            nuevo = _destino_nuevo(claro, desde, new_rel)
-        cambios += 1
-        if "%" in ruta_href:
-            nuevo = quote(nuevo, safe="/.-_~")
-        return f"{m.group(1)}{nuevo}{almohadilla}{ancla}{m.group(3)}"
-
-    texto = _RE_ENLACE_MD.sub(enlace_md, _RE_WIKILINK_ENTERO.sub(wikilink, content))
-    return texto, cambios, ambiguo
 
 
 def _filas_canonicas(index_data: Dict[str, Any]) -> bool:
@@ -569,13 +488,222 @@ def _escribir_tipo(nota: Path, tipo: str) -> None:
         return emit_error("vault_move", "IMMUTABLE_NOTE", str(exc))
 
 
+def _titulo_limpio(title: Any) -> str:
+    """El título que se escribe: una línea, sin espacios sobrantes.
+
+    El nombre llega de un agente y acaba en dos sitios con gramática propia —un
+    escalar YAML y el H1—. Un salto de línea partiría el frontmatter o el
+    encabezado, así que se colapsa el espacio en blanco en vez de confiar en
+    que quien lo escribe no lo hará.
+    """
+    limpio = " ".join(str(title or "").split())
+    if not limpio:
+        raise ValueError("--title no puede estar vacío")
+    return limpio
+
+
+def _cambiar_titulo(texto: str, nuevo: str) -> "tuple[str, Dict[str, Any]]":
+    """`(texto, detalle)` con `title:` cambiado y el H1 si era el mismo. Puro.
+
+    El H1 solo se toca cuando su texto es el título viejo: un encabezado que
+    dice otra cosa es contenido, no la identidad de la nota, y reescribirlo
+    sería decidir por quien la escribió. `title:` se fija siempre —una nota sin
+    él pasaría a tenerlo— y `updatedAt` se refresca si existe (AP-13).
+    """
+    bloque, cuerpo = separar_frontmatter(texto)
+    fm_actual, _ = parse_frontmatter_with_body(texto)
+    viejo = str((fm_actual or {}).get("title") or "")
+    detalle: Dict[str, Any] = {"from": viejo or None, "to": nuevo, "h1": False}
+    nuevo_cuerpo = cuerpo
+    if viejo:
+        m = _RE_H1.search(cuerpo)
+        if m and " ".join(m.group(1).split()) == " ".join(viejo.split()):
+            inicio, fin = m.span(1)
+            nuevo_cuerpo = cuerpo[:inicio] + nuevo + cuerpo[fin:]
+            detalle["h1"] = True
+    fm = Frontmatter.editar(bloque or "").set("title", nuevo, texto=True)
+    if fm.tiene("updatedAt"):
+        fm.set("updatedAt", utcnow())
+    return fm.render() + "\n" + nuevo_cuerpo, detalle
+
+
+def _refrescar_titulo(nota: Path) -> List[str]:
+    """Relee la nota para sus dos índices; devuelve los avisos, no lanza."""
+    avisos: List[str] = []
+    try:
+        _regenerador().refrescar_busqueda([nota])
+    except Exception as exc:  # noqa: BLE001 - la nota ya está reescrita
+        avisos.append(f"search-index: {type(exc).__name__}: {exc}")
+    try:
+        refrescar_grafo(nota)
+    except Exception as exc:  # noqa: BLE001 - la nota ya está reescrita
+        avisos.append(f"graph: {type(exc).__name__}: {exc}")
+    return avisos
+
+
+def retitle_note(
+    path: str, title: str, dry_run: bool = False, agent: str = "vault_move",
+) -> Dict[str, Any]:
+    """Retitula una nota en su sitio: `title:` y, si coincide, el H1.
+
+    Hasta 2026-12-10 cambiar el título de una nota ya escrita exigía
+    `vault_move` más una edición quirúrgica del frontmatter y del H1: dos
+    escrituras fuera del dueño del bloque y sin fila en el change-log. El
+    nombre del fichero no cambia —los enlaces no se tocan—, y el grafo y el
+    índice de búsqueda releen la nota para no quedarse con el título viejo.
+    `agent` firma la fila del change-log: quien pide la migración
+    (`vault_standard_upgrade --upgrade-notes`) no es quien mueve la nota.
+    """
+    rechazo = _fuera_del_vault(path) or _fuera_de_sesion(path)
+    if rechazo:
+        return rechazo
+    try:
+        nuevo = _titulo_limpio(title)
+    except ValueError as exc:
+        return emit_error("vault_move", "INVALID_INPUT", str(exc))
+    nota = _raiz() / path
+    if not nota.exists():
+        return emit_error("vault_move", "FILE_NOT_FOUND", f"Archivo no encontrado: {path}")
+    if nota.suffix.lower() != ".md":
+        return emit_error("vault_move", "INVALID_PATH",
+                          f"AP-36: solo se retitula una nota .md: {path}")
+    try:
+        proteccion = motivo_proteccion_nota(nota, _raiz(), accion="write")
+    except PoliticaInvalidaError as exc:
+        return emit_error("vault_move", "INVALID_INPUT", str(exc))
+    if proteccion:
+        codigo_prot, mensaje_prot = proteccion
+        return emit_error("vault_move", codigo_prot, mensaje_prot)
+
+    texto = nota.read_text(encoding="utf-8")
+    nuevo_texto, detalle = _cambiar_titulo(texto, nuevo)
+    if nuevo_texto == texto:
+        return {
+            "ok": True, **write_report(), "dry_run": dry_run, "path": path,
+            "title": detalle, "changed": False,
+            "next": None,
+        }
+
+    if dry_run:
+        return {
+            "ok": True, **write_report(), "dry_run": True, "path": path,
+            "title": detalle, "changed": True,
+            "change_log": None, "next": "quitar --dry-run para aplicar",
+        }
+
+    lock = tomar_lock(nota, _LOCK_TIMEOUT)
+    if lock is None:
+        return emit_error("vault_move", "NOTE_LOCKED",
+                          f"Otro escritor tiene {path}; no se retituló nada.")
+    with lock:
+        texto = nota.read_text(encoding="utf-8")
+        nuevo_texto, detalle = _cambiar_titulo(texto, nuevo)
+        try:
+            atomic_write_text(nota, nuevo_texto)
+        except NotaInmutableError as exc:
+            return emit_error("vault_move", "IMMUTABLE_NOTE", str(exc))
+
+    degradado = _refrescar_titulo(nota)
+    change_log = None
+    try:
+        from vault_change_log import vault_change_log_add
+
+        hecho = vault_change_log_add(
+            action="curated", path=path,
+            reason=f"título: {detalle['from'] or '(sin título)'} -> {nuevo}",
+            agent=agent,
+        )
+        if hecho.get("id"):
+            change_log = {"id": hecho["id"], "action": "curated"}
+        else:
+            degradado.append(f"change-log: {hecho.get('message') or hecho.get('error_code')}")
+    except Exception as exc:  # noqa: BLE001 - la nota ya está retitulada
+        degradado.append(f"change-log: {type(exc).__name__}: {exc}")
+
+    return {
+        "ok": True, **write_report(), "dry_run": False, "path": path,
+        "title": detalle, "changed": True, "change_log": change_log,
+        "degraded": degradado,
+        "next": "vault_reindex --graph" if degradado else None,
+    }
+
+
+#: El título que sembraron las versiones viejas del onboard. El nuevo usa el
+#: folder (`rea - Esqueleto - 18_Bugs`) porque la sección visible cambia de
+#: nombre y la ruta no (P7). El `project` se conserva: es el único sitio donde
+#: consta y el folder no lo dice.
+_RE_ESQUELETO_VIEJO = re.compile(r"^(?P<project>.+?) - Esqueleto de (?P<seccion>.+)$")
+
+
+def upgrade_skeleton_titles(
+    dry_run: bool = False, agent: str = "vault_standard_upgrade",
+) -> Dict[str, Any]:
+    """Retitula las notas de esqueleto que quedaron con el título viejo.
+
+    Hasta 2026-12-08 `vault_onboard` sembraba `title: "<project> - Esqueleto de
+    <Sección>"`. Al pasar al nombre estable (`<project> - Esqueleto - <Folder>`)
+    las notas ya escritas se quedaron con el viejo, así que el título mentía
+    sobre la sección. La migración vive aquí porque el título es de Autoría; el
+    upgrade la delega por subproceso (P7), en vez de importar esta tool desde
+    Ciclo de Vida. Cada nota pasa por `retitle_note`: fila `curated` en el
+    change-log, `updatedAt` refrescado y sin tocar enlaces (el nombre del
+    fichero no cambia). Un fallo por nota no aborta el resto; se lista. Las
+    notas de 0 bytes se nombran y no se reescriben: no hay título que migrar y
+    escribir contenido sería inventarlo.
+    """
+    raiz = _raiz()
+    migradas: List[Dict[str, Any]] = []
+    fallidas: List[Dict[str, Any]] = []
+    vacias: List[str] = []
+    for md in sorted(raiz.rglob("*.md")):
+        rel = md.relative_to(raiz).as_posix()
+        if is_snapshot_path(md):
+            continue
+        try:
+            texto = md.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            fallidas.append({"path": rel, "error": f"{type(exc).__name__}: {exc}"})
+            continue
+        if not texto.strip():
+            vacias.append(rel)
+            continue
+        fm, _ = parse_frontmatter_with_body(texto)
+        titulo = str((fm or {}).get("title") or "")
+        m = _RE_ESQUELETO_VIEJO.match(titulo)
+        if not m:
+            continue
+        carpeta = md.parent.name
+        if not carpeta or md.parent == raiz:
+            continue
+        nuevo = f"{m.group('project')} - Esqueleto - {carpeta}"
+        res = retitle_note(rel, nuevo, dry_run=dry_run, agent=agent)
+        if not res.get("ok"):
+            fallidas.append({"path": rel,
+                             "error": res.get("error_code") or res.get("message")})
+        elif res.get("changed"):
+            migradas.append({"path": rel, "from": titulo, "to": nuevo})
+    return {
+        "ok": not fallidas,
+        "tool": "vault_move",
+        "action": "upgrade_skeleton_titles",
+        "dry_run": dry_run,
+        "notes_retitled": migradas,
+        "notes_failed": fallidas,
+        "notes_empty": vacias,
+    }
+
+
 def move_note(
     from_path: str, to_path: str, dry_run: bool = False, backup: bool = True,
     note_type: Optional[str] = None, refrescar_secciones: bool = True,
+    title: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Mueve una nota a una nueva ubicación; con `note_type`, la reclasifica.
     AP-70: la politica invalida impide la mutacion gobernada.
 
+    Con `title`, la nota se mueve y se retitula en la misma operación: el
+    `title:` y, si coincide, el H1. Un título solo, sin `--to`, lo aplica
+    `retitle_note` en su sitio.
 
     `refrescar_secciones=False` lo pasa `move_folder`, que rehace los índices
     de sección una sola vez al final: nota a nota, el índice de la carpeta de
@@ -584,6 +712,11 @@ def move_note(
     rechazo = _fuera_del_vault(from_path, to_path) or _fuera_de_sesion(from_path, to_path)
     if rechazo:
         return rechazo
+    if title is not None:
+        try:
+            title = _titulo_limpio(title)
+        except ValueError as exc:
+            return emit_error("vault_move", "INVALID_INPUT", str(exc))
     source = _raiz() / from_path
     destination = _raiz() / to_path
 
@@ -624,7 +757,7 @@ def move_note(
 
     if dry_run:
         return _mover_nota(source, destination, from_path, to_path, dry_run, backup,
-                           reclasificado, refrescar_secciones)
+                           reclasificado, refrescar_secciones, title)
     # La nota se mueve bajo su lock: un vault_append o vault_write concurrente
     # no puede escribir en el origen mientras desaparece (F1). Si otro escritor
     # la tiene, no se mueve nada y se dice.
@@ -641,13 +774,97 @@ def move_note(
         if not source.exists():
             return emit_error("vault_move", "FILE_NOT_FOUND", f"Archivo no encontrado: {from_path}")
         return _mover_nota(source, destination, from_path, to_path, dry_run, backup,
-                           reclasificado, refrescar_secciones)
+                           reclasificado, refrescar_secciones, title)
+
+
+def _reescribir_enlaces_entrantes(
+    notas: List[Path], destination: Path, old_rel: str, new_rel: str,
+    indice: Dict[str, List[str]], dry_run: bool,
+) -> Dict[str, Any]:
+    """Reescribe, en las notas que enlazan a la movida, los enlaces a ella.
+
+    Sonda sin lock: casi ninguna nota enlaza a la movida, y tomar un lock
+    por cada nota del vault sería caro. Solo las que cambian se reescriben,
+    y se releen bajo su lock para no escribir encima de un append (F1).
+    """
+    links_updated = 0
+    files_checked = 0
+    links_pending: List[str] = []
+    fallos_enlaces: List[str] = []
+    links_bloqueados: List[str] = []
+    links_ambiguous: List[str] = []
+
+    for md in notas:
+        if md == destination:
+            continue
+
+        files_checked += 1
+        sonda = update_wiki_links_in_file(md, old_rel, new_rel, indice, dry_run=True)
+        if sonda.get("ambiguous"):
+            links_ambiguous.append(md.relative_to(_raiz()).as_posix())
+        if not sonda.get("links_changed"):
+            continue
+        if dry_run:
+            links_updated += 1
+            continue
+        nota_lock = tomar_lock(md, _LOCK_TIMEOUT)
+        if nota_lock is None:
+            rel = md.relative_to(_raiz()).as_posix()
+            links_pending.append(rel)
+            links_bloqueados.append(rel)
+            continue
+        with nota_lock:
+            result = update_wiki_links_in_file(md, old_rel, new_rel, indice, dry_run=False)
+        if result.get("ok") is False:
+            rel = md.relative_to(_raiz()).as_posix()
+            links_pending.append(rel)
+            fallos_enlaces.append(f"links: {rel}: {result.get('error_code', 'error al actualizar')}; enlace pendiente")
+        elif result.get("links_changed"):
+            links_updated += 1
+
+    return {
+        "links_updated": links_updated,
+        "files_checked": files_checked,
+        "links_pending": links_pending,
+        "fallos_enlaces": fallos_enlaces,
+        "links_bloqueados": links_bloqueados,
+        "links_ambiguous": links_ambiguous,
+    }
+
+
+def _retitular_despues_de_mover(
+    source: Path, destination: Path, title: str,
+) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """`(detalle_del_título, None)` o `(None, envelope_de_error)`.
+
+    El retitulado entra en la misma operación: si el dueño de la escritura lo
+    veta, la nota vuelve a su sitio y no se movió nada.
+    """
+    nuevo_texto, detalle = _cambiar_titulo(
+        destination.read_text(encoding="utf-8"), title)
+    try:
+        atomic_write_text(destination, nuevo_texto)
+    except NotaInmutableError as exc:
+        shutil.move(str(destination), str(source))
+        return None, emit_error("vault_move", "IMMUTABLE_NOTE", str(exc))
+    return detalle, None
+
+
+def _fila_de_titulo(to_path: str, titulo_cambiado: Dict[str, Any], title: str) -> Dict[str, Any]:
+    """La fila `curated` del change-log: el retitulado también queda escrito."""
+    from vault_change_log import vault_change_log_add
+
+    return vault_change_log_add(
+        action="curated", path=to_path,
+        reason=(f"título: {titulo_cambiado['from'] or '(sin título)'} -> {title}"),
+        agent="vault_move",
+    )
 
 
 def _mover_nota(
     source: Path, destination: Path, from_path: str, to_path: str,
     dry_run: bool, backup: bool, reclasificado: Optional[Dict[str, Any]] = None,
-    refrescar_secciones: bool = True,
+    refrescar_secciones: bool = True, title: Optional[str] = None,
 ) -> Dict[str, Any]:
     # The instant of the move, taken before anything changes on disk
     # (bigo-inmutabilidad, S8 b). The audit asks for `vault_graph` only while
@@ -661,6 +878,9 @@ def _mover_nota(
     # de otras notas, ni el índice. Medido en v40.34: la simulación reescribía
     # `[[a]]` → `[[z]]` en las notas que enlazaban y creaba la carpeta destino
     # con su index.md, dejando enlaces a una nota que no se había movido.
+    titulo_cambiado: Optional[Dict[str, Any]] = None
+    if dry_run and title:
+        _, titulo_cambiado = _cambiar_titulo(source.read_text(encoding="utf-8"), title)
     if not dry_run:
         destination.parent.mkdir(parents=True, exist_ok=True)
         if backup:
@@ -684,6 +904,10 @@ def _mover_nota(
             if isinstance(err_tipo, dict) and err_tipo.get("ok") is False:
                 shutil.move(str(destination), str(source))
                 return err_tipo
+        if title:
+            titulo_cambiado, error = _retitular_despues_de_mover(source, destination, title)
+            if error:
+                return error
 
     old_stem = source.stem
     # AP-14: mover o renombrar no deja enlaces rotos, porque todo enlace que
@@ -700,43 +924,14 @@ def _mover_nota(
     universo = {md.relative_to(_raiz()).as_posix() for md in notas} - {new_rel} | {old_rel}
     indice = indice_de_nombres(sorted(universo))
 
-    links_updated = 0
-    files_checked = 0
-    links_pending: List[str] = []
-    fallos_enlaces: List[str] = []
-    links_bloqueados: List[str] = []
-    links_ambiguous: List[str] = []
-
-    for md in notas:
-        if md == destination:
-            continue
-
-        files_checked += 1
-        # Sonda sin lock: casi ninguna nota enlaza a la movida, y tomar un lock
-        # por cada nota del vault sería caro. Solo las que cambian se reescriben,
-        # y se releen bajo su lock para no escribir encima de un append (F1).
-        sonda = update_wiki_links_in_file(md, old_rel, new_rel, indice, dry_run=True)
-        if sonda.get("ambiguous"):
-            links_ambiguous.append(md.relative_to(_raiz()).as_posix())
-        if not sonda.get("links_changed"):
-            continue
-        if dry_run:
-            links_updated += 1
-            continue
-        nota_lock = tomar_lock(md, _LOCK_TIMEOUT)
-        if nota_lock is None:
-            rel = md.relative_to(_raiz()).as_posix()
-            links_pending.append(rel)
-            links_bloqueados.append(rel)
-            continue
-        with nota_lock:
-            result = update_wiki_links_in_file(md, old_rel, new_rel, indice, dry_run=False)
-        if result.get("ok") is False:
-            rel = md.relative_to(_raiz()).as_posix()
-            links_pending.append(rel)
-            fallos_enlaces.append(f"links: {rel}: {result.get('error_code', 'error al actualizar')}; enlace pendiente")
-        elif result.get("links_changed"):
-            links_updated += 1
+    enlaces = _reescribir_enlaces_entrantes(
+        notas, destination, old_rel, new_rel, indice, dry_run)
+    links_updated = enlaces["links_updated"]
+    files_checked = enlaces["files_checked"]
+    links_pending = enlaces["links_pending"]
+    links_ambiguous = enlaces["links_ambiguous"]
+    fallos_enlaces = enlaces["fallos_enlaces"]
+    links_bloqueados = enlaces["links_bloqueados"]
 
     # A partir del shutil.move el movimiento ya es un hecho en disco. Si la
     # actualización de los índices falla (esquema legacy, JSON corrupto), la tool
@@ -797,12 +992,21 @@ def _mover_nota(
         if hecho.get("id"):
             change_log = {"id": hecho["id"], "action": "moved"}
 
+    change_log_titulo = None
+    if titulo_cambiado and not dry_run:
+        hecho_titulo = _safe("change-log-title",
+                              lambda: _fila_de_titulo(to_path, titulo_cambiado, title))
+        if hecho_titulo.get("id"):
+            change_log_titulo = {"id": hecho_titulo["id"], "action": "curated"}
+
     return {
         "ok": True,
         **write_report(),
         "dry_run": dry_run,
         "moved": f"{from_path} -> {to_path}",
         "change_log": change_log,
+        "title_change": titulo_cambiado,
+        "title_change_log": change_log_titulo,
         "reclassified": reclasificado,
         "links_updated": links_updated,
         "files_checked": files_checked,
@@ -1137,8 +1341,11 @@ Ejemplos:
   python vault_move.py --from "01_Projects/old/note.md" --to "03_Decisions/note.md"
   python vault_move.py --folder "01_Projects/old" --to "01_Projects/new"
   python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --dry-run
+  python vault_move.py --from "01_Projects/foo.md" --title "Foo, la decisión"
+  python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --title "Foo, la decisión"
   python vault_move.py --impact --from "01_Projects/foo.md" --to "03_Decisions/foo.md"
   python vault_move.py --relink --in "04_Sessions/s.md" --link "nota-2-5-1" --to "19_Audits/nota-251.md"
+  python vault_move.py --upgrade-skeleton-titles --dry-run
         """,
         allow_abbrev=False,
     )
@@ -1157,6 +1364,10 @@ Ejemplos:
         help="Nuevo type de la nota (con --from/--to): reclasificarla al cambiar de sección",
     )
     parser.add_argument(
+        "--title", dest="title", type=str,
+        help="Nuevo título (con --from): retitula en su sitio, o al mover si hay --to",
+    )
+    parser.add_argument(
         "--impact", action="store_true", help="Analizar impacto sin ejecutar"
     )
     parser.add_argument(
@@ -1165,6 +1376,10 @@ Ejemplos:
     )
     parser.add_argument("--in", dest="in_path", type=str, help="Nota que tiene el enlace roto (con --relink)")
     parser.add_argument("--link", type=str, help="Destino escrito del enlace roto (con --relink)")
+    parser.add_argument(
+        "--upgrade-skeleton-titles", action="store_true",
+        help="Migrar los títulos '... - Esqueleto de ...' al nombre estable con el folder",
+    )
     parser.add_argument("--json", action="store_true", help="Salida JSON")
 
     args = parser.parse_args()
@@ -1181,7 +1396,9 @@ Ejemplos:
             parser.print_help()
         return 1
 
-    if args.relink:
+    if args.upgrade_skeleton_titles:
+        result = upgrade_skeleton_titles(dry_run=args.dry_run)
+    elif args.relink:
         if not (args.in_path and args.link and args.to_path):
             return uso_invalido("--relink requiere --in, --link y --to")
         result = relink_note(args.in_path, args.link, args.to_path, dry_run=args.dry_run)
@@ -1191,15 +1408,21 @@ Ejemplos:
         result = check_move_impact(args.from_path, args.to_path, note_type=args.note_type)
     elif args.note_type is not None and not (args.from_path and args.to_path):
         return uso_invalido("--type solo vale con --from y --to: se reclasifica nota a nota")
+    elif args.title is not None and not args.from_path:
+        return uso_invalido("--title requiere --from: se retitula una nota")
+    elif args.title is not None and args.folder:
+        return uso_invalido("--title no vale con --folder: el título es de una nota")
     elif args.folder:
         if not args.to_folder:
             return uso_invalido("--folder requiere --to-folder")
         result = move_folder(args.folder, args.to_folder, dry_run=args.dry_run)
+    elif args.from_path and args.title is not None and not args.to_path:
+        result = retitle_note(args.from_path, args.title, dry_run=args.dry_run)
     elif args.from_path and args.to_path:
         result = move_note(args.from_path, args.to_path, dry_run=args.dry_run,
-                           note_type=args.note_type)
+                           note_type=args.note_type, title=args.title)
     elif args.json:
-        return uso_invalido("indica --from y --to, o --folder y --to-folder")
+        return uso_invalido("indica --from y --to, --from y --title, o --folder y --to-folder")
     else:
         return uso_invalido("")
 
@@ -1211,6 +1434,10 @@ Ejemplos:
                 print(f"[SIMULACIÓN] ", end="")
             if "notes_moved" in result:
                 print(f"Notas movidas: {result['notes_moved']}")
+            elif "notes_retitled" in result:
+                print(f"Retituladas: {len(result['notes_retitled'])}")
+            elif "title" in result:
+                print(f"Retitulada: {result.get('path')} -> {result['title']['to']}")
             else:
                 print(f"Movido: {result.get('moved')}")
                 print(f"Links actualizados: {result.get('links_updated')}")

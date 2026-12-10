@@ -919,6 +919,63 @@ def _apply_migration(
     }
 
 
+def _upgrade_notes(dry_run: bool = False, agent: str = "vault_standard_upgrade") -> Dict[str, Any]:
+    """Delega la migración de títulos en su dueño (`vault_move`), por subproceso.
+
+    El título de una nota es de Autoría; Ciclo de Vida no importa esa tool
+    (sería un cruce de contexto por una acción puntual). Se lanza como proceso,
+    el mismo patrón con el que este upgrade ejecuta sus fixes, y se devuelve el
+    sobre del dueño tal cual: el consumidor ve `notes_retitled`, `notes_failed`
+    y `notes_empty` sin traducción. `--dry-run` y `--check` solo informan.
+    """
+    import os
+
+    import vault_subproceso
+
+    script = SCRIPTS_DIR / "vault_move.py"
+    if not script.exists():
+        return emit_error("vault_standard_upgrade", "FILE_NOT_FOUND",
+                          f"script no encontrado: {script.name}")
+    cmd = [sys.executable, script.name, "--upgrade-skeleton-titles", "--json"]
+    if dry_run:
+        cmd.append("--dry-run")
+    try:
+        corrida = vault_subproceso.ejecutar(
+            cmd, cwd=str(SCRIPTS_DIR), capture_output=True, timeout=600,
+            env=dict(os.environ, VAULT_AGENT=agent),
+        )
+    except Exception as exc:  # noqa: BLE001 - el hijo no llegó a arrancar
+        return emit_error("vault_standard_upgrade", "UPGRADE_INCOMPLETE",
+                          f"vault_move no arrancó: {type(exc).__name__}: {exc}")
+    salida = (corrida.stdout or "").strip()
+    if "{" not in salida:
+        return emit_error(
+            "vault_standard_upgrade", "UPGRADE_INCOMPLETE",
+            "vault_move no devolvió un sobre",
+            args={"stderr": (corrida.stderr or "")[-500:]},
+        )
+    return json.loads(salida[salida.index("{"):])
+
+
+def _informe_de_fixes(pending: List[str]) -> List[Dict[str, Any]]:
+    """Los fixes que las migraciones pendientes traen, en forma de tabla."""
+    all_fixes = []
+    for v in pending:
+        migration = MIGRATIONS.get(v, {})
+        for fix_type in migration.get("fixes", []):
+            fix_config = FIX_TYPES.get(fix_type, {})
+            all_fixes.append(
+                {
+                    "version": v,
+                    "type": fix_type,
+                    "tool": fix_config.get("tool"),
+                    "description": fix_config.get("description"),
+                    "auto_apply": fix_config.get("auto_apply", False),
+                }
+            )
+    return all_fixes
+
+
 def vault_standard_upgrade(
     from_version: Optional[str] = None,
     to_version: str = CURRENT_VERSION,
@@ -930,6 +987,7 @@ def vault_standard_upgrade(
     fixes_only: bool = False,
     dry_run: bool = False,
     report_mode: bool = False,
+    upgrade_notes: bool = False,
 ) -> Dict[str, Any]:
     # Handle --set-profile independently
     if set_profile is not None:
@@ -949,6 +1007,9 @@ def vault_standard_upgrade(
                 state.get("applied_version", CURRENT_VERSION)
             )
         return result
+
+    if upgrade_notes:
+        return _upgrade_notes(dry_run=dry_run or check_only, agent=agent)
 
     if init_version:
         if not version_conocida(init_version):
@@ -1052,21 +1113,7 @@ def vault_standard_upgrade(
     pending = _pending_migrations(current_applied, to_version)
 
     if report_mode:
-        all_fixes = []
-        for v in pending:
-            migration = MIGRATIONS.get(v, {})
-            fixes = migration.get("fixes", [])
-            for fix_type in fixes:
-                fix_config = FIX_TYPES.get(fix_type, {})
-                all_fixes.append(
-                    {
-                        "version": v,
-                        "type": fix_type,
-                        "tool": fix_config.get("tool"),
-                        "description": fix_config.get("description"),
-                        "auto_apply": fix_config.get("auto_apply", False),
-                    }
-                )
+        all_fixes = _informe_de_fixes(pending)
         result = {
             "ok": True,
             "action": "report",
@@ -1284,6 +1331,10 @@ Ejemplos:
   # Inicializar el archivo de version (vault nuevo)
   python vault_standard_upgrade.py --init v25
 
+  # Migrar los titulos de esqueleto ya escritos al nombre estable
+  python vault_standard_upgrade.py --upgrade-notes --dry-run
+  python vault_standard_upgrade.py --upgrade-notes
+
   # Modo check desde una version especifica
   python vault_standard_upgrade.py --check --from v20
 
@@ -1295,6 +1346,8 @@ Ejemplos:
   - --fixes-only solo ejecuta fixes sin aplicar migraciones
   - --dry-run simula todo sin aplicar cambios
   - --report genera reporte de fixes disponibles
+  - --upgrade-notes migra los titulos `... - Esqueleto de ...` al nombre estable
+    con el folder; con --dry-run o --check informa sin escribir
   - Versiones disponibles: {VERSION_ORDER[0]} a {VERSION_ORDER[-1]} (vigente: {CURRENT_VERSION})
 """,
         allow_abbrev=False,
@@ -1349,6 +1402,11 @@ Ejemplos:
         action="store_true",
         help="Generate health report without making changes",
     )
+    parser.add_argument(
+        "--upgrade-notes",
+        action="store_true",
+        help="Retitle skeleton notes written with the old '... - Esqueleto de ...' title",
+    )
 
     args = parser.parse_args()
 
@@ -1363,6 +1421,7 @@ Ejemplos:
         fixes_only=args.fixes_only,
         dry_run=args.dry_run,
         report_mode=args.report,
+        upgrade_notes=args.upgrade_notes,
     )
 
     print(json.dumps(result, indent=2, ensure_ascii=False))

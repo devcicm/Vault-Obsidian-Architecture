@@ -383,10 +383,15 @@ está hecho:
 | 8 | Unificar la normalización de tags entre las tools de save | H-N5 | **Hecha** — `vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save` resuelven el vocabulario con el dueño (`tests/test_tags_vocabulario_unico.py`) |
 | 10 | AP-11 y AP-79 con el mismo criterio de contenido real | H-T1 | **Hecha** — el criterio ya tenía un dueño (`vault.kernel.contenido`); ahora está blindado con un test y escrito en las dos normas (`tests/test_contenido_real_un_dueno.py`) |
 | 3 | AP-31: el numerador del ratio son las aristas de relación | H-N8, H-G3 | **Parcial** — corregida la medida (`deleted_node` y `wiki_link` ya no cuentan; `tests/test_ap31_tipadas_son_relaciones.py`). **Pendiente:** que el onboarding declare las relaciones que puede leer del repo |
-| 1 | `vault_move --title`: mover + cambiar el título + bitácora | H-N2 | Pendiente (alto impacto) |
-| 5 | `vault_merge --dedup-pare A B` | H-N4 | Pendiente |
-| 7 | Migración de los vaults ya escritos al formato vigente | H-O2, H-O8 | Pendiente |
-| 9 | `vault_delete` reescribe enlaces entrantes | H-N10 | Pendiente |
+| 1 | `vault_move --title`: mover + cambiar el título + bitácora | H-N2 | **Hecha** — `vault_move --from NOTA [--to NOTA] --title TÍTULO`: cambia `title:` y, solo si coincidía, el H1; refresca `updatedAt`, grafo e índice de búsqueda y deja fila `curated` en el change-log (`tests/test_move_titulo.py`) |
+| 5 | `vault_merge --dedup-pare A B` | H-N4 | **Hecha** — `--action dedup-pare --pare A B [--keep A\|B] [--force]`: fusiona por secciones `##`, une `tags` y `relations:`, aborta con informe si una sección choca y borra el perdedor reescribiendo sus enlaces (`tests/test_merge_dedup_pare.py`) |
+| 7 | Migración de los vaults ya escritos al formato vigente | H-O2, H-O8 | **Hecha (parcial)** — `vault_standard_upgrade --upgrade-notes` retitula los esqueletos viejos (`"<project> - Esqueleto de <Sección>"` → `"<project> - Esqueleto - <Folder>"`) por el dueño del título; las notas de 0 bytes se nombran y no se reescriben (`tests/test_upgrade_notes_esqueleto.py`). El resto de la migración (P13–P16) sigue pendiente |
+| 9 | `vault_delete` reescribe enlaces entrantes | H-N10 | **Hecha** — `--rewrite-links [--to DESTINO]`: con destino reapuntan los enlaces, sin él se desenlazan conservando el texto visible; los ambiguos no se tocan y se nombran en `rewrite_ambiguous` (`tests/test_delete_reescribe_enlaces.py`) |
+
+> **Dónde vive cada cosa.** El reescritor de enlaces es **uno** (`vault_lib`),
+> y `vault_move` y `vault_delete` lo consumen: dos copias habrían divergido. La
+> migración de títulos vive en `vault_move` —el título es de Autoría— y
+> `vault_standard_upgrade` la delega por subproceso, para no cruzar contextos.
 
 ### Propuestas de la iteración 2 (2026-12-09)
 

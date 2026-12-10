@@ -954,7 +954,7 @@ Regenera `99_Index/graph.json` escaneando todos los wiki-links `[[nota]]` del va
 **Tools del grupo sin entrada propia en este bloque** (el grupo lo da el registro, `vault_servicio --trace`; la descripción, el catálogo MCP; referencia de CLI en `scripts/README.md`):
 
 - `vault_merge` — Detecta y resuelve duplicados entre vaults o dentro del mismo vault. Su entrada de contrato está escrita en el Grupo 9; el registro la asigna a este.
-- `vault_move` — Reubica notas entre carpetas del vault, actualiza wiki-links, índices y grafo.
+- `vault_move` — Reubica notas entre carpetas del vault, actualiza wiki-links, índices y grafo. También retitula (`--title`) y migra los títulos de esqueleto ya escritos (`--upgrade-skeleton-titles`), siempre por el dueño del título y con fila `curated` en el change-log.
 
 ---
 
@@ -2031,16 +2031,19 @@ vault_migrate_docs(source_path, project, keywords:["nuevo","contexto"], dry_run:
 
 ---
 
-#### `vault_merge(source, conflict?, action?)`
+#### `vault_merge(source, conflict?, action?, pare?, keep?, force?)`
 
 Fusiona un vault externo en el vault activo, o detecta/fusiona notas duplicadas dentro del propio vault.
 
 **Parámetros:**
 | Parámetro | Tipo | Default | Descripción |
 |---|---|---|---|
-| `source` | string | — | Ruta al vault externo a fusionar. **Requerido solo para `action:"merge"`** — ignorado en `"detect"` y `"dedup"` |
+| `source` | string | — | Ruta al vault externo a fusionar. **Requerido solo para `action:"merge"`** — ignorado en `"detect"`, `"dedup"` y `"dedup-pare"` |
 | `conflict` | string | `"skip"` | Política de conflicto al fusionar vault externo: `"skip"` (conserva el local), `"overwrite"` (usa el externo), `"rename"` (renombra el externo con timestamp) |
-| `action` | string | `"merge"` | `"merge"` fusiona vault externo; `"detect"` detecta duplicados internos; `"dedup"` fusiona duplicados internos conservando el más reciente |
+| `action` | string | `"merge"` | `"merge"` fusiona vault externo; `"detect"` detecta duplicados internos; `"dedup"` fusiona duplicados internos conservando el más reciente; `"dedup-pare"` fusiona **exactamente dos notas nombradas** |
+| `pare` | [string, string] | — | Con `action:"dedup-pare"`: las dos notas a fusionar (rutas relativas al vault) |
+| `keep` | `"A"` \| `"B"` | `"A"` | Con `action:"dedup-pare"`: cuál de las dos conserva la identidad |
+| `force` | bool | `false` | Con `action:"dedup-pare"`: conserva la sección del ganador y adjunta la del perdedor en `## Aportes de <nota>` |
 
 **Comportamiento al fusionar vault externo (`action:"merge"`):**
 - Agrega `mergedFrom` y `mergedAt` al frontmatter de cada nota importada
@@ -2058,6 +2061,14 @@ Fusiona un vault externo en el vault activo, o detecta/fusiona notas duplicadas 
 - Concatena el cuerpo de las demás debajo de la canonical, separado por `---` (sin su frontmatter)
 - Elimina las notas no-canonical
 - Retorna: `{ merged: N }` — **irreversible**, hacer `vault_backup` antes
+
+**Comportamiento de fusión por par (`action:"dedup-pare"`, P5):**
+- A diferencia de `dedup` —que agrupa por stem y elige la más reciente—, aquí el agente nombra las dos notas y cuál conserva la identidad
+- La fusión es por secciones `##`: las que el ganador no tiene se añaden; los `tags` y las `relations:` se unen siempre
+- Si una sección existe en ambas con contenido distinto, **aborta con el informe** (`error_code: "CONFLICT"` y `conflict_detail`) y no escribe nada; con `force` conserva la del ganador y adjunta la del perdedor en `## Aportes de <nota>`
+- El perdedor se borra con `vault_delete --rewrite-links --to <ganador>`: los enlaces entrantes se reapuntan al ganador y no queda ninguno roto
+- El H1 es el título de cada nota: no se compara ni se fusiona. El preámbulo es el lead; si el ganador no tiene, se adopta el del perdedor, y si ambos tienen leads distintos, es un conflicto de identidad
+- Retorna: `{ ok, keep, remove, sections_added, conflicts, tags_added, relations_added }`
 
 **Retorna:**
 ```json
@@ -3434,7 +3445,7 @@ Registra una decisión significativa tomada por un agente de IA en `16_AI_Govern
 
 ---
 
-#### `vault_standard_upgrade(from_version?, to_version?, check_only?, init_version?, agent?)`
+#### `vault_standard_upgrade(from_version?, to_version?, check_only?, init_version?, agent?, upgrade_notes?)`
 
 Detecta y aplica migraciones entre versiones del estándar. Lee `00_System/standard-version.json` para obtener la versión actual aplicada.
 
@@ -3446,6 +3457,14 @@ Detecta y aplica migraciones entre versiones del estándar. Lee `00_System/stand
 | `check_only` | bool | `false` | Solo reportar migraciones pendientes sin aplicar nada |
 | `init_version` | string | — | Inicializar `standard-version.json` con esta versión (vault nuevo) |
 | `agent` | string | `claude` | Nombre del agente para audit trail |
+| `upgrade_notes` | bool | `false` | Migrar los títulos de esqueleto ya escritos: delega en `vault_move --upgrade-skeleton-titles` y devuelve su sobre |
+
+**Comportamiento de `upgrade_notes` (P7):**
+- Retitula solo las notas cuyo `title:` es `"<project> - Esqueleto de <Sección>"`, al nombre estable `"<project> - Esqueleto - <Folder>"`
+- La migración la ejecuta el dueño del título (`vault_move`), por subproceso: el título es de Autoría y Ciclo de Vida no lo importa
+- Las notas de 0 bytes se listan en `notes_empty` y no se reescriben: no hay título que migrar
+- Con `check_only` o `dry_run` informa sin escribir
+- Retorna: `{ ok, notes_retitled, notes_failed, notes_empty }`
 
 **Retorna (modo upgrade):**
 ```json
@@ -3623,7 +3642,7 @@ Consulta el log de cambios.
 
 **Tools del grupo sin entrada propia en este bloque** (el grupo lo da el registro, `vault_servicio --trace`; la descripción, el catálogo MCP; referencia de CLI en `scripts/README.md`):
 
-- `vault_delete` — Elimina notas con SP-01 obligatorio: crea change-log antes de borrar.
+- `vault_delete` — Elimina notas con SP-01 obligatorio: crea change-log antes de borrar. Con `--rewrite-links` reescribe antes los enlaces entrantes: con `--to` apuntan al destino y sin él se desenlazan conservando el texto visible; los ambiguos no se tocan y se nombran en `rewrite_ambiguous`.
 
 ---
 
