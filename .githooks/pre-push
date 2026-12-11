@@ -40,11 +40,23 @@ echo "[pre-push] carril dev: puerta rápida (29 puertas)..."
 }
 
 echo "[pre-push] carril dev: tests del alcance..."
-"$PYTHON" scripts/vault_test_scope.py --changed --correr || {
-    echo "[pre-push] El carril dev falló. Si el alcance pide la suite entera" >&2
-    echo "[pre-push] (cambio de kernel), el propio carril la corre: es la" >&2
-    echo "[pre-push] puerta de merge (docs/AGENTES/CIERRE.md)." >&2
+salida=$("$PYTHON" scripts/vault_test_scope.py --changed --correr 2>&1) || {
+    printf '%s\n' "$salida" >&2
+    echo "[pre-push] El carril dev falló." >&2
     exit 1
 }
+printf '%s\n' "$salida"
+
+case "$salida" in
+    *"(sin tests directos)"*)
+        # El carril dev con 0 tests directos no tiene nada que correr: el
+        # cambio no alcanza ningún test por el mapa. No es un verde mudo: la
+        # puerta de este caso es merge (suite entera en serie o la CI), y el
+        # hook la dice en vez de dejar pasar el push sin avisar.
+        echo "[pre-push] 0 tests directos: este cambio no tiene cobertura en el" >&2
+        echo "[pre-push] carril dev. La puerta es merge: suite completa en serie" >&2
+        echo "[pre-push] o la CI (docs/AGENTES/CIERRE.md)." >&2
+        ;;
+esac
 
 echo "[pre-push] carril dev verde."
