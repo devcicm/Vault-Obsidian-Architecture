@@ -8,6 +8,5 @@ de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 """
 
 GUARD = [
-    'scripts/vault_write.py::vault_write',
     'scripts/vault_audit.py::_detect_redaccion_y_citas',
 ]

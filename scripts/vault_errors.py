@@ -57,10 +57,12 @@ TOOL_TIMEOUT_SECONDS: int = _env("VAULT_TOOL_TIMEOUT")
 def presupuesto_de_vault() -> int:
     """Presupuesto de las herramientas que recorren el vault ENTERO (init,
     reindex, audit, quality_check, graph, master_index, merge dedup,
-    frontmatter_heal). El default de 60 s existe para detectar una tool
-    COLGADA, no para acotar trabajo legítimo: medido en un vault ajeno real de
-    15.785 ficheros, el init y el reindex lo superaban y morían a mitad de
-    escritura.
+    frontmatter_heal) o un proyecto entero (onboarding). El default de 60 s
+    existe para detectar una tool COLGADA, no para acotar trabajo legítimo:
+    medido en un vault ajeno real de 15.785 ficheros, el init y el reindex lo
+    superaban y morían a mitad de escritura; el onboarding de un monorepo de
+    10.400 ficheros murió con `VAULT_TOOL_TIMEOUT=600` y terminó con 3600;
+    el default real del registro es 60 s.
 
     Función y no constante por la misma razón que `leer()`: se resuelve AL
     LLAMARSE (AP-49) — una constante evaluada al importar congelaría el

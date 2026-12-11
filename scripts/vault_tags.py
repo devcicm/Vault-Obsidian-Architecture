@@ -655,6 +655,35 @@ def _sin_registro() -> Dict[str, Any]:
     return envelope
 
 
+def _desfase_del_registro(
+    registry: Dict[str, Any],
+    tags: Dict[str, Dict[str, Any]],
+    untagged: List[str],
+) -> Optional[str]:
+    """Por qué el registro no describe el disco (o `None` si lo describe).
+
+    El registro es un artefacto derivado (AP-47): si no coincide con las
+    notas, el desfase es un estado a reconciliar, no un hecho del vault. La
+    audit lo dice en vez de medir sobre un registro viejo (medido en la
+    curación de `rea`: un registro en otro formato hacía que esta audit
+    publicara «0 tags · 0 notas sin tag» con salud 100/100 mientras
+    `vault_audit` contaba las notas sin tags).
+    """
+    if "tags" not in registry:
+        return "el registro no tiene el formato vigente (sin `tags`)"
+    registradas = registry.get("tags") or {}
+    if set(registradas) != set(tags):
+        return (f"{len(set(registradas) ^ set(tags))} tags difieren entre el "
+                "registro y el disco")
+    for tag, info in tags.items():
+        previa = registradas.get(tag) or {}
+        if int(previa.get("count", -1)) != int(info["count"]):
+            return f"el tag `{tag}` tiene {info['count']} usos en el disco y {previa.get('count')} en el registro"
+    if sorted(registry.get("untagged_notes") or []) != sorted(untagged):
+        return ("las notas sin tags del registro y del disco no coinciden")
+    return None
+
+
 def vault_tags_audit() -> Dict[str, Any]:
     if not _tag_registry().exists():
         return _sin_registro()
@@ -665,8 +694,17 @@ def vault_tags_audit() -> Dict[str, Any]:
         return emit_error("vault_tags", "FILE_READ_ERROR",
                           f"No se pudo leer el registro de tags: {e}", exception=e)
 
-    tags = registry.get("tags", {})
-    untagged = registry.get("untagged_notes", [])
+    # La medida sale de las notas, no del registro: el registro es derivado y
+    # puede estar desfasado. `_scan_all_notes` lee el frontmatter con el
+    # parser real (`tags_de_frontmatter`), el mismo criterio con el que
+    # `vault_audit` cuenta las notas sin tags (AP-44, AP-57).
+    tag_map, sin_tags = _scan_all_notes()
+    tags = {
+        tag: {"notes": sorted(paths), "count": len(paths)}
+        for tag, paths in sorted(tag_map.items())
+    }
+    untagged = sorted(sin_tags)
+    desfase = _desfase_del_registro(registry, tags, untagged)
 
     # Orphaned: tags that exist in registry but no current notes use them
     orphaned = [t for t, info in tags.items() if info.get("count", 0) == 0]
@@ -708,14 +746,17 @@ def vault_tags_audit() -> Dict[str, Any]:
     return {
         "ok": True,
         "health_score": health_score,
-        "total_tags": registry.get("total_tags", 0),
-        "total_tagged_notes": registry.get("total_tagged_notes", 0),
-        "total_tag_uses": registry.get("total_tag_uses", 0),
+        "total_tags": len(tags),
+        "total_tagged_notes": len({n for paths in tag_map.values() for n in paths}),
+        "total_tag_uses": sum(len(v) for v in tag_map.values()),
         "total_untagged_notes": len(untagged),
         "orphaned_tags": orphaned,
         "near_duplicate_pairs": near_dupes[:10],
         "singleton_tags": singletons[:20],
         "untagged_notes": untagged[:20],
+        # AP-47: el registro es derivado; si no describe el disco, se dice.
+        "registry_stale": desfase is not None,
+        "registry_drift": desfase,
         "summary": (
             f"Score {health_score}/100 · {len(tags)} tags · "
             f"{len(orphaned)} huerfanos · {len(near_dupes)} near-dupes · "

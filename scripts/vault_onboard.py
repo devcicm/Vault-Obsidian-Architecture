@@ -49,9 +49,9 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import emit_error, presupuesto_de_vault, wrap_main
 from vault_entorno import agente_por_defecto
 from vault_lib import Config, slugify_strict, utcnow
 from vault_io import (
@@ -74,6 +74,7 @@ from vault_registry import (
     ORDERED_SECTIONS,
     es_artefacto_derivado,
     secciones_activas_del_vault,
+    secciones_del_vault,
     section_description,
     section_name,
     section_tool_hint,
@@ -248,6 +249,13 @@ _RE_VAULT_ONBOARD_8 = re.compile('"?(\\d+:\\d+)"?')
 _RE_VAULT_ONBOARD_9 = re.compile('^FROM\\s+(\\S+)', re.MULTILINE)
 _RE_VAULT_ONBOARD_10 = re.compile('^EXPOSE\\s+(\\d+)', re.MULTILINE)
 _RE_VAULT_ONBOARD_11 = re.compile('^## (.+)')
+# superseded_by: vault.kernel.features_y_flujos.disparadores_y_jobs_de_workflow
+#
+# Los dos contaban claves de dos espacios, así que `on:` y `jobs:` salían
+# mezclados en la misma lista y el patrón de disparadores solo conocía cinco
+# eventos: un workflow con `workflow_run` o `workflow_call` no declaraba
+# ninguno. Se conservan con su contrato intacto (no-derogación); su criterio
+# vive ahora en el lector por estructura del núcleo.
 _RE_VAULT_ONBOARD_12 = re.compile('^\\s{2}([\\w-]+):\\s*$', re.MULTILINE)
 _RE_VAULT_ONBOARD_13 = re.compile(r"^\s+(push|pull_request|workflow_dispatch|schedule|release):", re.MULTILINE)
 _RE_VAULT_ONBOARD_14 = re.compile(r"^[-*]\s+(.+)$", re.MULTILINE)
@@ -1239,6 +1247,11 @@ def _scan_modules(
     E-04 (2026-11-29): el escaneo paraba en `depth` y truncaba a
     `max_modules` sin decirlo; en `ans` quedaron fuera los 255 `.py` del
     código propio. Ahora lo omitido se cuenta (F12: nada se omite en silencio).
+
+    Los ficheros de test que viven fuera de `SKIP_DIRS_TEST` no son módulos:
+    se clasifican con `clasificar_test` (dueño C-03) y se declaran en
+    `test_files_excluded`. Sin esto, `AdbDeviceAnalysisService.test.ts` entraba
+    como `service` y desplazaba al módulo real en `MODULE_PRIORITY`.
     """
     relevant_exts = {
         ext for ext, lang in LANG_BY_EXT.items() if lang == language
@@ -1246,11 +1259,14 @@ def _scan_modules(
     found = []
     mas_profundos: List[str] = []
     toolkit: List[str] = []
+    test_files: List[str] = []
+    test_dirs = 0
 
     def _rel(entry: Path) -> str:
         return str(entry.relative_to(project_path)).replace("\\", "/")
 
     def _scan(dir_path: Path, d: int) -> None:
+        nonlocal test_dirs
         try:
             entries = sorted(dir_path.iterdir())
         except PermissionError:
@@ -1260,6 +1276,8 @@ def _scan_modules(
                 continue
             if entry.is_dir():
                 nombre = entry.name.lower()
+                if nombre in SKIP_DIRS_TEST:
+                    test_dirs += 1
                 if (nombre in SKIP_DIRS | SKIP_DIRS_TEST
                         or nombre.endswith(".egg-info")):
                     continue
@@ -1268,10 +1286,13 @@ def _scan_modules(
                     continue
                 _scan(entry, d if nombre in _DIRS_DE_LAYOUT else d + 1)
             elif entry.is_file() and entry.suffix.lower() in relevant_exts:
-                if d > depth:
-                    mas_profundos.append(_rel(entry))
+                rel = _rel(entry)
+                if clasificar_test(rel):
+                    test_files.append(rel)
                     continue
-                rel = str(entry.relative_to(project_path)).replace("\\", "/")
+                if d > depth:
+                    mas_profundos.append(rel)
+                    continue
                 found.append(
                     {
                         "name": entry.stem,
@@ -1319,6 +1340,9 @@ def _scan_modules(
             "truncated_by_max_modules": max(0, len(unicos) - max_modules),
             "beyond_depth": len(mas_profundos),
             "beyond_depth_sample": mas_profundos[:5],
+            "test_files_excluded": test_files,
+            "test_files_excluded_count": len(test_files),
+            "test_dirs_skipped": test_dirs,
             "toolkit_copies_skipped": toolkit,
             "depth": depth,
             "max_modules": max_modules,
@@ -1867,6 +1891,249 @@ _OMITIDAS_POR_POLITICA = _ListaContextual("omitidas_onboard")
 _SIN_EVIDENCIA = _ListaContextual("sin_evidencia_onboard")
 
 
+#: Lo que el repo tenía y el onboarding **no leyó** (H-O10). Se declara en el
+#: envelope (`sources_not_read`): un informe que calla lo que no miró parece un
+#: informe completo, y quien decide qué curar después no tiene por dónde
+#: empezar. Cada entrada nombra el camino, la clase de fuente, los ficheros que
+#: había y el motivo.
+#:
+#: Lo que sí se leyó no aparece: `_FUENTES_LEIDAS` recoge las rutas leídas y
+#: el registro las excluye al declararse. Por eso `AGENTS.md` (P14) y
+#: `docs/development`/`docs/reference` (P15) desaparecen de esta lista en
+#: cuanto hay un lector que los lee.
+TABLA_FUENTES_NO_LEIDAS: Tuple[Dict[str, Any], ...] = (
+    {
+        "path": "AGENTS.md",
+        "kind": "reglas",
+        "motivo": "las reglas del repo para los agentes todavía no se leen",
+    },
+    {
+        "path": "CLAUDE.md",
+        "kind": "reglas",
+        "motivo": "las reglas del repo para los agentes todavía no se leen",
+    },
+    {
+        "path": "SECURITY.md",
+        "kind": "politica",
+        "motivo": "la política de seguridad del repo no se traduce sola a requisitos",
+    },
+    {
+        "path": "CHANGELOG.md",
+        "kind": "historial",
+        "motivo": "el historial de versiones no se convierte en notas: el ADR lo fabrica",
+    },
+    {
+        "path": "docs/",
+        "kind": "documentacion",
+        "motivo": "la documentación del repo se onboardea documento a documento",
+    },
+    {
+        "path": "bridge/",
+        "kind": "codigo",
+        "motivo": "el código de puente se escanea, pero no se documenta módulo a módulo",
+    },
+    {
+        "path": "licenses/",
+        "kind": "licencias",
+        "motivo": "las licencias de terceros no son conocimiento del proyecto",
+    },
+)
+
+#: Las fuentes que este onboarding sí leyó. Se rellena al leerlas y se usa
+#: para no declarar como "no leída" lo que ya está en el vault.
+_FUENTES_LEIDAS: Set[str] = set()
+
+#: Lo que no se leyó, ya resuelto contra el repo real (solo lo que existe).
+_FUENTES_NO_LEIDAS: List[Dict[str, Any]] = []
+
+
+def _ficheros_de_directorio(ruta: Path, project_path: Path, tope: int = 50) -> List[str]:
+    """Los ficheros de un directorio del repo, podando el ruido.
+
+    Se cuentan los de todo tipo —en `bridge/` hay código, no prosa— y se
+    saltan los directorios que no son fuente: recorrerlos para contarlos
+    sería caro y su contenido no es una fuente que nadie vaya a leer.
+    """
+    ignorados = {
+        ".git", ".hg", ".svn", "node_modules", "__pycache__", ".pytest_cache",
+        ".mypy_cache", ".ruff_cache", ".venv", "venv", "dist", "build",
+        "target", "out", "coverage", ".history", ".locks",
+    }
+    encontrados: List[str] = []
+    for carpeta, dirs, ficheros in os.walk(ruta, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in ignorados]
+        for nombre in sorted(ficheros):
+            f = Path(carpeta) / nombre
+            encontrados.append(Path(os.path.relpath(f, project_path)).as_posix())
+            if len(encontrados) >= tope:
+                return sorted(encontrados)
+    return sorted(encontrados)
+
+
+def _declarar_fuentes_no_leidas(project_path: Path) -> None:
+    """Registra las fuentes del repo que el onboarding no leyó (H-O10).
+
+    Solo se declara lo que existe: nombrar una fuente que el repo no tiene
+    sería inventar un hueco. De un directorio se listan los ficheros que no se
+    leyeron —los que P14 y P15 leen quedan fuera—.
+    """
+    _FUENTES_NO_LEIDAS.clear()
+    for entrada in TABLA_FUENTES_NO_LEIDAS:
+        ruta = project_path / entrada["path"]
+        if not ruta.exists():
+            continue
+        if ruta.is_file():
+            if entrada["path"] in _FUENTES_LEIDAS:
+                continue
+            ficheros = [entrada["path"]]
+        else:
+            ficheros = [f for f in _ficheros_de_directorio(ruta, project_path)
+                        if f not in _FUENTES_LEIDAS]
+            if not ficheros:
+                continue
+        _FUENTES_NO_LEIDAS.append({
+            "path": entrada["path"],
+            "kind": entrada["kind"],
+            "files": ficheros[:50],
+            "files_count": len(ficheros),
+            "reason": entrada["motivo"],
+        })
+
+
+def _reindexar_busqueda(
+    dry_run: bool, writes: int, created: Dict[str, Any], warnings: List[str],
+) -> None:
+    """Reconstruye el buscador y los índices de sección (AP-47).
+
+    Los `index.md` de sección son navegación; `99_Index/search-index.json` es
+    lo que responde a `vault_search`, y ninguna de las ~40 tools `*_save` que
+    este onboard invoca lo actualiza. Medido antes de añadir esto: 67 notas en
+    disco y 41 indexadas al terminar — un tercio del vault recién creado era
+    invisible desde el primer minuto, y el agente que no encontrara una nota
+    la habría vuelto a escribir. Es el mismo criterio que
+    `sections_left_empty_by_design`: el onboard no puede dejar deuda que él
+    mismo sabe cerrar.
+    """
+    if dry_run or writes <= 0:
+        return
+    try:
+        from vault_reindex import vault_reindex
+
+        resultado_reindex = vault_reindex()
+        created["search_index"] = resultado_reindex
+        # `indexes_updated` publica lo que de verdad se regeneró: esta
+        # pasada rehace todas las secciones y el maestro, así que la lista
+        # son los `index.md` que existen, no los que se tocaron uno a uno.
+        creados_ahora = [
+            f"{s}/index.md" for s in secciones_del_vault(_raiz())
+            if s not in ("00_System", "99_Index")
+            and (_raiz() / s / "index.md").exists()
+        ]
+        created["indexes_updated"] = creados_ahora
+        if not resultado_reindex.get("ok"):
+            warnings.append(
+                "search-index returned ok=False; ejecuta `vault_reindex` "
+                "antes de buscar en el vault (AP-47)"
+            )
+    except Exception as exc:  # noqa: BLE001 — no tumbar el onboard por esto
+        warnings.append(
+            f"search-index no reconstruido ({type(exc).__name__}: {exc}); "
+            "ejecuta `vault_reindex` antes de buscar en el vault (AP-47)"
+        )
+
+
+def _regenerar_grafo_enriquecido(
+    dry_run: bool, writes: int, created: Dict[str, Any], warnings: List[str],
+) -> None:
+    """Regenera el grafo enriquecido: las relaciones del repo, ya mezcladas.
+
+    Las relaciones del repo solo son aristas cuando el grafo las mezcla con
+    las notas: hasta aquí, el vault afirmaba tener el código del proyecto y no
+    tenía ninguna relación entre sus módulos (P3). Por subproceso, como los
+    fixes del upgrade: el grafo es de Grafo y este onboarding es de Ciclo
+    de Vida.
+    """
+    if dry_run or writes <= 0:
+        return
+    import vault_subproceso
+
+    scripts_dir = Path(__file__).resolve().parent
+    try:
+        corrida = vault_subproceso.ejecutar(
+            [sys.executable, str(scripts_dir / "vault_graph_merge.py")],
+            cwd=str(scripts_dir), capture_output=True, timeout=300,
+            env=_entorno_del_hijo())
+        salida = (corrida.stdout or "").strip()
+        if "{" in salida:
+            sobre = json.loads(salida[salida.index("{"):])
+            created["graph_enriched"] = {
+                "edges": sobre.get("edges") or sobre.get("total_edges") or 0,
+                "ok": bool(sobre.get("ok", True)),
+            }
+    except (OSError, ValueError) as exc:
+        warnings.append(
+            f"El grafo enriquecido no se regeneró ({type(exc).__name__}: {exc}); "
+            "ejecuta `vault_graph_merge` a mano (P3)."
+        )
+
+
+def _anotar_vocabulario(
+    dry_run: bool, warnings: List[str], created: Dict[str, Any],
+) -> None:
+    """Anota en la bitácora el vocabulario que este onboard introduce (AP-39).
+
+    Un onboard mete de golpe decenas de términos nuevos —el lenguaje, el
+    framework, los tipos de módulo, el nombre del proyecto— y sin bitácora
+    quedan como vocabulario aparecido de la nada: nadie sabe quién los metió
+    ni cuándo. Es la tool que los introduce la que tiene el contexto para
+    anotarlos, y este es el único momento en que lo tiene.
+    """
+    if dry_run:
+        return
+    try:
+        r = _repo().anotar_vocabulario_existente()
+        created["vocabulary_recorded"] = r.get("recorded", 0)
+    except (ImportError, TypeError, OSError, ValueError) as exc:
+        warnings.append(
+            f"No se pudo anotar el vocabulario nuevo en la bitácora ({exc}): "
+            "correr `vault_tags --backfill-ledger` a mano (AP-39)."
+        )
+
+
+def _informe_por_seccion(
+    acciones_por_seccion: Dict[str, List[str]], skip: set, dry_run: bool,
+) -> Dict[str, Dict[str, Any]]:
+    """Qué pasó en cada sección: su estado, el motivo y las omisiones.
+
+    Se declara después de los pasos, cuando ya se sabe qué se escribió, qué se
+    omitió por política y qué secciones quedaron vacías a propósito. También
+    es donde se declara lo que el repo tenía y el onboarding no leyó (H-O10):
+    un informe que calla lo que no miró parece un informe completo.
+    """
+    informe: Dict[str, Dict[str, Any]] = {}
+    for seccion in secciones_del_vault(_raiz()):
+        acciones = acciones_por_seccion.get(seccion, [])
+        if seccion[:2] in skip:
+            estado, motivo = "skipped", "Sección omitida por selección explícita."
+        elif seccion in _SECCIONES_NO_POBLADAS:
+            estado, motivo = "by_design", _SECCIONES_NO_POBLADAS[seccion]
+        elif any(a in ("created", "merged", "skipped", "dry_run") for a in acciones):
+            estado = "planned" if dry_run else "processed"
+            motivo = ("Se planificaron notas; no se escribió por dry-run." if dry_run
+                      else "La estrategia procesó notas de esta sección.")
+        elif "omitida_por_politica" in acciones:
+            estado, motivo = "policy", "La política impidió modificar notas existentes."
+        else:
+            estado = "no_notes"
+            motivo = ("La estrategia no produjo notas; consulte las omisiones y "
+                      "los pasos degradados antes de concluir que falta evidencia.")
+        omisiones_politica = [item["path"] for item in _OMITIDAS_POR_POLITICA
+                              if item["path"].split("/", 1)[0] == seccion]
+        informe[seccion] = {"status": estado, "reason": motivo,
+                            "policy_omissions": omisiones_politica}
+    return informe
+
+
 def _tiene_evidencia(body: str) -> bool:
     """¿El cuerpo afirma algo, o es andamiaje anunciando lo que no hay?
 
@@ -1964,7 +2231,7 @@ def _omitir_diagrama_invalido(
     )
 
 
-def _escalonar(body: str, lead: str, falta: str = "") -> str:
+def _escalonar(body: str, lead: str, falta: str = "", fuentes: str = "") -> str:
     """Put the lead (and what is missing) between the body's H1 and the rest.
 
     nota-escalonada S4: a reader without context learns what the note is
@@ -1973,6 +2240,11 @@ def _escalonar(body: str, lead: str, falta: str = "") -> str:
     the lead lives before the first H2, so it reaches new notes only and an
     existing note is never rewritten. The lead and the pending marker are
     composed by the kernel owner (`contenido.nota_escalonada`).
+
+    `fuentes` es la cita de donde sale la nota (P16): se compone como la
+    capa `## Fuentes`, que es la que el estándar declara. Sin ella, la nota
+    afirma sin decir de dónde: una afirmación sin fuente es una opinión con
+    formato de afirmación.
     """
     from vault.kernel.contenido import nota_escalonada
 
@@ -1981,8 +2253,12 @@ def _escalonar(body: str, lead: str, falta: str = "") -> str:
     cabeza = nota_escalonada("", lead, falta=falta or None).strip()
     primera, _, resto = body.partition("\n")
     if not primera.startswith("# "):
-        return cabeza + "\n\n" + body.lstrip("\n")
-    return primera + "\n\n" + cabeza + "\n\n" + resto.lstrip("\n")
+        texto = cabeza + "\n\n" + body.lstrip("\n")
+    else:
+        texto = primera + "\n\n" + cabeza + "\n\n" + resto.lstrip("\n")
+    if fuentes and "## Fuentes" not in texto:
+        texto = texto.rstrip() + "\n\n## Fuentes\n\n" + fuentes.strip()
+    return texto
 
 
 def _hasta_palabra(texto: str, limite: int) -> str:
@@ -2014,6 +2290,7 @@ def _write(
     dry_run: bool,
     lead: str = "",
     falta: str = "",
+    fuentes: str = "",
 ) -> Tuple[str, str]:
     """Write one onboarding note: evidence first, then the layered body.
 
@@ -2022,6 +2299,9 @@ def _write(
     rendered as a pending marker. Neither decides AP-45: the evidence gate and
     the declared confidence judge the builder's `body`, so a lead never turns
     a note without evidence into one that gets written.
+
+    `fuentes` is the citation of where the note comes from (P16): it becomes
+    the `## Fuentes` layer, the one the standard declares.
     """
     path = _raiz() / folder / filename
     rel = str(path.relative_to(_raiz())).replace("\\", "/")
@@ -2038,7 +2318,7 @@ def _write(
 
     content = body
     fm = _make_frontmatter(title, folder, tags, extra, content)
-    full = fm + "\n\n" + _escalonar(body, lead, falta)
+    full = fm + "\n\n" + _escalonar(body, lead, falta, fuentes)
     action = _merge_stub(path, full, dry_run)
     if action == "omitida_por_politica":
         _OMITIDAS_POR_POLITICA.append({
@@ -3010,9 +3290,13 @@ python scripts/vault_diagram_save.py --project {project} \\
 
 
 def _onboard_07_knowledge(
-    project: str, meta: Dict, agent: str, dry_run: bool
+    project: str, meta: Dict, agent: str, dry_run: bool, project_path: Path = None
 ) -> List[Tuple[str, str]]:
     results = []
+    # P15: la documentación del repo (`docs/development`, `docs/reference`)
+    # es conocimiento del proyecto, y el onboarding solo miraba el README.
+    results.extend(
+        _onboard_07b_docs_del_repo(project, project_path, agent, dry_run))
     all_deps = meta.get("all_deps", [])
 
     # README headers → concepts
@@ -3065,6 +3349,7 @@ _Pendiente. Leer la sección del README y documentar aquí._
                 dry_run,
                 lead=lead,
                 falta="qué dice el README de este concepto: leer su sección y documentarlo",
+                fuentes=f"README.md — sección `## {header}`",
             )
         )
 
@@ -3119,10 +3404,145 @@ python scripts/vault_knowledge_save.py --category framework \\
                 dry_run,
                 lead=lead,
                 falta="cómo usa el proyecto este framework y en qué versión",
+                fuentes=f"{meta.get('source', 'package.json')} — dependencia declarada",
             )
         )
 
     return results[:15]
+
+
+#: Las carpetas del repo cuya documentación es conocimiento del proyecto
+#: (P15). Son las que el repo usa para explicar cómo se trabaja y qué se
+#: garantiza; el onboarding solo miraba el README y se las perdía.
+CARPETAS_DE_DOCUMENTACION = ("docs/development", "docs/reference")
+
+#: Cuántos documentos se onboardean por carpeta. Un repo con cuarenta
+#: documentos de desarrollo no se documenta con cuarenta notas: lo que no se
+# lee no gobierna, y un vault de notas que nadie abre es ruido.
+_TOPE_DOCUMENTOS_POR_CARPETA = 7
+
+#: Cuánto se copia de cada sección del documento. Es un resumen con su
+#: fuente, no una copia: el documento entero se queda en el repo, donde
+#: sigue vivo y se actualiza.
+_CHARS_POR_SECCION = 400
+
+
+def _resumen_de_documento(ruta: Path) -> Dict[str, Any]:
+    """El H1, la introducción y las secciones de un documento del repo.
+
+    Se copia lo que el documento dice —sus títulos y su prosa—, no lo que
+    parece que debería decir: un resumen inventado es una afirmación sin
+    fuente, y aquí la fuente es el punto.
+    """
+    texto = ruta.read_text(encoding="utf-8", errors="replace")
+    lineas = texto.splitlines()
+    titulo = ""
+    introduccion: List[str] = []
+    secciones: List[Dict[str, str]] = []
+    actual: Optional[Dict[str, Any]] = None
+    for linea in lineas:
+        if linea.startswith("# ") and not titulo:
+            titulo = linea[2:].strip()
+            continue
+        if linea.startswith("## "):
+            actual = {"heading": linea[3:].strip(), "lineas": []}
+            secciones.append(actual)
+            continue
+        if actual is not None:
+            actual["lineas"].append(linea)
+        elif not titulo or introduccion:
+            introduccion.append(linea)
+
+    def _texto_de(lineas_: List[str], limite: int) -> str:
+        limpio = "\n".join(lineas_).strip()
+        if len(limpio) <= limite:
+            return limpio
+        return limpio[:limite].rsplit(" ", 1)[0].rstrip() + "…"
+
+    resumenes = [
+        {"heading": s["heading"], "texto": _texto_de(s["lineas"], _CHARS_POR_SECCION)}
+        for s in secciones if s["lineas"] and "".join(s["lineas"]).strip()
+    ]
+    return {
+        "titulo": titulo or ruta.stem,
+        "introduccion": _texto_de(introduccion, _CHARS_POR_SECCION),
+        "secciones": resumenes,
+    }
+
+
+def _onboard_07b_docs_del_repo(
+    project: str, project_path: Optional[Path], agent: str, dry_run: bool,
+) -> List[Tuple[str, str]]:
+    """La documentación del repo (`docs/development`, `docs/reference`).
+
+    El repo explica en esos ficheros cómo se trabaja y qué se garantiza; el
+    vault solo miraba el README, así que la autoridad del repo no llegaba
+    (H-O11). Cada nota conserva su fuente —el camino del documento— y su
+    contenido es un resumen de lo que el documento dice.
+    """
+    if project_path is None:
+        return []
+    results: List[Tuple[str, str]] = []
+    for carpeta in CARPETAS_DE_DOCUMENTACION:
+        base = project_path / carpeta
+        if not base.is_dir():
+            continue
+        documentos = sorted(p for p in base.glob("*.md") if p.is_file())
+        for documento in documentos[:_TOPE_DOCUMENTOS_POR_CARPETA]:
+            rel = documento.relative_to(project_path).as_posix()
+            try:
+                resumen = _resumen_de_documento(documento)
+            except OSError as exc:
+                emit_error("vault_onboard", "KNOWLEDGE_CREATE_ERROR",
+                           f"{rel} no se pudo leer: {exc}")
+                continue
+            _FUENTES_LEIDAS.add(rel)
+            titulo = resumen["titulo"]
+            secciones_md = "\n\n".join(
+                f"### {s['heading']}\n\n{s['texto']}" for s in resumen["secciones"])
+            # Los valores salen antes del f-string: un subscript con comillas
+            # simples seguido de un literal con comillas dobles hace que
+            # CPython 3.14 compile mal el campo siguiente (H-O16).
+            introduccion = resumen["introduccion"] or (
+                f"El documento `{rel}` forma parte de la documentación del repositorio.")
+            detalle = secciones_md or (
+                "El documento no tiene secciones: es una prosa continua.")
+            cuerpo = f"""# {titulo}
+
+> Documento del repositorio: `{rel}`.
+
+## Contexto
+
+{introduccion}
+
+## Detalle
+
+{detalle}
+"""
+            lead = (
+                f"`{rel}` del proyecto {project}: {titulo}. "
+                "Es documentación del propio repositorio, y se registra porque "
+                "el vault no la conocía: lo que el repo garantiza y lo que "
+                "exige se decide aquí. "
+                "Nace como resumen con su fuente; el documento entero sigue "
+                "en el repo, donde se actualiza."
+            )
+            results.append(
+                _write(
+                    "07_Knowledge/concepts",
+                    f"{_slug(documento.stem)}.md",
+                    titulo,
+                    ["concept", project, "docs"],
+                    {"agent": agent, "project": project, "category": "concept",
+                     "source_file": rel},
+                    cuerpo,
+                    dry_run,
+                    lead=lead,
+                    falta="el detalle completo del documento",
+                    fuentes=f"- `{rel}`",
+                )
+            )
+    return results
 
 
 def _onboard_08_runbooks(
@@ -3337,6 +3757,195 @@ python scripts/vault_env_save.py --project {project} --environment dev --vars '[
     ]
 
 
+#: Los imports que declara un fichero, con la forma en que los escribe cada
+#: lenguaje: TS/JS con `from '...'` o `require('...')`, Python con
+#: `from x import y` o `import x`. Se leen del fichero real: una relación
+#: entre módulos inventada sería una arista del grafo que no existe (P3).
+_RE_IMPORT_DESDE = re.compile(r"""\bfrom\s+['"]([^'"]+)['"]""")
+_RE_IMPORT_REQUIRE = re.compile(r"""\brequire\(\s*['"]([^'"]+)['"]\s*\)""")
+_RE_IMPORT_PY = re.compile(
+    r"^\s*(?:from\s+([.\w]+)\s+import|import\s+([.\w]+))", re.MULTILINE)
+
+#: Las extensiones con las que un módulo puede existir en el repo. El import
+#: de TypeScript suele llevar `.js` aunque el fichero sea `.ts`, así que se
+#: prueban las dos.
+_EXTENSIONES_DE_MODULO = (".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".json")
+
+
+def _imports_de_fichero(ruta: Path) -> List[str]:
+    """Los módulos que el fichero importa, tal como los escribe."""
+    try:
+        texto = ruta.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        # No se calla: un fichero que no se pudo leer es un módulo cuyos
+        # imports no se conocen, y eso sale en `degraded[]` (AP-37).
+        _registrar_degradacion(f"imports de {ruta.name}", exc)
+        return []
+    specs: List[str] = []
+    for patron in (_RE_IMPORT_DESDE, _RE_IMPORT_REQUIRE):
+        specs.extend(m.group(1) for m in patron.finditer(texto))
+    for m in _RE_IMPORT_PY.finditer(texto):
+        specs.append(m.group(1) or m.group(2))
+    return [s for s in specs if s]
+
+
+def _candidatos_de_import(base: Path) -> List[Path]:
+    """Dónde puede estar el módulo importado: con extensión o como paquete."""
+    candidatos = [base]
+    for ext in _EXTENSIONES_DE_MODULO:
+        if base.suffix != ext:
+            candidatos.append(base.with_suffix(ext))
+    candidatos.append(base / "index.ts")
+    candidatos.append(base / "index.js")
+    candidatos.append(base / "__init__.py")
+    return candidatos
+
+
+def _resolver_import(spec: str, origen: Path, raiz: Path) -> Optional[str]:
+    """La ruta del repo del módulo importado, si existe; si no, `None`.
+
+    Solo se resuelven los imports que apuntan a un fichero del repo: un
+    paquete de npm o un alias de `tsconfig` no es un módulo de este proyecto,
+    y una arista hacia él no existiría.
+    """
+    if spec.startswith("."):
+        base = (origen.parent / spec).resolve()
+    else:
+        base = (raiz / spec).resolve()
+    for candidato in _candidatos_de_import(base):
+        if candidato.is_file():
+            # La ruta relativa no lanza: el candidato siempre nace dentro de la
+            # raíz del repo, así que `relative_to` sería una excepción que
+            # solo puede aparecer si el código está mal.
+            return Path(os.path.relpath(candidato, raiz)).as_posix()
+    return None
+
+
+def _registrar_codigo_del_repo(
+    project: str, project_path: Path, modules: List[Dict], agent: str, dry_run: bool,
+) -> Dict[str, Any]:
+    """Registra en el índice de código los módulos y las relaciones reales.
+
+    P3: el onboarding escribía las notas de módulo pero no las registraba en
+    `11_Code/.code-index.json`, así que el mapa de código no tenía nodos y el
+    grafo no tenía aristas: el vault afirmaba tener el código del proyecto y
+    no tenía ninguna relación entre sus módulos. Aquí se registra lo que el
+    repo dice: los módulos que se onboardearon y los imports que de verdad
+    existen entre ellos.
+
+    El índice lo escribe su dueño (`vault_io.indice_compartido`), y las
+    relaciones de entidad, el suyo (`vault_relation_add`), por subproceso: son
+    de Autoría y este onboarding es de Ciclo de Vida.
+    """
+    from vault_io import indice_compartido
+    from vault.kernel.frontmatter_parsing import parse_frontmatter_with_body
+
+    if dry_run or not modules:
+        return {"modules": 0, "relations": 0, "owns": 0}
+
+    por_ruta = {mod["file_path"]: mod for mod in modules}
+    resueltos: Dict[str, str] = {}
+    relaciones: List[Dict[str, Any]] = []
+    for mod in modules:
+        origen = project_path / mod["file_path"]
+        for spec in _imports_de_fichero(origen):
+            destino = _resolver_import(spec, origen, project_path)
+            if destino and destino in por_ruta:
+                relaciones.append({
+                    "from": mod["file_path"],
+                    "to": destino,
+                    "type": "imports",
+                    "cardinality": "N:1",
+                    "label": "importa",
+                    "project": project,
+                })
+        resueltos[mod["file_path"]] = mod["slug"]
+
+    entradas: List[Dict[str, Any]] = []
+    for mod in modules:
+        nota = _raiz() / "11_Code" / project / f"{mod['slug']}.md"
+        doc_id = ""
+        if nota.is_file():
+            try:
+                datos, _ = parse_frontmatter_with_body(nota.read_text(encoding="utf-8"))
+                doc_id = str((datos or {}).get("id") or "")
+            except (OSError, ValueError):
+                doc_id = ""
+        entradas.append({
+            "docId": doc_id,
+            "project": project,
+            "filePath": mod["file_path"],
+            "title": Path(mod["file_path"]).name,
+            "relPath": str(nota.relative_to(_raiz())).replace("\\", "/"),
+            "exports": [],
+            "language": mod.get("language") or "",
+            "source": "vault_onboard",
+        })
+
+    with indice_compartido(_index_de_codigo(), {"modules": [], "relations": []}) as index:
+        modules_index = index.setdefault("modules", [])
+        relations_index = index.setdefault("relations", [])
+        por_clave = {m.get("filePath"): i for i, m in enumerate(modules_index)}
+        for entrada in entradas:
+            if entrada["filePath"] in por_clave:
+                modules_index[por_clave[entrada["filePath"]]] = entrada
+            else:
+                modules_index.append(entrada)
+        vistas = {(r.get("from"), r.get("to"), r.get("type")) for r in relations_index}
+        for relacion in relaciones:
+            clave = (relacion["from"], relacion["to"], relacion["type"])
+            if clave in vistas:
+                continue
+            vistas.add(clave)
+            relations_index.append({
+                "id": str(uuid.uuid4()),
+                **relacion,
+                "addedAt": utcnow(),
+            })
+
+    owns = _anadir_owns(project, modules)
+    return {"modules": len(entradas), "relations": len(relaciones), "owns": owns}
+
+
+def _index_de_codigo() -> Path:
+    """La ruta del índice de código: la de su dueño (`vault_io`)."""
+    return _raiz() / "11_Code" / ".code-index.json"
+
+
+def _anadir_owns(project: str, modules: List[Dict]) -> int:
+    """Declara que el proyecto es dueño de sus módulos, en el registro de entidades.
+
+    Va por subproceso (`vault_relation_add`), que es su dueño: el registro de
+    entidades tiene su lock, su formato y su ERD, y escribirlos desde aquí
+    sería una segunda copia de todo eso.
+    """
+    import vault_subproceso
+
+    scripts_dir = Path(__file__).resolve().parent
+    proyecto = _slug(project)
+    anadidas = 0
+    for mod in modules:
+        cmd = [
+            sys.executable, str(scripts_dir / "vault_relation_add.py"),
+            "--project", project,
+            "--from", f"{proyecto}-overview",
+            "--to", mod["slug"],
+            "--relation_type", "owns",
+            "--label", f"módulo {mod['file_path']}",
+        ]
+        try:
+            corrida = vault_subproceso.ejecutar(
+                cmd, cwd=str(scripts_dir), capture_output=True, timeout=60,
+                env=_entorno_del_hijo())
+        except (OSError, ValueError) as exc:
+            emit_error("vault_onboard", "RELATION_CREATE_ERROR",
+                       f"vault_relation_add no arrancó: {type(exc).__name__}: {exc}")
+            continue
+        if (corrida.stdout or "").strip().startswith("{"):
+            anadidas += 1
+    return anadidas
+
+
 def _onboard_11_code(
     project: str, modules: List[Dict], language: str, agent: str, dry_run: bool
 ) -> List[Tuple[str, str]]:
@@ -3389,6 +3998,7 @@ python scripts/vault_code_module.py \\
                 dry_run,
                 lead=lead,
                 falta="el propósito del módulo: leer el fichero y documentarlo con vault_code_module",
+                fuentes=f"`{mod['file_path']}`",
             )
         )
     return results
@@ -3408,10 +4018,9 @@ def _onboard_13_flows(
         for wf_file in sorted(workflows_dir.glob("*.yml"))[:5]:
             try:
                 text = wf_file.read_text(encoding="utf-8", errors="replace")
-                triggers = _RE_VAULT_ONBOARD_13.findall(text)
-                jobs = _RE_VAULT_ONBOARD_12.findall(text)
+                triggers, jobs = features_y_flujos.disparadores_y_jobs_de_workflow(text)
                 jobs_md = "\n".join(f"- `{j}`" for j in jobs[:8]) or "— No detectados"
-                triggers_md = ", ".join(set(triggers)) or "— No detectados"
+                triggers_md = ", ".join(triggers) or "— No detectados"
                 wf_name = wf_file.stem
                 body = f"""# CI: {wf_name}
 
@@ -3433,7 +4042,7 @@ python scripts/vault_flow_save.py --project {project} \\
 """
                 detectado = []
                 if triggers:
-                    detectado.append(f"se dispara con {', '.join(sorted(set(triggers)))}")
+                    detectado.append(f"se dispara con {', '.join(triggers)}")
                 if jobs:
                     detectado.append(f"ejecuta {len(jobs)} jobs ({', '.join(jobs[:4])})")
                 lead = (
@@ -3455,6 +4064,7 @@ python scripts/vault_flow_save.py --project {project} \\
                         lead=lead,
                         falta="" if (triggers and jobs) else (
                             "qué lo dispara y qué jobs ejecuta: el onboarding no los detectó en el workflow"),
+                        fuentes=f"`.github/workflows/{wf_file.name}`",
                     )
                 )
             except _OnboardNotaBloqueada:
@@ -3522,11 +4132,99 @@ python scripts/vault_flow_save.py --project {project} \\
     return results
 
 
-def _onboard_14_requirements(
-    project: str, project_path: Path, meta: Dict, agent: str, dry_run: bool
-) -> List[Tuple[str, str]]:
-    results = []
-    readme_text, _ = _read_readme(project_path)
+#: Las marcas que hacen de un párrafo una regla. Sin una de ellas, un párrafo
+#: es contexto, no una norma: subirlo a requisito sería declarar una
+#: restricción donde el repo no puso ninguna.
+_MARCAS_NORMATIVAS = re.compile(
+    r"\b(must(?:\s+not)?|never|do\s+not|don'?t|always|shall|require[sd]?|required|"
+    r"prohibit(?:s|ed)?|nunca|siempre|debe(?:n)?|prohibid[oa]s?|obligatori[oa]s?|"
+    r"mant[eé]n|conserva(?:r|se)?)\b",
+    re.IGNORECASE,
+)
+
+#: Cuántos requisitos se escriben por fuente. El tope no es un capricho: sin
+#: él, un `AGENTS.md` de mil líneas deja el vault con más requisitos que
+#: anybody va a leer, y lo que no se lee no gobierna.
+_TOPE_REQUISITOS_POR_FUENTE = 12
+
+
+#: Los párrafos de un texto (bloques separados por líneas en blanco) y el
+#: corte de una lista de viñetas en enunciados sueltos. Se compilan una vez:
+#: dentro de un bucle, un patrón literal se busca en la caché de `re` por
+#: cada elemento.
+_RE_PARRAFO = re.compile(r"\n\s*\n")
+_RE_VINETA = re.compile(r"\n(?=\s*(?:[-*+]\s|\d+[.)]\s))")
+
+
+def _parrafos_normativos(texto: str) -> List[str]:
+    """Los párrafos del texto que enuncian una regla.
+
+    Un párrafo es un bloque separado por líneas en blanco. Los encabezados no
+    son reglas: son títulos de sección, y un título no obliga a nada. Una
+    lista de viñetas son **varias** reglas, no una: en un bloque de viñetas,
+    cada línea es su propio enunciado.
+    """
+    reglas: List[str] = []
+    for bloque in _RE_PARRAFO.split(texto or ""):
+        limpio = bloque.strip()
+        if not limpio or limpio.startswith("#"):
+            continue
+        for parte in _RE_VINETA.split(limpio):
+            enunciado = " ".join(parte.split())
+            if enunciado and _MARCAS_NORMATIVAS.search(enunciado):
+                reglas.append(enunciado)
+    return reglas
+
+
+def _sin_vineta(texto: str) -> str:
+    """El enunciado sin la viñeta de la lista: `- ` no es parte de la regla."""
+    return re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", texto or "").strip()
+
+
+def _titulo_de_regla(regla: str, palabras: int = 14) -> str:
+    """Un título corto y fiel a la regla: sus primeras palabras."""
+    limpio = _sin_vineta(regla)
+    partes = limpio.split()
+    if len(partes) <= palabras:
+        return limpio.rstrip(" .,;:")
+    return " ".join(partes[:palabras]).rstrip(" .,;:") + "…"
+
+
+def _reglas_del_repo(project_path: Path) -> List[Dict[str, str]]:
+    """Las reglas normativas de `AGENTS.md`/`CLAUDE.md`, con su cita (H-O11).
+
+    El repo declara sus reglas en el fichero que sus agentes leen; el vault
+    no las conocía y por eso las decisiones del repo llegaban sin su
+    fundamento. Cada regla conserva la cita de su origen: una norma sin
+    fuente es una opinión con formato de norma.
+    """
+    reglas: List[Dict[str, str]] = []
+    for nombre in ("AGENTS.md", "CLAUDE.md"):
+        ruta = project_path / nombre
+        if not ruta.exists():
+            continue
+        try:
+            texto = ruta.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                       f"{nombre} no se pudo leer: {exc}")
+            continue
+        parrafos = _parrafos_normativos(texto)
+        if not parrafos:
+            continue
+        _FUENTES_LEIDAS.add(nombre)
+        for i, parrafo in enumerate(parrafos[:_TOPE_REQUISITOS_POR_FUENTE], 1):
+            reglas.append({
+                "titulo": _titulo_de_regla(parrafo),
+                "descripcion": _sin_vineta(parrafo),
+                "tipo": "constraint",
+                "fuente": f"{nombre} — párrafo {i}",
+            })
+    return reglas
+
+
+def _features_del_readme(project_path: Path, meta: Dict) -> List[Dict[str, str]]:
+    """Las funcionalidades que el README declara, con su sección de origen."""
     headers = meta.get("readme_headers", [])
     feature_headers = [
         h
@@ -3535,78 +4233,116 @@ def _onboard_14_requirements(
     ]
     if not feature_headers:
         return []
-
     readme = project_path / "README.md"
-    if readme.exists():
-        try:
-            full_text = readme.read_text(encoding="utf-8", errors="replace")
-            for fh in feature_headers[:2]:
-                section_match = re.search(
-                    rf"^## {re.escape(fh)}\s*\n(.*?)(?=^## |\Z)",
-                    full_text,
-                    re.MULTILINE | re.DOTALL,
-                )
-                if not section_match:
-                    continue
-                bullets = _RE_VAULT_ONBOARD_14.findall(section_match.group(1))
-                for i, bullet in enumerate(bullets[:10], 1):
-                        req_id = f"REQ-{i:03d}"
-                        body = f"""# {req_id} — {bullet[:80]}
+    if not readme.exists():
+        return []
+    full_text = readme.read_text(encoding="utf-8", errors="replace")
+    features: List[Dict[str, str]] = []
+    for fh in feature_headers[:2]:
+        section_match = re.search(
+            rf"^## {re.escape(fh)}\s*\n(.*?)(?=^## |\Z)",
+            full_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        if not section_match:
+            continue
+        bullets = _RE_VAULT_ONBOARD_14.findall(section_match.group(1))
+        for bullet in bullets[:10]:
+            features.append({
+                "titulo": _titulo_de_regla(bullet.rstrip("."), palabras=20),
+                "descripcion": bullet.strip(),
+                "tipo": "functional",
+                "fuente": f"README.md — sección `## {fh}`",
+            })
+    return features
 
-> Requerimiento detectado desde README. Verificar implementación.
 
-**ID:** {req_id}
-**Tipo:** functional
-**Prioridad:** must-have
-**Status:** stub
-**Fuente:** README.md — sección `## {fh}`
+def _entorno_del_hijo() -> Dict[str, str]:
+    """El entorno de un subproceso que tiene que trabajar en **este** vault.
 
-## Descripción
+    La variable no basta: cuando el onboarding se llama en proceso (la API,
+    los tests), el vault está en un puntero y no en el entorno, y el hijo
+    acabaría en otro vault —o en el sandbox— sin que nadie lo note.
+    """
+    return dict(os.environ, VAULT_ROOT=str(_raiz()), VAULT_STRICT_ROOT="1")
 
-{bullet}
 
-## Criterios de aceptación
+def _escribir_requisito(
+    project: str, regla: Dict[str, str], dry_run: bool,
+) -> Tuple[str, str]:
+    """Manda el requisito a su dueño (`vault_requirement_save`).
 
-_Pendiente de definir._
+    Por subproceso, como los fixes de `vault_standard_upgrade`: el requisito
+    es de Autoría y este onboarding es de Ciclo de Vida, e importarlo sería un
+    cruce de contexto por una escritura puntual. El dueño reserva el
+    correlativo `REQ-NNN`, escribe el bloque de dominio y deja la nota en
+    `14_Requirements/<proyecto>/`: una nota de requisito escrita a mano nace
+    sin `req_id` y la auditoría la marca inválida (H-O15).
+    """
+    if dry_run:
+        return "", "dry_run"
+    scripts_dir = Path(__file__).resolve().parent
+    cmd = [
+        sys.executable, str(scripts_dir / "vault_requirement_save.py"),
+        "--project", project,
+        "--title", regla["titulo"],
+        "--description", regla["descripcion"],
+        "--type", regla["tipo"],
+        "--priority", "must-have",
+        "--source", regla["fuente"],
+    ]
+    import vault_subproceso
 
-## Para enriquecer
+    try:
+        corrida = vault_subproceso.ejecutar(
+            cmd, cwd=str(scripts_dir), capture_output=True, timeout=120,
+            env=_entorno_del_hijo())
+    except Exception as exc:  # noqa: BLE001 - un requisito que no sale no tumba el onboard
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"vault_requirement_save no arrancó: {type(exc).__name__}: {exc}")
+        return "", "failed"
+    salida = (corrida.stdout or "").strip()
+    if "{" not in salida:
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"vault_requirement_save no devolvió un sobre: {(corrida.stderr or '')[-300:]}")
+        return "", "failed"
+    try:
+        sobre = json.loads(salida[salida.index("{"):])
+    except json.JSONDecodeError as exc:
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   f"el sobre del requisito no se pudo leer: {exc}")
+        return "", "failed"
+    if not sobre.get("ok"):
+        emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR",
+                   str(sobre.get("message") or sobre.get("error_code") or "el requisito no se escribió"))
+        return "", "failed"
+    # El dueño dice si la nota se creó, se cambió o se quedó igual: una segunda
+    # corrida que dice "creó" lo que ya estaba es una mentira (AP-37).
+    accion = str(sobre.get("action") or "created")
+    if accion == "unchanged":
+        return str(sobre.get("path") or ""), "skipped"
+    if accion == "updated":
+        return str(sobre.get("path") or ""), "merged"
+    return str(sobre.get("path") or ""), "created"
 
-```bash
-python scripts/vault_requirement_save.py --project {project} \\
-  --title "{req_id} — ..." --req_type functional --priority must-have
-```
-"""
-                        lead = (
-                            f"Requerimiento funcional {req_id} del proyecto {project}, tomado "
-                            f"de la sección `## {fh}` de su README: {bullet.rstrip('.')}. "
-                            "Se registra porque el README lo declara como funcionalidad del "
-                            "proyecto. "
-                            "Se detectó en el onboarding y nadie ha verificado su implementación."
-                        )
-                        results.append(
-                            _write(
-                                f"14_Requirements/{project}",
-                                f"{_slug(req_id)}.md",
-                                f"{req_id} — {bullet[:60]}",
-                                ["requirement", "functional", project],
-                                {
-                                    "agent": agent,
-                                    "project": project,
-                                    "req_type": "functional",
-                                    "priority": "must-have",
-                                },
-                                body,
-                                dry_run,
-                                lead=lead,
-                                falta="sus criterios de aceptación",
-                            )
-                        )
-        except _OnboardNotaBloqueada:
-            raise
-        except Exception as exc:
-            emit_error("vault_onboard", "REQUIREMENT_CREATE_ERROR", str(exc))
 
-    return results[:10]
+def _onboard_14_requirements(
+    project: str, project_path: Path, meta: Dict, agent: str, dry_run: bool
+) -> List[Tuple[str, str]]:
+    """Los requisitos del proyecto: las reglas del repo y las features del README.
+
+    Los escribe el dueño (`vault_requirement_save`); este paso decide *qué* es
+    requisito y de dónde sale, no con qué forma se guarda.
+    """
+    results: List[Tuple[str, str]] = []
+    reglas = _reglas_del_repo(project_path) + _features_del_readme(project_path, meta)
+    for regla in reglas:
+        # `_escribir_requisito` declara sus propios fallos; lo que se escape
+        # es un error de programación y debe verse con traza, no tragarse.
+        rel, accion = _escribir_requisito(project, regla, dry_run)
+        if accion != "failed":
+            results.append((rel, accion))
+    return results
 
 
 def _onboard_15_tests(
@@ -3678,6 +4414,8 @@ python scripts/vault_test_save.py --project {project} \\
                 body,
                 dry_run,
                 lead=lead,
+                fuentes=f"Ficheros de test del repositorio ({len(files)}): "
+                        + ", ".join(f"`{f}`" for f in files[:5]),
             )
         )
 
@@ -4034,7 +4772,12 @@ def _onboard_esqueleto(
             _write(
                 folder,
                 f"{slug}-esqueleto.md",
-                f"{project} - Esqueleto de {nombre}",
+                # El codigo de seccion al final, tras un separador, es lo que
+                # AP-17 usa para distinguir dos esqueletos del mismo proyecto
+                # (`_separar_sufijo_seccion` exige que el prefijo acabe en
+                # guion o dos puntos): sin el, "Bugs" y "QA" superan el 85% de
+                # similitud y se reportan como sombra canonica.
+                f"{project} - Esqueleto - {folder}",
                 ["onboarding", "esqueleto", project],
                 {
                     "agent": agent,
@@ -4633,7 +5376,7 @@ def vault_onboard(
                 "diagrams",
             )
         if "07" not in skip:
-            _record(_onboard_07_knowledge(project, meta, agent, dry_run), "knowledge")
+            _record(_onboard_07_knowledge(project, meta, agent, dry_run, project_path), "knowledge")
         if "08" not in skip:
             _record(
                 _onboard_08_runbooks(project, meta, project_path, agent, dry_run),
@@ -4643,6 +5386,11 @@ def vault_onboard(
             _record(_onboard_09_infrastructure(project, infra, agent, dry_run), "infra")
         if "11" not in skip:
             _record(_onboard_11_code(project, modules, language, agent, dry_run), "modules")
+            # P3: el indice de codigo y las relaciones del repo. Sin esto, las
+            # notas de modulo son islands: el mapa de codigo no tiene nodos y
+            # el grafo no tiene aristas entre los modulos que si conoce.
+            created["code_relations"] = _registrar_codigo_del_repo(
+                project, project_path, modules, agent, dry_run)
         if "13" not in skip:
             _record(
                 _onboard_13_flows(
@@ -4651,8 +5399,6 @@ def vault_onboard(
                 ),
                 "flows",
             )
-        if "14" not in skip:
-            _record(_onboard_14_requirements(project, project_path, meta, agent, dry_run), "requirements")
         if "15" not in skip:
             _record(_onboard_15_tests(project, project_path, meta, agent, dry_run, infra=infra), "tests")
         if "16" not in skip:
@@ -4671,6 +5417,16 @@ def vault_onboard(
         # inside the batch so the card is indexed with the rest.
         project_link = _registrar_y_enlazar(project, project_path, dry_run, agent, skip,
                                             warnings)
+        # 4b-bis. Los requisitos van despues del registro: los escribe su
+        # dueno (`vault_requirement_save`), y el dueno exige que el proyecto
+        # este registrado (AP-63). Antes de esto, la nota de requisito se
+        # escribia a mano y nacia sin `req_id`: la auditoria la marcaba
+        # invalida (H-O15).
+        if "14" not in skip:
+            _record(
+                _onboard_14_requirements(project, project_path, meta, agent, dry_run),
+                "requirements",
+            )
         # 4c. --esqueleto (Fase 3 del plan de redaccion): cubrir las secciones
         # que quedarian sin ninguna nota. Opt-in explicito: sin el flag, el
         # comportamiento por defecto no cambia y AP-45 manda igual que siempre.
@@ -4727,39 +5483,12 @@ def vault_onboard(
         created["indexes_updated"] = []
         created["indexes_rebuilt_by"] = "vault_reindex (paso 5b)"
 
-    # 5b. Reconstruir el buscador (AP-47). Los `index.md` de sección son
-    # navegación; `99_Index/search-index.json` es lo que responde a
-    # `vault_search`, y ninguna de las ~40 tools `*_save` que este onboard invoca
-    # lo actualiza. Medido antes de añadir esto: 67 notas en disco y 41 indexadas
-    # al terminar — un tercio del vault recién creado era invisible desde el
-    # primer minuto, y el agente que no encontrara una nota la habría vuelto a
-    # escribir. Es el mismo criterio que `sections_left_empty_by_design`: el
-    # onboard no puede dejar deuda que él mismo sabe cerrar.
-    if not dry_run and writes > 0:
-        try:
-            from vault_reindex import vault_reindex
+    # 5b. Reconstruir el buscador y los indices (AP-47).
+    _reindexar_busqueda(dry_run, writes, created, warnings)
 
-            resultado_reindex = vault_reindex()
-            created["search_index"] = resultado_reindex
-            # `indexes_updated` publica lo que de verdad se regeneró: esta
-            # pasada rehace todas las secciones y el maestro, así que la lista
-            # son los `index.md` que existen, no los que se tocaron uno a uno.
-            creados_ahora = [
-                f"{s}/index.md" for s in ORDERED_SECTIONS
-                if s not in ("00_System", "99_Index")
-                and (_raiz() / s / "index.md").exists()
-            ]
-            created["indexes_updated"] = creados_ahora
-            if not resultado_reindex.get("ok"):
-                warnings.append(
-                    "search-index returned ok=False; ejecuta `vault_reindex` "
-                    "antes de buscar en el vault (AP-47)"
-                )
-        except Exception as exc:  # noqa: BLE001 — no tumbar el onboard por esto
-            warnings.append(
-                f"search-index no reconstruido ({type(exc).__name__}: {exc}); "
-                f"ejecuta `vault_reindex` antes de buscar en el vault (AP-47)"
-            )
+    # 5c. El grafo enriquecido (P3): las relaciones del repo, ya mezcladas
+    # con las notas.
+    _regenerar_grafo_enriquecido(dry_run, writes, created, warnings)
 
     # 6. Anotar el vocabulario introducido (AP-39). Un onboard mete de golpe
     # decenas de términos nuevos —el lenguaje, el framework, los tipos de
@@ -4768,37 +5497,10 @@ def vault_onboard(
     # que dude no tiene a qué agarrarse. Es la tool que los introduce la que
     # tiene el contexto para anotarlos, y este es el único momento en que lo
     # tiene.
-    if not dry_run:
-        try:
-            r = _repo().anotar_vocabulario_existente()
-            created["vocabulary_recorded"] = r.get("recorded", 0)
-        except (ImportError, TypeError, OSError, ValueError) as exc:
-            warnings.append(
-                f"No se pudo anotar el vocabulario nuevo en la bitácora ({exc}): "
-                "correr `vault_tags --backfill-ledger` a mano (AP-39)."
-            )
+    _anotar_vocabulario(dry_run, warnings, created)
 
-    informe_secciones = {}
-    for seccion in ORDERED_SECTIONS:
-        acciones = acciones_por_seccion.get(seccion, [])
-        if seccion[:2] in skip:
-            estado, motivo = "skipped", "Sección omitida por selección explícita."
-        elif seccion in _SECCIONES_NO_POBLADAS:
-            estado, motivo = "by_design", _SECCIONES_NO_POBLADAS[seccion]
-        elif any(a in ("created", "merged", "skipped", "dry_run") for a in acciones):
-            estado = "planned" if dry_run else "processed"
-            motivo = ("Se planificaron notas; no se escribió por dry-run." if dry_run
-                      else "La estrategia procesó notas de esta sección.")
-        elif "omitida_por_politica" in acciones:
-            estado, motivo = "policy", "La política impidió modificar notas existentes."
-        else:
-            estado = "no_notes"
-            motivo = ("La estrategia no produjo notas; consulte las omisiones y "
-                      "los pasos degradados antes de concluir que falta evidencia.")
-        omisiones_politica = [item["path"] for item in _OMITIDAS_POR_POLITICA
-                              if item["path"].split("/", 1)[0] == seccion]
-        informe_secciones[seccion] = {"status": estado, "reason": motivo,
-                                      "policy_omissions": omisiones_politica}
+    _declarar_fuentes_no_leidas(project_path)
+    informe_secciones = _informe_por_seccion(acciones_por_seccion, skip, dry_run)
 
     post_check_report: Optional[Dict[str, Any]] = None
     if post_check and not dry_run:
@@ -4876,7 +5578,9 @@ def vault_onboard(
         # hace creer que ya está hecho.
         "skipped_no_evidence": list(_SIN_EVIDENCIA),
             "omitidas_por_politica": list(_OMITIDAS_POR_POLITICA),
-        # Vacías a propósito, y por eso se declaran: son secciones dirigidas por
+        # Lo que el repo tenía y no se leyó (H-O10): un informe que calla lo
+        # que no miró parece un informe completo.
+        "sources_not_read": list(_FUENTES_NO_LEIDAS),        # Vacías a propósito, y por eso se declaran: son secciones dirigidas por
         # eventos. Poblarlas en el arranque sería inventar bugs, auditorías y
         # cuarentenas que no han ocurrido — exactamente AP-45.
         "sections_left_empty_by_design": dict(_SECCIONES_NO_POBLADAS),
@@ -4928,7 +5632,7 @@ def _avisar_si_no_cabe_en_el_timeout(resultado: Dict[str, Any]) -> None:
     import vault_errors
 
     estimado = int(round(resultado.get("plan_size", 0) * SEGUNDOS_POR_ENTRADA_DEL_PLAN))
-    limite = int(vault_errors.TOOL_TIMEOUT_SECONDS)
+    limite = int(vault_errors.presupuesto_de_vault())
     resultado["estimated_write_seconds"] = estimado
     resultado["tool_timeout_seconds"] = limite
     if estimado > limite:
@@ -5094,4 +5798,4 @@ Con --dry-run no se registra ni enlaza nada; con --skip 01, tampoco.
 
 
 if __name__ == "__main__":
-    sys.exit(wrap_main(main, "vault_onboard"))
+    sys.exit(wrap_main(main, "vault_onboard", timeout=presupuesto_de_vault()))

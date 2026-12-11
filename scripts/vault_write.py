@@ -389,11 +389,26 @@ def _nota_heredada(vault_path: Path, titulo: Optional[str] = None) -> Path:
         if nombre in existentes:
             return existentes[nombre]
     return vault_path
-    nombre = vault_path.name.lower()
-    for candidato in sorted(vault_path.parent.iterdir()):
-        if candidato.is_file() and candidato.name.lower() == nombre:
-            return candidato
-    return vault_path
+
+
+def _aviso_de_indice_de_dominio(vault_path: Path) -> str:
+    """El aviso de que esta nota es de dominio y no quedó en su índice.
+
+    F-4: los índices de dominio (`.requirements-index.json` y compañía) los
+    registra su dueño (`vault_requirement_save`, `vault_bug_save`, …), no el
+    camino genérico de `vault_write`. Registrarla aquí sería una segunda copia
+    del correlativo y del formato del índice; avisar es lo que corresponde:
+    el consumidor sabe que el índice no la tiene.
+    """
+    dominios = sorted(q.name for q in vault_path.parent.glob(".*-index.json"))
+    if not dominios:
+        return ""
+    return (
+        "La nota vive en una carpeta con índices de dominio "
+        f"({', '.join(dominios)}) que solo actualiza el dueño del dominio "
+        "(el `*_save` correspondiente); escrita por la vía genérica, no "
+        "quedará registrada en ellos."
+    )
 
 
 def _titulo_sin_nombre(titulo: str) -> Optional[str]:
@@ -968,25 +983,6 @@ def vault_write(
         return emit_error("vault_write", "INVALID_INPUT", f"CN-01: {motivo}.",
                           pista="Usar un título con al menos una letra o cifra, en una línea.")
 
-    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
-    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
-    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
-    # cuerpo que conservar y se rechaza.
-    if content is None:
-        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
-        if not previa.is_file():
-            return emit_error(
-                "vault_write", "MISSING_REQUIRED_ARG",
-                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
-                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
-            )
-        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
-            previa.read_text(encoding="utf-8"))
-        content = cuerpo_previo.lstrip("\n")
-        if not tags:
-            previas = (fm_cuerpo or {}).get("tags") or []
-            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
-
     # Antes de tocar nada: un `--meta` que pisa la identidad, imita un campo con
     # una errata o trae un valor fuera de vocabulario se rechaza entero, con
     # todos sus problemas a la vez (CN-01, CN-02, CN-03, AP-13).
@@ -1060,9 +1056,9 @@ def vault_write(
                 "findings": [f.to_dict() for f in bloqueantes_poison],
             }
 
-    # Content gate: new notes must pass strict content quality gate (00_System exempt)
-
-    if not _check_content_gate(content, folder):
+    # El gate mide el cuerpo que se escribe; sin `content` solo cambia el
+    # frontmatter y el cuerpo no se toca (P6; la norma: AP-11).
+    if content is not None and not _check_content_gate(content, folder):
         reason = _content_gate_reason(content, folder) or "insufficient content"
 
         return {
@@ -1075,6 +1071,25 @@ def vault_write(
             + reason
             + ". If content is not ready, do not create the note.",
         }
+
+    # CRUD-4 (2026-11-29): actualizar solo el frontmatter de una nota que ya
+    # existe no obliga a reenviar su cuerpo. Sin `content` se conserva el
+    # cuerpo actual (y sus tags si no llegan otras); sin nota previa no hay
+    # cuerpo que conservar y se rechaza.
+    if content is None:
+        previa = _nota_heredada(_raiz() / folder / f"{slugify(title)}.md", title)
+        if not previa.is_file():
+            return emit_error(
+                "vault_write", "MISSING_REQUIRED_ARG",
+                f"--content es obligatorio al crear '{folder}/{slugify(title)}.md'.",
+                pista="Sin --content solo se actualiza el frontmatter de una nota existente.",
+            )
+        fm_cuerpo, cuerpo_previo = parse_frontmatter_with_body(
+            previa.read_text(encoding="utf-8"))
+        content = cuerpo_previo.lstrip("\n")
+        if not tags:
+            previas = (fm_cuerpo or {}).get("tags") or []
+            tags = [str(t) for t in previas] if isinstance(previas, list) else [str(previas)]
 
     # AP-20 guard: deceptive skeleton — reject if >50% of bullets are empty
 
@@ -1153,8 +1168,13 @@ def vault_write(
             # RDD-23: sin el validador, AP-25 no se comprobó; el sobre lo dice.
             mermaid_sin_validar = len(mermaid_blocks)
 
-    # AP-26 guard: tags required for content notes (not index/system)
-    is_index = title.lower().strip() in ("index", "índice", "indice") or "/index" in folder
+    # AP-26 guard: tags required for content notes (not index/system). El
+    # nombre se compara por segmento: el substring exentaba de la regla a
+    # carpetas como `01_X/index-drafts` (F-6).
+    is_index = (
+        title.lower().strip() in ("index", "índice", "indice")
+        or Path(folder).name == "index"
+    )
     is_system = folder.startswith("00_System")
     if not tags and not is_index and not is_system:
         return {
@@ -1697,11 +1717,43 @@ def vault_write(
     if ghost_links:
         result["ghost_links"] = ghost_links
 
+    # F-4: los índices de dominio (`.requirements-index.json` y compañía) solo
+    # los registra su dueño (`*_save`), no este camino genérico. Si la carpeta
+    # destino tiene índice de dominio, el sobre lo declara: el consumidor no
+    # puede creer que el índice la tenga.
+    aviso_dominio = _aviso_de_indice_de_dominio(vault_path)
+    if aviso_dominio:
+        result["domain_index_warning"] = aviso_dominio
+
+    _completar_el_sobre(
+        result, meta=meta, content=content, line_count=line_count,
+        ghost_links=ghost_links, tag_suggestions=tag_suggestions,
+        topic_warning=topic_warning, new_terms=new_terms, introduced=introduced,
+    )
+
+    return result
+
+
+def _completar_el_sobre(
+    result: Dict[str, Any],
+    *,
+    meta: Dict[str, Any],
+    content: str,
+    line_count: int,
+    ghost_links: List[Any],
+    tag_suggestions: List[Any],
+    topic_warning: str,
+    new_terms: List[Any],
+    introduced: Any,
+) -> None:
+    """Los avisos del sobre que no son rechazos: forma, tags, topic y vocabulario.
+
+    PAT-12: el presupuesto de la forma es informativo (`shape_review`, no
+    error). El guard duro se retiró porque el CI mostró que un mínimo
+    calibrado con percentiles rechazaba contenido legítimo con todas las
+    secciones correctas; ver `normas/PAT-12/porque.md`.
+    """
     if meta.get("document_shape"):
-        # PAT-12: el presupuesto de la forma es informativo - shape_review,
-        # no error. El guard duro se retiro porque el CI mostro que un
-        # minimo calibrado con percentiles rechazaba contenido legitimo con
-        # todas las secciones correctas; ver normas/PAT-12/porque.md.
         result["shape_review"] = evaluar_forma(content, str(meta["document_shape"]))
 
     if tag_suggestions:
@@ -1715,8 +1767,6 @@ def vault_write(
     if new_terms:
         result["vocabulary_introduced"] = [t["tag"] for t in new_terms]
         result["vocabulary_recorded"] = introduced
-
-    return result
 
 
 #: Donde viven las decisiones; un ADR fuera de aquí no es un ADR para AP-07.

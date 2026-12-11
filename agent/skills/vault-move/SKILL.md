@@ -2,17 +2,19 @@
 name: vault-move
 description: Moves a note or a whole folder inside the vault with an impact preflight, a dry run and verification. Use when a note is in the wrong section, when a folder must move, or before any relocation that other notes link to — it reports every inbound link and updates them.
 allowed-tools: Bash(python *) Bash(vault *) Read Glob Grep
-argument-hint: "--from NOTE --to NOTE | --folder FROM --to-folder TO | --relink --in NOTE --link TARGET --to NOTE [--dry-run] [--impact] [--type TYPE] [--json]"
-version: "1.1"
+argument-hint: "--from NOTE --to NOTE | --from NOTE --title TITLE | --folder FROM --to-folder TO | --relink --in NOTE --link TARGET --to NOTE | --upgrade-skeleton-titles [--dry-run] [--impact] [--type TYPE] [--json]"
+version: "1.3"
 ---
 
-# vault-move (v1.1)
+# vault-move (v1.3)
 
 Move a note or a folder **inside** the vault, and leave no link behind.
 
-> **v1.1 (2026-11-30):** adds the quarantine section (hold a note with no safe
-> destination, list what is held, give it back) and the parity rule between the
-> dry run, the impact preflight and the real move. v1.0 is archived in `SKILL-v1.0.md`.
+> **v1.3 (2026-12-10):** adds `--upgrade-skeleton-titles` to migrate the notes
+> seeded with the old `"... - Esqueleto de ..."` title to the stable
+> `"... - Esqueleto - <Folder>"` name, through the title owner and with a
+> `curated` change-log row. v1.2 is archived in `SKILL-v1.2.md`; v1.1 in
+> `SKILL-v1.1.md`; v1.0 in `SKILL-v1.0.md`.
 
 This is the note/folder relocation. Moving the **vault root** —the directory
 itself— is a different, multi-consumer decision (active configuration,
@@ -32,11 +34,18 @@ vault run vault_move --from 07_Knowledge/nota.md --to 05_Patterns/nota.md --dry-
 # Move the note (rewrites inbound links)
 vault run vault_move --from 07_Knowledge/nota.md --to 05_Patterns/nota.md
 
+# Retitle in place, or while moving: title: and the matching H1 change
+vault run vault_move --from 07_Knowledge/nota.md --title "Nota, ya curada"
+
 # Move a whole folder
 vault run vault_move --folder 07_Knowledge/conceptos --to-folder 05_Patterns/conceptos
 
 # Repair one broken inbound link without moving or renaming anything
 vault run vault_move --relink --in 04_Sessions/sesion.md --link old-slug --to 19_Audits/real-note.md
+
+# Migrate the old skeleton titles to the stable "<project> - Esqueleto - <Folder>"
+vault run vault_move --upgrade-skeleton-titles --dry-run
+vault run vault_move --upgrade-skeleton-titles
 ```
 
 `vault run vault_move …` is the installed CLI (the wheel). From a checkout of
@@ -52,10 +61,12 @@ the standard, `python scripts/vault_move.py …` takes the same arguments.
 | `--to-folder` | Folder destination |
 | `--dry-run` | Show what would happen without touching anything |
 | `--type` | New `type` for the note (validated against the section map) |
+| `--title` | New title for the note (with `--from`, and `--to` optional): changes `title:` and, if it was the same, the H1; refreshes `updatedAt`, graph and search index, and leaves a `curated` row in the change-log. Without `--to` the file does not move |
 | `--impact` | Find every inbound link and other consequences, without moving. It rejects what the real move rejects (CN-02 type/section, AP-36 `.md`, occupied destination); pass `--type` to preview a reclassification |
 | `--relink` | Rewrite, in the note `--in`, only the wikilinks to `--link` that do not resolve, so they point at `--to`; anchor and alias are kept. Nothing moves. With `--dry-run`, counts without writing; no broken link to `--link` is `LINK_NOT_FOUND` |
 | `--in` | With `--relink`: the note to repair, relative to the vault root |
 | `--link` | With `--relink`: the broken link target, as written in the note |
+| `--upgrade-skeleton-titles` | Retitle every note whose `title:` is `"<project> - Esqueleto de <Sección>"` to `"<project> - Esqueleto - <Folder>"`; lists `notes_retitled`, `notes_failed` and `notes_empty` (0-byte notes are never rewritten). With `--dry-run`, reports without writing |
 | `--json` | Machine-readable output |
 
 ## Procedure

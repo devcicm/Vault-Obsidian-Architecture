@@ -6,7 +6,7 @@
 
 | Carril | Cuándo | Bloquea | Dónde | Presupuesto |
 |---|---|---|---|---|
-| `dev` | cada cambio en una rama de trabajo, antes de su commit | el commit en la rama de trabajo | local | ≤ 120 s |
+| `dev` | cada cambio en una rama de trabajo, antes de su push | el push en la rama de trabajo: `.githooks/pre-push` corre los dos pasos. El pre-commit solo cierra el drift de derivados (F-7: la promesa de bloquear el commit sin correr el carril era documental y el estudio de flujos la midió) | local | ≤ 120 s |
 | `merge` | antes de integrar una rama en main | la integración en main | local, en serie: puertas y suite comparten vault-sandbox/ | el de vault_metricas: puertas_duracion_s + suite_duracion_s |
 | `release` | al etiquetar una versión (tag v*) | la publicación del release | CI: .github/workflows/release.yml | el de la CI; no lo paga el desarrollo |
 

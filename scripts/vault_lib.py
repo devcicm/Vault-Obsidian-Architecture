@@ -14,10 +14,12 @@ Usage:
 """
 
 import json
+import posixpath
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import quote, unquote
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
 from vault.kernel import tiempo as _tiempo  # noqa: E402
@@ -364,6 +366,188 @@ def resolver_wikilink(
     candidatos = indice.get(resolver_destino_wikilink(bruto, desde), [])
     return (candidatos[0] if len(candidatos) == 1 else "", list(candidatos))
 
+
+
+#: Un wikilink entero, con su `!` de incrustación. El interior se parte a mano
+#: porque la barra escapada de una celda de tabla no es un separador que el
+#: patrón del dueño (`vault_regex`) conozca, y la reescritura tiene que
+#: conservarlo. Dueño único desde 2026-12-10: lo leen `vault_move` y
+#: `vault_delete` (P1/P9), que antes habrían tenido una copia cada uno.
+#:
+#: Los cuantificadores son **posesivos** (`*+`, `++`): el filtro de
+#: expresiones regulares del repo midió que la vuelta atrás de un grupo lazy
+#: hace que el patrón escale peor que linealmente con una entrada hostil
+#: (una nota con mil `[` sin cerrar). Con posesivos no hay vuelta atrás: el
+#: grupo se queda con lo que cogió y el motor sigue.
+RE_WIKILINK_ENTERO = re.compile(r"(!?)\[\[([^\]\[]++)\]\]")
+#: Destino de un enlace markdown: `[texto](destino)`.
+RE_ENLACE_MD = re.compile(r"(\]\()([^)\s]++)(\))")
+#: Un enlace markdown entero, con su texto visible e imagen opcional. El
+#: texto visible tampoco puede contener `[`: sin esa excluyente, una nota con
+#: mil corchetes sin cerrar hace que el motor rescanee desde cada posición.
+RE_ENLACE_MD_ENTERO = re.compile(r"(!?)\[([^\]\[]*+)\]\(([^)\s]++)\)")
+#: El lookbehind no cambia lo que encuentra `.match` (al inicio no hay nada
+#: detrás) y deja el patrón lineal también con `search`: sin él, una tirada
+#: de letras sin `:` se re-escanea desde cada posición (cuadrático).
+RE_ESQUEMA = re.compile(r"(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:", re.IGNORECASE)
+BARRA = chr(92)
+
+
+def sin_sufijo_md(ruta: str) -> str:
+    return ruta[:-3] if ruta.lower().endswith(".md") else ruta
+
+
+def destino_nuevo(escrito: str, desde: str, new_rel: str) -> str:
+    """El destino que sustituye a `escrito`, en su misma forma.
+
+    Desnudo sigue desnudo, con carpeta lleva la ruta nueva desde la raíz y
+    relativo (`./`, `../`) sigue relativo a la nota que enlaza.
+    """
+    sufijo = escrito[-3:] if escrito.lower().endswith(".md") else ""
+    nuevo = sin_sufijo_md(new_rel)
+    if escrito.startswith(("./", "../")):
+        nuevo = posixpath.relpath(nuevo, posixpath.dirname(desde) or ".")
+        if not nuevo.startswith(".."):
+            nuevo = "./" + nuevo
+    elif "/" not in escrito:
+        nuevo = posixpath.basename(nuevo)
+    return nuevo + sufijo
+
+
+def _resuelve_markdown(
+    href: str, desde: str, old_rel: str, indice: Dict[str, List[str]]
+) -> Tuple[bool, bool]:
+    """`(resuelve a old_rel, ambiguo)` para el destino de un enlace markdown."""
+    ruta_href, _, _ = href.partition("#")
+    if RE_ESQUEMA.match(href) or not ruta_href.lower().endswith(".md"):
+        return False, False
+    claro = unquote(ruta_href)
+    if claro.startswith("/"):
+        junto = posixpath.normpath(claro.lstrip("/"))
+    else:
+        junto = posixpath.normpath(posixpath.join(posixpath.dirname(desde), claro))
+    if junto == old_rel:
+        return True, False
+    ruta, candidatos = resolver_wikilink(claro, Path(desde), indice)
+    return ruta == old_rel, (not ruta and old_rel in candidatos)
+
+
+def reescribir_enlaces(
+    content: str, desde: str, old_rel: str, new_rel: str, indice: Dict[str, List[str]],
+):
+    """`(texto, enlaces que resuelven a old_rel, hubo alguno ambiguo)`. Puro.
+
+    AP-14 con el criterio del consumidor (AP-44): un enlace apunta a la nota
+    movida si Obsidian lo resuelve a ella, y eso lo decide el dueño
+    (`resolver_wikilink`). Se conservan el ancla, el alias, el `!` y el `.md`.
+    Un enlace que resuelve a varias notas no se toca: elegir una sería
+    inventar la identidad, y se declara ambiguo.
+    """
+    ambiguo = False
+    cambios = 0
+
+    def wikilink(m: "re.Match[str]") -> str:
+        nonlocal ambiguo, cambios
+        interior = m.group(2)
+        corte = next((i for i, c in enumerate(interior) if c in "#|"), len(interior))
+        destino, resto = interior[:corte], interior[corte:]
+        escape = ""
+        if destino.endswith(BARRA) and resto.startswith("|"):
+            destino, escape = destino[:-1], BARRA
+        ruta, candidatos = resolver_wikilink(destino, Path(desde), indice)
+        if ruta != old_rel:
+            ambiguo = ambiguo or (not ruta and old_rel in candidatos)
+            return m.group(0)
+        cambios += 1
+        nuevo = destino_nuevo(destino.strip(), desde, new_rel)
+        return f"{m.group(1)}[[{nuevo}{escape}{resto}]]"
+
+    def enlace_md(m: "re.Match[str]") -> str:
+        nonlocal ambiguo, cambios
+        href = m.group(2)
+        ruta_href, almohadilla, ancla = href.partition("#")
+        if RE_ESQUEMA.match(href) or not ruta_href.lower().endswith(".md"):
+            return m.group(0)
+        claro = unquote(ruta_href)
+        if claro.startswith("/"):
+            junto = posixpath.normpath(claro.lstrip("/"))
+        else:
+            junto = posixpath.normpath(posixpath.join(posixpath.dirname(desde), claro))
+        if junto == old_rel:
+            nuevo = new_rel if claro.startswith("/") else posixpath.relpath(
+                new_rel, posixpath.dirname(desde) or ".")
+            nuevo = ("/" + nuevo) if claro.startswith("/") else nuevo
+        else:
+            # Formato «ruta más corta» de Obsidian: se resuelve como un wikilink.
+            ruta, candidatos = resolver_wikilink(claro, Path(desde), indice)
+            if ruta != old_rel:
+                ambiguo = ambiguo or (not ruta and old_rel in candidatos)
+                return m.group(0)
+            nuevo = destino_nuevo(claro, desde, new_rel)
+        cambios += 1
+        if "%" in ruta_href:
+            nuevo = quote(nuevo, safe="/.-_~")
+        return f"{m.group(1)}{nuevo}{almohadilla}{ancla}{m.group(3)}"
+
+    texto = RE_ENLACE_MD.sub(enlace_md, RE_WIKILINK_ENTERO.sub(wikilink, content))
+    return texto, cambios, ambiguo
+
+
+def desenlazar_enlaces(
+    content: str, desde: str, old_rel: str, indice: Dict[str, List[str]],
+):
+    """`(texto, enlaces desenlazados, hubo alguno ambiguo)`. Puro.
+
+    Sustituye cada enlace que resuelve a `old_rel` por su texto visible:
+    el alias si lo hay y, si no, el nombre del fichero sin ruta ni `.md`; un
+    ancla se conserva como `nota > ancla`, que es lo que Obsidian pinta. El
+    texto no se borra: quien borra la nota decide que el enlace deje de ser
+    enlace, no que la frase pierda lo que decía. Los ambiguos no se tocan.
+    """
+    ambiguo = False
+    cambios = 0
+
+    def visible(destino: str, resto: str) -> str:
+        ancla = ""
+        alias = ""
+        if resto.startswith("#"):
+            crudo, _, cola = resto.partition("|")
+            ancla = crudo.lstrip("#")
+            if cola:
+                alias = cola
+        elif resto.startswith("|"):
+            alias = resto[1:]
+        if alias:
+            return alias.rstrip(BARRA)
+        base = posixpath.basename(sin_sufijo_md(destino.strip()))
+        return f"{base} > {ancla}" if ancla else base
+
+    def wikilink(m: "re.Match[str]") -> str:
+        nonlocal ambiguo, cambios
+        interior = m.group(2)
+        corte = next((i for i, c in enumerate(interior) if c in "#|"), len(interior))
+        destino, resto = interior[:corte], interior[corte:]
+        if destino.endswith(BARRA) and resto.startswith("|"):
+            destino = destino[:-1]
+        ruta, candidatos = resolver_wikilink(destino, Path(desde), indice)
+        if ruta != old_rel:
+            ambiguo = ambiguo or (not ruta and old_rel in candidatos)
+            return m.group(0)
+        cambios += 1
+        return visible(destino, resto)
+
+    def enlace_md(m: "re.Match[str]") -> str:
+        nonlocal ambiguo, cambios
+        href = m.group(3)
+        resuelve, dudoso = _resuelve_markdown(href, desde, old_rel, indice)
+        if not resuelve:
+            ambiguo = ambiguo or dudoso
+            return m.group(0)
+        cambios += 1
+        return m.group(2)
+
+    texto = RE_ENLACE_MD_ENTERO.sub(enlace_md, RE_WIKILINK_ENTERO.sub(wikilink, content))
+    return texto, cambios, ambiguo
 
 
 def resolver_sustitucion(

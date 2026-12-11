@@ -287,9 +287,16 @@ def _anadir_bajo_lock(
     )
     erd_frontmatter = [fm.render()]
 
+    # H-O17: el derivado abre con H1 y una entrada (CN-04, AP-79), como el
+    # mapa de codigo. Antes empezaba por un H2 y sin lead.
+    erd_frontmatter.append(f"\n# {project} ERD\n")
     erd_frontmatter.append(
-        f"\n## Entity Relationship Diagram\n\n```mermaid\n{erd_content}\n```\n"
+        f"\nDiagrama de relaciones entre las entidades del proyecto {project}, "
+        "con la cardinalidad que declara cada relacion. Lo genera "
+        "`vault_relation_add` desde el registro de entidades, asi que afirma lo "
+        "que ese registro declara.\n"
     )
+    erd_frontmatter.append(f"\n## Diagrama\n\n```mermaid\n{erd_content}\n```\n")
 
     # atomic_write_* y no `open(..., "w")`: el escaneo de secretos, el saneado de
     # encoding y el temp+replace viven ahí (AP-36).

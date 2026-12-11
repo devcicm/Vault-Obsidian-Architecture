@@ -11,4 +11,7 @@ GUARD = [
     'scripts/vault_write.py::vault_write',
     'scripts/vault_norms.py::vault_norms_scan',
     'vault/kernel/normativa/norms_catalog.py::compute_norm_refs',
+    'scripts/vault_audit.py::_detect_empty_files',
+    'scripts/vault_audit.py::_get_roadmap_for_populated_vault',
+    'scripts/vault_audit.py::vault_audit',
 ]

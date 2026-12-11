@@ -2210,6 +2210,60 @@ def _detect_empty_indexes(
     return empty
 
 
+def _detect_empty_files(
+    barrido: Optional[List[Path]] = None,
+) -> List[Dict[str, Any]]:
+    """AP-11: `.md` de 0 bytes, residuo y no nota.
+
+    Un fichero vacío no tiene frontmatter ni cuerpo: pedirle metadatos lo
+    convierte en deuda de nota y cuarentenarlo lo vuelve una nota. Se mide como
+    lo que es -un residuo que el lector no puede usar- y se publica aparte.
+
+    No se excluye de `all_notes`: el índice de enlaces debe seguir resolviendo
+    como Obsidian, para que una colisión de nombre con una nota real se vea como
+    AP-21 (criterio del consumidor, AP-44).
+    """
+    vacios: List[Dict[str, Any]] = []
+    try:
+        raiz = _raiz()
+        for p in sorted(_barrido_md() if barrido is None else barrido):
+            if p.suffix.lower() != ".md" or _is_skipped(p):
+                continue
+            try:
+                if p.stat().st_size == 0:
+                    vacios.append({
+                        "norm_code": "AP-11",
+                        "path": str(p.relative_to(raiz)).replace("\\", "/"),
+                        "bytes": 0,
+                    })
+            except OSError as exc:  # noqa: PERF203 — un fichero ilegible no aborta el barrido
+                _detector_caido("AP-11", exc)
+    except Exception as exc:  # noqa: BLE001 — se declara en degraded[], no se calla
+        _detector_caido("AP-11", exc)
+    return vacios
+
+
+def _notas_auditables(
+    content_notes: List[Path], barrido: Optional[List[Path]] = None,
+) -> Tuple[List[Path], List[Dict[str, Any]]]:
+    """Separa el residuo AP-11 de las notas que se auditan.
+
+    Devuelve las notas auditables y los `.md` de 0 bytes detectados. El set de
+    rutas vacías se usa solo aquí; el residuo sigue en `all_notes` para que los
+    enlaces resuelvan como Obsidian (ver `_detect_empty_files`).
+    """
+    raiz = _raiz()
+    empty_files = _detect_empty_files(barrido)
+    vacios = {e["path"] for e in empty_files}
+    notas = [
+        p for p in content_notes
+        if str(p.relative_to(raiz)).replace("\\", "/") not in vacios
+        and clase_de_nota(str(p.relative_to(raiz)).replace("\\", "/"), raiz)
+        not in ("sin_seccion", "derivada")
+    ]
+    return notas, empty_files
+
+
 def _detect_mermaid_errors() -> List[Dict[str, Any]]:
     """AP-25: detect Mermaid diagram syntax errors.
 
@@ -3094,6 +3148,10 @@ _GUIA_PENALIZACION: Dict[str, Dict[str, str]] = {
         "reason": "Secciones obligatorias del vault vacias sin contenido real (AP-03)",
         "remediation": "Poblar cada seccion vacia con su tool duena o revisar si corresponde inicializarla con `vault_init`.",
     },
+    "empty_files": {
+        "reason": "Ficheros .md de 0 bytes: residuos, no notas (AP-11)",
+        "remediation": "Eliminar el fichero (0 bytes no es informacion) o escribirlo con `vault_write`; no cuarentenar un residuo vacio.",
+    },
     "mermaid_errors": {
         "reason": "Diagramas Mermaid con errores de sintaxis (AP-25)",
         "remediation": "Ejecutar `vault_mermaid_check --fix` y corregir los bloques reportados en `issues.mermaidErrors`.",
@@ -3411,11 +3469,7 @@ def vault_audit(
     # artefactos declarados—). Contarlos como notas hacía que
     # `99_Index/tag-index.md` saliera como huérfana en un vault real
     # (medido el 2026-10-21): un índice generado no es una nota que nadie cita.
-    notas_del_vault = [
-        p for p in content_notes
-        if clase_de_nota(str(p.relative_to(_raiz())).replace("\\", "/"),
-                         _raiz()) not in ("sin_seccion", "derivada")
-    ]
+    notas_del_vault, empty_files = _notas_auditables(content_notes, barrido)
     carpetas_fuera = _carpetas_fuera_de_seccion()
 
     # Indexes construidos desde all_notes para que index.md contribuya backlinks
@@ -3532,6 +3586,7 @@ def vault_audit(
         "ap22": ap22_count,
         "ap24": ap24_count,
         "empty_indexes": len(empty_indexes),
+        "empty_files": len(empty_files),
         "stubs_sin_plazo": len(stubs_sin_plazo),
         "mermaid_errors": len(mermaid_errors),
         "poison": len(poison),
@@ -3685,6 +3740,7 @@ def vault_audit(
                 "ap22": [m.get("path", "") for m in malformed_wikilinks if m.get("norm_code") == "AP-22"],
                 "ap24": [m.get("path", "") for m in malformed_wikilinks if m.get("norm_code") == "AP-24"],
                 "empty_indexes": [e.get("folder", "") for e in empty_indexes if e.get("folder")],
+                "empty_files": [e.get("path", "") for e in empty_files if e.get("path")],
                 "mermaid_errors": [m.get("path", "") for m in mermaid_errors if m.get("path")],
                 "poison": [m.get("path", "") for m in poison if m.get("path")],
                 "missing_agent": [m.get("path", "") for m in missing_agent if m.get("path")],
@@ -3779,6 +3835,7 @@ def vault_audit(
                 {"norm_code": "AP-22", **e} for e in malformed_wikilinks
             ],
             "emptyIndexes": empty_indexes,
+            "emptyFiles": empty_files,
         # O9: carpetas de primer nivel que no son sección. No penalizan
         # (CN-02 lo informa); lo que no puede es que su contenido se
         # audite como notas del vault.
@@ -3806,6 +3863,7 @@ def vault_audit(
             },
         },
         "norm_refs": {
+            "AP-11": "Contenido vacio: fichero .md de 0 bytes o nota sin cuerpo",
             "AP-14": "Wiki-links rotos o vacios",
             "AP-16": "Missing agent attribution",
             "AP-17": "Canonical-shadow duplication",

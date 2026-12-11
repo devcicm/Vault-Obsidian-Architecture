@@ -14,5 +14,5 @@ que nombra AP-11 en su cuerpo dentro de una tool que el catálogo declara, o un
 `vault_norms --check-framework` falla si alguna deja de existir.
 
 - **Aplica** (`tools_enforcing`): `scripts/vault_write.py::vault_write`.
-- **Detecta** (`tools_detecting`): `vault_audit` (ninguna función de `scripts/vault_audit.py` nombra AP-11 en su cuerpo).
+- **Detecta** (`tools_detecting`): `scripts/vault_audit.py::_detect_empty_files` para el caso extremo —el `.md` de 0 bytes, que no es nota—; `vault_norms --scan` para la nota con frontmatter y sin cuerpo.
 - **Tests** (`tests/`, criterio de la capa 4): `tests/test_envelope_forma.py::test_completar_conserva_lo_propio_y_no_pisa_lo_canonico`, `tests/test_voice.py::test_una_tool_de_escritura_tiene_normas_que_la_gobiernan`, `tests/test_voice.py::test_una_tool_real_devuelve_vault_says`.

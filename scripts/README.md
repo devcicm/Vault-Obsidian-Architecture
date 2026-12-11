@@ -76,6 +76,22 @@ Crea o actualiza una nota con frontmatter YAML correcto. Versiona en `.history/`
 
 Si la nota se guardó pero falla el refresco del índice de búsqueda, el resultado incluye `index_warning` con la recomendación de ejecutar `vault_reindex`; la advertencia no implica que se haya revertido la nota.
 
+**Actualizar el frontmatter no vuelve a medir el cuerpo (P6, 2026-12-08).** Sin
+`--content` la tool conserva el cuerpo de la nota que ya existe; el gate de
+AP-11 no vuelve a exigir tres líneas reales y diez palabras de ese cuerpo,
+porque la operación no lo toca. Antes, una nota de dos líneas reales —un H1 y
+un párrafo— no podía ni recibir tags: el gate rechazaba el re-guardado con
+`content_too_short` (medido en la curación de `rea`, donde cinco notas de
+concepto hubo que enriquecerlas solo para poderles poner tags). El gate sigue
+valiendo donde vale: al crear una nota o al cambiar su cuerpo.
+
+**«Contenido real» tiene un dueño (P10, 2026-12-08).** El gate y la medida de
+profundidad de AP-79 usan las mismas dos funciones del núcleo,
+`vault.kernel.contenido.lineas_reales` y `palabras_reales`. Los umbrales
+difieren y a propósito —esta puerta bloquea la nota que no dice nada, AP-79
+informa del nivel de la que ya existe—; lo que no puede ser es que las dos
+medidas diverjan sobre qué es contenido (AP-57).
+
 ```bash
 python vault_write.py --folder "01_Projects/mi-api" --title "Status" --content "# Status\n\nActivo"
 python vault_write.py --adr --folder "03_Decisions" --title "Serializar escrituras" --tags "arch,backend" --content @file:adr.md
@@ -227,12 +243,17 @@ python vault_diff.py --path "01_Projects/mi-api/overview.md" --version "2"
 ---
 
 ### `vault_merge.py`
-Detecta y resuelve duplicados entre vaults o dentro del mismo vault.
+Detecta y resuelve duplicados entre vaults o dentro del mismo vault. `--action dedup` agrupa por stem y conserva la más reciente; `--action dedup-pare` fusiona exactamente dos notas nombradas con `--pare A B [--keep A|B]`: une tags y `relations:`, añade las secciones que faltan y borra el perdedor reescribiendo sus enlaces al ganador. Si una sección existe en ambas con contenido distinto, aborta con el informe salvo `--force`, que conserva la del ganador y adjunta la del perdedor en `## Aportes de <nota>`.
 
 ```bash
 python vault_merge.py --action detect
 python vault_merge.py --source "/path/to/other-vault" --action merge --conflict skip
 python vault_merge.py --action dedup   # hacer vault_backup primero
+
+# Fusionar dos notas nombradas y borrar la perdedora sin dejar enlaces rotos
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md --keep B
+python vault_merge.py --action dedup-pare --pare 07_Knowledge/a.md 07_Knowledge/b.md --force
 ```
 
 ---
@@ -244,11 +265,22 @@ Reubica una nota o una carpeta entera y **arrastra las referencias**: reescribe 
 python vault_move.py --from "01_Projects/old/note.md" --to "03_Decisions/note.md"
 python vault_move.py --folder "01_Projects/old" --to-folder "01_Projects/new"
 python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --dry-run
+python vault_move.py --from "01_Projects/foo.md" --title "Foo, la decisión"
+python vault_move.py --from "01_Projects/foo.md" --to "03_Decisions/foo.md" --title "Foo, la decisión"
 python vault_move.py --impact --from "01_Projects/foo.md" --to "03_Decisions/foo.md"
 python vault_move.py --from "03_Decisions/foo.md" --to "07_Knowledge/foo.md" --type concept
+python vault_move.py --upgrade-skeleton-titles --dry-run
+python vault_move.py --upgrade-skeleton-titles
 ```
 
 `--impact` responde "¿a cuántas notas afecta esto?" sin tocar nada; `--dry-run` simula el movimiento completo.
+`--title` (con `--from`, y `--to` opcional) retitula por el dueño del bloque: cambia
+`title:` y, si coincide, el H1; refresca `updatedAt`, grafo e índice de búsqueda, y deja
+fila `curated` en el change-log. Sin `--to` la nota no se mueve: solo cambia de título.
+`--upgrade-skeleton-titles` migra las notas que quedaron con el título viejo
+`"<project> - Esqueleto de <Sección>"` al nombre estable `"<project> - Esqueleto - <Folder>"`:
+cada nota pasa por el mismo dueño del título, y las de 0 bytes se nombran en
+`notes_empty` sin reescribirse.
 
 Mover a otra sección es reclasificar, y se juzga con el mismo criterio que `vault_write`
 (CN-02): el destino tiene que ser una sección del vault —del estándar o propia y activa;
@@ -485,6 +517,8 @@ entran en `nextActions` con la categoría `note_without_lead` y el `vault_write`
 reescribe esa misma nota: primero la entrada, después las capas cuando haya algo que
 decir en ellas, nunca relleno.
 
+**`issues.emptyFiles` (AP-11; 2026-12-08).** Un `.md` de 0 bytes no es una nota: no tiene frontmatter ni cuerpo. El audit lo publica en `issues.emptyFiles` (`path`, `bytes`, `norm_code: AP-11`) y lo resta de las notas auditadas —no se le piden tags, type, status ni contrato—, con una penalización de **5 puntos por fichero, tope 20**, en la familia `contenido` (`empty_files`). No se excluye del índice de enlaces: si su nombre compite con una nota real, AP-21 sigue reportando el enlace ambiguo, que es lo que ve el lector. La remediación es eliminar el residuo o escribirlo con `vault_write`; cuarentenarlo lo convierte en nota. Medido en la curación de `rea`.
+
 **La fila `linted`.** Solo la corrida que puede escribir en el vault —`--refresh-dq`,
 la que refresca `quality-index.json`— deja una fila `linted` en la bitácora de
 cambios, por el puerto `bitacora_cambios`; el envelope trae `change_log` o
@@ -573,6 +607,15 @@ En el mismo paso se corrigió que `vault_graph` devolviera `savedTo: "99_Index\g
 **Un solo escaneo.** `vault_graph` y `vault_graph_merge` leen las notas con `vault_escaneo_grafo.escanear_wikilinks`: el frontmatter con `parse_frontmatter` y los enlaces con el resolvedor de Obsidian; cada uno solo proyecta su esquema (`type: "wiki-link"` aquí, `predicate: "wiki_link"` en el enriquecido). Hasta ahora `title:` y `tags:` se leían con un regex por líneas que dejaba vacías las etiquetas en lista de bloque, sin comillas o de una nota CRLF: contrastado contra `/vcloud`, 86 de 145 notas salían sin etiquetas y 9 sin su título.
 
 **Un solo enumerador.** Los dos productores enumeran con `vault.kernel.enumeracion.notas_en_disco`, el mismo que usa `vault_subgraph` para declarar el desfase. Hasta ahora descartaban las notas con un tramo oculto mirando la ruta **absoluta**: un vault colgado de `~/.claude/` —donde vive `vault-standard`— salía con cero nodos y sin error (AP-44).
+
+**El ratio de AP-31 cuenta relaciones, no notas borradas (2026-12-08).** El
+numerador de `typed_edges` son las aristas cuyo predicado está en la ontología
+(`scripts/vault_ontology.json`); `wiki_link` queda fuera porque es
+navegación, no semántica. Antes contaba cualquier predicado que no fuera
+`wiki_link`, y eso incluía `deleted_node`: en el vault `rea` recién onboardeado
+`typed_edges` era 1 con `predicate_counts: {"wiki_link": 568}` —el único
+«tipado» era una nota que ya no existía— y el ratio publicaba 0,002 como si
+el grafo tuviera una relación (medido en la curación de `rea`).
 
 **Nota a nota en cada escritura.** `vault_io.atomic_write_text` pone la nota escrita en `graph.json` (gancho `_auto_grafo`, AP-47): una nota de `vault_write`, `vault_ingest` o cualquier `*_save` existe para `vault_subgraph` sin reconstruir. Solo se lee la nota escrita; los nodos guardan `aliases` y `links`, y con eso la resolución se repite en memoria para el vault entero, así que una nota nueva arregla los enlaces rotos de otras y una homónima vuelve ambiguo un enlace que antes resolvía (AP-17). La reconstrucción y el refresco ensamblan con el mismo `vault.grafo.refresco.ensamblar_grafo`, y un test exige que dejen el mismo grafo. No crea un `graph.json` que no existe, y uno anterior sin `aliases` en sus nodos no se toca: devuelve `graph_without_aliases` con la pista de reconstruir. A mano: `refrescar_nota_en_grafo(ruta)`.
 
@@ -1088,6 +1131,15 @@ python vault_code_relation.py --project mi-api \
 |---|---|
 | `imports`, `calls`, `uses`, `extends`, `implements`, `re-exports`, `depends_on` | |
 
+**El mapa es una nota del vault, y cumple su contrato (P2, 2026-12-08).** Antes
+`vault_code_relation` escribía `code-map.md` con cuatro campos (`title`,
+`project`, `type`, `updatedAt`) y el audit lo contaba con seis bloqueos
+(`missing_id`, `missing_created`, `missing_status`, `missing_agent`,
+`missing_cia`, `missing_tags`): la tool escribía una nota y esa nota era
+deudora. Ahora el bloque base lo pone su dueño en el núcleo (AP-57) y
+regenerar el mapa lo edita, no crea otra nota: su `id` y su `createdAt` se
+conservan y sus `tags` no se pierden.
+
 ---
 
 ### `vault_code_map.py`
@@ -1468,6 +1520,14 @@ python vault_requirement_save.py --project mi-api --title "REQ-NF-002 Cifrado en
 ### `vault_test_save.py`
 Documenta casos de test en `15_Tests/` (ISO 29119).
 
+**El vocabulario lo resuelve el dueño, como en `vault_write` (P8, 2026-12-08).**
+Esta tool escribía el tag `not_run` y `vault_write` escribía `not-run` para lo
+mismo: dos vocabularios en el mismo vault. Medido en la curación de `rea`, donde
+el conflicto lo tuvo que cancelar `vault_tags --rename` a mano. Ahora
+`vault_test_save`, `vault_runbook_save`, `vault_bug_save` y `vault_qa_save`
+resuelven sus tags —los que reciben y los que derivan del dominio— con el
+mismo dueño de AP-39 antes de escribir.
+
 ```bash
 python vault_test_save.py --project mi-api --title "TC-001 Login exitoso" \
   --test_type unit --status pass \
@@ -1595,7 +1655,13 @@ python vault_standard_upgrade.py --from v20 --to v25
 
 # Aplicar todas las pendientes
 python vault_standard_upgrade.py --to latest
+
+# Migrar los títulos de esqueleto ya escritos al nombre estable con el folder
+python vault_standard_upgrade.py --upgrade-notes --dry-run
+python vault_standard_upgrade.py --upgrade-notes
 ```
+
+`--upgrade-notes` retitula solo las notas con `title: "<project> - Esqueleto de <Sección>"` al nombre estable `"<project> - Esqueleto - <Folder>"`, usando el dueño del título (`vault_move.retitle_note`): fila `curated` en el change-log y sin tocar enlaces. Las notas de 0 bytes se listan en `notes_empty` y no se reescriben; con `--dry-run` o `--check` informa sin escribir.
 
 **Migraciones disponibles:** v21, v22, v23, v24, v25
 
@@ -1787,6 +1853,15 @@ python vault_delete.py --path "07_Knowledge/old-note.md" \
 # Forzar sin change-log (uso interno)
 python vault_delete.py --path "07_Knowledge/old-note.md" \
   --reason "Recovery" --force
+
+# Fusionar sin dejar enlaces rotos: reapuntar al destino y borrar
+python vault_delete.py --path "07_Knowledge/duplicada.md" \
+  --reason "Fusionada en la canónica" \
+  --rewrite-links --to "07_Knowledge/canonica.md"
+
+# Borrar desenlazando: el enlace se sustituye por su texto visible
+python vault_delete.py --path "07_Knowledge/old-note.md" \
+  --reason "Outdated" --rewrite-links
 ```
 
 | Parámetro | Descripción |
@@ -1796,6 +1871,9 @@ python vault_delete.py --path "07_Knowledge/old-note.md" \
 | `--trash-only` | Retener en `20_Quarantine/unclassified/` (ledger de `vault_quarantine`) en vez de eliminar |
 | `--dry-run` | Simular sin escribir nada |
 | `--force` | Omitir creación de change-log (uso interno) |
+| `--refuse-if-linked` | No borrar si otras notas la enlazan (evita enlaces rotos) |
+| `--rewrite-links` | Antes de borrar, reescribir los enlaces entrantes: con `--to` apuntan al destino; sin `--to` se sustituyen por su texto visible. Los ambiguos no se tocan y salen en `rewrite_ambiguous` |
+| `--to` | Con `--rewrite-links`: nota `.md` existente a la que apuntar los enlaces |
 | `--agent` | Nombre del agente (default: `claude`) |
 
 ---
@@ -1838,6 +1916,18 @@ La ronda la abre **el agente**, vía MCP; nadie la abre por él, y sin `--abrir`
 
 ### `vault_tags.py`
 Registro canónico de tags. Construye y mantiene `00_System/tag-registry.json` escaneando todos los frontmatter. Detecta tags huérfanos, near-duplicados y notas sin tags. Genera `99_Index/tag-index.md` con backlinks por tag.
+
+**El audit mide las notas, no el registro (P4, 2026-12-08).** `--audit` leía
+`00_System/tag-registry.json` y publicaba sus cifras. El registro es un
+artefacto derivado (AP-47): en el vault `rea` estaba en otro formato y la
+audit decía «0 tags · 0 huerfanos · 0 near-dupes · 0 notas sin tag» con
+**salud 100/100**, mientras `vault_audit` contaba las seis notas sin tags del
+mismo vault. Dos tools, dos medidas del mismo hecho (AP-57), y una que
+reportaba verde por no haber mirado (AP-44). Ahora `--audit` escanea las
+notas con el parser real (`tags_de_frontmatter`), igual que `vault_audit`, y
+publica además `registry_stale` y `registry_drift` cuando el registro no
+describe el disco: el desfase es un estado a reconciliar, no un hecho del
+vault.
 
 ```bash
 python vault_tags.py                          # rebuildar registry + tag-index.md
@@ -2235,6 +2325,10 @@ python vault_onboard.py --project mi-api --path ../mi-api --esqueleto
 **Y una corrida que no escribe no reindexa** (v41.20). El perfil del 2026-10-23 mostró que la segunda pasada sobre el mismo proyecto pagaba **4,4 s** para reconstruir 59 veces índices de sección y 50 veces el inventario de nombres del vault entero, y dejaba todo como estaba. Dos cambios: si `created + merged == 0` no hay nada que indexar, y el envelope lo declara en `indexes_skipped` — una lista vacía sin motivo es indistinguible de un fallo; y la pasada que sí escribe ya no regenera los índices dos veces — lo hace `vault_reindex` una sola vez, que es quien reconstruye todas las secciones y el maestro antes de la búsqueda. Medido: **primera pasada 8,4 s → 4,2 s; segunda 4,4 s → 1,1 s** (`skip_path_escritura_s`, objetivo ≤ 2 s). La idempotencia del merge — segunda corrida todo `skipped` y los bytes idénticos — la afirman `test_segunda_corrida_no_reescribe_nada` y `test_sin_escrituras_no_se_reindexa_y_se_dice` desde una corrida real.
 
 `--max-commits` acota la ventana de historia. Cuando se alcanza, la salida lo dice en `warnings`: el tope es un parámetro de la invocación, no un hecho del proyecto, y confundirlos convierte «500 commits» en un dato falso.
+
+**Presupuesto de tiempo.** El onboarding escanea un proyecto externo y escribe decenas de notas, así que usa el presupuesto de las tools de vault entero (`presupuesto_de_vault()` = `max(VAULT_TOOL_TIMEOUT, 3600)`), no el timeout genérico. La prueba real con ~10.400 ficheros murió con 600 s y terminó con 3600. El `--dry-run` estima la escritura y avisa si no cabe en ese presupuesto; `--max-modules` reduce el plan. No se descubre el límite matando una corrida a mitad de escritura.
+
+**Los tests no son módulos.** Un fichero de test fuera de un directorio de tests (`.test.ts`, `.spec.ts`, `test_*.py`, `*_test.py`) se clasifica con `clasificar_test` (C-03) y no consume cupos de `--max-modules`; el envelope lo declara en `module_scan.test_files_excluded`, `test_files_excluded_count` y `test_dirs_skipped`. Antes, `AdbDeviceAnalysisService.test.ts` entraba como `service` y desplazaba al módulo real. La convención Java `*Test.java` no está cubierta por `clasificar_test`; si aparece, se registra como hallazgo de C-03.
 
 Criterio de aceptación, verificado en `tests/test_vault_onboard.py` contra un repo con git real: **un vault recién onboardeado no necesita sanación**. Cero deuda de metadatos, cero violaciones de norma, Mermaid limpio.
 

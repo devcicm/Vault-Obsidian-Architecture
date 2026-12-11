@@ -903,6 +903,19 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "docs": None,
         },
     },
+    # P9 (2026-12-10): `vault_delete --rewrite-links` no pudo reescribir una
+    # nota entrante (lock, política o nota ilegible); no se borró nada.
+    "LINK_REWRITE_FAILED": {
+        "category": "infrastructure",
+        "severity": "error",
+        "message": "No se pudieron reescribir los enlaces entrantes; no se borró la nota.",
+        "recovery": {
+            "action": "fix_input",
+            "hint": "Resolver los locks o la política de las notas de rewrite_failures y repetir; "
+                    "o borrar sin --rewrite-links si se acepta dejar los enlaces como estén.",
+            "docs": "vault-obsidian-architecture.md §AP-14",
+        },
+    },
     # RSC-1 (2026-11-30): el plan aceptado con `--accept-plan` ya no es el que
     # la tool ejecutaría; el vault o la fuente cambiaron desde el ensayo.
     "PLAN_CHANGED": {
@@ -913,6 +926,21 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
             "action": "fix_input",
             "hint": "Repetir el ensayo (--dry-run), revisar el plan nuevo y aceptar su plan_id con --accept-plan.",
             "docs": "docs/auditorias/2026-11-30-plan-ideas-rsc-harness.md §8. Ejecución (2026-11-30)",
+        },
+    },
+    # P5 (2026-12-10): `vault_merge --action dedup-pare` encontró una sección
+    # con contenido distinto en las dos notas y no fusionó nada.
+    "CONFLICT": {
+        "category": "validation",
+        "severity": "error",
+        "message": "Las dos notas tienen una sección con contenido distinto; no se fusionó nada.",
+        "recovery": {
+            "action": "run_tool",
+            "tool": "vault_merge",
+            "args": ["--action", "dedup-pare", "--force"],
+            "hint": "Revisar conflict_detail o repetir con --force: conserva la sección del "
+                    "ganador y adjunta la del perdedor en '## Aportes de <nota>'.",
+            "docs": "vault-obsidian-architecture.md §Fusión por par",
         },
     },
     # ADR-0004 (2026-11-30): verificador de evaluación de skills, meta_toolkit.
@@ -1422,6 +1450,26 @@ ERROR_CATALOG: Dict[str, Dict[str, Any]] = {
         "category": "io",
         "severity": "warning",
         "message": "No se pudo crear una nota de requisito durante el onboarding.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+            "docs": None,
+        },
+    },
+    "KNOWLEDGE_CREATE_ERROR": {
+        "category": "io",
+        "severity": "warning",
+        "message": "No se pudo leer un documento del repositorio durante el onboarding.",
+        "recovery": {
+            "action": "manual",
+            "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+            "docs": None,
+        },
+    },
+    "RELATION_CREATE_ERROR": {
+        "category": "io",
+        "severity": "warning",
+        "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
         "recovery": {
             "action": "manual",
             "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",

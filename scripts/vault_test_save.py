@@ -259,9 +259,8 @@ def vault_test_save(
                 "message": str(exc),
             }
 
-        tags_list = list(tags or [])
-
-        tags_list.extend([safe_project, "test", test_type, status])
+        tags_list = _repo().tags_de_guardado(
+            [*(tags or []), safe_project, "test", test_type, status])
 
         frontmatter = Frontmatter()
 

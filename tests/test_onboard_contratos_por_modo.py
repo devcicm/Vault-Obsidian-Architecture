@@ -147,11 +147,13 @@ def test_dry_run_avisa_si_la_escritura_no_cabe_en_el_timeout(vault, proyecto, mo
 
     holgado = _onboard(proyecto, dry_run=True)
     assert holgado["estimated_write_seconds"] >= 0
-    assert holgado["tool_timeout_seconds"] == vault_errors.TOOL_TIMEOUT_SECONDS
+    assert holgado["tool_timeout_seconds"] == vault_errors.presupuesto_de_vault()
     assert not [w for w in holgado["warnings"] if "VAULT_TOOL_TIMEOUT" in w]
 
     monkeypatch.setattr(vault_onboard, "SEGUNDOS_POR_ENTRADA_DEL_PLAN", 1000.0)
-    monkeypatch.setattr(vault_errors, "TOOL_TIMEOUT_SECONDS", 60)
+    # `presupuesto_de_vault` aplica max(..., 3600): parchear TOOL_TIMEOUT_SECONDS
+    # a 60 no bajaría el límite. Se parchea el dueño, que es lo que lee la tool.
+    monkeypatch.setattr(vault_errors, "presupuesto_de_vault", lambda: 60)
     justo = _onboard(proyecto, dry_run=True)
     avisos = [w for w in justo["warnings"] if "VAULT_TOOL_TIMEOUT=" in w]
     assert justo["estimated_write_seconds"] > 60

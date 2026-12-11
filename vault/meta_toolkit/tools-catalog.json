@@ -1687,6 +1687,14 @@
           "refuse-if-linked": {
             "type": "boolean",
             "description": "No borrar si otras notas la enlazan (evita enlaces rotos)"
+          },
+          "rewrite-links": {
+            "type": "boolean",
+            "description": "Antes de borrar, reescribir los enlaces entrantes"
+          },
+          "to": {
+            "type": "string",
+            "description": "Con --rewrite-links: nota a la que apuntar los enlaces"
           }
         },
         "required": [
@@ -4188,12 +4196,32 @@
             "enum": [
               "merge",
               "detect",
-              "dedup"
+              "dedup",
+              "dedup-pare"
             ]
           },
           "dry-run": {
             "type": "boolean",
-            "description": "Con merge o dedup: devuelve el plan (qué se crea, sobrescribe, renombra o borra) sin escribir"
+            "description": "Con merge, dedup o dedup-pare: devuelve el plan (qué se crea, sobrescribe, renombra o borra) sin escribir"
+          },
+          "pare": {
+            "type": "array",
+            "description": "Con action=dedup-pare: las dos notas a fusionar",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keep": {
+            "type": "string",
+            "description": "Con action=dedup-pare: cuál de --pare conserva la identidad (default: A)",
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Con action=dedup-pare: conserva la sección del ganador y adjunta la del perdedor en '## Aportes de <nota>'"
           }
         },
         "additionalProperties": false
@@ -4557,6 +4585,10 @@
             "type": "string",
             "description": "Nuevo type de la nota (con --from/--to): reclasificarla al cambiar de sección"
           },
+          "title": {
+            "type": "string",
+            "description": "Nuevo título (con --from): retitula en su sitio, o al mover si hay --to"
+          },
           "impact": {
             "type": "boolean",
             "description": "Analizar impacto sin ejecutar"
@@ -4572,6 +4604,10 @@
           "link": {
             "type": "string",
             "description": "Destino escrito del enlace roto (con --relink)"
+          },
+          "upgrade-skeleton-titles": {
+            "type": "boolean",
+            "description": "Migrar los títulos '... - Esqueleto de ...' al nombre estable con el folder"
           },
           "json": {
             "type": "boolean",
@@ -7721,6 +7757,10 @@
           "report": {
             "type": "boolean",
             "description": "Generar reporte de fixes disponibles"
+          },
+          "upgrade-notes": {
+            "type": "boolean",
+            "description": "Retitle skeleton notes written with the old '... - Esqueleto de ...' title"
           }
         },
         "additionalProperties": false
@@ -9123,6 +9163,22 @@
         "docs": null
       }
     },
+    "CONFLICT": {
+      "category": "validation",
+      "severity": "error",
+      "message": "Las dos notas tienen una sección con contenido distinto; no se fusionó nada.",
+      "recovery": {
+        "action": "run_tool",
+        "tool": "vault_merge",
+        "args": [
+          "--action",
+          "dedup-pare",
+          "--force"
+        ],
+        "hint": "Revisar conflict_detail o repetir con --force: conserva la sección del ganador y adjunta la del perdedor en '## Aportes de <nota>'.",
+        "docs": "vault-obsidian-architecture.md §Fusión por par"
+      }
+    },
     "CONFLICTING_ARGS": {
       "category": "validation",
       "severity": "error",
@@ -9974,6 +10030,16 @@
         "docs": null
       }
     },
+    "KNOWLEDGE_CREATE_ERROR": {
+      "category": "io",
+      "severity": "warning",
+      "message": "No se pudo leer un documento del repositorio durante el onboarding.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
+        "docs": null
+      }
+    },
     "LIFECYCLE_UNAVAILABLE": {
       "category": "dependency",
       "severity": "warning",
@@ -9992,6 +10058,16 @@
         "action": "manual",
         "hint": "Leer los enlaces rotos de la nota y pasar a --link el destino tal como está escrito (FLAG-003).",
         "docs": null
+      }
+    },
+    "LINK_REWRITE_FAILED": {
+      "category": "infrastructure",
+      "severity": "error",
+      "message": "No se pudieron reescribir los enlaces entrantes; no se borró la nota.",
+      "recovery": {
+        "action": "fix_input",
+        "hint": "Resolver los locks o la política de las notas de rewrite_failures y repetir; o borrar sin --rewrite-links si se acepta dejar los enlaces como estén.",
+        "docs": "vault-obsidian-architecture.md §AP-14"
       }
     },
     "MERGE_CONFLICT_MARKERS": {
@@ -10427,6 +10503,16 @@
       "recovery": {
         "action": "run_tool",
         "hint": "Ejecutar vault_reindex.",
+        "docs": null
+      }
+    },
+    "RELATION_CREATE_ERROR": {
+      "category": "io",
+      "severity": "warning",
+      "message": "No se pudo declarar una relación del repositorio durante el onboarding.",
+      "recovery": {
+        "action": "manual",
+        "hint": "Revisar el trace log en 00_System/.tool-trace.json para el detalle completo del error.",
         "docs": null
       }
     },

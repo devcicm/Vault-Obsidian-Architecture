@@ -149,8 +149,8 @@ def vault_qa_save(
                 "message": str(exc),
             }
 
-        tags_list = list(tags or [])
-        tags_list.extend([safe_project, "qa", qa_type, status])
+        tags_list = _repo().tags_de_guardado(
+            [*(tags or []), safe_project, "qa", qa_type, status])
 
         frontmatter = Frontmatter()
         frontmatter.set("id", note_id)

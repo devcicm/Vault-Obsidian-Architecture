@@ -45,10 +45,20 @@ NORMA = {
         "nivel, por tipo y la mediana de palabras de la entrada), la lista "
         "en `issues.notesWithoutLead` y las primeras en `nextActions` "
         "(categoría `note_without_lead`).\n\n"
+        "La nota que viene de una fuente la cita: `## Fuentes` dice de dónde "
+        "sale. Una nota que afirma sin decir de dónde es una opinión con "
+        "formato de nota, y por eso las tools que escriben desde el repo —el "
+        "onboarding, `vault_code_module`, `vault_requirement_save`— ponen la "
+        "capa con la ruta, el documento o el fichero de donde sale.\n\n"
         "Límites declarados: la norma sabe que la entrada existe y tiene "
         "cuerpo, no que sea cierta ni que resuma bien la nota; las notas que "
         "ya existían se informan para subirlas, nunca se rechazan, y "
-        "`vault_write` no gana ninguna puerta nueva."
+        "`vault_write` no gana ninguna puerta nueva.\n\n"
+        "El criterio de «contenido real» es el de AP-11 y el del núcleo "
+        "(`vault.kernel.contenido`): las mismas líneas y las mismas palabras. "
+        "Los umbrales sí difieren y a propósito —la puerta bloquea la nota "
+        "vacía, esta mide el nivel de una nota que ya existe—, pero las dos "
+        "medidas no pueden divergir sobre qué es contenido (AP-57)."
     ),
     "tools_enforcing": [],
     "tools_detecting": ["vault_audit"],

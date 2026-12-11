@@ -162,7 +162,7 @@ def vault_runbook_save(
 
     frontmatter.set("cia_sensitivity", "internal")
 
-    frontmatter.set("tags", [safe_project, "runbook", category])
+    frontmatter.set("tags", _repo().tags_de_guardado([safe_project, "runbook", category]))
 
     if bia:
         for campo, valor in bia.items():

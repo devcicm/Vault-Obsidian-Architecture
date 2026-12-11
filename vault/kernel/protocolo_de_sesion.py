@@ -33,6 +33,9 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "uso": "--check",
                 "para": "saber si el vault está en la versión del estándar que el agente espera",
                 "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 0",
+                "cuando": "si --check reporta salto pendiente, decidir la upgrade antes "
+                          "de recordar: los pasos siguientes miden un vault que puede "
+                          "cambiar (F-3)",
             },
             {
                 "tool": "vault_reindex",
@@ -98,7 +101,9 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "fuente": "La LLM Wiki de Karpathy: las buenas respuestas vuelven al wiki "
                           "como páginas (plan fase 3, ítem 4)",
                 "cuando": "la respuesta sintetiza varias notas y valdrá en otra sesión; "
-                          "el agente guarda antes el envelope de vault_context_pack",
+                          "el agente guarda antes el envelope de vault_context_pack. "
+                          "Requiere rol que permita escribir (operador): un token "
+                          "`lector` no la ve en tools/list (F-1)",
             },
         ],
     },
@@ -163,6 +168,17 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "fuente": "ERROR_CATALOG['PROJECT_NOT_FOUND'].recovery",
                 "recupera": ["PROJECT_NOT_FOUND"],
             },
+            {
+                "tool": "vault_reindex",
+                "uso": "",
+                "para": "reconstruir índice y grafo si el `--check` del inicio los declaró "
+                        "desfasados: mientras sigan desfasados, todo el momento `recordar` "
+                        "busca sobre un índice que la propia sesión no confía",
+                "fuente": "el paso 2 del inicio diagnostica (exit 1 con desfase) y "
+                          "ERROR_CATALOG['INDEX_STALE'].recovery manda al mismo comando (F-2)",
+                "cuando": "solo si el `--check` del inicio o un INDEX_STALE lo pidió",
+                "recupera": ["INDEX_STALE"],
+            },
         ],
     },
     "cierre": {
@@ -221,6 +237,8 @@ PISTAS_FUERA_DEL_PERFIL: Dict[str, str] = {
     "BACKUP_NOT_FOUND": "lo traduce BACKUP_NO_ENCONTRADO, de vault.durabilidad "
                         "(restaurar y verificar snapshots), fuera del perfil",
     "CIRCULAR_WIKILINK": "declarado en el catálogo y sin emisor: ninguna tool lo devuelve",
+    "CONFLICT": "lo emite vault_merge (fusionar dos notas nombradas), fuera del perfil; "
+                "añadido el 2026-12-10 (P5)",
     "DIAGRAM_NOT_FOUND": "lo emite vault_diagram_export (exportar un bloque mermaid), "
                          "fuera del perfil; añadido el 2026-10-16 (AP-52)",
     "IDENTITY_MISSING": "lo emite vault_insights (utilidad local de inventario, no es tool MCP), "
