@@ -627,6 +627,49 @@ Onboard completo de `rea` con el toolkit del lote 2 (2026-12-10):
   documentos de `docs/` que no se onboardearon, los 50 ficheros de `bridge/`
   y las 24 licencias.
 
+### La aplicacion al vault real (`.vault-master/rea`, 2026-12-11)
+
+Respaldo previo: `vault-2026-12-11-065510-antes-lote2-2026-12-11` (177 notas,
+merkle `f0462eb8`). Resultado del re-onboarding idempotente: **41 notas
+creadas, 17 fusionadas, 20 intactas**; cero degradaciones.
+
+El estado que queda, con el criterio del audit (AP-44: quien manda a quien lo
+va a usar):
+
+- **healthScore: 89** (antes 95). La baja no es rotura: el vault tiene
+  contenido nuevo sin enriquecer y el audit lo lista como trabajo.
+- **`notIntegrated`: 13** — los doce requisitos nuevos y la ficha de un
+  modulo nadie los enlaza todavia. La curacion siguiente enlaza cada
+  requisito desde el overview y los documentos de `docs/`.
+- **`cn04NoTitle`: 9** — siete esqueletos derivados de la curacion manual mas
+  dos artefactos derivados: `11_Code/rea/code-map.md` (preexistente) y
+  `06_Diagrams/entity/rea-erd.md` (**nuevo**: lo estrena P3 con el registro
+  de entidades).
+- **`notesWithoutLead`: 4** — los dos derivados de arriba y dos registros de
+  la curacion manual.
+- **`orphans`: 2 y `canonicalShadow`: 1** — los dos runbooks que el paso 08
+  creo (`npm run build` / `npm run prebuild`) se hacen sombra: el titulo
+  generico de un runbook de script es una clase de defecto que el paso 08
+  deberia nombrar mejor.
+- **Ratio AP-31: 4,3 %** (37 aristas tipadas de 862: `owns` 20, `imports` 16,
+  `depends_on` 1). Antes era 1,0 % (7 de 710). El umbral del 10 % sigue lejos
+  y sigue siendo deuda del vault, no del estandar.
+- **`emptyFiles`: 0 - `brokenLinks`: 0 - `ambiguousLinks`: 0 -
+  `missingContract`: 0** — el vault no quedo roto.
+
+### H-O17 — Los derivados del grafo nacen sin titulo y sin entrada
+
+- **Evidencia:** `vault_relation_add` genera `06_Diagrams/entity/<proyecto>-erd.md`
+  y `vault_code_relation` genera `11_Code/<proyecto>/code-map.md` sin
+  frontmatter de contrato (sin `title:`) y sin entrada autosuficiente. El
+  audit los lista en CN-04 y AP-79.
+- **Por que importa:** son artefactos derivados que crecen con el vault, y su
+  titular dice "sin titulo". Un indice de navegacion que muestra "sin titulo"
+  enlaza a nada.
+- **Propuesta:** que cada generador escriba su derivado con el bloque de
+  contrato del nucleo y una entrada de una linea (que es lo que ya hace
+  `vault_section_index` con sus indices).
+
 
 ## 11. Iteración 4 (2026-12-10): el runtime que compila mal un f-string
 
