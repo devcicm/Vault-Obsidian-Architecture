@@ -670,6 +670,30 @@ va a usar):
   contrato del nucleo y una entrada de una linea (que es lo que ya hace
   `vault_section_index` con sus indices).
 
+### Remap de arquitectura del repo (archify, 2026-12-11)
+
+Analisis estatico de los 852 ficheros de produccion (905 excluidos por rol:
+generados y tests; el analisis no mide el parque de pruebas). Resultado: 485
+hallazgos — **0 de nivel error**, 192 de advertencia, 293 informativos — y tres
+liderazgos, todos **deuda ya declarada** en los registros del repo:
+
+1. **Ciclo de modulos `gobernanza -> indices -> grafo -> gobernanza`.** Son los
+   adaptadores de DI que `PRESUPUESTO_DE_CRUCES` ya declara permanentes (cablear
+   el dominio de otro contexto es su oficio) y los cruces `auditoria_runtime ->
+   vault/indices` que el estudio de indices tiene en estudio. No es deuda nueva.
+2. **`auditar_runtime`: complejidad ciclomatica 165 sobre 616 lineas.** Es la
+   funcion larga congelada de `arch-baseline.json` (616) y el audit que las
+   doce fases de sanacion invocan.
+3. **`vault/kernel/patrones_diseno.py`: 2503 lineas** con fan-in 14 (83 ficheros
+   la leen). Concentracion conocida del nucleo.
+
+El analisis interactivo queda en disco, no en git:
+`<repo>/.archify/code-analysis-voa-20261211/analysis/repo.analysis.html`.
+Lo que el remap aporta al plan: **ninguna deuda nueva**; los tres liderazgos
+confirman, con una herramienta independiente, los registros que ya gobiernan el
+repo (baseline de funciones largas que solo encoge, presupuesto de cruces por
+par de contextos, `DEUDA_DECLARADA`).
+
 
 ## 11. Iteración 4 (2026-12-10): el runtime que compila mal un f-string
 
