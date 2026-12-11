@@ -8,10 +8,11 @@
 # CI, si el runner vivía).
 #
 # Este hook es esa última línea: la puerta rápida (29 puertas) siempre, y el
-# alcance de tests que `vault_test_scope` derive de lo cambiado. Si el
-# alcance pide la suite entera (salida 3 — cambio de kernel), el push queda
-# bloqueado también: la suite completa es la puerta del carril merge y se
-# corre en serie a mano antes de pushear (docs/AGENTES/CIERRE.md).
+# alcance de tests que `vault_test_scope` derive de lo cambiado. El alcance
+# cae a la suite entera cuando el cambio no tiene subconjunto honesto (kernel,
+# configuración de la suite): entonces la puerta de merge es la suite, y el
+# hook la corre —es lo que el carril dev promete— en vez de dejar pasar el
+# push sin comprobarla.
 #
 # Los derivados ya vienen cerrados por el pre-commit; aquí no se toca nada
 # del árbol de trabajo: solo se mide y se deja pasar o no.
@@ -39,10 +40,10 @@ echo "[pre-push] carril dev: puerta rápida (29 puertas)..."
 }
 
 echo "[pre-push] carril dev: tests del alcance..."
-"$PYTHON" scripts/vault_test_scope.py --changed --correr --sin-suite || {
-    echo "[pre-push] El carril dev falló o pidió la suite entera (cambio de" >&2
-    echo "[pre-push] kernel): corre \`python -m pytest tests/ -q -n 4\` en serie" >&2
-    echo "[pre-push] antes de pushear (carril merge)." >&2
+"$PYTHON" scripts/vault_test_scope.py --changed --correr || {
+    echo "[pre-push] El carril dev falló. Si el alcance pide la suite entera" >&2
+    echo "[pre-push] (cambio de kernel), el propio carril la corre: es la" >&2
+    echo "[pre-push] puerta de merge (docs/AGENTES/CIERRE.md)." >&2
     exit 1
 }
 
