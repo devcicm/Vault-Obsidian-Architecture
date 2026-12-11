@@ -161,3 +161,38 @@ Resultado de aplicar la tabla consolidada de remediaciones a este repo. Nada se 
 | B-01, B-02, B-05 | hechos: la puerta de `release.yml` lee los 8 QG, ata el árbol (`product_tree_sha`) y exige referencias que sean ficheros de `audits/` o centinela declarado; con test que ejerce la puerta | `f01c3f5`, `1ec050b` |
 | B-03 | hecho: `vault-ci.yml` se dispara también con tags `v*` | `de0d13c` |
 | B-06 | decisión del propietario (A/B/C de la política de certificación) | abierta |
+
+
+## 7. Revalidacion sobre el estado actual (`ec46f33c`, 2026-12-11)
+
+Desde la seccion 6 el repo cambio de raiz: los lotes 1 y 2 de la curacion de `rea`
+(9380 tests en verde, puerta rapida 29/29) tocaron el manifiesto, `docs/SKILLS.md`,
+el catalogo MCP y `vault_onboard`. La pregunta: ¿aalguna remediation se rompio?
+
+| Item | Estado sobre `ec46f33c` | Evidencia |
+|---|---|---|
+| A-04 | saldado | el slug truncado ya no deja `-` final (`slugify_strict` recortado acaba en `...retention-policies`) |
+| A-11 | saldado | `vault/kernel/raiz.py::es_repo_del_estandar` sigue siendo el dueno |
+| A-12 | saldado | `docs/SKILLS.md` manda `export VAULT_ROOT=$(pwd)/vault-sandbox` con el aviso de que la raiz NO es un vault |
+| A-14 | saldado | el ejemplo `total/groups` ya no esta en `cli/COMMANDS.md` |
+| A-16 | saldado | `STATUS_VOCAB` se consume del dueno (`vault_norms_catalog`) |
+| A-17, A-18, A-19, A-20, A-22 | saldado | sus guards y tests siguen en `tests/` y la suite esta verde (9380 passed) |
+| B-03 | saldado | `.github/workflows/vault-ci.yml` se dispara con tags `v*` |
+| D-04 | saldado | `tests/test_indices_dominio.py` ? y P9 (lote 1) convirtio el arreglo en contrato: mover y borrar actualizan los indices de dominio |
+| B-06 | sigue abierto | decision del propietario (A/B/C de la politica de certificacion) |
+| C-01..C-12 | siguen en el vault remoto | contenido del vault ajeno; solo lectura via MCP (no conectado en esta sesion) |
+| C-08 | sigue abierto | decision del propietario: regenerar los 5 derivados destruye la reproduccion |
+
+Verificado con comandos sobre `ec46f33c` el 2026-12-11 (no por titulo de commit):
+`slugify_strict` ejecutado, `grep` en `docs/SKILLS.md` y `cli/COMMANDS.md`,
+`import vault_norms_catalog.STATUS_VOCAB`, lectura de `vault-ci.yml` y de
+`vault/kernel/raiz.py`, y presencia de los tests de cada remediation.
+
+**Lo que el lote 2 anade al plan del vault dev-codex** cuando el toolkit se
+sincronice alli: los requisitos de `AGENTS.md` llegan como `constraint` con su
+cita (P14), los workflows se leen por estructura ?disparadores y jobs separados
+(P12)?, los documentos de `docs/` llegan como conocimiento con su fuente (P15),
+las notas declaran `## Fuentes` (P16) y el onboarding registra los imports
+reales del repo en el indice de codigo y declara `owns` en el registro de
+entidades (P3). D-04 deja de existir como defecto: mover y borrar actualizan los
+indices de dominio (P9, lote 1).
