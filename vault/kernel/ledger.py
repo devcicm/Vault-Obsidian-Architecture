@@ -23,7 +23,7 @@ y `record_raw_write`, así que ninguna de las tools que los usa se entera.
 
 import threading
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional
 
 
 # ── La valla de cancelación (hallazgo 3.6) ────────────────────────────────
@@ -137,6 +137,23 @@ def exigir_escritura_permitida() -> None:
 _write_ledger = threading.local()
 
 
+#: Avisos del refresco del grafo pendientes de publicar en un sobre (AP-47).
+#: `atomic_write_text` dispara el refresco y este nunca lanza; su fallo vive
+#: en la traza y aquí, para que el sobre de la tool que escribió declare la
+#: degradación — el índice de búsqueda y el change-log tienen su campo, el
+#: grafo no iba a quedarse sin el suyo. `write_report()` lo publica una vez.
+_avisos_grafo = threading.local()
+
+
+def avisar_grafo(aviso: str) -> None:
+    """Acumula un aviso del refresco del grafo para el siguiente sobre."""
+    pendientes = getattr(_avisos_grafo, "pendientes", None)
+    if pendientes is None:
+        pendientes = []
+        _avisos_grafo.pendientes = pendientes
+    pendientes.append(aviso)
+
+
 def _ledger() -> Dict[str, int]:
     contadores = getattr(_write_ledger, "counts", None)
     if contadores is None:
@@ -148,16 +165,25 @@ def _ledger() -> Dict[str, int]:
 def write_ledger_reset() -> None:
     """Pone el contador a cero. Lo llama `wrap_main` al arrancar cada tool."""
     _write_ledger.counts = {"created": 0, "updated": 0, "unchanged": 0}
+    _avisos_grafo.pendientes = []
 
 
-def write_report() -> Dict[str, int]:
+def write_report() -> Dict[str, Any]:
     """Qué escribió esta ejecución. Pensado para expandirse en el return de la tool.
 
     `written` es el total de archivos que cambiaron en disco: `unchanged` NO
     cuenta, porque reescribir un archivo con el mismo contenido no es trabajo.
+
+    Si el refresco del grafo que `atomic_write_text` dispara falló, el sobre
+    declara `graph_warning` una vez (AP-47): la escritura está hecha, pero el
+    grafo quedó sin la nota y el consumidor necesita la pista de reconstruir.
     """
     c = dict(_ledger())
     c["written"] = c["created"] + c["updated"]
+    avisos = getattr(_avisos_grafo, "pendientes", None)
+    if avisos:
+        c["graph_warning"] = "; ".join(avisos)
+        _avisos_grafo.pendientes = []
     return c
 
 

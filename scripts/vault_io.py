@@ -229,7 +229,7 @@ from vault_ledger import (  # noqa: F401  (reexport deliberado)
     write_report,
 )
 from vault.kernel.escritura import anexar_linea  # noqa: E402
-from vault.kernel.ledger import record_append  # noqa: E402
+from vault.kernel.ledger import avisar_grafo, record_append  # noqa: E402
 
 
 
@@ -2137,12 +2137,14 @@ def _refrescar_grafo_de(notas: List[Path]) -> None:
         # queda en la traza con su causa y la pista de reconstruir.
         from vault_errors import emit_fallo  # lazy: vault_errors -> vault_io
 
+        avisar_grafo(f"{fallo.causa}: {fallo}; refresca con vault_reindex --graph")
         emit_fallo("_auto_grafo", fallo)
     except (OSError, ValueError, TimeoutError) as exc:
         # Acotado a propósito (AP-51): lo que el disco o el lock pueden hacer
         # no bloquea la escritura; un fallo de programación sí debe salir.
         from vault_errors import emit_error  # lazy: vault_errors -> vault_io
 
+        avisar_grafo(f"AUTO_INDEX_ERROR: {type(exc).__name__}: {exc}")
         emit_error("_auto_grafo", "AUTO_INDEX_ERROR", f"{type(exc).__name__}: {exc}")
 
 

@@ -17,6 +17,10 @@ con evidencia (fichero:línea) y hallazgos propios. Todo lo de abajo está verif
 
 ## 2. Los hallazgos, con su solución planeada
 
+> **Estado: los nueve están parcheados (2026-12-11), cada uno con el test que
+> fallaba primero.** El detalle de cada parche está en el mensaje del commit
+> `fix(flujos):`.
+
 ### F-1 — El momento `recordar` nombra una tool que un `lector` no puede ver
 
 `vault_ingest` es paso de `recordar` (`vault/kernel/protocolo_de_sesion.py:94-102`) con
@@ -43,6 +47,10 @@ el índice del servidor MCP se carga al arrancar y no se recarga al escribir
 **Solución planeada:** un paso condicionado en `recuperar` con
 `cuando: reindex --check falló` → `vault_reindex` completo, igual que el drift condiciona
 el paso de cierre. Un paso del protocolo, sin tool nueva.
+
+**Parcheado:** el paso `vault_reindex` existe en `recuperar` con `cuando` y
+`recupera: ["INDEX_STALE"]`; el test `tests/test_protocolo_perfiles_y_caminos.py` falla
+sin él.
 
 ### F-3 — `inicio` mide un vault pre-upgrade sin declarar cuándo aplicar
 
@@ -193,3 +201,24 @@ vault_write
 ```
 
 Los índices de dominio no aparecen en el dibujo porque no existen en este camino (F-4).
+
+## 5. Estado de los parches (2026-12-11)
+
+Los nueve hallazgos del enjambre y el H-O17 están parcheados, cada uno con el
+test que fallaba primero.
+
+| # | Parche | Test |
+|---|---|---|
+| F-1 | El paso de `vault_ingest` declara el rol que requiere ("requiere rol que permita escribir (operador): un token `lector` no la ve en tools/list"). | `test_protocolo_perfiles_y_caminos.py::test_recordar_no_nombra_tools_invisibles_para_lector_sin_decliarlo` |
+| F-2 | `recuperar` nombra `vault_reindex` con `cuando` y `recupera: ["INDEX_STALE"]`: el desfase que `inicio` diagnostica tiene camino de reconstrucción. | `test_protocolo_perfiles_y_caminos.py::test_el_desfase_detectado_en_inicio_tiene_camino_en_recuperar` |
+| F-3 | El paso de inicio de `vault_standard_upgrade` declara `cuando` (si `--check` reporta salto pendiente, decidir la upgrade antes de recordar). | `test_protocolo_perfiles_y_caminos.py::test_el_chequeo_de_version_declara_cuando_decidir_la_upgrade` |
+| F-4 | El sobre de `vault_write` publica `domain_index_warning` cuando la carpeta destino tiene índice de dominio. **No** se registra la nota desde la vía genérica: el índice lo escribe su dueño (`*_save`) y hacerlo aquí sería una segunda copia del correlativo. | `test_protocolo_perfiles_y_caminos.py` (aviso) + `test_indices_dominio.py` |
+| F-5 | `graph_warning` en el sobre: el aviso lo acumula el dueño del contador (`vault/kernel/ledger.py::avisar_grafo`) y `write_report()` lo publica una vez, simétrico a `index_warning` y `change_log_error` (AP-47). | `test_protocolo_perfiles_y_caminos.py::test_el_fallo_del_refresco_del_grafo_llega_al_sobre` |
+| F-6 | Eliminado el bucle inalcanzable de `_nota_heredada`; el `is_index` se compara por segmento (`Path(folder).name == "index"`), así que `index-drafts` ya no se exime de AP-26. | `test_write_tags_con_coma.py` y los del write path |
+| F-7 | `.githooks/pre-push` corre el carril dev completo (puerta rápida + alcance de tests); si el alcance pide la suite entera, el push queda bloqueado y lo dice. El registro de carriles deja de prometer que el *commit* queda bloqueado (eso no lo hacía nadie) y declara que bloquea el **push**. | `docs/CARRILES.md` regenerado con su dueño |
+| F-8 | El mismo `pre-push` es la última línea de defensa local; el carril merge lo sigue frenando la CI, que es lo que el repo quiere (la suite entera se corre en serie antes de integrar). | ídem |
+| F-9 | El docstring del registro de carriles dice que la CI replica los dos carriles en jobs paralelos porque cada job tiene checkout y sandbox propios; "en serie" es la regla local. | `docs/CARRILES.md` regenerado con su dueño |
+| H-O17 | `code-map.md` y `<proyecto>-erd.md` abren con **H1** y llevan entrada (CN-04 no era "sin `title:`" sino "abrir con H1"). | `test_derivados_del_grafo_abren_con_h1.py` |
+
+Los tres derivados del grafo que el audit listaba ya no aparecen en `cn04NoTitle`
+ni en `notesWithoutLead`: el `title` estaba, lo que faltaba era el H1 y el lead.

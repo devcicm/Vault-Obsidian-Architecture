@@ -225,9 +225,18 @@ def save_code_map(project: str, mermaid_content: str) -> Path:
         .render()
     ]
 
-    frontmatter.append(f"\n## Code Map: {project}\n")
-
-    frontmatter.append(f"```mermaid\n{mermaid_content}\n```\n")
+    # H-O17: el derivado abre con H1 y una entrada (CN-04, AP-79). Antes
+    # empezaba por un H2 y sin lead: el audit lo listaba como nota sin
+    # titulo y sin entrada, y un indice de navegacion que muestra un
+    # "sin titulo" no lleva a ninguna parte.
+    frontmatter.append(f"\n# Code Map - {project}\n")
+    frontmatter.append(
+        f"\nMapa de codigo del proyecto {project}: cada nodo es un modulo "
+        "documentado en `11_Code/` y cada arista una relacion registrada en el "
+        "indice de codigo. Lo regenera `vault_code_relation` desde ese indice, "
+        "asi que afirma lo que el registro declara.\n"
+    )
+    frontmatter.append(f"\n## Diagrama\n\n```mermaid\n{mermaid_content}\n```\n")
 
     # Ver nota en save_index(): el write path canónico, no `open(..., "w")`.
     atomic_write_text(map_path, conservar_nota_generada(map_path, sanitize_content("\n".join(frontmatter), dry_run=False)[0]))
