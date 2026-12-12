@@ -72,6 +72,7 @@ from vault.kernel.fallos import FalloDeDominio
 from vault.kernel import huella_de_plan
 from vault_registry import (
     ORDERED_SECTIONS,
+    assert_folder_owner,
     es_artefacto_derivado,
     secciones_activas_del_vault,
     secciones_del_vault,
@@ -2305,6 +2306,11 @@ def _write(
     """
     path = _raiz() / folder / filename
     rel = str(path.relative_to(_raiz())).replace("\\", "/")
+
+    # G-5/C-6 (2026-12-12): el guard de ownership vive en el punto de
+    # escritura genérico del onboarding. Si otro tool declara exclusividad
+    # sobre una subcarpeta que el onboarding puebla, se declara aquí.
+    assert_folder_owner("vault_onboard", folder)
 
     # AP-45: no hay nota sin algo que afirmar. Un onboard sobre un proyecto real
     # emitía 8 conceptos cuyo cuerpo entero era `_Pendiente. Leer la sección del

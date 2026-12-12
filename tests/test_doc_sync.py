@@ -186,3 +186,44 @@ def test_readme_raiz_lista_cada_tool_activa(tmp_path, monkeypatch):
     monkeypatch.setattr(vds, "README_RAIZ", copia)
     assert [p["detail"] for p in vds.tabla_del_readme_raiz()] == ["vault_write"]
 
+
+# ── C-5 (2026-12-12): el índice de docs nombra cada ADR y cada PLAN ────────
+
+
+def test_indices_sin_enlace_detecta_un_adr_omitido(tmp_path):
+    docs = tmp_path / "docs"
+    (docs / "adr").mkdir(parents=True)
+    (docs / "adr" / "0010-una-decision.md").write_text("# ADR-0010\n", encoding="utf-8")
+    (docs / "adr" / "0011-otra-decision.md").write_text("# ADR-0011\n", encoding="utf-8")
+    (docs / "README.md").write_text(
+        "[una decisión](adr/0010-una-decision.md)\n", encoding="utf-8")
+    assert vds.indices_sin_enlace(tmp_path) == [{
+        "kind": "adr_sin_enlace_en_readme",
+        "detail": "docs/adr/0011-otra-decision.md existe y docs/README.md no lo nombra",
+    }]
+
+
+def test_indices_sin_enlace_detecta_un_plan_omitido(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir(parents=True)
+    (docs / "PLAN-X.md").write_text("# PLAN-X\n", encoding="utf-8")
+    (docs / "README.md").write_text("nada que enlazar\n", encoding="utf-8")
+    assert {"kind": "plan_sin_enlace_en_readme",
+            "detail": "docs/PLAN-X.md existe y docs/README.md no lo nombra"} in vds.indices_sin_enlace(tmp_path)
+
+
+def test_indices_sin_enlace_no_grita_con_el_indice_al_dia(tmp_path):
+    docs = tmp_path / "docs"
+    (docs / "adr").mkdir(parents=True)
+    (docs / "adr" / "0010-una-decision.md").write_text("# ADR-0010\n", encoding="utf-8")
+    (docs / "PLAN-Y.md").write_text("# PLAN-Y\n", encoding="utf-8")
+    (docs / "README.md").write_text(
+        "[una](adr/0010-una-decision.md) y [un plan](PLAN-Y.md)\n", encoding="utf-8")
+    assert vds.indices_sin_enlace(tmp_path) == []
+
+
+def test_el_indice_de_docs_no_se_ha_quedado_atras():
+    # Familia 2: el repo real está alineado (C-5 saldado el 2026-12-12 con
+    # las filas de los ADR 0020..0024 y de PLAN-CURE).
+    assert vds.indices_sin_enlace() == []
+

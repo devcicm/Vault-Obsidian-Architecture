@@ -42,8 +42,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
 from vault.kernel.normativa.procesos_iso import CLASES_DE_CAMBIO  # noqa: E402
+from vault.kernel.registry import assert_folder_owner  # noqa: E402
 
 RELEASE_FOLDER = "08_Runbooks/deploy"
+# G-5/C-6 (2026-12-12): el guard de ownership vive en import time, como
+# prescribe su docstring. La carpeta es COMPARTIDA con `vault_runbook_save
+# --category deploy` y por eso el registro la declara con owner None: este
+# guard no lanza hoy y lanza el día que alguien reclame exclusividad.
+assert_folder_owner("vault_release_save", RELEASE_FOLDER)
 CHANGELOG_PATH = "01_Projects/{project}/changelog.md"
 
 RELEASE_TYPES: Dict[str, str] = {

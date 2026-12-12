@@ -50,9 +50,14 @@ from vault_norms_catalog import compute_norm_refs, status_frontmatter_lines
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from vault.autoria.frontmatter import Frontmatter  # noqa: E402
+from vault.kernel.registry import assert_folder_owner  # noqa: E402
 from vault.kernel.contenido import nota_escalonada  # noqa: E402
 
 FOLDER = "09_Infrastructure/privacy"
+# G-5/C-6 (2026-12-12): el guard de ownership vive en import time, como
+# prescribe su docstring: si otro tool reclama exclusividad sobre esta
+# subcarpeta, la colision se declara al importar y no al escribir.
+assert_folder_owner("vault_privacy_save", FOLDER)
 
 # GDPR Art. 6 + ISO 27701 §6.2.2 — Legal bases
 LEGAL_BASES: Dict[str, str] = {

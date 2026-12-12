@@ -1016,6 +1016,10 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         ),
         "owner": "vault_graph_fix",
     },
+    "02_Observability/issues": {
+        "description": "Deuda técnica detectada del proyecto que el onboarding documenta",
+        "owner": "vault_onboard",
+    },
     # ── 05_Patterns ───────────────────────────────────────────────────────────
     "05_Patterns/design": {
         "description": "Patrones de diseño GoF: Singleton, Factory, Observer, Strategy, Decorator, Proxy, Command, Adapter, Facade",
@@ -1084,9 +1088,40 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": "vault_knowledge_save",
     },
     # ── 08_Runbooks ─────────────────────────────────────────────────────────
+    # `deploy` es COMPARTIDA y por eso su owner es None (G-5/C-6, 2026-12-12):
+    # dos tools escriben notas aquí — `vault_release_save` (release notes) y
+    # `vault_runbook_save --category deploy` (runbooks de deploy, manifiesto
+    # §categorías de runbook). Antes declaraba a `vault_release_save` como
+    # dueño exclusivo: `assert_folder_owner` habría rechazado al runbook_save
+    # legítimo. Owner None = compartida; el guard no falla y la description
+    # nombra a los dos escritores.
     "08_Runbooks/deploy": {
-        "description": "Release notes y procedimientos de despliegue (ISO 12207:2017 §6.3.7)",
-        "owner": "vault_release_save",
+        "description": "Release notes y procedimientos de despliegue (ISO 12207:2017 §6.3.7). Compartida: vault_release_save y vault_runbook_save --category deploy",
+        "owner": None,
+    },
+    "08_Runbooks/debug": {
+        "description": "La app no responde, memory leak, queries lentas (manifiesto §categorías de runbook)",
+        "owner": "vault_runbook_save",
+    },
+    "08_Runbooks/setup": {
+        "description": "Configurar el entorno de desarrollo, instalar dependencias (manifiesto §categorías de runbook). La escribe vault_runbook_save --category setup; vault_migrate_docs solo la sugiere en su informe",
+        "owner": "vault_runbook_save",
+    },
+    "08_Runbooks/rollback": {
+        "description": "Revertir deploy, rollback de migración de BD (manifiesto §categorías de runbook)",
+        "owner": "vault_runbook_save",
+    },
+    "08_Runbooks/maintenance": {
+        "description": "Limpiar logs, rotar backups, actualizar certificados (manifiesto §categorías de runbook)",
+        "owner": "vault_runbook_save",
+    },
+    "08_Runbooks/pipeline": {
+        "description": "Cómo lanzar, reparar o reintentar un pipeline CI/CD — qué hace cada etapa, cómo diagnosticar fallos comunes. Compartida: vault_runbook_save --category pipeline y vault_onboard (automatización make)",
+        "owner": None,
+    },
+    "08_Runbooks/incident": {
+        "description": "Respuesta a caída de producción, breach de seguridad (manifiesto §categorías de runbook)",
+        "owner": "vault_runbook_save",
     },
     # ── 09_Infrastructure ───────────────────────────────────────────────────
     "09_Infrastructure/envs": {
@@ -1100,6 +1135,23 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
     "09_Infrastructure/privacy": {
         "description": "Registros de tratamiento de datos personales GDPR Art.30 (ISO 27701:2019)",
         "owner": "vault_privacy_save",
+    },
+    "09_Infrastructure/services": {
+        "description": "Servicios y aplicaciones desplegadas (manifiesto §mapa de clasificación). Sin owner exclusivo: la sugiere vault_migrate_docs en su informe y la escribe el flujo agéntico vía vault_write",
+        "owner": None,
+    },
+    # ── 10_Migrated ─────────────────────────────────────────────────────────
+    "10_Migrated/direct": {
+        "description": "Documentación externa migrada con relación técnica directa al proyecto (vault_migrate_docs §fases)",
+        "owner": "vault_migrate_docs",
+    },
+    "10_Migrated/indirect": {
+        "description": "Documentación externa migrada con relación técnica indirecta (vault_migrate_docs §fases)",
+        "owner": "vault_migrate_docs",
+    },
+    "10_Migrated/excluded": {
+        "description": "Documentación externa sin relación técnica ni de dominio: stub conservado como llegó (AP-73; manifiesto §clasificación)",
+        "owner": "vault_migrate_docs",
     },
     # ── 12_Bibliography ─────────────────────────────────────────────────────
     "12_Bibliography/web": {
@@ -1163,6 +1215,10 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
     "15_Tests/acceptance": {
         "description": "Tests de aceptación con criterios de usuario",
         "owner": "vault_test_save",
+    },
+    "15_Tests/qa": {
+        "description": "Configuración QA y quality gates del proyecto que el onboarding documenta",
+        "owner": "vault_onboard",
     },
     # ── 16_AI_Governance ────────────────────────────────────────────────────
     "16_AI_Governance/decisions": {

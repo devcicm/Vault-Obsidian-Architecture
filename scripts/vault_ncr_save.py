@@ -41,7 +41,7 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
 from vault_lib import yaml_scalar, slug_acotado, utcnow
 from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
-from vault.kernel.registry import OWNER_SIN_ASIGNAR
+from vault.kernel.registry import OWNER_SIN_ASIGNAR, assert_folder_owner
 from vault.autoria.nota_de_dominio import (
     conservar_secciones, escribir_nota_de_dominio, leer_previa, reemplazar_seccion,
 )
@@ -56,6 +56,10 @@ from vault.kernel.contenido import nota_escalonada  # noqa: E402
 from vault.kernel.proyectos import enlace_a_ficha  # noqa: E402
 
 FOLDER = "02_Observability/quality"
+# G-5/C-6 (2026-12-12): el guard de ownership vive en import time, como
+# prescribe su docstring: si otro tool reclama exclusividad sobre esta
+# subcarpeta, la colision se declara al importar y no al escribir.
+assert_folder_owner("vault_ncr_save", FOLDER)
 
 NCR_TYPES: Dict[str, str] = {
     "product": "El producto/software no cumple con requisitos funcionales o de calidad",

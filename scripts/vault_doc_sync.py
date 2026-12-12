@@ -339,6 +339,31 @@ def enlaces_relativos_rotos(raiz: Path = None, zonas=None) -> List[Dict]:
     return problemas
 
 
+# Novena comprobación (2026-12-12, inventario de gaps C-5). El inverso de la
+# AP-72: allá el código cita un ADR que no existe; aquí el ADR existe y el
+# índice `docs/README.md` no lo nombra. Medido ese día: 5 ADR (0020..0024) y
+# PLAN-CURE.md sin fila — el mapa de docs quedaba cojo y el lector del índice
+# no descubría la decisión. No es auto-reparable (`fix()` no la toca): el
+# resumen de la fila es contenido de una persona, no derivado.
+DOCS_README = "docs/README.md"
+
+
+def indices_sin_enlace(raiz: Path = None) -> List[Dict]:
+    """Todo `docs/adr/NNNN-*.md` y todo `docs/PLAN*.md` se nombra en docs/README.md."""
+    raiz = Path(raiz) if raiz is not None else REPO_ROOT
+    texto = (raiz / DOCS_README).read_bytes().decode("utf-8", "replace")
+    problemas: List[Dict] = []
+    for p in sorted((raiz / rutas.DOCS / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
+        if p.name not in texto:
+            problemas.append({"kind": "adr_sin_enlace_en_readme",
+                              "detail": f"docs/adr/{p.name} existe y {DOCS_README} no lo nombra"})
+    for p in sorted((raiz / rutas.DOCS).glob("PLAN*.md")):
+        if p.name not in texto:
+            problemas.append({"kind": "plan_sin_enlace_en_readme",
+                              "detail": f"docs/{p.name} existe y {DOCS_README} no lo nombra"})
+    return problemas
+
+
 # Séptima comprobación (2026-10-02). La sexta medía los `.md` escritos a mano y
 # era ciega a las recetas que de verdad llegan al agente: el `example` del
 # catálogo MCP, `nextActions` del audit, el `tool_hint` del registro de
@@ -664,6 +689,7 @@ def scan() -> Dict:
     problems.extend(comandos_publicados())
     problems.extend(adr_citados_sin_fichero())  # AP-72
     problems.extend(enlaces_relativos_rotos())  # SD-10
+    problems.extend(indices_sin_enlace())  # C-5: el inverso de AP-72
     problems.extend(auditoria_de_prompts.auditar_skills(REPO_ROOT / "agent" / "skills", REPO_ROOT))  # RSC-3
     problems.extend(disponibilidad_problemas())
     problems.extend(tabla_del_readme_raiz())
