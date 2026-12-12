@@ -161,21 +161,52 @@ tool real y flags válidos (G-3 es sobre PAT-6, no sobre el protocolo);
 
 Ordenados por relación entre daño y coste. Cada uno con la vía que exige.
 
-| # | Candidato | Daño si no se paga | Coste | Vía |
-|---|---|---|---|---|
-| **C-1** | **G-1**: el schema MCP de `vault_token_counter` | tool expuesta que falla siempre | bajo | schema ↔ CLI: una línea + test |
-| **C-2** | **G-2**: AP-04 sin detector | el catálogo miente sobre su enforcement | medio | detector en `vault_audit`, o `cobertura: parcial` como ya hace `fundamentals_catalog` |
-| **C-3** | **G-3**: el paso `vault_graph --typed` del protocolo | el grafo enriquecido nunca se regenera solo | bajo | un paso en el registro + test |
-| **C-4** | **S-2**: 41 imports stdlib muertos | ruido en el código | bajo | borrar líneas + suite |
-| **C-5** | **S-8**: 5 ADR + 1 PLAN sin enlazar | docs inalcanzables desde el índice | bajo | `docs/README.md` |
-| **C-6** | **G-5**: `assert_folder_owner` muerto + 19 subcarpetas sin dueño | colisiones de escritura entre tools | medio | invocar el guard + dueño de 19 subcarpetas |
-| **C-7** | **G-4**: 16 tools con parámetros inexistentes en el manifiesto | un cliente que sigue el contrato falla | medio | corregir el manifiesto (es derivado) o el CLI |
-| **C-8** | **S-6 + S-5**: derivados versionados (161 KB + 1.289 KB) | ruido de 370 líneas por audit; inventario rancio | medio | sacarlos de git (el repo ya lo pidió) |
-| **C-9** | **S-1 + S-3**: 54 definiciones y ~130 imports muertos | ~320 LOC de código que nadie llama | medio | norma + guard + test por el ciclo completo |
-| **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial |
-| **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) |
-| **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) |
-| **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones |
+| # | Candidato | Daño si no se paga | Coste | Vía | Estado al 2026-12-12 |
+|---|---|---|---|---|---|
+| **C-1** | **G-1**: el schema MCP de `vault_token_counter` | tool expuesta que falla siempre | bajo | schema ↔ CLI: una línea + test | **SALDADO** (`adc1b710`: enum `command` publicado + shim + test) |
+| **C-2** | **G-2**: AP-04 sin detector | el catálogo miente sobre su enforcement | medio | detector en `vault_audit`, o `cobertura: parcial` como ya hace `fundamentals_catalog` | **SALDADO** (`adc1b710`: detector `aspiracional_en_presente`, informativo y sin peso) |
+| **C-3** | **G-3**: el paso `vault_graph --typed` del protocolo | el grafo enriquecido nunca se regenera solo | bajo | un paso en el registro + test | **SALDADO** (`adc1b710`: PASO 2b del protocolo + manifiesto) |
+| **C-4** | **S-2**: 41 imports stdlib muertos | ruido en el código | bajo | borrar líneas + suite | **SALDADO** (`adc1b710`: 133 fuera) |
+| **C-5** | **S-8**: 5 ADR + 1 PLAN sin enlazar | docs inalcanzables desde el índice | bajo | `docs/README.md` | **SALDADO** (`33175ce4`: filas + guard `indices_sin_enlace` + test) |
+| **C-6** | **G-5**: `assert_folder_owner` muerto + 19 subcarpetas sin dueño | colisiones de escritura entre tools | medio | invocar el guard + dueño de 19 subcarpetas | **SALDADO** (`33175ce4` + `dd20bbe5`: guard cableado en 9 módulos, registro con la verdad; la colisión real era otra, ver abajo) |
+| **C-7** | **G-4**: 16 tools con parámetros inexistentes en el manifiesto | un cliente que sigue el contrato falla | medio | corregir el manifiesto (es derivado) o el CLI | **SALDADO** (`dd20bbe5`: 18 firmas corregidas al CLI + guard `firmas_del_manifiesto` + test) |
+| **C-8** | **S-6 + S-5**: derivados versionados (161 KB + 1.289 KB) | ruido de 370 líneas por audit; inventario rancio | medio | sacarlos de git (el repo ya lo pidió) | **RE-MEDIDO: la vía propuesta es falsa** (ver abajo) |
+| **C-9** | **S-1 + S-3**: 54 definiciones y ~130 imports muertos | ~320 LOC de código que nadie llama | medio | norma + guard + test por el ciclo completo | **SALDADO** (`dd20bbe5`: AP-84 por el ciclo completo; heal con dos fallos propios documentados en `normas/AP-84/porque.md`) |
+| **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial | abierto |
+| **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) | abierto |
+| **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) | abierto |
+| **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones | abierto (son 108 desde AP-84) |
+
+### Re-mediciones del 2026-12-12 (lote de curación)
+
+**C-8: la vía «sacarlos de git (el repo ya lo pidió)» es falsa en su justificación.** Lo que el
+repo hizo con `toolkit-audit-last.json` fue cerrar el síntoma con checkout (PLAN-CURE R2, cerrado),
+no pedir desversionarlo. Y desversionarlo tiene un coste que el hallazgo no medía:
+`docs/DISPONIBILIDAD-DE-TOOLS.md` deriva su columna «Ejemplo verificado» de ese last-run;
+sin el JSON versionado, un clone limpio genera un doc distinto y el gate `doc_sync` cae en
+`disponibilidad_desincronizada`. Desversionarlo exige decidir antes de dónde sale esa columna
+(p. ej. de `toolkit-audit-baseline.json`, estable). Queda como decisión del responsable con este
+coste sobre la mesa, no como pendiente mecánico. El rancio de `inventario-maestro.yaml` (S-5,
+663 commits atrás) tampoco se paga regenerando a ciegas: no hay test de frescura y el diff de
+47.848 líneas no añade garantía; la salida honesta es un test de frescura contra `source_sha`
+o regenerarlo en el carril de análisis, decisión también del responsable.
+
+**C-6: la colisión real era distinta de la medida.** El registro no tenía «19 subcarpetas sin
+dueño» dispersas: tenía UNA colisión real (`08_Runbooks/deploy` reclamada por `vault_release_save`
+mientras `vault_runbook_save --category deploy` también escribe ahí) y el guard muerto. Al
+cablearlo en el onboarding (commit `dd20bbe5`) el guard detectó que el onboarding escribe en 17
+subcarpetas registradas como exclusivas de otras tools (diagrams, knowledge, flows, runbooks,
+patterns, tests, infra). Decisión: son compartidas por diseño (owner `None` con los dos
+escritores en la description), como ya lo era `deploy` tras la primera corrección. El guard
+queda vivo para detectar a un tercero nuevo.
+
+**C-9: el guard falló contra la evidencia humana su primer día.** El heal borró
+`import vault_regex  # noqa: F401,E402` de `vault_encoding` — el ancla que hace importable
+`vault/` del checkout — y el paso `sdd` del pre-commit quedó roto con ImportError. Reparado,
+el criterio corregido (el `noqa` es la declaración humana de deliberación: ni el guard ni el
+heal lo tocan) y el fallo documentado en `normas/AP-84/porque.md`. Los nombres muertos de los
+cinco ficheros revertidos a HEAD están congelados en la baseline fundacional: la sanación del
+resto espera una herramienta que edite el AST, no líneas.
 
 **Seguro sin OK:** C-4, C-5, C-10 (parcial), S-10 (artefactos de build).
 **Necesitan ciclo completo (síntoma → norma → guard → test):** C-2, C-9, C-12.
