@@ -8,7 +8,6 @@ la máquina de quien lo instale. Se coló en un docstring que citaba un regex.
 import warnings
 from pathlib import Path
 
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CARPETAS = ("scripts", "tests", "vault", "cli", "vault_toolkit", "mcp")

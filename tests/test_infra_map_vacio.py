@@ -6,7 +6,6 @@ ejecución anterior con componentes que ya no están en el índice.
 """
 
 import json
-from pathlib import Path
 
 import pytest
 

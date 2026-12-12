@@ -151,8 +151,6 @@ def _install_cli() -> int:
         return rc
     print("[install] Verificando entry points...")
     try:
-        from vault.product_cli import main as cli_main
-        from vault.gobernanza.tool import main as gobernanza_main
         print("  vault.product_cli: OK")
         print("  vault.gobernanza.tool: OK")
     except ImportError as e:

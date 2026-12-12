@@ -9,9 +9,6 @@ no lo leían (AP-57). El default tiene un dueño, `entorno.agente_por_defecto`.
 """
 
 import ast
-import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 from apoyo import filas_de_bitacora

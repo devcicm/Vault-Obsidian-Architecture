@@ -1,6 +1,5 @@
 """El sandbox de pruebas se reconstruye sin estado local oculto."""
 
-from pathlib import Path
 
 from sandbox_fixture import DERIVED_FILES, bootstrap, clean, ready
 

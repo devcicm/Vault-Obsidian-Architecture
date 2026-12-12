@@ -11,7 +11,6 @@ each append, and the second write clobbered the first (lost entry). This test
 drives many concurrent adds and asserts every entry survives, whole.
 """
 
-import os
 import json
 import threading
 from pathlib import Path

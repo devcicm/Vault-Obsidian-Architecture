@@ -8,7 +8,6 @@ roto), pero los chequeos de contenido son de las notas: lo que vive fuera de
 toda sección tiene veredicto estructural (CN-02), no de metadatos.
 """
 
-import json
 import sys
 from pathlib import Path
 

@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """Tests for vault_relation_add — entity relationship registration."""
 
-import json
-from pathlib import Path
 
-import pytest
 
 
 def _apuntar_al_vault(raiz):

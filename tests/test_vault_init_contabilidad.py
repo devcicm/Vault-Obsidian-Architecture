@@ -4,7 +4,6 @@ Los primers se escribían con `Path.write_text`: sin temp+replace, sin escaneo
 de secretos y fuera del ledger, así que no contaban como trabajo.
 """
 
-from pathlib import Path
 
 import pytest
 

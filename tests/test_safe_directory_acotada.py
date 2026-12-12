@@ -19,7 +19,6 @@ Lo que estos tests fijan:
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path
 

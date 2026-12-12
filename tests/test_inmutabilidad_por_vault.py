@@ -24,12 +24,10 @@ declaración. La decisión de qué es histórico en **su** vault es suya.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
-from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path
 
 import vault_io  # noqa: E402
 import vault_write  # noqa: E402

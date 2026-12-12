@@ -10,7 +10,6 @@ mechanism as `indices` and `tags`. Without a producer the main action still
 succeeds and the envelope says the row was not written.
 """
 
-import json
 from pathlib import Path
 
 import pytest

@@ -11,7 +11,6 @@ Tres causas, una prueba por cada una:
 """
 
 import json
-import subprocess
 
 import vault_subproceso
 import sys

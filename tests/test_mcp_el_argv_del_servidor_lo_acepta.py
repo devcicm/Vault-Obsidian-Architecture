@@ -14,7 +14,6 @@ arrancado) no es el bug: el bug es que el **parser** lo rechaza.
 """
 
 import json
-from pathlib import Path
 
 import apoyo
 import pytest

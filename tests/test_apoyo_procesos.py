@@ -1,6 +1,5 @@
 """Process helpers keep test subprocess contracts in one place."""
 
-from pathlib import Path
 
 from apoyo import correr_python, esperar_condicion, lanzar_python
 

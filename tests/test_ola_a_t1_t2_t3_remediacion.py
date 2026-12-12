@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 
-import pytest
 
 from apoyo import ROOT, correr_tool
 from test_mcp_http_seguridad import TOKEN, Servidor

@@ -5,7 +5,6 @@ Tests for vault_regex module.
 Run with: python -m pytest tests/test_vault_regex.py -v
 """
 
-import os
 
 
 import pytest

@@ -46,7 +46,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # La configuración se lee del registro único, no con un default por punto
 # de uso. Ver `vault_entorno.py`.
-from vault_entorno import leer as _env
 
 from vault.indices.enumeracion import NOMBRES_DE_INDICE  # noqa: E402
 from vault.indices.enumeracion import es_nota_indexable  # noqa: E402

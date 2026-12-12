@@ -364,6 +364,71 @@ def indices_sin_enlace(raiz: Path = None) -> List[Dict]:
     return problemas
 
 
+# Décima comprobación (2026-12-12, inventario de gaps G-4/C-7). Las firmas
+# `#### vault_X(param?, ...)` del manifiesto son el contrato público del
+# parámetro. Medido ese día: 18 firmas documentaban parámetros que ni el
+# esquema MCP ni el CLI aceptan — `vault_code_tag` publicaba `sync_vault`/
+# `dry_run`, `vault_quality_check` firmaba `project` que nunca aceptó,
+# `vault_standard_upgrade` documentaba `from_version/to_version/check_only/
+# init_version` donde el CLI dice `--from/--to/--check/--init`. Un cliente
+# que sigue el contrato falla la llamada. La corrección fue del manifiesto —
+# derivado del CLI, no al revés: renombrar flags rompe usuarios. `...` es
+# abreviatura de la firma y `a|b` son formas de un mismo parámetro: no son
+# hallazgos. La comparación normaliza `_` a `-`: el manifiesto escribe en
+# snake y el catálogo conserva el formato del flag.
+RE_FIRMA_MANIFIESTO = re.compile(r"^#{3,4}\s+`?(vault_[a-z0-9_]+)\(([^)`]*)\)", re.M)
+
+
+def firmas_del_manifiesto(raiz: Path = None) -> List[Dict]:
+    """Toda firma del manifiesto nombra parámetros que el catálogo o el CLI aceptan."""
+    raiz = Path(raiz) if raiz is not None else REPO_ROOT
+    # AP-57: el criterio "qué es el manifiesto" tiene dueño
+    # (`vault_audit_catalog.manifiesto_del_estandar`); no se re-busca por nombre.
+    from vault_audit_catalog import manifiesto_del_estandar
+
+    ruta_manifiesto = manifiesto_del_estandar(raiz)
+    if ruta_manifiesto is None or not ruta_manifiesto.is_file():
+        return []  # silencio: default; su existencia la vigila su dueño
+    texto = ruta_manifiesto.read_bytes().decode("utf-8", "replace")
+    ruta_catalogo = raiz / "mcp" / "nodejs" / "tools-catalog.json"
+    catalogo = json.loads(ruta_catalogo.read_text(encoding="utf-8"))["tools"] if ruta_catalogo.is_file() else {}
+    problemas: List[Dict] = []
+    for m in RE_FIRMA_MANIFIESTO.finditer(texto):
+        stem, params = m.group(1), m.group(2)
+        nombres = []
+        for par in (p.strip() for p in params.split(",")):
+            if not par or par in ("...", "…"):
+                continue
+            for alternativa in par.split("|"):
+                alternativa = re.sub(r"\?+$", "", alternativa.strip())
+                if alternativa:
+                    nombres.append(alternativa)
+        if not nombres:
+            continue
+        entrada = catalogo.get(stem) or {}
+        esquema = set((entrada.get("inputSchema") or {}).get("properties") or {})
+        script = entrada.get("script")
+        reales_cli = set()
+        if script:
+            ruta_script = raiz / "scripts" / script
+            if ruta_script.is_file():
+                reales_cli = {f[2:] for f in _flags_declarados(ruta_script)}
+        aceptados = esquema | {f.replace("_", "-") for f in reales_cli} | reales_cli
+        fantasmas = sorted(
+            n for n in nombres
+            if n not in aceptados and n.replace("_", "-") not in aceptados
+        )
+        if fantasmas:
+            linea = texto.count("\n", 0, m.start()) + 1
+            problemas.append({
+                "kind": "firma_con_parametro_fantasma",
+                "detail": (f"vault-obsidian-architecture.md:{linea} firma "
+                           f"{stem}({', '.join(nombres)}) con parámetros que "
+                           f"ni el esquema MCP ni el CLI aceptan: {', '.join(fantasmas)}"),
+            })
+    return problemas
+
+
 # Séptima comprobación (2026-10-02). La sexta medía los `.md` escritos a mano y
 # era ciega a las recetas que de verdad llegan al agente: el `example` del
 # catálogo MCP, `nextActions` del audit, el `tool_hint` del registro de
@@ -690,6 +755,7 @@ def scan() -> Dict:
     problems.extend(adr_citados_sin_fichero())  # AP-72
     problems.extend(enlaces_relativos_rotos())  # SD-10
     problems.extend(indices_sin_enlace())  # C-5: el inverso de AP-72
+    problems.extend(firmas_del_manifiesto())  # G-4/C-7: firma ≠ contrato real
     problems.extend(auditoria_de_prompts.auditar_skills(REPO_ROOT / "agent" / "skills", REPO_ROOT))  # RSC-3
     problems.extend(disponibilidad_problemas())
     problems.extend(tabla_del_readme_raiz())

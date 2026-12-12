@@ -24,8 +24,6 @@ Escenarios exigidos por el GOAL R18 §1:
   - Positivo: mecanismo sobre objetos git reales, con decision formal.
 """
 import importlib.util
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

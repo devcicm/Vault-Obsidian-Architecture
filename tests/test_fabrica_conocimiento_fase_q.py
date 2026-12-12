@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -13,7 +12,6 @@ import vault_ingest
 import vault_io
 import vault_mcp_catalog
 import vault_norms_catalog
-import vault_propagate
 import vault_reindex
 import vault_ronda
 import vault_write

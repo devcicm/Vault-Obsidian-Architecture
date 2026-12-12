@@ -47,7 +47,6 @@ from vault_io import (
 )
 import uuid
 
-from datetime import datetime, timezone
 
 from pathlib import Path
 

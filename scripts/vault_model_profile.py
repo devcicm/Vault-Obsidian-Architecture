@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import wrap_main
 from vault_io import atomic_write_text, assert_within_vault
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

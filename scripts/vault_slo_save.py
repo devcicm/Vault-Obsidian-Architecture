@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional
 
 from vault_errors import wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
-from vault_lib import yaml_scalar, slug_acotado, utcnow
+from vault_lib import slug_acotado, utcnow
 from vault_encoding import sanitize_content
 from vault_io import assert_within_vault, get_vault_root, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio

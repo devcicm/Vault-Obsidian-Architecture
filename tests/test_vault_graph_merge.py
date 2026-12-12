@@ -2,9 +2,7 @@
 """Tests for vault_graph_merge — knowledge graph enrichment."""
 
 import json
-from pathlib import Path
 
-import pytest
 
 
 def _apuntar_al_vault(raiz):

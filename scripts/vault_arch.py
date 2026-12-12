@@ -1291,6 +1291,119 @@ def funciones_largas(raiz: Path | None = None, tope: int = LINEAS_FUNCION_LARGA)
     return dict(sorted(largas.items()))
 
 
+#: AP-84 — nombres sin consumidor (C-9, 2026-12-12). Dónde se miden: los
+#: módulos de producción y los tests — un test que llama a una función privada
+#: es un consumidor, no un fantasma. `_archived/` no se ejecuta y no cuenta
+#: (no-derogación: su código muerto es museo, no deuda viva).
+DIRECTORIOS_NOMBRES = ("scripts", "vault", "cli", "vault_toolkit", "tests")
+
+
+def nombres_muertos(raiz: Path | None = None) -> dict[str, str]:
+    """AP-84: `{"ruta::nombre": "import" | "definicion"}` sin consumidor.
+
+    Un import que el módulo no usa es una arista falsa del grafo de imports;
+    una definición privada que nadie referencia es una promesa de API que no
+    existe. El detector es AST puro (sin dependencias fuera de stdlib) y mira
+    ids de `ast.Name`, no texto, para no cazar comentarios. Se equivoca hacia
+    el lado que no bloquea: una referencia por string —`mock.patch("mod._x")`,
+    un registro por nombre— no la ve; esos nombres entran a la baseline
+    fundacional y se saldan a mano cuando se confirma que nadie los toma por
+    nombre. Los re-exports viven en `__all__`: un nombre que el módulo
+    publica no está muerto aunque su cuerpo no lo use.
+    """
+    raiz = raiz or REPO_ROOT
+    ficheros: dict[Path, tuple[set, set, set]] = {}
+    for d in DIRECTORIOS_NOMBRES:
+        for ruta in sorted((raiz / d).rglob("*.py")):
+            rel = ruta.relative_to(raiz).as_posix()
+            if "/_archived/" in f"/{rel}" or "/node_modules/" in f"/{rel}":
+                continue
+            try:
+                arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):  # silencio: default
+                continue
+            ligados: set[str] = set()
+            usados: set[str] = set()
+            privados: set[tuple[str, str]] = set()
+            publica: set[str] = set()
+            lineas_texto = ruta.read_text(encoding="utf-8").splitlines()
+
+            def recorre(nodo, en_typechecking=False):
+                """Recorrido con pila: los imports bajo `if TYPE_CHECKING:`
+                no se auditan — su consumidor son las anotaciones de tipo."""
+                if isinstance(nodo, ast.If) and isinstance(nodo.test, ast.Name) \
+                        and nodo.test.id == "TYPE_CHECKING":
+                    usados.add(nodo.test.id)  # el guardia del bloque es un uso
+                    for hijo in nodo.body:
+                        recorre(hijo, True)
+                    for hijo in nodo.orelse:
+                        recorre(hijo, en_typechecking)
+                    return
+                if isinstance(nodo, (ast.Import, ast.ImportFrom)):
+                    if getattr(nodo, "module", None) == "__future__":
+                        return  # activa el parser: no se usa por nombre
+                    linea_import = (lineas_texto[nodo.lineno - 1]
+                                    if nodo.lineno <= len(lineas_texto) else "")
+                    if "noqa" in linea_import.lower():
+                        # noqa: la declaración humana de un import deliberado.
+                        # Un noqa F401 puede estar anclando el path (el fallo
+                        # del 2026-12-12: borrar `import vault_regex  # noqa:
+                        # F401,E402` de vault_encoding dejó que un `vault` de
+                        # site-packages ganara al del repo). No se audita.
+                        for alias in nodo.names:
+                            if alias.name != "*":
+                                usados.add(alias.asname or alias.name.split(".")[0])
+                        return
+                    if not en_typechecking:
+                        for alias in nodo.names:
+                            if alias.name == "*" or alias.name.startswith("_"):
+                                continue  # `import *` y privados ajenos no se auditan
+                            ligados.add(alias.asname or alias.name.split(".")[0])
+                elif isinstance(nodo, ast.Name):
+                    usados.add(nodo.id)
+                elif isinstance(nodo, ast.Attribute):
+                    usados.add(nodo.attr)
+                elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if nodo.name.startswith("__"):
+                        pass  # dunder: protocolo, no API
+                    elif nodo.name.startswith("_"):
+                        privados.add((nodo.name, f"{ruta.relative_to(raiz).as_posix()}::{nodo.name}"))
+                elif isinstance(nodo, ast.Assign):
+                    for objetivo in nodo.targets:
+                        if isinstance(objetivo, ast.Name) and objetivo.id.startswith("_"):
+                            privados.add((objetivo.id, f"{ruta.relative_to(raiz).as_posix()}::{objetivo.id}"))
+                for hijo in ast.iter_child_nodes(nodo):
+                    recorre(hijo, en_typechecking)
+
+            recorre(arbol)
+            # `__all__` publica aunque el cuerpo no use el nombre.
+            for nodo in ast.walk(arbol):
+                if isinstance(nodo, ast.Assign) and any(
+                        isinstance(t, ast.Name) and t.id == "__all__" for t in nodo.targets):
+                    for elemento in ast.walk(nodo.value):
+                        if isinstance(elemento, ast.Constant) and isinstance(elemento.value, str):
+                            publica.add(elemento.value)
+            ficheros[ruta] = (ligados, usados | publica, privados)
+
+    todos_usados = set()
+    for ligados, usados, _ in ficheros.values():
+        todos_usados |= usados
+
+    muertos: dict[str, str] = {}
+    for ruta, (ligados, usados, privados) in ficheros.items():
+        rel = ruta.relative_to(raiz).as_posix()
+        # AP-84, cara 1: import sin consumidor en su propio módulo. En un
+        # `__init__.py` un import sin uso es re-export de paquete: vivo.
+        if ruta.name != "__init__.py":
+            for nombre in sorted(ligados - usados):
+                muertos[f"{rel}::{nombre}"] = "import"
+        # AP-84, cara 2: definición privada que nadie referencia en el repo.
+        for nombre, rel_nombre in privados:
+            if nombre not in todos_usados:
+                muertos[rel_nombre] = "definicion"
+    return dict(sorted(muertos.items()))
+
+
 def logica_en_el_puente() -> dict[str, int]:
     """Líneas de lógica que siguen en `scripts/`, por módulo que viaja en la wheel.
 
@@ -3170,6 +3283,14 @@ def check(strict: bool = False) -> dict:
     # AP-66, sin baseline: se midió cero al declararla.
     crecen = costes_que_crecen()
 
+    # AP-84 — nombres sin consumidor (C-9, 2026-12-12). Baseline que solo
+    # encoge: un nombre muerto nuevo bloquea en el commit que lo introduce;
+    # el que se quita sale de la baseline al congelar, como la deuda saldada.
+    base_muertos = _leer_baseline().get("dead_names", {})
+    muertos = nombres_muertos()
+    muertos_nuevos = sorted(k for k in muertos if k not in base_muertos)
+    muertos_saldados = sorted(k for k in base_muertos if k not in muertos)
+
     return {
         "ok": not nuevos and not huerfanos and not ausentes and not vinc_nuevos
               and not sin_presupuesto
@@ -3182,9 +3303,11 @@ def check(strict: bool = False) -> dict:
               and not contrato_puente["ancla_con_hogar"]
               and not crecen
               and not largas_nuevas and not largas_crecen
+              and not muertos_nuevos
               and not (strict and (saldados or vinc_saldados or rutas_saldadas
                                    or puerto_saldados or sis_saldadas
-                                   or puente_saldados or largas_saldadas)),
+                                   or puente_saldados or largas_saldadas
+                                   or muertos_saldados)),
         "tool": "vault_arch",
         "contexts": len(CONTEXTS),
         "modules": len(_mapa_modulos()),
@@ -3289,6 +3412,11 @@ def check(strict: bool = False) -> dict:
         # AP-66 — un bucle cuyo coste crece con algo que no es lo medido.
         "growing_costs": crecen,
         "crossings": actuales,
+        # AP-84: la foto de nombres muertos que la baseline fundacional congela.
+        "new_dead_names": muertos_nuevos,
+        "settled_dead_names": muertos_saldados,
+        "dead_names_total": len(muertos),
+        "dead_names_baseline": len(base_muertos),
     }
 
 
@@ -3320,6 +3448,12 @@ def freeze() -> dict:
                                      for e in escrituras_de_sistema_ajenas()}),
             "bridge_modules": modulos_sin_hogar(),
             "long_functions": funciones_largas(),
+            # AP-84 (C-9, 2026-12-12): los nombres muertos que ya había al
+            # estrenar el guard —re-exports de facto, imports en paréntesis
+            # multilínea y definiciones privadas consumidas por string—
+            # entran congelados con su baseline fundacional y solo pueden
+            # encoger: cada heal los saca.
+            "dead_names": nombres_muertos(),
         },
         campo_descripcion="note",
     )

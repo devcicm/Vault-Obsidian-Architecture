@@ -3,7 +3,6 @@
 Negativas obligatorias: si el impacto no se puede determinar con seguridad, el
 plan AMPLIA o exige la suite completa. Un test no seleccionado es NOT_RUN.
 """
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

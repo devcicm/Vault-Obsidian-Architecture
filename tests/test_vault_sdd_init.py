@@ -7,16 +7,12 @@ Run from repo root:
 
 import re
 import sys
-import os
 import json
-import shutil
-import subprocess
 
 import vault_subproceso
 from pathlib import Path
 
 
-import pytest
 
 from vault_sdd_init import (
     EXPECTED_OUTPUTS,
@@ -154,7 +150,6 @@ class TestSkillExecution:
 
     def test_dry_run_does_not_create_files(self, tmp_test_dir, monkeypatch):
         """Dry-run mode should not write any files."""
-        from vault_io import VAULT_ROOT
 
         # Se apunta la raíz, no la constante: `vault_sdd_init` migró al
         # contexto Ciclo de vida y ya no tiene `VAULT_ROOT` propia.
@@ -180,7 +175,6 @@ class TestSkillExecution:
 
     def test_skill_idempotency(self, tmp_test_dir):
         """Running skill twice produces same files."""
-        from vault_io import VAULT_ROOT
 
         # Run twice with same input
         # Compare hashes of generated files

@@ -77,7 +77,6 @@ def test_el_reanclaje_es_auditable(tmp_path, raiz_restaurada):
 
 
 def test_cambiar_a_vault_anidado_no_reancla_el_estado_activo(tmp_path, raiz_restaurada):
-    import vault_raiz  # noqa: F401 — registra el alias público del módulo
 
     anterior = tmp_path / "vault"
     anidado = anterior / "hijo"

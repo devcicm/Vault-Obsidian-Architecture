@@ -26,7 +26,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import yaml  # el criterio del consumidor, no un regex (AP-44)
 
@@ -38,7 +38,6 @@ from vault_io import (
     normalize_stem,
     SNAPSHOT_DIRS,
 )
-from vault_lib import read_frontmatter as _leer_frontmatter
 from vault_lib import yaml_scalar
 from vault_registry import NON_SECTION_ROOT_FOLDERS
 

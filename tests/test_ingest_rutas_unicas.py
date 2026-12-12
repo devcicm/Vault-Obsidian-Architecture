@@ -7,7 +7,6 @@ escritura salía como «ya existe» y su contenido no llegaba al vault, aunque e
 el texto de origen era material distinto.
 """
 
-from pathlib import Path
 
 
 CUERPO = "Contenido propio de este bloque, distinto de los demás. " * 3

@@ -14,7 +14,6 @@ documentado, y que activarla no cambie lo que se escribe.
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 

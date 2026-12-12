@@ -36,7 +36,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_io import atomic_write_text, write_report, resolve_input_path
 from vault_lib import utcnow
-import vault_subproceso
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

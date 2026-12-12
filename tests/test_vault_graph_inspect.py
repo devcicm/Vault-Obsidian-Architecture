@@ -3,7 +3,6 @@
 Run: python -m pytest tests/test_vault_graph_inspect.py -v
 """
 
-from pathlib import Path
 
 
 from vault_graph_inspect import (

@@ -65,7 +65,6 @@ from vault_fundamentals_catalog import cia_por_defecto
 from vault_errors import con_huella, con_plan_aceptado, emit_error, emit_fallo, wrap_main
 # superseded_by: vault_errors.proyecto_registrado (v40.34). Vivió aquí;
 # se reexporta para quien lo importara de la tool.
-from vault_errors import proyecto_registrado  # noqa: F401
 from vault_io import (assert_within_vault, atomic_write_json, atomic_write_text,
                       escrituras_en_lote, file_lock, get_vault_root, is_snapshot_path,
                       refrescar_indice_de_seccion, write_report)
@@ -73,7 +72,6 @@ from vault_registry import es_artefacto_derivado
 from vault_lib import parse_frontmatter_with_body, utcnow
 from vault_norms_catalog import STATUS_VOCAB
 from vault_undo import _guardar_version_actual
-import vault_subproceso
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

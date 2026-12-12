@@ -825,7 +825,7 @@ Lee una nota por ruta relativa y retorna su contenido estructurado.
 
 ---
 
-#### `vault_append(path, content, section?, timestamped?)`
+#### `vault_append(path, content, section?, no_timestamp?)`
 
 Agrega contenido a una nota existente sin crear versión histórica (append es no-destructivo).
 
@@ -1003,7 +1003,7 @@ Registra errores, antipatrones, vulnerabilidades y reglas WAF con trazabilidad c
 
 ---
 
-#### `vault_project_status(project, status, summary, modified_files?)`
+#### `vault_project_status(project, status, summary, files?)`
 
 Actualiza `01_Projects/{slug}/status.md` y hace append a `changelog.md`.
 
@@ -1077,7 +1077,7 @@ Documenta las variables de entorno de un proyecto por ambiente. Nunca almacena v
 
 ---
 
-#### `vault_pattern_save(project, name, type, status, description, files?, related_patterns?, notes?)`
+#### `vault_pattern_save(project, name, type, status, description, files?, related?, notes?)`
 
 Registra o actualiza un patrón con su estado evolutivo.
 
@@ -1196,7 +1196,7 @@ Guarda un diagrama en el vault. Los diagramas Mermaid se renderizan automáticam
 
 ---
 
-#### `vault_relation_add(project, from_entity, to_entity, relation_type, cardinality, label?, description?, entity_type?)`
+#### `vault_relation_add(project, from, to, relation_type, cardinality, label?, description?, entity_type?)`
 
 Agrega una relación de cardinalidad o dependencia y **auto-genera el ERD Mermaid del proyecto**.
 
@@ -2246,7 +2246,7 @@ _Actualizado: 2026-05-06 · deps: 4 · frameworks: 1 · ADRs: 2 · patrones: 3_
 
 ---
 
-#### `vault_code_module(project, file_path, description, language?, iso_type?, methods?, classes?, constants?, exceptions?, exports?, imports_from?, responsibilities?, notes?, tags?, tag_source?)`
+#### `vault_code_module(project, file_path, description, language?, iso_type?, methods?, classes?, constants?, exceptions?, exports?, imports?, responsibilities?, notes?, tags?, tag_source?)`
 
 Crea o actualiza la nota de documentación IEEE 1016 de un archivo de código en `11_Code/{project}/{file-slug}.md`. Cuando se proveen `--classes`, genera automáticamente un bloque `classDiagram` Mermaid en la nota. Los campos `methods[]` y `classes[]` se indexan en `.code-index.json` para permitir búsqueda por nombre de método o clase con `vault_code_query`.
 
@@ -2654,7 +2654,7 @@ python scripts/vault_code_review.py --path . --project mi-api --staged --run-lin
 
 ---
 
-#### `vault_code_tag(define?, apply?, remove?, link_vault?, file?, symbol?, scan?, list?, tag_note?, sync_vault?, dry_run?)`
+#### `vault_code_tag(define?, apply?, remove?, scan?, list?, tag_note?, link_vault?, unlink_vault?)`
 
 Etiquetado bidireccional en comentarios de código fuente (`@norm` y `@vault:`) promovido al Grupo 12 (`Código`, expuesto en MCP y en la wheel del consumidor) para enlazar archivos, namespaces, clases y métodos con sus notas de documentación, requisitos o ADRs sin saturar el código fuente.
 
@@ -2974,7 +2974,7 @@ Escanea archivos de código fuente en busca de vulnerabilidades de seguridad con
 
 ---
 
-#### `vault_section_index(folder, include_subdirs?)`
+#### `vault_section_index(folder, no_subdirs?)`
 
 Genera o actualiza `{folder}/index.md` con un índice legible de todas las notas de esa sección. Es un **artefacto derivado** — nunca se edita a mano, siempre se regenera desde las notas existentes.
 
@@ -3449,7 +3449,7 @@ Registra una decisión significativa tomada por un agente de IA en `16_AI_Govern
 
 ---
 
-#### `vault_standard_upgrade(from_version?, to_version?, check_only?, init_version?, agent?, upgrade_notes?)`
+#### `vault_standard_upgrade(from?, to?, check?, init?, agent?, upgrade_notes?)`
 
 Detecta y aplica migraciones entre versiones del estándar. Lee `00_System/standard-version.json` para obtener la versión actual aplicada.
 
@@ -3670,13 +3670,13 @@ Consulta el log de cambios.
 
 > **Propósito:** scoring multidimensional de calidad de contenido y registro canónico de los fundamentos de datos.
 
-#### `vault_quality_check(project?)`
+#### `vault_quality_check(check?, integrity?, iso_quality?, min_score?, path?)`
 
 Scoring por nota con 9 dimensiones DQ (integrity, consistency, completeness, accuracy, validity, timeliness, authenticity, non_repudiation, uniqueness). Genera `00_System/quality-index.json`. `vault_audit` lo consume para el bloque `dqHealth`.
 
 **Retorna:** `{ ok, overall_dq_score, notes_below_07, generated_at, generated_by }`
 
-#### `vault_fundamentals(action?)`
+#### `vault_fundamentals(check?, coverage?, doc?, framework?, list?, matrix?)`
 
 Registro canónico de los **8 Fundamentos de Datos** (F1 INTEGRIDAD … F8 NO_REPUDIO). Mapea cada fundamento a su dimensión DQ, frontmatter fields y tools que lo implementan. Genera `00_System/data-fundamentals.json` + `.md`.
 
@@ -3709,15 +3709,15 @@ Acciones: `notify` (marca `propagation_pending` en frontmatter), `queue` (escrib
 
 > **Propósito:** medir y registrar consumo de tokens LLM por sesión y proyecto.
 
-#### `vault_tokens(project?, last?)`
+#### `vault_tokens(query?, since?, summary?, top?, reset?)`
 
 Lee `00_System/token-log.json` y devuelve resumen de tokens consumidos por sesión/proyecto/modelo.
 
-#### `vault_token_counter(tokens, project?, model?)`
+#### `vault_token_counter(command?, tokens?, text?, flow_id?, ...)`
 
 Registra consumo puntual de tokens. Append atómico a `00_System/token-log.json`.
 
-#### `vault_token_service(action, project?)`
+#### `vault_token_service(host?, port?)`
 
 Servicio de token tracking con `file_lock` para escrituras concurrentes seguras. Acciones: `log`, `summary`, `reset`.
 
@@ -3727,7 +3727,7 @@ Servicio de token tracking con `file_lock` para escrituras concurrentes seguras.
 
 > **Propósito:** detectar cambios entre sesiones y mantener un registro canónico de tags.
 
-#### `vault_delta(dry_run?, project?, min_risk?, snapshot_only?)`
+#### `vault_delta(dry_run?, project?, min_risk?, snapshot?)`
 
 Compara `99_Index/hash-index.json` (baseline de la sesión anterior) contra el estado actual del vault via SHA-256 por nota. Calcula `changed/added/deleted` y expande el conjunto via BFS sobre el grafo inverso para encontrar `stale_deps` transitivos.
 
@@ -3747,7 +3747,7 @@ La ronda de trabajo de un agente. `--abrir --agente --objetivo` acuña un `round
 
 **Cuándo usar:** la abre el agente al empezar una tanda de trabajo y la cierra al terminarla. Nadie la abre por él: sin `--abrir`, `vault_write` escribe igual que antes.
 
-#### `vault_tags(dry_run?, project?)`
+#### `vault_tags(dry_run?, audit?, ledger?, suggest?, propose_topics?, rename?, backfill_ledger?)`
 
 Mantiene `00_System/tag-registry.json`: escanea todos los frontmatter, acumula `{tag: {notes, count}}`, genera `99_Index/tag-index.md` con wiki-links agrupados por tag.
 
@@ -3761,7 +3761,7 @@ Mantiene `00_System/tag-registry.json`: escanea todos los frontmatter, acumula `
 
 ---
 
-#### `vault_incident_save(project, title, severity, description?, ...)`
+#### `vault_incident_save(project, title, severity, impact?, ...)`
 
 Registra un incidente con ciclo de vida completo. Escribe en `02_Observability/incidents/{project}-{YYYY-MM-DD}-{slug}.md`.
 
@@ -3819,7 +3819,7 @@ Define o actualiza un SLO con cálculo automático de error budget. Escribe en `
 
 ---
 
-#### `vault_release_save(project, version, release_type, ...)`
+#### `vault_release_save(project, version, type, ...)`
 
 Registra un release y actualiza `01_Projects/{project}/changelog.md` automáticamente con `file_lock` (atómico). Escribe en `08_Runbooks/deploy/{project}-release-{version}.md`.
 
@@ -3844,7 +3844,7 @@ Registra un release y actualiza `01_Projects/{project}/changelog.md` automática
 
 ---
 
-#### `vault_env_matrix(project, env, variables?, ...)`
+#### `vault_env_matrix(project, env, env_vars?, ...)`
 
 Documenta variables de entorno por ambiente sin almacenar valores secretos — solo nombres y clasificación. Escribe en `09_Infrastructure/envs/{project}-{env}.md`.
 
@@ -4138,7 +4138,7 @@ Lo ingerido entra con `status: draft` y `cia_integrity: low`, de modo que el rer
 
 #### `vault_norms(list?, show?, scan?, apply?, rebuild?)`
 
-Catálogo embebido de las **107 normas** del estándar (83 AP + 12 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
+Catálogo embebido de las **108 normas** del estándar (84 AP + 12 PAT + 7 SP + 5 CN), con la numeración de antipatrones contigua de `AP-01` a `AP-83`. Fuente de verdad: `NORM_CATALOG` en `vault_norms_catalog.py` (`vault_norms.py` lo reexporta). Proyección: `00_System/norm-registry.json`.
 
 > **AP-26..AP-30 (v39):** completitud de frontmatter — tags, `type`, bloque YAML, `status` y clasificación CIA. Estaban **aplicados por `vault_audit` desde v30** (penalizan el health score y tienen etiqueta propia en su salida) pero nunca se registraron en el catálogo: `vault_norms --list` no los mostraba. El hueco lo detectó el chequeo de contiguidad de `vault_sdd_init` al dejar de estar clavado en `AP-01..AP-25`. Registrados sin alterar el comportamiento del audit.
 
@@ -12793,6 +12793,20 @@ Norma interna de desarrollo del estándar (`SPEC-05` Etapa 2): los pipelines int
 dependencias como DAG acíclico validado con `graphlib.TopologicalSorter` (`vault_fix_all.py`), y
 las mutaciones compuestas en lote disponen de compensación determinista por pre-SHA Git
 (`SagaPreSha`) y checkpoints JSONL idempotentes con replay (`CheckpointLog`) bajo `00_System/`.
+
+### AP-84 - Nombres importados o definidos sin consumidor
+
+**Enforcement:** `guard` · **Audiencia:** `interno_estandar` *(privada)* · **Introducido:** v41.29 (2026-12-12)
+
+Un import que su módulo no usa es una arista falsa del grafo de imports y una definición privada
+que nadie referencia es una promesa de API que nadie puede tomar. `vault_arch.nombres_muertos` la
+detecta por AST —sin dependencias fuera de stdlib, mirando ids de `ast.Name` y no texto— y
+`vault_arch --check` bloquea el nombre muerto nuevo en el commit que lo introduce, con la baseline
+`dead_names` fundacional congelada que solo puede encoger. Los re-exports de facto —un nombre que
+otro módulo toma con `from <módulo> import <nombre>`— se declaran y no se quitan; los imports bajo
+`if TYPE_CHECKING:` no se auditan porque su consumidor son las anotaciones. El heal del
+2026-12-12 (`audits/architecture/heal_imports_ap84.py`) quitó 233 imports muertos con el criterio
+del propio guard y dejó el registro en `audits/_heal_ap84.json`.
 
 ### PAT-11 - Navegación Grafo primero y análisis estructural compacto
 

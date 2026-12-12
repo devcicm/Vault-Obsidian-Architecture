@@ -12,9 +12,17 @@ NORMA = {
         "AP-04": (
             "AP-04 mide la nota: describe como entregado algo que no lo está. "
             "AP-42 mide la tool: está publicada en el catálogo y nunca se "
-            "ejecutó. El discriminador es el sujeto medido —texto frente a "
-            "artefacto ejecutable—, y por eso una la detecta el audit de "
+            "ejecutó. El discriminador es el sujeto medido -texto frente a "
+            "artefacto ejecutable-, y por eso una la detecta el audit de "
             "contenido y la otra el smoke."
+        ),
+        "AP-84": (
+            "Las dos miden ejecución que no ocurre. AP-42 mide la TOOL entera: "
+            "publicada y nunca corrida. AP-84 mide el NOMBRE dentro de un "
+            "módulo: un import que su módulo no usa o una definición privada "
+            "que nadie referencia. Una tool puede pasar el smoke de AP-42 y "
+            "llevar treinta nombres muertos dentro; el discriminador es la "
+            "granularidad —artefacto publicado frente a símbolo interno—."
         ),
     },
     "name": "Tool publicada sin haberse ejecutado nunca",

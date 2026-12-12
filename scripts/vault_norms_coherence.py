@@ -169,7 +169,6 @@ import vault_grafo_import
 import vault_io
 from vault_mcp_catalog import mapa_de_grupos
 import vault_norms_catalog
-import vault_subproceso
 from vault_errors import TOOL_TIMEOUT_SECONDS, emit_error, wrap_main
 from vault.kernel import procesos_git
 from vault_version import CURRENT_VERSION

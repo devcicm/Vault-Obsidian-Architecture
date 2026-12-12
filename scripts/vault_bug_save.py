@@ -55,7 +55,7 @@ from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault.kernel.errores import envelope_de_fallo
 from vault.kernel.fallos import FalloDeDominio
 from vault.kernel.proyectos import leer_registro
-from vault_lib import yaml_scalar, slug_acotado, utcnow
+from vault_lib import slug_acotado, utcnow
 
 
 #: Fases del defecto. El nombre es la subcarpeta: la fase y la ubicación no

@@ -15,7 +15,6 @@ es que la decisión se tomaba veinticuatro veces.
 import json
 import re
 import ast
-import sys
 from pathlib import Path
 
 from apoyo import correr_en_proceso  # noqa: E402

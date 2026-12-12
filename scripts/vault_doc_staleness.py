@@ -25,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import wrap_main
 from vault_io import get_vault_root
 
 SCRIPTS_DIR = Path(__file__).resolve().parent

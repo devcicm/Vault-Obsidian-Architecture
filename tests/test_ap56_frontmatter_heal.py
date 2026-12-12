@@ -7,10 +7,7 @@ contra los cuatro vaults consumidores, y —más importante— fijan lo que la t
 se **niega** a hacer: un healer sin negativas escritas acaba inventando dato.
 """
 
-import sys
-from pathlib import Path
 
-import pytest
 
 
 import vault_io  # noqa: E402

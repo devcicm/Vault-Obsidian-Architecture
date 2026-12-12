@@ -30,7 +30,6 @@ from vault.kernel import construir
 from vault.kernel.normativa import audit_catalog, contrato_nota
 
 import vault_doc_counts
-import vault_io
 import vault_preferences
 
 

@@ -9,7 +9,6 @@ resolviendo como Obsidian, para que una colisión de nombre se vea como AP-21
 (criterio del consumidor, AP-44).
 """
 
-from pathlib import Path
 
 import pytest
 

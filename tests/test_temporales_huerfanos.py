@@ -24,10 +24,8 @@ que no cumple las dos se queda.
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
-from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path
 
 from vault.kernel.escritura import (  # noqa: E402
     PATRON_TEMPORAL,

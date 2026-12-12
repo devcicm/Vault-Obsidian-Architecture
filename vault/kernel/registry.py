@@ -1022,41 +1022,41 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
     },
     # ── 05_Patterns ───────────────────────────────────────────────────────────
     "05_Patterns/design": {
-        "description": "Patrones de diseño GoF: Singleton, Factory, Observer, Strategy, Decorator, Proxy, Command, Adapter, Facade",
-        "owner": "vault_pattern_save",
+        "description": "Patrones de diseño GoF: Singleton, Factory, Observer, Strategy, Decorator, Proxy, Command, Adapter, Facade. Compartida: vault_pattern_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "05_Patterns/architecture": {
-        "description": "Patrones arquitectónicos: MVC, Hexagonal, Event-Driven, CQRS, Microservices, Monolith, BFF, Clean Architecture",
-        "owner": "vault_pattern_save",
+        "description": "Patrones arquitectónicos: MVC, Hexagonal, Event-Driven, CQRS, Microservices, Monolith, BFF, Clean Architecture. Compartida: vault_pattern_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "05_Patterns/code": {
-        "description": "Patrones de código: Retry, Circuit-Breaker, Cache-Aside, Saga, Idempotency, Rate-Limit, Bulkhead",
-        "owner": "vault_pattern_save",
+        "description": "Patrones de código: Retry, Circuit-Breaker, Cache-Aside, Saga, Idempotency, Rate-Limit, Bulkhead. Compartida: vault_pattern_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "05_Patterns/integration": {
-        "description": "Patrones de integración: REST, GraphQL, WebSocket, Pub-Sub, Webhook, gRPC, Message-Queue, Batch",
-        "owner": "vault_pattern_save",
+        "description": "Patrones de integración: REST, GraphQL, WebSocket, Pub-Sub, Webhook, gRPC, Message-Queue, Batch. Compartida: vault_pattern_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     # ── 06_Diagrams ───────────────────────────────────────────────────────────
     "06_Diagrams/entity": {
-        "description": "Diagramas ER y relaciones entre entidades de dominio (Mermaid erDiagram)",
-        "owner": "vault_relation_add",
+        "description": "Diagramas ER y relaciones entre entidades de dominio (Mermaid erDiagram). Compartida: vault_relation_add y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "06_Diagrams/component": {
-        "description": "Diagramas de componentes y módulos de la aplicación (Mermaid graph TD)",
-        "owner": "vault_diagram_save",
+        "description": "Diagramas de componentes y módulos de la aplicación (Mermaid graph TD). Compartida: vault_diagram_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "06_Diagrams/sequence": {
-        "description": "Diagramas de secuencia de flujos de ejecución (Mermaid sequenceDiagram)",
-        "owner": "vault_diagram_save",
+        "description": "Diagramas de secuencia de flujos de ejecución (Mermaid sequenceDiagram). Compartida: vault_diagram_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "06_Diagrams/dependency": {
-        "description": "Grafo de dependencias entre paquetes o módulos (Mermaid graph LR)",
-        "owner": "vault_diagram_save",
+        "description": "Grafo de dependencias entre paquetes o módulos (Mermaid graph LR). Compartida: vault_diagram_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "06_Diagrams/flow": {
-        "description": "Flujos generales, decisiones de proceso, diagramas de negocio (Mermaid flowchart TD)",
-        "owner": "vault_diagram_save",
+        "description": "Flujos generales, decisiones de proceso, diagramas de negocio (Mermaid flowchart TD). Compartida: vault_diagram_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     # ── 07_Knowledge ──────────────────────────────────────────────────────────
     "07_Knowledge/glossary": {
@@ -1068,8 +1068,8 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": "vault_knowledge_save",
     },
     "07_Knowledge/concepts": {
-        "description": "Conceptos técnicos específicos del proyecto (no documentación genérica)",
-        "owner": "vault_knowledge_save",
+        "description": "Conceptos técnicos específicos del proyecto (no documentación genérica). Compartida: vault_knowledge_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "07_Knowledge/business-rules": {
         "description": "Reglas de negocio no obvias: cuándo aplican, excepciones, quién las definió",
@@ -1084,8 +1084,8 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": "vault_knowledge_save",
     },
     "07_Knowledge/frameworks": {
-        "description": "Frameworks usados: rol, convenciones adoptadas, decisiones de configuración",
-        "owner": "vault_knowledge_save",
+        "description": "Frameworks usados: rol, convenciones adoptadas, decisiones de configuración. Compartida: vault_knowledge_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     # ── 08_Runbooks ─────────────────────────────────────────────────────────
     # `deploy` es COMPARTIDA y por eso su owner es None (G-5/C-6, 2026-12-12):
@@ -1100,41 +1100,41 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
         "owner": None,
     },
     "08_Runbooks/debug": {
-        "description": "La app no responde, memory leak, queries lentas (manifiesto §categorías de runbook)",
-        "owner": "vault_runbook_save",
+        "description": "La app no responde, memory leak, queries lentas (manifiesto §categorías de runbook). Compartida: vault_runbook_save --category debug y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "08_Runbooks/setup": {
-        "description": "Configurar el entorno de desarrollo, instalar dependencias (manifiesto §categorías de runbook). La escribe vault_runbook_save --category setup; vault_migrate_docs solo la sugiere en su informe",
-        "owner": "vault_runbook_save",
+        "description": "Configurar el entorno de desarrollo, instalar dependencias (manifiesto §categorías de runbook). La escribe vault_runbook_save --category setup y el onboarding que documenta el proyecto; vault_migrate_docs solo la sugiere en su informe",
+        "owner": None,
     },
     "08_Runbooks/rollback": {
-        "description": "Revertir deploy, rollback de migración de BD (manifiesto §categorías de runbook)",
-        "owner": "vault_runbook_save",
+        "description": "Revertir deploy, rollback de migración de BD (manifiesto §categorías de runbook). Compartida: vault_runbook_save --category rollback y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "08_Runbooks/maintenance": {
-        "description": "Limpiar logs, rotar backups, actualizar certificados (manifiesto §categorías de runbook)",
-        "owner": "vault_runbook_save",
+        "description": "Limpiar logs, rotar backups, actualizar certificados (manifiesto §categorías de runbook). Compartida: vault_runbook_save --category maintenance y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "08_Runbooks/pipeline": {
         "description": "Cómo lanzar, reparar o reintentar un pipeline CI/CD — qué hace cada etapa, cómo diagnosticar fallos comunes. Compartida: vault_runbook_save --category pipeline y vault_onboard (automatización make)",
         "owner": None,
     },
     "08_Runbooks/incident": {
-        "description": "Respuesta a caída de producción, breach de seguridad (manifiesto §categorías de runbook)",
-        "owner": "vault_runbook_save",
+        "description": "Respuesta a caída de producción, breach de seguridad (manifiesto §categorías de runbook). Compartida: vault_runbook_save --category incident y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     # ── 09_Infrastructure ───────────────────────────────────────────────────
     "09_Infrastructure/envs": {
-        "description": "Variables de entorno estáticas por archivo .env — una nota por env file",
-        "owner": "vault_env_save",
+        "description": "Variables de entorno estáticas por archivo .env — una nota por env file. Compartida: vault_env_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "09_Infrastructure/env-matrix": {
-        "description": "Matriz multi-entorno dev/staging/prod/dr/perf (ISO 12207:2017 §6.3.4)",
-        "owner": "vault_env_matrix",
+        "description": "Matriz multi-entorno dev/staging/prod/dr/perf (ISO 12207:2017 §6.3.4). Compartida: vault_env_matrix y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "09_Infrastructure/privacy": {
-        "description": "Registros de tratamiento de datos personales GDPR Art.30 (ISO 27701:2019)",
-        "owner": "vault_privacy_save",
+        "description": "Registros de tratamiento de datos personales GDPR Art.30 (ISO 27701:2019). Compartida: vault_privacy_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "09_Infrastructure/services": {
         "description": "Servicios y aplicaciones desplegadas (manifiesto §mapa de clasificación). Sin owner exclusivo: la sugiere vault_migrate_docs en su informe y la escribe el flujo agéntico vía vault_write",
@@ -1176,12 +1176,12 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
     },
     # ── 13_Flows ────────────────────────────────────────────────────────────
     "13_Flows/workflow": {
-        "description": "Flujos de trabajo y procesos de negocio",
-        "owner": "vault_flow_save",
+        "description": "Flujos de trabajo y procesos de negocio. Compartida: vault_flow_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "13_Flows/pipeline": {
-        "description": "Pipelines de CI/CD, datos o procesamiento",
-        "owner": "vault_flow_save",
+        "description": "Pipelines de CI/CD, datos o procesamiento. Compartida: vault_flow_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "13_Flows/lifecycle": {
         "description": "Ciclos de vida de entidades, tickets o deploys",
@@ -1193,28 +1193,28 @@ SUBFOLDERS: Dict[str, Dict[str, Optional[str]]] = {
     },
     # ── 15_Tests ────────────────────────────────────────────────────────────
     "15_Tests/unit": {
-        "description": "Tests unitarios por módulo o función",
-        "owner": "vault_test_save",
+        "description": "Tests unitarios por módulo o función. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/integration": {
-        "description": "Tests de integración entre componentes",
-        "owner": "vault_test_save",
+        "description": "Tests de integración entre componentes. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/e2e": {
-        "description": "Tests end-to-end sobre flujos completos",
-        "owner": "vault_test_save",
+        "description": "Tests end-to-end sobre flujos completos. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/performance": {
-        "description": "Tests de rendimiento, carga y estrés",
-        "owner": "vault_test_save",
+        "description": "Tests de rendimiento, carga y estrés. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/security": {
-        "description": "Tests de seguridad y penetración",
-        "owner": "vault_test_save",
+        "description": "Tests de seguridad y penetración. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/acceptance": {
-        "description": "Tests de aceptación con criterios de usuario",
-        "owner": "vault_test_save",
+        "description": "Tests de aceptación con criterios de usuario. Compartida: vault_test_save y el onboarding que documenta el proyecto",
+        "owner": None,
     },
     "15_Tests/qa": {
         "description": "Configuración QA y quality gates del proyecto que el onboarding documenta",

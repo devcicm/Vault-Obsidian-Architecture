@@ -23,7 +23,6 @@ documenta el límite en el propio escáner.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path

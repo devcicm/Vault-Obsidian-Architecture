@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List
 from ..kernel.enumeracion import es_nota_indexable
 from ..kernel.fallos import FalloDeDominio
 from .analisis import resumen_epistemico
-from .aristas import TIPO_WIKILINK, consolidar_aristas, estampar_epistemica
+from .aristas import TIPO_WIKILINK, consolidar_aristas
 from .repositorio import RepositorioGrafo
 
 # `TIPO_WIKILINK` (dueño: `aristas`) es el tipo de las aristas que salen de un

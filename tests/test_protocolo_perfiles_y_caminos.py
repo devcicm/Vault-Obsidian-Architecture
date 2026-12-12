@@ -16,8 +16,6 @@
 import json
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent
 CATALOGO = json.loads(
     (ROOT / "mcp" / "nodejs" / "tools-catalog.json").read_text(encoding="utf-8"))

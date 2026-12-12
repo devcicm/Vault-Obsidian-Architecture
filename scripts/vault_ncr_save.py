@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Optional
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_entorno import agente_por_defecto
-from vault_lib import yaml_scalar, slug_acotado, utcnow
+from vault_lib import slug_acotado, utcnow
 from vault_io import assert_within_vault, get_vault_root, owner_por_defecto, write_report
 from vault.kernel.registry import OWNER_SIN_ASIGNAR, assert_folder_owner
 from vault.autoria.nota_de_dominio import (

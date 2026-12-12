@@ -34,7 +34,6 @@ from vault_lib import parse_frontmatter_with_body as _parse_frontmatter_with_bod
 from vault_io import assert_within_vault, is_snapshot_path
 from vault_encoding import decode_safely, normalize_to_nfc
 from vault_regex import extract_wiki_links_strict
-from datetime import datetime
 from pathlib import Path
 
 from typing import Any, Dict, List, Optional

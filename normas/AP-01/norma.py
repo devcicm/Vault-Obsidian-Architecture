@@ -17,6 +17,14 @@ NORMA = {
             "presenta como ya entregada. Una se corrige borrando la afirmación; "
             "la otra, marcando el estado."
         ),
+        "AP-84": (
+            "AP-01 mide la documentación: describe como existente un nombre que "
+            "el código no tiene. AP-84 mide el código: el nombre existe y nadie "
+            "lo consume —un import sin uso, una definición privada sin llamada—. "
+            "El discriminador es la dirección de la mentira: AP-01 promete en el "
+            "texto algo que falta en el código; AP-84 deja en el código algo que "
+            "ningún texto ni ejecución sostiene."
+        ),
     },
     "name": "Documentación alucinada",
     "type": "antipattern",

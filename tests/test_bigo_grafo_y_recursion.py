@@ -21,7 +21,6 @@ recursivas. Este módulo fija las tres condiciones que hacen que eso termine:
 """
 
 import collections
-from pathlib import Path
 
 import pytest
 

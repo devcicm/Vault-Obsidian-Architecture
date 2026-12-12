@@ -49,7 +49,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from vault_errors import emit_error, wrap_main
 from vault_io import resolve_tool_spec, tool_spec_path
-from vault_registry import folder_owner, check_folder_collisions
+from vault_registry import folder_owner
 from vault_mcp_catalog import NATIVE_JS_TOOLS, TOOLS_CATALOG
 import vault_grafo_import
 

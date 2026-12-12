@@ -15,7 +15,6 @@ Y las carpetas del barrido no se repiten: las pregunta al dueño del layout
 (`vault.kernel.rutas`), que es donde vive el layout.
 """
 
-import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

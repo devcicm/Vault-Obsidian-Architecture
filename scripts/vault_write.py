@@ -38,7 +38,6 @@ import unicodedata
 
 import vault_contrato_nota
 import vault_fundamentals_catalog
-import yaml
 from vault_errors import (emit_error, emit_fallo, fuera_de_sesion, mensaje_de,
                           proyecto_registrado, wrap_main)
 
@@ -99,8 +98,7 @@ from vault_norms_catalog import (
     STATUS_VOCAB,
     STATUS_TRANSITIONS,
 )
-from vault_registry import motivo_de_destino_invalido, regimen_de_estado
-from datetime import datetime, timezone
+from vault_registry import motivo_de_destino_invalido
 
 import uuid
 
@@ -121,7 +119,6 @@ from vault_change_log import vault_change_log_add
 from vault.autoria.repositorio import RepositorioAutoria  # noqa: E402
 from vault.autoria.ronda import es_round_id, round_id_activo  # noqa: E402
 from vault.kernel import construir  # noqa: E402
-from vault.kernel import historia  # noqa: E402
 from vault.kernel.contenido import (  # noqa: E402
     CARPETA_DECISIONES,
     con_titulo,

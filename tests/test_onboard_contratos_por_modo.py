@@ -19,12 +19,10 @@ Lo que estos tests fijan:
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
-from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path
 
 import vault_io  # noqa: E402
 import vault_onboard  # noqa: E402

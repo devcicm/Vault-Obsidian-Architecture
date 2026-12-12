@@ -1214,7 +1214,6 @@ def _detect_riesgos_ia_vencidos(barrido: Optional[List[Path]] = None) -> Dict[st
     is listed apart (`without_review`), never judged in date. Read-only:
     overdue is work, not failure.
     """
-    from datetime import date as _date
 
     import vault_norms_catalog
 

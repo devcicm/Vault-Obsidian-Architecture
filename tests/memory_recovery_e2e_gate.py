@@ -13,7 +13,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from clean_install_gate import DIST_NAME, REPO_ROOT, _copy_source, _run, _wheel_members
+from clean_install_gate import REPO_ROOT, _copy_source, _run, _wheel_members
 
 
 def _fail(message: str) -> None:

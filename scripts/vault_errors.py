@@ -24,7 +24,6 @@ import io
 import json
 import queue
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 # Adaptador legacy: las tools históricas se ejecutan como ficheros dentro de
@@ -40,7 +39,7 @@ from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_entorno import leer as _env
 from vault_raiz import (RaizNoIdentificada, client_cwd, get_vault_root, raiz_es_el_estandar,
                         raiz_es_el_programa, vault_root_origin)
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional
 
 from vault_errors_catalog import (
     ERROR_CATALOG, completar_envelope, construir_error, get_error, mensaje_de, problemas_de_forma,

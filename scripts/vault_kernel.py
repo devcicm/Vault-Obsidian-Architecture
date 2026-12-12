@@ -64,7 +64,6 @@ import json
 import os
 import statistics
 
-import vault_subproceso
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path

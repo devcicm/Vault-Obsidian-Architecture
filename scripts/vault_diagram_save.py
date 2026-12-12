@@ -29,7 +29,7 @@ import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_registry import section_default_type
-from vault_lib import yaml_scalar, slugify_strict, utcnow
+from vault_lib import slugify_strict, utcnow
 from vault_encoding import sanitize_content
 from vault_io import assert_within_vault, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio

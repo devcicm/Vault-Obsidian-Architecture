@@ -22,7 +22,7 @@ from typing import Any, Dict, List
 
 from vault_errors import con_huella, con_plan_aceptado, emit_error, wrap_main
 from vault_io import get_vault_root
-from vault_lib import Config, utcnow
+from vault_lib import Config
 
 
 from vault.kernel import historia  # noqa: E402

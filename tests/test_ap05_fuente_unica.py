@@ -8,7 +8,6 @@ es lo que declara que no ve. Una medida parcial que se presenta como total es
 peor que ninguna, porque el verde se lee como garantía.
 """
 
-import json
 import subprocess
 import sys
 from pathlib import Path

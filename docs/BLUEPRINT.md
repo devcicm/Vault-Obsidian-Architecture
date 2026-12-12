@@ -71,7 +71,7 @@ regenera.*
 
 *Registros: `vault_norms_catalog.NORM_CATALOG` + `vault_gate.PUERTAS` + `tests/`*
 
-107 de 107 normas tienen puerta o test que las nombre.
+108 de 108 normas tienen puerta o test que las nombre.
 **Es la única capa con baseline**, y por un motivo concreto: las demás se midieron
 en cero el día que se declararon porque sus datos ya existían y solo faltaba
 atarlos. Ésta no. Exigir cero aquí el primer día habría hecho nacer la puerta en
@@ -167,6 +167,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-81** — Saturación de contexto sin presupuesto ni offloading a puntero | guard | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **AP-82** — Recurso adquirido sin Dispose/RAII, lease ni cierre ordenado | guard | — | `test_id_normas_spec05_spec06_graphify.py` |
 | **AP-83** — Orquestación o lote sin DAG acíclico, compensación Saga ni checkpoint | guard | — | `test_id_normas_spec05_spec06_graphify.py` |
+| **AP-84** — Nombres importados o definidos sin consumidor | guard | `arquitectura` | `test_ap84_nombres_sin_consumidor.py` |
 | **PAT-6** — Semantic graph enrichment — enriquecimiento periodico del grafo | recommended | — | `test_capa4_audit_ejercitada.py` |
 | **PAT-7** — Desacuerdo legítimo declarado — contradicts entre notas | recommended | `fuente_unica` | `test_audiencia_normas_fase_m0.py`, `test_fabrica_conocimiento_fase_q.py`, `test_karpathy_desacuerdos.py`, `test_seguridad_revision_adversarial.py` |
 | **PAT-8** — Respuesta compilada en el wiki | recommended | — | `test_parte_a_normas.py` |
@@ -455,8 +456,8 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
-| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 28 → 28 → 28 → 28 → 28 → 28 (encoge, Δ-9) |
-| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-5) |
+| `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 28 → 28 → 28 → 28 → 28 → 28 (encoge, Δ-6) |
+| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (plana, Δ+0) |
 | `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |

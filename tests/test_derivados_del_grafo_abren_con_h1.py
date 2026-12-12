@@ -13,7 +13,6 @@ frontmatter estaba completo y el audit lo listaba igual.
 
 from pathlib import Path
 
-import pytest
 
 from vault.kernel.contenido import profundidad_de_nota
 

@@ -14,7 +14,6 @@ un nombre de función, un separador o un hash no lo son.
 Y lo que no se negocia: las credenciales reales siguen saltando.
 """
 
-import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

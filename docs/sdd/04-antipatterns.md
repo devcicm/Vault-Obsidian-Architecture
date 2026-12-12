@@ -1,15 +1,15 @@
 # Antipatterns -- Antipatrones
 
-> Documento bilingüe. Catálogo de normas completo: antipatrones AP-01..AP-83 más
-> las familias PAT, SP y CN. Por familia: AP 83, CN 5, PAT 12, SP 7.
-> Bilingual document. Full norm catalog: antipatterns AP-01..AP-83 plus the PAT,
-> SP and CN families. By family: AP 83, CN 5, PAT 12, SP 7.
+> Documento bilingüe. Catálogo de normas completo: antipatrones AP-01..AP-84 más
+> las familias PAT, SP y CN. Por familia: AP 84, CN 5, PAT 12, SP 7.
+> Bilingual document. Full norm catalog: antipatterns AP-01..AP-84 plus the PAT,
+> SP and CN families. By family: AP 84, CN 5, PAT 12, SP 7.
 
 ---
 
 ## ES
 
-Total de normas registradas: 107 (AP 83, CN 5, PAT 12, SP 7)
+Total de normas registradas: 108 (AP 84, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -983,6 +983,16 @@ Ejecutar pipelines de múltiples pasos con un orden lineal implícito o aplicar 
 
 **Prevención:** Validar el orden de pasos mediante `vault_fix_all.orden_topologico_pasos` (`TopologicalSorter`) y respaldar lotes críticos con `vault.kernel.ciclo_ejecucion.SagaPreSha` y `CheckpointLog`.
 
+### AP-84: Nombres importados o definidos sin consumidor
+
+- **Severidad:** medium
+- **Enforcement:** guard
+- **Detectado por:** sin detector declarado
+
+Un import que su módulo no usa es una arista falsa del grafo de imports: infla la medida de acoplamiento y miente al que lee. Una definición privada que nadie referencia es una promesa de API que nadie puede tomar y que nadie mantiene.
+
+**Prevención:** No importar por si acaso: quien necesite el nombre lo importa. Los re-exports deliberados se declaran en `__all__` o viven en `__init__.py`, y quedan en la baseline fundacional con su motivo mientras el guard no lea `__all__` de todo paquete. Los nombres consumidos por string (`mock.patch`, registros por nombre) se saldan a mano con la confirmación de que alguien los toma.
+
 ### CN-01: Kebab-case filenames -- nombres de archivo en minúsculas con guiones
 
 - **Severidad:** high
@@ -1227,7 +1237,7 @@ Esperar a que la ventana se llene al 100% para resumir 'todo o nada' y confiar �
 
 ## EN
 
-Total registered norms: 107 (AP 83, CN 5, PAT 12, SP 7)
+Total registered norms: 108 (AP 84, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -2200,6 +2210,16 @@ Adquirir recursos escasos (archivos, locks, timers, subprocesos o temporales) si
 Ejecutar pipelines de múltiples pasos con un orden lineal implícito o aplicar lotes destructivos sin punto de compensación ni checkpoints deja el repositorio o el vault en estados intermedios inconsistentes tras un fallo parcial. Los pipelines internos del estándar declaran su DAG explícito validado con `graphlib.TopologicalSorter` (`vault_fix_all.DEPENDENCIAS_PASOS`) y las primitivas de lote usan `SagaPreSha` y `CheckpointLog` en `00_System/` (AP-36).
 
 **Prevention:** Validar el orden de pasos mediante `vault_fix_all.orden_topologico_pasos` (`TopologicalSorter`) y respaldar lotes críticos con `vault.kernel.ciclo_ejecucion.SagaPreSha` y `CheckpointLog`.
+
+### AP-84: Nombres importados o definidos sin consumidor
+
+- **Severity:** medium
+- **Enforcement:** guard
+- **Detected by:** sin detector declarado
+
+Un import que su módulo no usa es una arista falsa del grafo de imports: infla la medida de acoplamiento y miente al que lee. Una definición privada que nadie referencia es una promesa de API que nadie puede tomar y que nadie mantiene.
+
+**Prevention:** No importar por si acaso: quien necesite el nombre lo importa. Los re-exports deliberados se declaran en `__all__` o viven en `__init__.py`, y quedan en la baseline fundacional con su motivo mientras el guard no lea `__all__` de todo paquete. Los nombres consumidos por string (`mock.patch`, registros por nombre) se saldan a mano con la confirmación de que alguien los toma.
 
 ### CN-01: Kebab-case filenames -- nombres de archivo en minúsculas con guiones
 

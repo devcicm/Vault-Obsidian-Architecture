@@ -6,7 +6,6 @@ from dataclasses import replace
 from cli import registry
 from cli.resolver import resolve_operation
 from cli.runner import build_argv
-from vault.meta_toolkit.distribucion import DistribucionTool
 
 
 def _fragment(module=None):

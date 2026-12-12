@@ -10,7 +10,6 @@ objects. Before v38 that crashed audit/reindex ('datetime not subscriptable' /
 These tests lock in that parse_frontmatter always returns JSON-safe strings.
 """
 
-import os
 import json
 from datetime import date, datetime
 

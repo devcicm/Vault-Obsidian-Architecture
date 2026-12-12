@@ -7,7 +7,6 @@ ejecutable y reusable (`audits/fase2/comprobar_saneamiento.py`); este test la
 deja cubierta por la suite, que es lo que evita que el proximo lote reintroduzca
 la fuga.
 """
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

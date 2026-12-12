@@ -90,7 +90,7 @@ NORMAS_INTERNAS_ESTANDAR = frozenset({
     "AP-40", "AP-42", "AP-43", "AP-46", "AP-48", "AP-49", "AP-50",
     "AP-51", "AP-52", "AP-53", "AP-54", "AP-55", "AP-57", "AP-58",
     "AP-59", "AP-60", "AP-61", "AP-62", "AP-66", "AP-68", "AP-69",
-    "AP-82", "AP-83",
+    "AP-82", "AP-83", "AP-84",
 })
 
 
@@ -327,6 +327,8 @@ NORM_CATALOG: List[Dict[str, Any]] = [
     _desde_paquete("AP-82"),
     # ── Anti-patrón AP-83 — orquestación/lote sin DAG, Saga pre-SHA ni checkpoint (privada, SPEC-05, 2026-11-26)
     _desde_paquete("AP-83"),
+    # ── Anti-patrón AP-84 — nombres importados o definidos sin consumidor (C-9, 2026-12-12)
+    _desde_paquete("AP-84"),
     # ── Patrón PAT-6 ───────────────────────────────────────────────────────────
     _desde_paquete("PAT-6"),
     # ── Patrón PAT-7 — desacuerdo declarado (LLM Wiki, 2026-11-16) ─────────────

@@ -25,9 +25,8 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from typing import Any, Dict, List
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
 
 SCRIPTS_DIR = Path(__file__).parent
 

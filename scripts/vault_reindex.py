@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from vault_errors import presupuesto_de_vault, TOOL_TIMEOUT_SECONDS, wrap_main
+from vault_errors import presupuesto_de_vault, wrap_main
 from vault_fs import file_lock
 from vault_lib import parse_frontmatter
 

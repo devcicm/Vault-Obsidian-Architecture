@@ -4,7 +4,6 @@ Cada prueba fabrica el estado que la orden prohibe y comprueba que el
 evaluador NO da PASS. El caso positivo demuestra que el PASS es alcanzable
 cuando todo esta acreditado, para que el fail-closed no sea un "siempre NO".
 """
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

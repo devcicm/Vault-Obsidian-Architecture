@@ -44,7 +44,8 @@ from __future__ import annotations
 # superseded_by: vault.kernel.frontmatter_parsing.yaml_scalar (v40.34, AP-57).
 # Era una copia idéntica de la de `vault_lib`; el nombre se conserva aquí
 # porque es la API que consumen los `*_save`.
-from ..kernel.frontmatter_parsing import es_instante, yaml_scalar  # noqa: E402,F401
+from ..kernel.frontmatter_parsing import es_instante  # noqa: E402,F401
+
 
 
 # superseded_by: vault.kernel.frontmatter_parsing.es_instante (v40.34, AP-57).

@@ -4,7 +4,6 @@ import json
 import shutil
 from pathlib import Path
 
-import pytest
 
 from vault.ciclo_de_vida import producto
 from vault.product_cli import main

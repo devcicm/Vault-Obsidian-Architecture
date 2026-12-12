@@ -67,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.kernel import rutas
 from vault.kernel.rutas import cita_repo
 
-from vault_errors import emit_error, wrap_main
+from vault_errors import wrap_main
 from vault_grafo_import import dueno_del_alias
 
 

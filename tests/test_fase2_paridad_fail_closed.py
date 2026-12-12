@@ -21,7 +21,6 @@ Lo que se exige:
   - `isError` del protocolo MCP que contradice al CLI, y error de transporte.
 Y ademas, el control positivo: una medicion limpia NO puede pasar.
 """
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

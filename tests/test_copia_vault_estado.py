@@ -13,7 +13,6 @@ Este test fija el criterio en UN sitio (`sandbox_fixture.copiar_vault`):
 import shutil
 from pathlib import Path
 
-import pytest
 
 from sandbox_fixture import ESTADO_DE_EJECUCION, copiar_vault
 

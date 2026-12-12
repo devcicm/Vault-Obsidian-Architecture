@@ -9,10 +9,8 @@ which were registered in v36.
 """
 
 import sys
-import os
 
 
-import pytest
 
 from vault_norms import NORM_CATALOG
 
