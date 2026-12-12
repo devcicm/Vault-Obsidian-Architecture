@@ -40,12 +40,25 @@ echo "[pre-push] carril dev: puerta rápida (29 puertas)..."
 }
 
 echo "[pre-push] carril dev: tests del alcance..."
-salida=$("$PYTHON" scripts/vault_test_scope.py --changed --correr 2>&1) || {
-    printf '%s\n' "$salida" >&2
-    echo "[pre-push] El carril dev falló." >&2
-    exit 1
-}
+# El carril dev es `--correr --sin-suite`: los tests acotados cuando hay
+# subconjunto honesto, y la AVISA (salida 3) cuando el cambio cae a la suite
+# entera (kernel, configuracion de la suite). Sin `--sin-suite` el alcance
+# lanzaba la suite entera en el push, contra el presupuesto de 120 s que
+# declara el registro de carriles (G-6 del inventario de 2026-12-12).
+salida=$("$PYTHON" scripts/vault_test_scope.py --changed --correr --sin-suite 2>&1)
+codigo=$?
 printf '%s\n' "$salida"
+if [ $codigo -ne 0 ]; then
+    echo "[pre-push] El carril dev no quedo verde (salida $codigo)." >&2
+    case "$salida" in
+        *"pide la suite entera"*)
+            echo "[pre-push] Este cambio cae a la suite entera: la puerta es" >&2
+            echo "[pre-push] merge, no dev. Corre en serie antes de pushear:" >&2
+            echo "[pre-push]   python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider" >&2
+            ;;
+    esac
+    exit 1
+fi
 
 case "$salida" in
     *"(sin tests directos)"*)

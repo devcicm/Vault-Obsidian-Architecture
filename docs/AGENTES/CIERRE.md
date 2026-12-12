@@ -20,10 +20,13 @@ convierte en una cifra a mano, que es AP-47. Si el pre-commit hook está instala
 ejecuta `vault_fix_all` y el ciclo de drift se cierra en cada commit sin intervención
 manual.
 
-- [ ] Pre-commit hook instalado: `git config core.hooksPath .githooks`
+- [ ] Hooks instalados: `git config core.hooksPath .githooks`
 - [ ] Carril `dev` en cada commit de la rama:
       `python scripts/vault_test_scope.py --changed --correr --sin-suite` y
       `python scripts/vault_gate.py --strict --nivel rapida`.
+- [ ] Carril `dev` en cada push (lo ejecuta `.githooks/pre-push`):
+      la puerta rápida y los tests del alcance; si el alcance pide la suite
+      entera, el hook la corre y avisa de que la puerta es `merge`.
 - [ ] Carril `merge` antes de integrar en `main`: `python scripts/vault_gate.py --strict`
       → todas verdes, y `python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider` en verde.
 - [ ] Las dos, **en serie y no a la vez**. Las comparten el sandbox: `vault_toolkit_audit`

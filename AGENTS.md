@@ -86,7 +86,7 @@ Comandos completos, instalación del hook y la casa de los vaults:
 
 ## Antes de cerrar un cambio
 
-- [ ] Hook instalado: `git config core.hooksPath .githooks`.
+- [ ] Hooks instalados: `git config core.hooksPath .githooks` (`pre-commit` cierra el drift; `pre-push` corre el carril dev).
 - [ ] Carril `dev` en cada commit: tests del alcance + puertas `rapida`.
 - [ ] Carril `merge` antes de `main`: `vault_gate --strict` y suite completa **en serie**.
 - [ ] Sin borrados netos en `vault-obsidian-architecture.md`.
