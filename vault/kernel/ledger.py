@@ -23,7 +23,7 @@ y `record_raw_write`, así que ninguna de las tools que los usa se entera.
 
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 # ── La valla de cancelación (hallazgo 3.6) ────────────────────────────────

@@ -27,7 +27,6 @@ import os
 import platform
 import subprocess
 import sys
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from vault.kernel import rutas

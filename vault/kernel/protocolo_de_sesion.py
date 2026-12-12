@@ -50,6 +50,15 @@ PROTOCOLO_DE_SESION: Dict[str, Dict[str, Any]] = {
                 "fuente": "manifiesto § Protocolo de inicio de sesión, PASO 2",
             },
             {
+                "tool": "vault_graph",
+                "uso": "--typed",
+                "para": "generar el grafo enriquecido con predicados semánticos "
+                        "antes de medir la salud: el audit compara contra un grafo "
+                        "que, si está viejo, da por hecho un defecto que no existe",
+                "fuente": "PAT-6 (prevention): «Agregar vault_graph --typed al "
+                          "session protocol como paso automático antes de vault_audit»",
+            },
+            {
                 "tool": "vault_audit",
                 "uso": "",
                 "para": "anotar la salud de partida para compararla al cerrar",

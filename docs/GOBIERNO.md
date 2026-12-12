@@ -31,7 +31,7 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 
 ## La superficie que ve el agente por MCP
 
-El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 30 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 16 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
+El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 30 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 17 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
 
 ## El mapa: capacidad → grupo → tool
 

@@ -22,9 +22,7 @@ Componentes (split D2):
 
 import io
 import json
-import os
 import queue
-import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path

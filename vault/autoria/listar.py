@@ -32,7 +32,6 @@ import json
 
 import os
 
-import re
 
 import sys
 
@@ -48,7 +47,7 @@ from vault.kernel import tiempo as _tiempo
 
 from pathlib import Path
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 

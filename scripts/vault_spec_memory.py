@@ -22,9 +22,7 @@ Modes:
 """
 
 import argparse
-import ast
 import json
-import re
 import subprocess
 import sys
 from datetime import datetime, timezone

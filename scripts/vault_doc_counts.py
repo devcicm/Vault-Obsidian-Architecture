@@ -20,7 +20,6 @@ correcta, no drift. Reescribirla sería derogar el registro histórico.
 import argparse
 import json
 import re
-import subprocess
 
 import vault_subproceso
 import sys

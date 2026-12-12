@@ -33,9 +33,7 @@ import sys
 from vault_errors import emit_error, presupuesto_de_vault, wrap_main, proyecto_registrado
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_lib import slugify_strict, utcnow
-import uuid
 
-from datetime import datetime, timezone
 from pathlib import Path
 
 from typing import Any, Dict, List, Optional, Tuple

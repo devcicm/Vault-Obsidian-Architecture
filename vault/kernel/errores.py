@@ -8,7 +8,6 @@ trazas ni conoce ``scripts/``: esas son responsabilidades del adaptador.
 
 import copy
 import traceback
-from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from enum import Enum
 from typing import Any, Dict, List, Literal, Mapping, Optional, TypedDict

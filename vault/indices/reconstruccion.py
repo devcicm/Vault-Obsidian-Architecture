@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 from vault.kernel import tiempo as _tiempo
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Sequence
 
 from ..kernel.escritura import escribir_json_si_cambia  # noqa: E402
 from ..kernel.frontmatter_parsing import separar_frontmatter

@@ -37,7 +37,6 @@ import stat
 import subprocess
 import sys
 import sysconfig
-from datetime import datetime, timezone
 
 from vault.kernel import tiempo as _tiempo
 from pathlib import Path

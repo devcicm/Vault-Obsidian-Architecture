@@ -24,7 +24,6 @@ import argparse
 import ast
 import json
 import sys
-from pathlib import Path
 
 from vault_errors import wrap_main
 from vault_io import resolve_tool_spec, tool_spec_path

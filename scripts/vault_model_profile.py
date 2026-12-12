@@ -23,10 +23,9 @@ Usage:
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from vault_errors import emit_error, wrap_main
 from vault_io import atomic_write_text, assert_within_vault

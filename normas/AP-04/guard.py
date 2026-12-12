@@ -7,4 +7,7 @@ norma en su cuerpo. El criterio sigue con su dueño; aquí solo se apunta a
 de derivarlo; se regenera con `vault_norms_engine.escribir_caras_derivadas`.
 """
 
-GUARD: list = []
+GUARD = [
+    'scripts/vault_audit.py::_detect_aspiracional_en_presente',
+    'scripts/vault_audit.py::vault_audit',
+]

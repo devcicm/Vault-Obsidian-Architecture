@@ -21,7 +21,7 @@ import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
 from vault.kernel import tiempo as _tiempo  # noqa: E402

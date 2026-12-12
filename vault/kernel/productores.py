@@ -38,7 +38,7 @@ vuelve dressed de otra manera.
 from __future__ import annotations
 
 import threading
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Dict, Optional
 
 #: Los productores registrados, por nombre. El tipo es `Any` a propósito: el
 #: registro guarda el PRODUCTO (una implementación del puerto), no el módulo

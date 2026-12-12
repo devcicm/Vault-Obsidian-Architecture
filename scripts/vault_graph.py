@@ -28,7 +28,7 @@ from vault_errors import presupuesto_de_vault, emit_fallo, wrap_main
 
 from pathlib import Path
 
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)
 

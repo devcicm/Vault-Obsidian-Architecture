@@ -55,17 +55,17 @@ regenera.*
 | **Kernel** (`kernel`) | 4 | 25 | 1 | 2773 | depender de cualquier contexto de dominio |
 | **Autoría** (`autoria`) | 10 | 47 | 0 | 12051 | — |
 | **Grafo** (`grafo`) | 4 | 16 | 0 | 3788 | — |
-| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 6974 | — |
+| **Gobernanza** (`gobernanza`) | 21 | 15 | 0 | 7004 | — |
 | **Índices** (`indices`) | 13 | 7 | 0 | 1301 | — |
 | **Consulta** (`consulta`) | 7 | 11 | 0 | 3192 | base de datos; embeddings; servicio externo |
 | **Ciclo de vida** (`ciclo_de_vida`) | 3 | 10 | 0 | 8214 | — |
 | **Durabilidad** (`durabilidad`) | 4 | 4 | 0 | 230 | escribir fuera de la raíz del vault (AP-36) |
-| **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 2586 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
+| **Meta-toolkit** (`meta_toolkit`) | 9 | 41 | 1 | 2597 | escribir en una sección de contenido: sus artefactos derivados viven en 00_System/ |
 | **CLI** (`cli`) | 0 | 8 | 0 | 0 | decidir: traduce argumentos a llamadas y envelopes a salida; la decisión vive en la tool |
 
 **Puente de ADR-0002:** 2 módulos de `scripts/` no importan nada de `vault/<su contexto>/` (`vault_arch.modulos_sin_hogar`). La cifra solo encoge: un módulo nuevo sin hogar bloquea `vault_arch --check`. Importar del contexto es empezar a delegar, no haber migrado.
 
-**Lo que falta por mudar (ORG-3):** 41109 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
+**Lo que falta por mudar (ORG-3):** 41150 líneas de lógica siguen en `scripts/` (`vault_arch.logica_en_el_puente`: sin blancos, comentarios, docstrings ni imports). Una fachada fina queda en un dígito. La cifra informa y no bloquea: un arreglo dentro de un módulo de `scripts/` también la sube.
 
 ## Capa 4 — Normas → puertas → tests
 
@@ -82,7 +82,7 @@ rojo, y una puerta en rojo se desactiva.
 | **AP-01** — Documentación alucinada | audit | — | `test_ap01_codigo_inexistente.py`, `test_ap01_prosa.py`, `test_ap40_42_43_estados.py`, `test_ap46_editores.py`, `test_audiencia_normas_fase_m0.py`, `test_cifras_de_normas_y_cli_groups.py`, `test_norms_coherence.py`, `test_parte_a_normas.py`, `test_skills_catalogo.py`, `test_skills_contract.py`, `test_voz_solo_normas_relevantes.py` |
 | **AP-02** — Proliferación de versiones del mismo documento | audit | — | `test_ap02_versiones_misma_carpeta.py`, `test_norms_coherence.py`, `test_skills_contract.py` |
 | **AP-03** — Stubs sin política de expansión | audit | — | `test_normas_de_audit_ejercitadas.py`, `test_pat2_stub_con_plazo.py` |
-| **AP-04** — Features aspiracionales documentadas como implementadas | audit | — | `test_parte_a_normas.py` |
+| **AP-04** — Features aspiracionales documentadas como implementadas | audit | — | `test_ap04_tiene_detector.py`, `test_parte_a_normas.py` |
 | **AP-05** — Múltiples fuentes de verdad para el mismo dato | audit | `fuente_unica` | `test_ap05_fuente_unica.py`, `test_ap46_editores.py`, `test_audiencia_normas_fase_m0.py`, `test_blueprint.py`, `test_js_native_frontera.py`, `test_norms_coherence.py` |
 | **AP-06** — Templates sin instancias reales | audit | `framework` | `test_normas_cubiertas_solo_por_puerta.py` |
 | **AP-07** — ADRs incompletos | guard+audit | `framework` | `test_ap07_criterio_adr.py`, `test_ap64_responsable.py`, `test_parte_a_normas.py`, `test_vault_norms_audit.py` |
@@ -456,7 +456,7 @@ porque una entrada borrada no se distingue de una que nadie volvió a mirar.
 | Baseline | Norma | Congelado | Objetivo | Pendiente |
 |---|---|---|---|---|
 | `scripts/arch-baseline.json` | cruces entre contextos | 28 | ≤ 30 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 28 → 28 → 28 → 28 → 28 → 28 (encoge, Δ-9) |
-| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-6) |
+| `scripts/arch-baseline.json` | cruces fuera de puerto | 0 | ≤ 4 para 2027-03-31 · cada 90 d · meta_toolkit — vault_arch → **cumple** | 0 → 0 → 0 → 0 → 0 → 0 (encoge, Δ-5) |
 | `scripts/blame-baseline.json` | AP-51 | 19 | ≤ 20 para 2027-03-31 · cada 90 d · meta_toolkit — vault_blame_audit → **cumple** | 29 → 29 → 28 → 21 → 20 → 19 (encoge, Δ-11) |
 | `scripts/error-contract-baseline.json` | AP-52 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_error_contract → **cumple** | 110 → 110 → 0 → 9 → 0 → 0 (encoge, Δ-158) |
 | `scripts/noop-baseline.json` | AP-37 | 0 | ≤ 0 para 2027-06-30 · cada 180 d · meta_toolkit — vault_noop_audit → **cumple** | 0 → 0 → 0 → 0 (plana, Δ+0) |

@@ -18,7 +18,7 @@ import posixpath
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 from urllib.parse import quote, unquote
 
 from vault_regex import RE_WIKILINK  # dueño único del patrón (AP-50)

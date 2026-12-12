@@ -16,7 +16,6 @@ Este catálogo es la fuente de verdad para el orquestador MCP.
 
 import argparse
 import json
-import os
 import re
 import sys
 from functools import lru_cache
@@ -294,7 +293,8 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
     # `fuente_de`, el criterio del import (AP-44).
     ruta = vault_grafo_import.fuente_de(ruta.stem)
     try:
-        llamadas = flags_cli.declaraciones(ruta.read_text(encoding="utf-8"))
+        fuente = ruta.read_text(encoding="utf-8")
+        llamadas = flags_cli.declaraciones(fuente)
     except (OSError, SyntaxError):  # silencio: default
         return {}
 
@@ -370,6 +370,19 @@ def argparse_params(script: str) -> Dict[str, Dict[str, Any]]:
             params[largos[0][2:]]["negable"] = True
         if accion == "append":
             params[largos[0][2:]]["repetible"] = True
+    # Un CLI con subcomandos publica el subcomando como parámetro: sin él, el
+    # esquema MCP da los flags del subcomando sin el subcomando y el argv que
+    # compone el servidor MCP no lo acepta ningún parser (G-1).
+    subcomandos = flags_cli.subcomandos(fuente)
+    if subcomandos:
+        params["command"] = {
+            "type": "string",
+            "required": True,
+            "description": (
+                "Subcomando del CLI: " + ", ".join(subcomandos)
+            ),
+            "validators": [f"enum:{','.join(subcomandos)}"],
+        }
     return params
 
 

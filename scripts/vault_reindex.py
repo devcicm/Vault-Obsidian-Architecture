@@ -141,7 +141,6 @@ def _rehacer_grafo() -> Dict[str, Any]:
         if not graph_script.exists():
             return {"error": "vault_graph.py no encontrado"}
 
-        import subprocess
 
         import vault_subproceso
 

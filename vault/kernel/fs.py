@@ -25,7 +25,6 @@ módulo dependa de él para cargar.
 """
 
 import importlib
-import os
 import threading
 from contextlib import contextmanager
 from pathlib import Path

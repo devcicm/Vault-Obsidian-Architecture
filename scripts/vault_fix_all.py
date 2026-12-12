@@ -61,7 +61,7 @@ fallaron para que se vean todos de una vez.
 from __future__ import annotations
 
 import argparse
-from graphlib import CycleError, TopologicalSorter
+from graphlib import TopologicalSorter
 import json
 import subprocess
 import sys

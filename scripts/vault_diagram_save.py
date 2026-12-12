@@ -24,7 +24,6 @@ import argparse
 
 import json
 
-import re
 
 import sys
 
@@ -39,7 +38,7 @@ from vault.kernel.normativa.mermaid_reglas import validate_mermaid
 import uuid
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 CATEGORIES = [

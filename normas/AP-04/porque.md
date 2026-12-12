@@ -27,8 +27,19 @@ documenta, y cambia después. Un guard que decidiera por el tiempo verbal del
 cuerpo rechazaría la referencia que describe en presente lo que sí existe y
 dejaría pasar la promesa escrita en futuro: un guard débil que da verde sin medir.
 
+Severidad alta o crítica sin `tools_enforcing` es una decisión, no un hueco: se anotó el 2026-11-29 (G-11, `docs/AUDITORIA-DE-GOBIERNO.md`).
+
+## Por qué ahora es `recommended`
+
+Porque `enforcement: audit` en el catálogo significa, por definición del registro
+(`vault/kernel/normativa/norms_catalog.py`), «vault_audit detecta retrospectivamente» — y
+AP-04 no la detecta ni puede detectarla: distinguir «lo describe en presente» de
+«ya está desplegado» exige leer el cuerpo de la nota contra el estado real del
+sistema, y no hay ninguna tool que lo haga. El catálogo no puede decir «vigilo esto»
+y no vigilarlo: es la misma falta que la norma denuncia en las notas de los
+proyectos. Por eso baja a `recommended` (que la regla 5 admite) y **no** baja de
+severidad: la norma sigue siendo alta, lo que no hay es una puerta que la mida.
+
 ## Por qué solo se detecta
 
 Distinguir «lo describe en presente» de «ya está desplegado» exige leer el cuerpo contra el estado real del sistema, y hoy ninguna tool lo hace (`cobertura_descubierta`). Un bloqueo sin detector fiable rechazaría por heurística texto correcto. Queda como deuda con nombre, no como exención.
-
-Severidad alta o crítica sin `tools_enforcing` es una decisión, no un hueco: se anotó el 2026-11-29 (G-11, `docs/AUDITORIA-DE-GOBIERNO.md`).

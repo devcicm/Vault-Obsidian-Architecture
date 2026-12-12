@@ -39,7 +39,6 @@ Usage:
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from typing import Any, Dict, List
 

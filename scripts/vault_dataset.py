@@ -20,9 +20,8 @@ import argparse
 
 from pathlib import Path
 
-from datetime import datetime, timezone
 
-from collections import Counter, defaultdict
+from collections import Counter
 
 
 try:

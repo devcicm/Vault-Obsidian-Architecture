@@ -63,7 +63,7 @@ from vault.kernel.contenido import (  # noqa: E402
 from vault_vocabulario import valores as _vocabulario  # noqa: E402
 from vault_registry import regimen_de_estado  # noqa: E402
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional
 
 # ─── Reexportación: la superficie que el repo consumía antes del corte ─────────
 # Lo de aquí abajo no lo usa este fichero: lo usan los llamadores. Un import

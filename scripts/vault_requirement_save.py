@@ -31,7 +31,6 @@ import argparse
 
 import json
 
-import re
 
 import sys
 
@@ -40,7 +39,6 @@ from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_norms_catalog import STATUS_TRANSITIONS, status_frontmatter_lines
 from vault_registry import regimen_de_estado
 from vault_lib import yaml_scalar, slugify_strict, utcnow
-from datetime import datetime, timezone
 from vault_io import (
     indice_compartido,
     write_report,

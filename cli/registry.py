@@ -14,7 +14,6 @@ existe en la CLI (AP-01/AP-04 — nada de documentación alucinada).
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from pathlib import Path

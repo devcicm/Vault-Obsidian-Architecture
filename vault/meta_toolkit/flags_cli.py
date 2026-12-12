@@ -94,6 +94,29 @@ def declaraciones(fuente: str) -> List[Declaracion]:
     return salida
 
 
+def subcomandos(fuente: str) -> List[str]:
+    """Los subcomandos de un CLI con `add_subparsers`, en orden de aparición.
+
+    Un subparser **no** es un `add_argument`: sin esto, el esquema MCP de una
+    tool con subcomandos publicaba los flags del subcomando (`--flow-id`,
+    `--text`) sin el subcomando, y el argv que compone el servidor MCP no lo
+    aceptaba ningún parser — la tool fallaba en el 100 % de las llamadas
+    (G-1 del inventario de 2026-12-12). El extractor es el dueño (AP-57):
+    el subcomando se lee aquí una vez y lo consumen el catálogo y el smoke.
+    """
+    salida: List[str] = []
+    for nodo in ast.walk(ast.parse(fuente)):
+        if not (isinstance(nodo, ast.Call)
+                and getattr(nodo.func, "attr", "") == "add_parser"):
+            continue
+        for a in nodo.args:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                if a.value not in salida:
+                    salida.append(a.value)
+                break
+    return salida
+
+
 def flags_aceptados(fuente: str) -> Set[str]:
     """Todo nombre con guion que la CLI acepta, cortos incluidos.
 

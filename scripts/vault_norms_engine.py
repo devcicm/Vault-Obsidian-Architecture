@@ -22,8 +22,6 @@ estaban.** Son cruces de frontera reconocidos y congelados en
 movimiento de código habría hecho imposible atribuir un fallo a uno de los dos.
 """
 
-import ast
-import json
 import re
 import sys
 from datetime import datetime, timezone

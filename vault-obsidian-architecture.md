@@ -8017,6 +8017,11 @@ PASO 2 — Verificar estructura del vault (no hay archivos en la raíz):
   vault_validate(check:"structure")
   → si hay .md en la raíz → moverlos fuera del vault (AP-15)
 
+PASO 2b — Enriquecer el grafo con los predicados semánticos (PAT-6):
+  vault_graph --typed
+  → genera graph-enriched.json; el audit compara contra él, así que medir
+    contra un grafo viejo da por hecho un defecto que no existe
+
 PASO 3 — Baseline de salud:
   vault_audit()
   → anotar el healthScore inicial de la sesión

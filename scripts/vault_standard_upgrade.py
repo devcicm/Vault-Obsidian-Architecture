@@ -25,7 +25,6 @@ from vault.kernel.rutas import cita_repo
 from vault_entorno import agente_por_defecto
 from vault_lib import parse_frontmatter, utcnow
 from vault_contrato_nota import clase_de_nota, contrato_de_version, faltantes
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -876,7 +875,6 @@ def _apply_migration(
             continue
 
         try:
-            import subprocess
             import vault_subproceso
 
             result = vault_subproceso.ejecutar(

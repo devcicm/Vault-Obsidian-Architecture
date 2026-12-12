@@ -8269,11 +8269,28 @@
           "store-text": {
             "type": "boolean",
             "description": "Persist raw text; default stores only token metadata"
+          },
+          "command": {
+            "type": "string",
+            "description": "Subcomando del CLI: start-service, stop-service, status, serve, self-test, begin, event, count, report, end",
+            "enum": [
+              "start-service",
+              "stop-service",
+              "status",
+              "serve",
+              "self-test",
+              "begin",
+              "event",
+              "count",
+              "report",
+              "end"
+            ]
           }
         },
         "required": [
           "flow-id",
-          "text"
+          "text",
+          "command"
         ],
         "additionalProperties": false
       },
@@ -11068,6 +11085,7 @@
       "vault_delete",
       "vault_delta",
       "vault_drift_detect",
+      "vault_graph",
       "vault_ingest",
       "vault_preferences",
       "vault_project",

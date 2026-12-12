@@ -24,7 +24,6 @@ import hashlib
 
 import json
 
-import os
 
 import re
 
@@ -616,6 +615,51 @@ def _detect_convenciones_cn01_cn04(
         if not abre_con_h1(cuerpo or ""):
             cn04.append({"norm_code": "CN-04", "path": rel})
     return cn01, cn04
+
+
+
+
+def _detect_aspiracional_en_presente(notes: List[Path]) -> List[Dict[str, Any]]:
+    """AP-04: notas que describen en presente lo que su estado no da por entregado.
+
+    Detectable hoy, y cierra el hueco que el propio paquete declara en
+    `cobertura_descubierta`: una nota con `status` de trabajo no terminado
+    (`planned`, `in-progress`) o SIN `status`, que ademas describe en
+    presente -"es", "soporta", "permite"...- en su entrada. Informativo y
+    sin peso: el audit no bloquea por heuristica de texto (lo que la norma
+    declara en su `porque.md`); lo que hace es nombrar el hallazgo para que
+    la curacion lo revise.
+    """
+    from vault.kernel.frontmatter_parsing import parse_frontmatter
+    from vault.kernel.contenido import lead_de
+
+    marcas = re.compile(
+        r"\b(es|son|tiene|tienen|hace|hacen|soporta|soportan|permite|permiten|"
+        r"expone|ofrece|ofrecen|genera|generan|gestiona|gestionan|"
+        r"incluye|incluyen|proporciona|proporcionan|integra|integran)\b",
+        re.IGNORECASE,
+    )
+    estados_de_trabajo = {"planned", "in-progress", "in_progress", ""}
+    hallazgos: List[Dict[str, Any]] = []
+    for n in notes:
+        texto = _leer_nota(n, errors="replace")
+        if texto is None or es_andamio(texto):
+            continue
+        frontmatter = parse_frontmatter(texto) or {}
+        status = str((frontmatter or {}).get("status") or "").strip().lower()
+        if status not in estados_de_trabajo:
+            continue
+        lead = lead_de((separar_frontmatter(texto)[1] if separar_frontmatter(texto) else "") or "")
+        coincidencias = marcas.findall(lead)
+        if not coincidencias:
+            continue
+        hallazgos.append({
+            "norm_code": "AP-04",
+            "path": str(n.relative_to(_raiz())).replace("\\", "/"),
+            "status": status or "(sin status)",
+            "evidencia": ", ".join(sorted(set(coincidencias))),
+        })
+    return hallazgos
 
 
 def _detect_profundidad(
@@ -3503,6 +3547,10 @@ def vault_audit(
     # without weight: it never enters `calcular_salud` below.
     profundidad, sin_lead = _detect_profundidad(notas_del_vault)
 
+    # AP-04: notas que describen en presente lo que no está entregado.
+    # Informativo y sin peso: la heurística es de texto y el audit no bloquea.
+    aspiracionales = _detect_aspiracional_en_presente(notas_del_vault)
+
     stale = _detect_stale(notas_del_vault)
 
     stuck_patterns = _detect_stuck_patterns(notas_del_vault)
@@ -3801,6 +3849,10 @@ def vault_audit(
             "notIntegrated": no_integradas,
             "cn01NotKebab": cn01_no_kebab,
             "cn04NoTitle": cn04_sin_titulo,
+            # AP-04, informativo y sin peso: notas que describen en presente lo
+            # que su status no da por entregado (la norma declara el hueco en su
+            # `cobertura_descubierta`; este detector lo nombra desde 2026-12-12).
+            "aspirationalInPresent": aspiracionales,
             "notesWithoutLead": sin_lead,
             "stale": stale,
             "stuckPatterns": stuck_patterns,

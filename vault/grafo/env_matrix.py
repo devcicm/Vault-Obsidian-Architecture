@@ -23,7 +23,6 @@ import argparse
 import json
 import sys
 import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from vault_errors import wrap_main, proyecto_registrado
