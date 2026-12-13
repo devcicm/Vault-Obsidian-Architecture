@@ -102,7 +102,7 @@
     "scripts/vault_ncr_save.py::vault_ncr_save": 246,
     "scripts/vault_norms.py::main": 160,
     "scripts/vault_norms.py::vault_norms_scan": 194,
-    "scripts/vault_norms_coherence.py::scan": 271,
+    "scripts/vault_norms_coherence.py::scan": 288,
     "scripts/vault_onboard.py::_extract_git_history": 174,
     "scripts/vault_onboard.py::_onboard_01_projects": 163,
     "scripts/vault_onboard.py::_onboard_03_decisions": 267,

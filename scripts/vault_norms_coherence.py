@@ -160,7 +160,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -689,11 +689,43 @@ def colisiones_de_sanadores(
     }
 
 
+#: C-13: cuantas normas pueden compartir fecha de vencimiento. Con el
+#: escalonado del 2026-12-13 el maximo es 14; 15 deja margen para que una
+#: norma nueva entre sin romper la puerta, y 20 ya seria un pico otra vez.
+PICO_MAXIMO_DE_VENCIMIENTOS = 15
+
+
+def _pico_de_vencimientos() -> Tuple[Dict[str, Any], Dict[str, int]]:
+    """La fecha de vencimiento con mas normas, y el reparto completo."""
+    gestion = vault_norms_catalog.gestion_de_normas()
+    por_fecha: Dict[str, int] = {}
+    for g in gestion["normas"]:
+        fecha = g.get("vence_en")
+        if not fecha:
+            continue
+        por_fecha[fecha] = por_fecha.get(fecha, 0) + 1
+    if not por_fecha:
+        return {"fecha": None, "normas": 0, "tope": PICO_MAXIMO_DE_VENCIMIENTOS,
+                "exceso": 0}, {}
+    fecha, cantidad = max(sorted(por_fecha.items()), key=lambda kv: kv[1])
+    exceso = max(0, cantidad - PICO_MAXIMO_DE_VENCIMIENTOS)
+    return ({"fecha": fecha, "normas": cantidad,
+             "tope": PICO_MAXIMO_DE_VENCIMIENTOS, "exceso": exceso},
+            dict(sorted(por_fecha.items())))
+
+
 def scan() -> Dict[str, Any]:
     catalogo = _catalogo()
     tools = mapa_de_grupos()
     pesos = _penalizaciones()
     por_codigo = {n["code"]: n for n in catalogo}
+
+    # C-13 (2026-12-13): el pico de revisiones. `revisado_en` es un hecho (el
+    # dia del empaquetado) y por eso 66 normas vencian el mismo dia: la carga
+    # de revision se concentraba en una fecha. Repartirla es cosa de la
+    # CADENCIA declarada por norma (la politica), no del hecho. Este guard
+    # mide el pico para que no vuelva: 66 en un dia es un pico; 14 es carga.
+    pico_vencimientos, normas_por_vencimiento = _pico_de_vencimientos()
 
     c1_inexistentes: List[Dict[str, str]] = []
     c2_sin_traza: List[Dict[str, str]] = []
@@ -907,10 +939,17 @@ def scan() -> Dict[str, Any]:
         vault_norms_catalog.DOMAIN_STATUS_VOCABS,
     )
 
+    # C13 — el pico de revisiones. Si 40 normas vencen el mismo día, la revisión
+    # no se puede hacer: el pico es carga de trabajo, no un hecho del catálogo.
+    # Lo que se reparte es la cadencia declarada por norma (la política); el
+    # `revisado_en` es un hecho y no se toca.
+    pico_vencimientos, normas_por_vencimiento = _pico_de_vencimientos()
+
     ok = not (
         c1_inexistentes or c3_incoherentes or c4_invertidas
         or c5_sin_distincion or c6_sin_norma or nuevos or mudas_nuevas
         or c9_incongruentes or c10_ciclo or c8_sin_declarar
+        or pico_vencimientos["exceso"]
     )
     return {
         "ok": ok,
@@ -950,6 +989,9 @@ def scan() -> Dict[str, Any]:
         "superseded_norms_total": sum(1 for n in catalogo if n.get("superseded_by")),
         "uncovered_norms": descubiertas,
         "uncovered_total": len(descubiertas),
+        # C-13: el pico de revisiones y su reparto.
+        "pico_de_vencimientos": pico_vencimientos,
+        "normas_por_vencimiento": normas_por_vencimiento,
         "hint": (
             "Una afirmación sin traza se salda de dos formas honestas: que el código "
             "nombre la norma en el sitio que la aplica, o que el catálogo deje de "
