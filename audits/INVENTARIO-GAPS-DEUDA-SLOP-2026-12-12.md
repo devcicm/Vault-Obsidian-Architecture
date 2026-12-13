@@ -174,10 +174,23 @@ Ordenados por relación entre daño y coste. Cada uno con la vía que exige.
 | **C-9** | **S-1 + S-3**: 54 definiciones y ~130 imports muertos | ~320 LOC de código que nadie llama | medio | norma + guard + test por el ciclo completo | **SALDADO** (`dd20bbe5`: AP-84 por el ciclo completo; heal con dos fallos propios documentados en `normas/AP-84/porque.md`) |
 | **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial | **SALDADO** (este lote: G-7/G-10/G-11 declaran su universo; G-8 era un falso positivo — ver abajo) |
 | **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) | **SALDADO** (este lote: las 92 ya estaban congeladas y el puente YA tenía baseline; lo que faltaba era el objetivo: registro canónico con 92 fichas medidas + guard + test) |
-| **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) | abierto |
+| **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) | **SALDADO** (este lote: 79 ficheros copiados fuera; la forma se comprueba parametrizada en tests/; los 29 paquetes con tests propios los conservan) |
 | **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones | **SALDADO** (`31a271bd`: cadencia declarada por norma; el pico pasa de 66 a 14) |
 
 ### Re-mediciones del 2026-12-12 (lote de curación)
+
+**C-12: el slop estaba en los paquetes de norma, y eran 79 copias.** 79 de los
+108 paquetes de norma tenían el MISMO test copiado (los dos canónicos: «el
+catálogo sirve la entrada del paquete» y «las tools que declara existen»): su
+contenido no distinguía una norma de otra, 98,7 KB de repetición sobre 145 KB.
+Salida: un test parametrizado en `tests/` recorre los 108 paquetes y
+comprueba lo que la copia comprobaba; los 79 ficheros desaparecen (los
+paquetes quedan en 46,5 KB) y los 29 paquetes con tests PROPIOS conservan los
+suyos. El `test_*.py` deja de ser cara obligatoria del paquete (lo exigía
+la forma, y obligaba a copiar la plantilla 79 veces), y un test nuevo falla si
+dos paquetes repiten el mismo test, para que la plantilla no vuelva. La
+cobertura por norma no baja: la capa 4 solo mira `tests/`, y los paquetes
+tampoco contaban.
 
 **C-11: dos de los tres componentes del hallazgo ya existían.** Las 92
 funciones largas ya estaban congeladas en `long_functions` (0 nuevas: el guard

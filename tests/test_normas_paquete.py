@@ -117,8 +117,7 @@ def test_la_forma_de_los_paquetes_del_repo_es_valida():
     assert cat.forma_de_paquetes() == []
 
 
-@pytest.mark.parametrize("falta", ["norma.py", "porque.md", "guard.py", "heal.py",
-                                   "test_x_norma.py"])
+@pytest.mark.parametrize("falta", ["norma.py", "porque.md", "guard.py", "heal.py"])
 def test_la_guarda_ve_la_cara_que_falta(tmp_path, falta):
     paquete = tmp_path / "AP-99"
     paquete.mkdir()
@@ -132,9 +131,10 @@ def test_la_guarda_ve_la_cara_que_falta(tmp_path, falta):
     assert problemas and all(p["paquete"] == "AP-99" for p in problemas)
 
 
-def test_en_la_wheel_no_se_exige_el_test_que_no_viaja(tmp_path):
+def test_en_la_wheel_no_se_exige_el_codigo_de_gobernanza(tmp_path):
     """La wheel lleva `norma.py`, `porque.md`, `guard.py` y `heal.py`; el test
-    lo ejecuta el repo."""
+    del paquete no es una cara obligatoria (C-12: lo ejecuta el parametrizado
+    de `tests/`) y el código de gobernanza que las caras citan tampoco viaja."""
     paquete = tmp_path / "AP-99"
     paquete.mkdir()
     (paquete / "norma.py").write_text('NORMA = {"code": "AP-99"}\n', encoding="utf-8")
