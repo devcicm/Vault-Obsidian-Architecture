@@ -170,14 +170,36 @@ Ordenados por relación entre daño y coste. Cada uno con la vía que exige.
 | **C-5** | **S-8**: 5 ADR + 1 PLAN sin enlazar | docs inalcanzables desde el índice | bajo | `docs/README.md` | **SALDADO** (`33175ce4`: filas + guard `indices_sin_enlace` + test) |
 | **C-6** | **G-5**: `assert_folder_owner` muerto + 19 subcarpetas sin dueño | colisiones de escritura entre tools | medio | invocar el guard + dueño de 19 subcarpetas | **SALDADO** (`33175ce4` + `dd20bbe5`: guard cableado en 9 módulos, registro con la verdad; la colisión real era otra, ver abajo) |
 | **C-7** | **G-4**: 16 tools con parámetros inexistentes en el manifiesto | un cliente que sigue el contrato falla | medio | corregir el manifiesto (es derivado) o el CLI | **SALDADO** (`dd20bbe5`: 18 firmas corregidas al CLI + guard `firmas_del_manifiesto` + test) |
-| **C-8** | **S-6 + S-5**: derivados versionados (161 KB + 1.289 KB) | ruido de 370 líneas por audit; inventario rancio | medio | sacarlos de git (el repo ya lo pidió) | **RE-MEDIDO: la vía propuesta es falsa** (ver abajo) |
+| **C-8** | **S-6 + S-5**: derivados versionados (161 KB + 1.289 KB) | ruido de 370 líneas por audit; inventario rancio | medio | sacarlos de git (el repo ya lo pidió) | **SALDADO** (`e9e33d6f`: registro estable de veredictos + inventario y grafo generados; 63.442 líneas fuera de git) |
 | **C-9** | **S-1 + S-3**: 54 definiciones y ~130 imports muertos | ~320 LOC de código que nadie llama | medio | norma + guard + test por el ciclo completo | **SALDADO** (`dd20bbe5`: AP-84 por el ciclo completo; heal con dos fallos propios documentados en `normas/AP-84/porque.md`) |
-| **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial | abierto |
+| **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial | **SALDADO** (este lote: G-7/G-10/G-11 declaran su universo; G-8 era un falso positivo — ver abajo) |
 | **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) | abierto |
 | **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) | abierto |
-| **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones | abierto (son 108 desde AP-84) |
+| **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones | **SALDADO** (`31a271bd`: cadencia declarada por norma; el pico pasa de 66 a 14) |
 
 ### Re-mediciones del 2026-12-12 (lote de curación)
+
+**C-10: dos de los cuatro casos eran verdad y no lo decían; los otros dos eran
+falsos.** G-7: `vault_fuente_unica` publicaba `conflicts_total: 0` sin decir
+que en el sandbox no hay ni un par tipado con dos valores —un cero que no
+dice nada sobre la fuente única—; ahora publica `universo` (notas leídas y
+claves tipadas comparadas) y avisa cuando está vacío. G-10: cinco detectores
+del audit publicaban `checked: 0` sin decir que su vacío es por universo (el
+sandbox es un vault de pruebas); ahora el envelope lista cuáles y por qué.
+G-11: el audit en modo ISO publicaba los seis niveles de capacidad sin que
+nadie los declarara; ahora dice que la capacidad es un DATO DECLARADO por el
+propietario del proceso y que hoy no hay ninguna declaración. G-8 era un falso
+positivo: la frontera `python->powershell` con 0 ficheros está declarada a
+propósito (para que un `.ps1` futuro entre medido) y los 125 módulos que
+`vault_criterios` salta publican su motivo en el envelope.
+
+**C-8: la re-medición del 13-12 (ver más abajo) se saldó con el dato estable
+delante.** El last-run global (165 KB) y el inventario maestro (1,3 MB) con su
+grafo, y los cinco `.md` que `generar_informe.py` deriva de ellos, dejan de
+versionarse. El dato que queda es estable: el registro de veredictos
+(`scripts/toolkit-audit-verificados.json`), que su dueño escribe solo cuando
+un veredicto cambia, y el inventario, que lo genera quien lo posee
+(`generar_inventario.py`, ~20 s) y que los tests generan para sí.
 
 **C-8: la vía «sacarlos de git (el repo ya lo pidió)» es falsa en su justificación.** Lo que el
 repo hizo con `toolkit-audit-last.json` fue cerrar el síntoma con checkout (PLAN-CURE R2, cerrado),

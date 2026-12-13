@@ -3546,6 +3546,23 @@ def vault_audit(
     # without weight: it never enters `calcular_salud` below.
     profundidad, sin_lead = _detect_profundidad(notas_del_vault)
 
+    # C-10 / G-10: que detectores midieron cero (universo vacio, no fallo).
+    sin_universo = sorted(
+        nombre for nombre, valor in (
+            ("aiDecisionsWithoutPartyAssessment", impacto_sin_evaluacion),
+            ("aiRisksReviewOverdue", riesgos_ia_vencidos),
+            ("archivedSourcesModified", fuentes_alteradas),
+            ("ingestsWithoutLog", ingestas_sin_bitacora),
+            ("writingAndCitations", redaccion_y_citas),
+        )
+        if isinstance(valor, dict) and valor.get("checked") == 0
+    )
+    if (isinstance(redaccion_y_citas, dict)
+            and isinstance(redaccion_y_citas.get("shapes"), dict)
+            and redaccion_y_citas["shapes"].get("checked") == 0):
+        sin_universo.append("writingAndCitations.shapes")
+        sin_universo.sort()
+
     # AP-04: notas que describen en presente lo que no está entregado.
     # Informativo y sin peso: la heurística es de texto y el audit no bloquea.
     aspiracionales = _detect_aspiracional_en_presente(notas_del_vault)
@@ -3842,6 +3859,19 @@ def vault_audit(
         # del vault: es el alcance de la medida. Un `healthScore` de 95 con
         # `degraded` no vacío es un 95 sobre menos vault del que dice, y quien lo
         # lea tiene derecho a saberlo antes de decidir nada (AP-37).
+        # C-10 / G-10 (2026-12-13): los detectores que NO midieron nada, y
+        # por que. Un `checked: 0` sin motivo es un verde que no dice nada:
+        # en el sandbox (un vault de pruebas) no hay fuentes archivadas que
+        # medir. La lista va en el envelope, no enterrada: quien lee el score
+        # tiene derecho a saber sobre cuanto vault se calculo (AP-37).
+        "detectores_sin_universo": {
+            "total": len(sin_universo),
+            "detectores": sin_universo,
+            "motivo": ("El vault no tiene el contenido que estos detectores "
+                       "miden (es un vault de pruebas, no de contenido). No es "
+                       "un fallo del detector: su medicion real ocurre en un "
+                       "vault de contenido."),
+        },
         "degraded": degradaciones(),
         "issues": {
             "orphans": orphans,
@@ -4463,6 +4493,20 @@ def informe_procesos_iso() -> Dict[str, Any]:
         **datos,
         "evaluaciones": registros,
         "evaluaciones_invalidas": invalidas,
+        # C-10 / G-11 (2026-12-13): el nivel de capacidad (ISO/IEC 33020) es
+        # un DATO DECLARADO, no uno que la tool deduzca: se declara por proceso
+        # y se publica. Hoy no hay ninguna declaracion, y el envelope lo dice
+        # en vez de dejar que `niveles_capacidad` prometa una capacidad que
+        # nadie ha declarado.
+        "capacidad": {
+            "estado": ("sin declaraciones" if not registros else "declarada"),
+            "evaluaciones": registros,
+            "quien_declara": ("el propietario del proceso (ISO/IEC 33020 es "
+                               "organativo: no lo deduce una tool)"),
+            "por_que": ("Publicar los seis niveles sin ninguna declaracion "
+                        "promete una medida que no existe: el cero de "
+                        "evaluaciones es falta de dato, no un fallo."),
+        },
         "summary": (
             f"12207: {p['con_registro']}/{p['total']} procesos con registro, "
             f"{p['evaluados']} con nivel de capacidad · 20000: "
