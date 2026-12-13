@@ -82,7 +82,12 @@ _RE_VAULT_DOC_SYNC_1 = re.compile('--[A-Za-z][\\w-]*')
 README = Path(__file__).resolve().parent / "README.md"
 DISPONIBILIDAD = Path(__file__).resolve().parent.parent / rutas.DOCS / "DISPONIBILIDAD-DE-TOOLS.md"
 TOOL_SPEC = Path(__file__).resolve().parent.parent / "vault-sandbox" / "00_System" / "tool-spec.json"
-AUDITORIA = Path(__file__).resolve().parent / "toolkit-audit-last.json"
+#: C-8 (2026-12-13): el veredicto por tool sale del REGISTRO estable
+#: (`toolkit-audit-verificados.json`), no del last-run. El last-run es el
+#: artefacto de la última corrida (165 KB) y se regenera en cada auditoría:
+#: si el documento derivado lo leyera, se desincronizaría en cada corrida y
+#: el árbol se ensuciaría. El registro solo cambia cuando un veredicto cambia.
+AUDITORIA = Path(__file__).resolve().parent / "toolkit-audit-verificados.json"
 README_RAIZ = Path(__file__).resolve().parent.parent / "README.md"
 CATALOGO_MCP = Path(__file__).resolve().parent.parent / "mcp" / "nodejs" / "tools-catalog.json"
 
@@ -586,12 +591,21 @@ def _catalogo_mcp() -> Dict[str, Dict]:
 
 
 def _veredictos_de_auditoria() -> Dict[str, Dict]:
-    """Veredicto y motivos por tool de la última corrida de `vault_toolkit_audit`."""
+    """Veredicto y motivos por tool del REGISTRO de la auditoría (C-8).
+
+    El registro estable (`toolkit-audit-verificados.json`) lo escribe el dueño
+    —`vault_toolkit_audit`— solo cuando un veredicto cambia. El last-run es el
+    artefacto de la última corrida: leerlo aquí haría que el documento
+    derivado cambiara en cada auditoría.
+    """
     try:
-        resultados = json.loads(AUDITORIA.read_text(encoding="utf-8")).get("results", [])
+        datos = json.loads(AUDITORIA.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # silencio: default
         return {}
-    return {r["tool"]: r for r in resultados if "tool" in r}
+    verificados = datos.get("verificados")
+    if not isinstance(verificados, dict):
+        return {}
+    return {n: r for n, r in verificados.items() if isinstance(r, dict)}
 
 
 def _reemplazo(t: Dict) -> str:
@@ -630,8 +644,10 @@ def disponibilidad_texto() -> str:
     w = out.append
     w("# Disponibilidad de las tools\n")
     w("> **Documento derivado.** Sale de `vault_mcp_catalog.TOOLS_CATALOG`, del catálogo de producto "
-      "(`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y de "
-      "`scripts/toolkit-audit-last.json`. Se regenera con `python scripts/vault_doc_sync.py --fix` y "
+      "(`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y del "
+      "registro de veredictos `scripts/toolkit-audit-verificados.json` (estable: lo escribe "
+      "`vault_toolkit_audit` solo cuando un veredicto cambia). Se regenera con "
+      "`python scripts/vault_doc_sync.py --fix` y "
       "`--check` falla si diverge: lo escrito a mano aquí se pierde. El motivo de cada tool «de cuidado» "
       "vive en `vault_doc_sync.TOOLS_DE_CUIDADO`.\n")
     w("Responde tres preguntas sobre cada tool: **dónde se puede usar**, **si hay evidencia de que "

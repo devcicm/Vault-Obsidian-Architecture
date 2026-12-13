@@ -15,17 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "audits" / "architecture"
 
 
-def _yaml(nombre: str):
+def _yaml(nombre: str, base: Path = None):
     import yaml
 
-    ruta = BASE / nombre
+    ruta = (base or BASE) / nombre
     if not ruta.is_file():
         return {}
     return yaml.safe_load(ruta.read_text(encoding="utf-8")) or {}
 
 
-def _json(nombre: str):
-    ruta = BASE / nombre
+def _json(nombre: str, base: Path = None):
+    ruta = (base or BASE) / nombre
     if not ruta.is_file():
         return {}
     return json.loads(ruta.read_text(encoding="utf-8"))
@@ -40,8 +40,8 @@ def _generar(destino: Path, extra=()):
     return destino
 
 
-def test_el_inventario_esta_generado_y_no_es_una_copia_a_mano():
-    datos = _yaml("inventario-maestro.yaml")
+def test_el_inventario_esta_generado_y_no_es_una_copia_a_mano(inventario_arquitectura):
+    datos = _yaml("inventario-maestro.yaml", inventario_arquitectura)
     assert datos.get("recursos"), "el inventario no tiene recursos"
     assert datos.get("generado_por", "").endswith("generar_inventario.py")
     assert datos.get("source"), "el inventario debe declarar su fuente"
@@ -62,17 +62,17 @@ def _yaml_en(ruta):
     return yaml.safe_load(Path(ruta).read_text(encoding="utf-8")) or {}
 
 
-def test_toda_relacion_apunta_a_recursos_existentes():
-    grafo = _json("grafo-trazabilidad.json")
-    ids = {r["id"] for r in _yaml("inventario-maestro.yaml").get("recursos", [])}
+def test_toda_relacion_apunta_a_recursos_existentes(inventario_arquitectura):
+    grafo = _json("grafo-trazabilidad.json", inventario_arquitectura)
+    ids = {r["id"] for r in _yaml("inventario-maestro.yaml", inventario_arquitectura).get("recursos", [])}
     for arista in grafo.get("relaciones", []):
         assert arista["from"] in ids, arista
         assert arista["to"] in ids, arista
     assert grafo["conteo"]["aristas_huerfanas"] == 0, grafo.get("aristas_huerfanas")
 
 
-def test_las_relaciones_estan_tipadas():
-    grafo = _json("grafo-trazabilidad.json")
+def test_las_relaciones_estan_tipadas(inventario_arquitectura):
+    grafo = _json("grafo-trazabilidad.json", inventario_arquitectura)
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -84,24 +84,24 @@ def test_las_relaciones_estan_tipadas():
         assert arista["basis"] in mod.FUNDAMENTO, arista
 
 
-def test_no_hay_autorrelaciones_vacias():
+def test_no_hay_autorrelaciones_vacias(inventario_arquitectura):
     """Una relacion de un recurso consigo mismo no dice nada."""
-    grafo = _json("grafo-trazabilidad.json")
+    grafo = _json("grafo-trazabilidad.json", inventario_arquitectura)
     for arista in grafo.get("relaciones", []):
         if arista["from"] == arista["to"]:
             assert arista["relation"] != "APPLIES_TO", arista
 
 
-def test_ninguna_relacion_se_presenta_como_observada_sin_fundamento():
-    grafo = _json("grafo-trazabilidad.json")
+def test_ninguna_relacion_se_presenta_como_observada_sin_fundamento(inventario_arquitectura):
+    grafo = _json("grafo-trazabilidad.json", inventario_arquitectura)
     for arista in grafo.get("relaciones", []):
         if arista["basis"] == "observada":
             assert arista.get("detail"), f"relacion observada sin detalle: {arista}"
 
 
-def test_los_niveles_de_verificacion_significan_algo():
+def test_los_niveles_de_verificacion_significan_algo(inventario_arquitectura):
     """Descubrir un fichero NO es certificarlo (QA-ARC-02)."""
-    datos = _yaml("inventario-maestro.yaml")
+    datos = _yaml("inventario-maestro.yaml", inventario_arquitectura)
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -119,8 +119,8 @@ def test_los_niveles_de_verificacion_significan_algo():
         "presentar descubrimiento como certificacion")
 
 
-def test_los_recursos_no_verificados_lo_declaran():
-    for r in _yaml("inventario-maestro.yaml").get("recursos", []):
+def test_los_recursos_no_verificados_lo_declaran(inventario_arquitectura):
+    for r in _yaml("inventario-maestro.yaml", inventario_arquitectura).get("recursos", []):
         assert r["status"] in ("VERIFICADO", "NO_VERIFICADO"), r["id"]
 
 

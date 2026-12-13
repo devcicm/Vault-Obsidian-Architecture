@@ -131,7 +131,7 @@
     "scripts/vault_standard_upgrade.py::vault_standard_upgrade": 335,
     "scripts/vault_test_save.py::main": 152,
     "scripts/vault_test_save.py::vault_test_save": 261,
-    "scripts/vault_toolkit_audit.py::main": 175,
+    "scripts/vault_toolkit_audit.py::main": 183,
     "scripts/vault_validate.py::vault_validate": 165,
     "scripts/vault_write.py::main": 308,
     "scripts/vault_write.py::vault_write": 798,

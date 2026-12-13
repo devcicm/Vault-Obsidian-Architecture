@@ -102,5 +102,31 @@ tests/.spans/
 # Corrida acotada de vault_toolkit_audit (`--tools`/`--grupo`): no es la foto
 # del catÃ¡logo y no se versiona; el last-run global sÃ­ (B-05, 2026-10-31).
 scripts/toolkit-audit-last-parcial.json
+
+# C-8 (2026-12-13): el last-run GLOBAL tampoco se versiona. Es el
+# artefacto de la ultima corrida (165 KB) y se reescribe en cada
+# auditoria: versionarlo ensuciaba el arbol con cientos de lineas
+# sin que nadie hubiera tocado nada. El dato que si se versiona es el
+# REGISTRO estable de veredictos (scripts/toolkit-audit-verificados.json),
+# que solo cambia cuando un veredicto cambia y del que sale la columna
+# «Ejemplo verificado» de docs/DISPONIBILIDAD-DE-TOOLS.md.
+scripts/toolkit-audit-last.json
+
+# C-8 (2026-12-13): el inventario maestro de arquitectura y su grafo
+# dejan de versionarse: eran la foto de un arbol de 663 commits atras
+# (1,3 MB + 200 KB) y los tests que los miden los generan ellos
+# (su dueno es audits/architecture/generar_inventario.py, ~20 s).
+audits/architecture/inventario-maestro.yaml
+audits/architecture/grafo-trazabilidad.json
+
+# C-8 (2026-12-13): los .md que deriva `generar_informe.py` de esas
+# fuentes son tan derivados como ellas: versionarlos congelaba un
+# informe rancia (el del arbol de 663 commits atras). Se regeneran
+# con `python audits/architecture/generar_informe.py`.
+audits/architecture/divergencias-archify.md
+audits/architecture/hallazgos-qg02.md
+audits/architecture/trazabilidad-qg.md
+audits/architecture/deuda-inconsistencias.md
+audits/architecture/estado-y-trazabilidad.md
 .archify/*
 !.archify/extraccion-registro.json
