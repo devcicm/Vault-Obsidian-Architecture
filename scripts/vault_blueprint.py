@@ -371,7 +371,6 @@ DEUDA_DECLARADA: List[Dict[str, Any]] = [
             cita_repo(rutas.TESTS, "test_ap08_vigencia.py::test_ap08_vigencia_nombra_la_nota_que_no_acompano_al_cambio"),
             cita_repo(rutas.TESTS, "test_ap01_prosa.py::test_ap01_la_ruta_citada_en_prosa_que_no_existe_se_nombra"),
             cita_repo(rutas.TESTS, "test_ap01_prosa.py::test_ap01_la_cobertura_parcial_declara_la_prosa_medida"),
-            cita_repo(rutas.TESTS, "test_ap04_hipotesis.py::test_ap04_tiene_detector_y_lo_declara"),
         ],
         "desde": "v40.11",
         "capa": "4",

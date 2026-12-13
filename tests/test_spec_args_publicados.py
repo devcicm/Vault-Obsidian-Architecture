@@ -21,6 +21,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT)]
 import vault_grafo_import  # noqa: E402
 import vault_manifest  # noqa: E402
 import vault_spec_validate  # noqa: E402
+from vault.meta_toolkit import flags_cli  # noqa: E402
 
 SPEC = ROOT / "vault-sandbox" / "00_System" / "tool-spec.json"
 
@@ -36,9 +37,17 @@ def test_todo_flag_publicado_existe_en_la_cli():
         if entrada.get("status") != "active" or not fuente.exists():
             continue
         medidas += 1
-        aceptados = vault_spec_validate._extract_argparse_flags(
-            fuente.read_text(encoding="utf-8"))
-        falsos = [a for a in entrada["required_args"] if a not in aceptados]
+        texto = fuente.read_text(encoding="utf-8")
+        aceptados = vault_spec_validate._extract_argparse_flags(texto)
+        # G-1 (AP-57): el `--command` de una CLI con subparsers lo acepta el
+        # shim del servidor MCP; el mismo extractor del esquema dice si hay
+        # subparsers, y con eso el flag esta aceptado.
+        con_subparsers = bool(flags_cli.subcomandos(texto))
+        falsos = [
+            a for a in entrada["required_args"]
+            if a not in aceptados
+            and not (a == "--command" and con_subparsers)
+        ]
         if falsos:
             culpables.append((nombre, falsos))
     assert medidas > 100, medidas  # un universo vacío no sale verde (AP-60)

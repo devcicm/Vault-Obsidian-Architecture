@@ -40,6 +40,27 @@ del catálogo: declarar un hueco y un detector a la vez es decir dos cosas
 contrarias; el registro del hueco vive en la historia de este fichero y de
 `norma.py` (git).
 
+## Por qué no es un guard
+
+Sigue sin bloquear en el write path a propósito. El detector es una heurística
+de texto declarada como tal: el audit NOMBRA la nota (`aspirationalInPresent`,
+informativo y sin peso en el healthIndex) para que la curación la revise, pero
+el write path no rechaza una nota por el tiempo verbal de su entrada — la
+misma nota que hoy describe en presente lo no desplegado puede ser la que
+mañana documenta lo ya desplegado, y un rechazo por heurística daría verde
+sin medir. La severidad sigue siendo alta; lo que hay es una detección
+informativa, no una puerta de escritura.
+
+## Por qué solo se detecta
+
+G-11 (2026-11-29), vigente tras el detector del 2026-12-12: la norma es de
+severidad alta sin `tools_enforcing` porque distinguir «lo describe en
+presente» de «ya está desplegado» exige leer el cuerpo de la nota contra el
+estado real del sistema — un hecho externo al vault que cambia después de
+escribirla. El detector nombra el hallazgo y la curación decide; no hay
+herramienta que verifique el despliegue de lo que una nota describe, y
+bloquear sin ese dato sería dar verde sin medir.
+
 ## Las caras
 
 Derivadas al migrar, no escritas a mano: cada `ruta::símbolo` es una función
