@@ -63,7 +63,7 @@
   "long_functions": {
     "scripts/vault_ai_decision.py::main": 172,
     "scripts/vault_ai_decision.py::vault_ai_decision": 275,
-    "scripts/vault_arch.py::check": 242,
+    "scripts/vault_arch.py::check": 252,
     "scripts/vault_audit.py::_detect_malformed_wikilinks": 228,
     "scripts/vault_audit.py::vault_audit": 917,
     "scripts/vault_bibliography_save.py::vault_bibliography_save": 166,

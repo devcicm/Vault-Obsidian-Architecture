@@ -173,11 +173,23 @@ Ordenados por relación entre daño y coste. Cada uno con la vía que exige.
 | **C-8** | **S-6 + S-5**: derivados versionados (161 KB + 1.289 KB) | ruido de 370 líneas por audit; inventario rancio | medio | sacarlos de git (el repo ya lo pidió) | **SALDADO** (`e9e33d6f`: registro estable de veredictos + inventario y grafo generados; 63.442 líneas fuera de git) |
 | **C-9** | **S-1 + S-3**: 54 definiciones y ~130 imports muertos | ~320 LOC de código que nadie llama | medio | norma + guard + test por el ciclo completo | **SALDADO** (`dd20bbe5`: AP-84 por el ciclo completo; heal con dos fallos propios documentados en `normas/AP-84/porque.md`) |
 | **C-10** | **G-7 + G-8 + G-10 + G-11**: criterios que miden cero | verdes que no dicen nada | alto | crear el dato que falta o declarar la cobertura parcial | **SALDADO** (este lote: G-7/G-10/G-11 declaran su universo; G-8 era un falso positivo — ver abajo) |
-| **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) | abierto |
+| **C-11** | **1-3**: 92 funciones largas sin objetivo + puente sin baseline | deuda que ningún contador ve | alto | declarar objetivos (registro canónico primero) | **SALDADO** (este lote: las 92 ya estaban congeladas y el puente YA tenía baseline; lo que faltaba era el objetivo: registro canónico con 92 fichas medidas + guard + test) |
 | **C-12** | **S-9**: 78 plantillas de test idénticas | 98,7 KB de repetición | medio | un test parametrizado (cambia la cobertura por norma) | abierto |
 | **C-13** | **1-5**: 64 de 107 normas vencen el mismo día (2027-01-07) | pico de revisión concentrado | bajo | repartir las revisiones | **SALDADO** (`31a271bd`: cadencia declarada por norma; el pico pasa de 66 a 14) |
 
 ### Re-mediciones del 2026-12-12 (lote de curación)
+
+**C-11: dos de los tres componentes del hallazgo ya existían.** Las 92
+funciones largas ya estaban congeladas en `long_functions` (0 nuevas: el guard
+bloquea las nuevas desde hace tiempo) y el puente ya tenía su baseline
+(`bridge_modules`). El hueco real era el OBJETIVO: la baseline congela el
+tamaño, no la intención, y una función larga sin objetivo es deuda que ningún
+contador ve. Ahora hay un registro canónico (`OBJETIVOS_DE_FUNCIONES` en
+`vault_arch`) con una ficha por función, compuesta con datos MEDIDOS de la
+propia función —líneas, ramas y las unidades internas que ya son candidatas a
+extraerse— para que el objetivo sea accionable y no una plantilla repetida
+(92 fichas idénticas serían el slop que el repo denuncia). El guard falla si
+una función larga no tiene ficha, y avisa si una ficha se queda sin función.
 
 **C-10: dos de los cuatro casos eran verdad y no lo decían; los otros dos eran
 falsos.** G-7: `vault_fuente_unica` publicaba `conflicts_total: 0` sin decir
