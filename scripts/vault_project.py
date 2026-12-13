@@ -82,6 +82,8 @@ from vault.kernel.fallos import FalloDeDominio  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
 from vault.kernel.frontmatter_parsing import parse_frontmatter_robust, separar_frontmatter  # noqa: E402
 from vault.kernel.normalizacion import slugify_strict  # noqa: E402
+from vault_errors import proyecto_registrado  # noqa: F401
+import vault_subproceso  # noqa: F401  (deliberado: alias del puente, su import hace el ancla)
 
 TOOL = "vault_project"
 

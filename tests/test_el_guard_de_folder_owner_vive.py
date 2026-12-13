@@ -22,9 +22,11 @@ Dos defectos medidos el 2026-12-12 y saldados aquí:
 """
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
+import vault_grafo_import
 from vault.kernel.registry import (
     SUBFOLDERS,
     assert_folder_owner,
@@ -73,9 +75,9 @@ def test_el_registro_no_tiene_colisiones_internas():
 
 
 def _categorias_de_runbook_save():
-    texto = (SCRIPTS / "vault_runbook_save.py").read_text(encoding="utf-8")
-    import re
-
+    # La ruta del script se pide a su dueño (AP-44, deuda #12): seguir al
+    # alias, no leer por ruta directa.
+    texto = vault_grafo_import.fuente_de("vault_runbook_save").read_text(encoding="utf-8")
     m = re.search(r"CATEGORIES\s*=\s*\[(.*?)\]", texto, re.S)
     assert m, "vault_runbook_save ya no declara CATEGORIES"
     return re.findall(r"[\"']([\w-]+)[\"']", m.group(1))

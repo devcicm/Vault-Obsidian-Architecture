@@ -50,6 +50,10 @@ NORMA = {
     ),
     "tools_enforcing": ["vault_arch"],
     "tools_detecting": [],
+    # El hueco parcial (los consumos por string no los ve el AST) vive en
+    # porque.md: declarar `cobertura_descubierta` aqui y nombrar tools que la
+    # aplican seria decir dos cosas contrarias (el guard de coherencia lo
+    # rechaza, y con razon: el hueco es parcial, no una cobertura ausente).
     "introduced_version": "v41.29",
     "revisado_en": "2026-12-12",
 }

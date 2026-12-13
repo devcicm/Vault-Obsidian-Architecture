@@ -842,6 +842,10 @@ def generate_frontmatter(
 # (`vault.kernel.registry`), que ya declara `SECTION_TYPES`. Se importa para
 # conservar la API del write path, y con ella el alias privado de abajo.
 from vault_registry import tipo_por_carpeta  # noqa: E402
+import yaml  # noqa: F401  (deliberado: dependencia dura declarada, la mide el mapa de produccion AP-48)
+from vault_registry import motivo_de_destino_invalido, regimen_de_estado  # noqa: F401  (deliberado: consumidos por atributo desde la CLI)
+from datetime import datetime, timezone  # noqa: F401  (deliberado: consumidos por atributo desde la CLI)
+from vault.kernel import historia  # noqa: E402
 
 
 #: superseded_by: `tipo_por_carpeta`. Se conserva el nombre privado —nada se

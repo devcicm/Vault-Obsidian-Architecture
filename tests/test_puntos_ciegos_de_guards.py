@@ -46,13 +46,23 @@ def test_el_docstring_del_propio_test_tampoco_cuenta():
 def test_una_norma_descubierta_declarada_no_es_deuda_nueva():
     """Declararse honestamente no puede salir mas caro que callarse.
 
-    AP-04 declara `cobertura_descubierta` con motivo escrito, y aparecia como
-    deuda nueva el dia que la cobertura por mencion dejo de valer.
+    AP-04 declaro `cobertura_descubierta` con motivo escrito desde el
+    2026-10-09 y dejo de declararla el 2026-12-12: su hueco quedo saldado con
+    un detector real (test_ap04_tiene_detector.py). Hoy ninguna norma declara
+    el campo — los dos huecos que existian se saldaron (AP-04) o son parciales
+    (AP-84: los consumos por string, que el campo no representa porque la
+    cobertura existe salvo ese borde; su hueco vive en porque.md). El campo
+    sigue vivo en el motor y en este test para el dia que una norma nueva
+    declare un hueco total.
     """
     declaradas = {
         n["code"] for n in bp.cobertura_de_normas() if n["uncovered_declared"]
     }
-    assert declaradas, "ninguna norma declara cobertura_descubierta; revisa el catalogo"
+    assert not declaradas, (
+        "una norma declara cobertura_descubierta: si el hueco es total, el "
+        "guard exige que ninguna tool la aplique; si es parcial, el hueco va "
+        "a porque.md y el campo no va al catalogo"
+    )
     assert not (declaradas & bp._sin_cobertura())
 
 

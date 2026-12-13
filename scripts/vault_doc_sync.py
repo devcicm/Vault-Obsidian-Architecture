@@ -377,6 +377,10 @@ def indices_sin_enlace(raiz: Path = None) -> List[Dict]:
 # hallazgos. La comparación normaliza `_` a `-`: el manifiesto escribe en
 # snake y el catálogo conserva el formato del flag.
 RE_FIRMA_MANIFIESTO = re.compile(r"^#{3,4}\s+`?(vault_[a-z0-9_]+)\(([^)`]*)\)", re.M)
+# La abreviatura opcional de la firma: `param?` -> `param`. Compilada fuera
+# del bucle (test_filtro_de_expresiones_regulares: la cache de `re` no es
+# gratis por elemento).
+RE_ABBREVIATURA = re.compile(r"\?+$")
 
 
 def firmas_del_manifiesto(raiz: Path = None) -> List[Dict]:
@@ -400,7 +404,7 @@ def firmas_del_manifiesto(raiz: Path = None) -> List[Dict]:
             if not par or par in ("...", "…"):
                 continue
             for alternativa in par.split("|"):
-                alternativa = re.sub(r"\?+$", "", alternativa.strip())
+                alternativa = RE_ABBREVIATURA.sub("", alternativa.strip())
                 if alternativa:
                     nombres.append(alternativa)
         if not nombres:

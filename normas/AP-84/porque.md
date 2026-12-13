@@ -18,7 +18,7 @@ de `tests/` que la ejercita. `vault_norms --check-framework` falla si alguna
 deja de existir.
 
 - **Aplica**: `vault_arch.nombres_muertos` — el detector AST, y `vault_arch.check`, la puerta que bloquea los nuevos.
-- **Hueco declarado**: ninguno. El detector se equivoca hacia el lado que no bloquea: una referencia por string —`mock.patch("mod._x")`— no la ve; esos nombres viven en la baseline fundacional y se saldan a mano con la confirmación de que nadie los toma por nombre.
+- **Hueco declarado**: `cobertura_descubierta` en `norma.py` — una referencia por string (`mock.patch("mod._x")`, un registro de handlers por nombre) no la ve el AST; esos nombres viven en la baseline fundacional y se saldan a mano con la confirmación de que nadie los toma por nombre.
 
 ## Por qué guard y no audit
 

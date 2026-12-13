@@ -151,6 +151,10 @@ def _install_cli() -> int:
         return rc
     print("[install] Verificando entry points...")
     try:
+        # La importacion ES la verificacion (A-01): que la CLI importe es lo
+        # que se prueba; los nombres no se usan (noqa F401 deliberado).
+        from vault.product_cli import main as cli_main  # noqa: F401
+        from vault.gobernanza.tool import main as gobernanza_main  # noqa: F401
         print("  vault.product_cli: OK")
         print("  vault.gobernanza.tool: OK")
     except ImportError as e:

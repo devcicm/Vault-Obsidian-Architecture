@@ -11,11 +11,8 @@ string no la ve. Por eso la baseline `dead_names` de `arch-baseline.json`
 nace congelada (freeze fundacional del 2026-12-12) y solo puede encoger.
 """
 
-import ast
 import importlib.util
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 

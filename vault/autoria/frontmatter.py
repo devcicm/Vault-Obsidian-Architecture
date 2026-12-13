@@ -61,6 +61,7 @@ _es_instante = es_instante
 # un cruce de frontera. Se conserva el nombre porque es la API que importan los
 # `*_save`; una segunda clase sería el AP-57 que esto cierra.
 from ..kernel.frontmatter_escritura import Frontmatter  # noqa: E402,F401
+from ..kernel.frontmatter_parsing import es_instante, yaml_scalar  # noqa: E402,F401
 
 
 def firmante(explicito: object = None, entorno: object = None) -> str:
