@@ -17,9 +17,14 @@ import pytest
 import vault_arch
 
 
+def _nombre(clave: str) -> str:
+    return vault_arch._nombre_de_modulo(clave)
+
+
 def test_toda_funcion_larga_declara_su_objetivo():
     largas = vault_arch.funciones_largas()
-    sin_objetivo = sorted(set(largas) - set(vault_arch.OBJETIVOS_DE_FUNCIONES))
+    declarados = {_nombre(k) for k in vault_arch.OBJETIVOS_DE_FUNCIONES}
+    sin_objetivo = sorted(k for k in largas if _nombre(k) not in declarados)
     assert sin_objetivo == [], (
         f"funciones largas sin objetivo declarado: {sin_objetivo}"
     )
@@ -27,7 +32,9 @@ def test_toda_funcion_larga_declara_su_objetivo():
 
 def test_no_hay_fichas_de_funciones_que_ya_no_son_largas():
     largas = vault_arch.funciones_largas()
-    huerfanos = sorted(set(vault_arch.OBJETIVOS_DE_FUNCIONES) - set(largas))
+    actuales = {_nombre(k) for k in largas}
+    huerfanos = sorted(k for k in vault_arch.OBJETIVOS_DE_FUNCIONES
+                       if _nombre(k) not in actuales)
     assert huerfanos == [], (
         f"fichas de objetivo que ya no corresponden a una funcion larga: {huerfanos}"
     )

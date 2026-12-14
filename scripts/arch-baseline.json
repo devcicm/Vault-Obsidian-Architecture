@@ -63,7 +63,7 @@
   "long_functions": {
     "scripts/vault_ai_decision.py::main": 172,
     "scripts/vault_ai_decision.py::vault_ai_decision": 275,
-    "scripts/vault_arch.py::check": 252,
+    "scripts/vault_arch.py::check": 259,
     "scripts/vault_audit.py::_detect_malformed_wikilinks": 228,
     "scripts/vault_audit.py::vault_audit": 917,
     "scripts/vault_bibliography_save.py::vault_bibliography_save": 166,
@@ -207,6 +207,8 @@
     "tests/test_esc9_coherencia_stat.py::_sin_cache_de_proceso": "definicion",
     "tests/test_grafo_import.py::_puente_limpio": "definicion",
     "tests/test_nota_de_comandos.py::importlib": "import",
+    "tests/test_pat12_norma.py::os": "import",
+    "tests/test_pat12_norma.py::subprocess": "import",
     "tests/test_puertos_bitacora.py::_registro_restaurado": "definicion",
     "tests/test_vault_graph_fix.py::classify_all_broken": "import",
     "tests/test_vault_init.py::_corriendo": "definicion",

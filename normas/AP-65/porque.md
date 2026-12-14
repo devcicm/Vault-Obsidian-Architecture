@@ -22,7 +22,7 @@ alguna deja de existir.
   `vault/gobernanza/auditoria_runtime.py::auditar_runtime`.
 - **Heal**: no tiene. Saber a quién afecta una decisión es justo lo que un
   programa no puede escribir por nadie.
-- **Tests**: `test_ap65_norma.py`, en este paquete, y
+- **Tests**: `tests/test_ap65_norma.py`, en este paquete, y
   `tests/test_iso42005_impacto.py::test_ap65_scan_y_auditoria_marcan_lo_mismo`.
 
 ## Por qué es la piloto

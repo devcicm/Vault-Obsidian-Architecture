@@ -8,45 +8,21 @@ import ast
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2]
-for _ruta in (RAIZ / "scripts", RAIZ):
-    if str(_ruta) not in sys.path:
-        sys.path.insert(0, str(_ruta))
+RAIZ = Path(__file__).resolve().parent.parent
 
 
 def _norma():
-    arbol = ast.parse((Path(__file__).parent / "norma.py").read_text(encoding="utf-8"))
+    arbol = ast.parse((RAIZ / "normas" / "PAT-12" / "norma.py").read_text(encoding="utf-8"))
     return next(ast.literal_eval(n.value) for n in arbol.body
                 if isinstance(n, ast.Assign) and n.targets[0].id == "NORMA")
 
 
-def test_pat12_el_catalogo_sirve_la_entrada_del_paquete():
-    import vault_norms_catalog
-
-    assert vault_norms_catalog.norma_por_codigo("PAT-12") == _norma()
 
 
-def test_pat12_las_tools_que_declara_existen():
-    import vault_grafo_import
-
-    norma = _norma()
-    for campo in ("tools_enforcing", "tools_detecting", "tools_del_patron"):
-        for tool in norma.get(campo, []):
-            modulo = tool.split()[0].split(".")[0]
-            assert vault_grafo_import.fuente_de(modulo).is_file(), tool
 
 
-def test_pat12_no_declara_una_herencia_imposible():
-    """`distinguido_de` que nombra una norma que no existe es ruido."""
-    from vault_norms_catalog import NORM_CATALOG
-
-    norma = _norma()
-    conocidos = {n["code"] for n in NORM_CATALOG}
-    for code in norma.get("distinguido_de", {}):
-        assert code in conocidos, code
 
 
 def test_pat12_el_presupuesto_vive_en_su_dueno_y_es_coherente():
@@ -78,17 +54,15 @@ def test_pat12_el_veredicto_es_informativo():
             + [f"linea {i} con contenido suficiente para el gate generico."
                for i in range(5)]
         )
-        env = {**os.environ, "VAULT_ROOT": str(raiz), "VAULT_STRICT_ROOT": "1",
-               "PYTHONIOENCODING": "utf-8"}
-        p = subprocess.run(
-            [sys.executable, str(RAIZ / "scripts" / "vault_write.py"),
-             "--folder", "19_Audits", "--title", "auditoria-corta",
-             "--content", cuerpo, "--tags", "prueba", "--agent", "test",
-             "--shape", "auditoria"],
-            env=env, cwd=str(RAIZ / "scripts"), capture_output=True,
-            text=True, encoding="utf-8", timeout=300,
-        )
-        texto = p.stdout.strip()
+        import apoyo
+
+        corrida = apoyo.correr_tool(
+            "vault_write",
+            "--folder", "19_Audits", "--title", "auditoria-corta",
+            "--content", cuerpo, "--tags", "prueba", "--agent", "test",
+            "--shape", "auditoria",
+            vault=raiz, cwd=str(RAIZ / "scripts"), timeout=300)
+        texto = corrida.stdout.strip()
         salida = json.loads(texto[texto.index("{"):]) if "{" in texto else {}
         assert salida.get("ok") is True, salida
         presupuesto = salida.get("shape_review", {}).get("presupuesto", {})

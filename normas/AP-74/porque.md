@@ -17,7 +17,7 @@ y no las notas, así que nada podía decir si una nota ingerida tenía la suya.
   nota (`ingest_pass`); la fila lo nombra.
 - **Audit**: `scripts/vault_audit.py::_detect_ingestas_sin_bitacora`, en solo
   lectura sobre `00_System/.change-log.json`.
-- **Tests**: `tests/test_parte_a_normas.py` y `test_ap74_norma.py`.
+- **Tests**: `tests/test_parte_a_normas.py` y `tests/test_ap74_norma.py`.
 
 ## Lo que no dice
 

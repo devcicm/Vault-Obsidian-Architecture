@@ -18,7 +18,7 @@ de existir.
   `scripts/vault_arch.py::check` bajo `growing_costs`.
 - **Heal:** no tiene. Pasar de un proceso por elemento a uno por lote es un rediseño, no una
   reescritura que se pueda automatizar.
-- **Tests:** `test_ap66_norma.py`, en este paquete, y `tests/test_ap66_coste_que_crece.py`.
+- **Tests:** `tests/test_ap66_norma.py`, en este paquete, y `tests/test_ap66_coste_que_crece.py`.
   Los tests que cuentan trabajo de cada arreglo están en `tests/test_baseline.py`,
   `tests/test_grafo_import.py`, `tests/test_arquitectura.py` y
   `tests/test_kernel_huellas_sin_historia.py`.

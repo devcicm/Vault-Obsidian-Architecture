@@ -29,4 +29,4 @@ Esta norma fija dos acuerdos transversales orientados al consumidor:
   `scripts/vault_pattern_list.py::vault_pattern_catalog` y
   `scripts/vault_pattern_list.py::vault_pattern_detect`.
 - **Tests**: `tests/test_detector_features_y_flujos.py`,
-  `tests/test_patrones_diseno_detector.py` y `test_pat10_norma.py`.
+  `tests/test_patrones_diseno_detector.py` y `tests/test_pat10_norma.py`.

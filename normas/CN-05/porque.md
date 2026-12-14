@@ -16,4 +16,4 @@ que nombra CN-05 en su cuerpo dentro de una tool que el catálogo declara, o un
 
 - **Aplica** (`tools_enforcing`): `scripts/vault_clones.py::check`, `scripts/vault_clones.py::freeze`. `tools_detecting` queda vacío a propósito: la tool detecta y hace cumplir a la vez, y repetirla en los dos campos duplicaría las caras derivadas sin decir nada nuevo.
 - **Dueños** (los cuerpos que la norma dejó con un solo dueño): `vault/kernel/normalizacion.py::slugify`, `vault/kernel/frontmatter_parsing.py::parse_frontmatter`, `scripts/vault_lib.py::utcnow`.
-- **Tests**: `normas/CN-05/test_cn05_norma.py::test_cn05_el_catalogo_sirve_la_entrada_del_paquete`, `normas/CN-05/test_cn05_norma.py::test_cn05_un_clon_entre_modulos_se_declara`, `normas/CN-05/test_cn05_norma.py::test_cn05_la_baseline_solo_encoge`.
+- **Tests**: `tests/test_c12_los_tests_de_paquete_no_se_copian.py`, `tests/`tests/test_cn05_norma.py`::test_cn05_un_clon_entre_modulos_se_declara`, `tests/`tests/test_cn05_norma.py`::test_cn05_la_baseline_solo_encoge`.

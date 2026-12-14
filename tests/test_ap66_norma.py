@@ -1,0 +1,30 @@
+"""AP-66 desde su paquete: la entrada que sirve el catálogo es la de aquí.
+
+Sin fixtures: lo ejecuta `tests/test_normas_paquete.py`, que es lo que corren
+la CI y el `Makefile`, y también `pytest normas/`.
+"""
+
+import ast
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def _norma():
+    arbol = ast.parse((RAIZ / "normas" / "AP-66" / "norma.py").read_text(encoding="utf-8"))
+    return next(ast.literal_eval(n.value) for n in arbol.body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "NORMA")
+
+
+
+
+def test_ap66_el_criterio_marca_la_forma_y_no_su_vecina():
+    import vault_arch
+
+    cuadratico = ast.parse(
+        "def f(a):\n    for n in ast.walk(a):\n        ast.walk(a)\n")
+    lineal = ast.parse(
+        "def f(a):\n    for n in ast.walk(a):\n        ast.walk(n)\n")
+    assert [h["kind"] for h in vault_arch.costes_que_crecen_en(cuadratico)] == [
+        "recorrido_dentro_de_su_recorrido"]
+    assert vault_arch.costes_que_crecen_en(lineal) == []

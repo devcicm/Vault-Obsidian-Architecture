@@ -270,8 +270,9 @@ def check(raiz: Optional[Path] = None) -> Dict[str, Any]:
         "universo_vacio": vacio,
         "hint": (
             "Este vault no tiene pares tipados con dos valores: el criterio no "
-            "tiene nada que medir aqui y su verde no dice nada sobre la fuente "
-            "unica. Midelo en un vault de contenido."
+            "tiene nada que medir aqui y su verde no prueba una sola fuente de "
+            "verdad (no hay divergencia que decidir). Midelo en un vault de "
+            "contenido."
             if vacio else
             "Se salda con PAT-1: una nota canónica declara el dato y las demás "
             "la enlazan. Verde aquí no prueba una sola fuente de verdad: prueba "
