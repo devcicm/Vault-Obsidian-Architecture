@@ -5,7 +5,6 @@ Tests for vault_encoding module.
 Run with: python -m pytest tests/test_vault_encoding.py -v
 """
 
-import os
 
 
 import pytest

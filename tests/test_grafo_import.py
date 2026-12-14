@@ -17,7 +17,6 @@ por un refactor que no arregla nada.
 
 import ast
 import inspect
-import sys
 from pathlib import Path
 
 import pytest

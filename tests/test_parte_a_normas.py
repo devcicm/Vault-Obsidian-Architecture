@@ -18,7 +18,6 @@ Every test drives a public interface (the tool function, its CLI or the write
 owner every writer goes through) and asserts what lands on disk.
 """
 
-import json
 from datetime import date
 from pathlib import Path
 

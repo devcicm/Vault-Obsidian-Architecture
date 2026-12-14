@@ -87,7 +87,6 @@ def test_cada_version_exige_lo_de_su_momento():
 
 
 def _notas_del_sandbox():
-    import yaml
 
     raiz = REPO_ROOT / "vault-sandbox"
     from vault_registry import ORDERED_SECTIONS

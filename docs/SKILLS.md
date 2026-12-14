@@ -26,8 +26,8 @@ LLM) puede invocar. Cada skill tiene:
 |---|---|---|---|---|---|
 | `vault-sdd-init` | v2.1 | `agent/skills/vault-sdd-init/SKILL.md` | `agent/skills/vault-sdd-init/SKILL-v2.0.md`, `agent/skills/vault-sdd-init/SKILL-v1.0.md` | `scripts/vault_sdd_init.py` | Inicializa el SDD (Spec-Driven Development documentation) de un vault |
 | `vault-sanacion` | v2.2 | `agent/skills/vault-sanacion/SKILL.md` | `agent/skills/vault-sanacion/SKILL-v1.0.md`, `agent/skills/vault-sanacion/SKILL-v2.0.md`, `agent/skills/vault-sanacion/SKILL-v2.1.md` | `scripts/vault_sanacion.py` | Diagnostica un vault preexistente y devuelve el plan de 12 fases con veredicto y evidencia. **No escribe** |
-| `vault-onboard` | v2.3 | `agent/skills/vault-onboard/SKILL.md` | `agent/skills/vault-onboard/SKILL-v1.0.md`, `agent/skills/vault-onboard/SKILL-v2.0.md`, `agent/skills/vault-onboard/SKILL-v2.1.md`, `agent/skills/vault-onboard/SKILL-v2.2.md` | `scripts/vault_onboard.py` | Puebla o enriquece un vault (greenfield/brownfield) con análisis AST opcional y post-check |
-| `vault-move` | v1.1 | `agent/skills/vault-move/SKILL.md` | `agent/skills/vault-move/SKILL-v1.0.md` | `scripts/vault_move.py` | Mueve notas o carpetas con preflight de impacto y reescribe los enlaces entrantes |
+| `vault-onboard` | v2.4 | `agent/skills/vault-onboard/SKILL.md` | `agent/skills/vault-onboard/SKILL-v1.0.md`, `agent/skills/vault-onboard/SKILL-v2.0.md`, `agent/skills/vault-onboard/SKILL-v2.1.md`, `agent/skills/vault-onboard/SKILL-v2.2.md`, `agent/skills/vault-onboard/SKILL-v2.3.md` | `scripts/vault_onboard.py` | Puebla o enriquece un vault (greenfield/brownfield) con análisis AST opcional y post-check |
+| `vault-move` | v1.3 | `agent/skills/vault-move/SKILL.md` | `agent/skills/vault-move/SKILL-v1.0.md`, `agent/skills/vault-move/SKILL-v1.1.md`, `agent/skills/vault-move/SKILL-v1.2.md` | `scripts/vault_move.py` | Mueve notas o carpetas con preflight de impacto, reescribe los enlaces entrantes, retitula con `--title` y migra los títulos de esqueleto con `--upgrade-skeleton-titles` |
 | `vault-backup` | v1.2 | `agent/skills/vault-backup/SKILL.md` | `agent/skills/vault-backup/SKILL-v1.0.md`, `agent/skills/vault-backup/SKILL-v1.1.md` | `scripts/vault_backup.py` | Crea un backup, verifica su manifiesto y **ensaya la restauración sobre una copia del vault** antes de afirmar que sirve |
 | `vault-toolkit-audit` | v1.0 | `agent/skills/vault-toolkit-audit/SKILL.md` | — | `scripts/vault_toolkit_audit.py` | Mide el toolkit tool por tool contra lo que declara y deja la medición registrada |
 | `vault-sesion` | v1.1 | `agent/skills/vault-sesion/SKILL.md` | `agent/skills/vault-sesion/SKILL-v1.0.md` | — (orquesta el protocolo de sesión) | Inicio, escritura, borrado y cierre de una sesión con el protocolo `PROTOCOLO_DE_SESION` |
@@ -347,7 +347,7 @@ python scripts/vault_sdd_init.py --bilingual --force --regenerate-gaps
   conocidos —banner, badge, `pyproject`, sandbox, CLI— y `docs/` no era ninguno:
   alcance declarado más ancho que el recorrido, que es el defecto que
   `vault_produccion` existe para nombrar. Desde v40.32 lo barre un test.
-- `NORM_CATALOG` legible — **107 normas** hoy. El desglose por familia tampoco se
+- `NORM_CATALOG` legible — **108 normas** hoy. El desglose por familia tampoco se
   escribe aquí: se leía «37 AP + 6 PAT + 3 SP + 3 CN», que suma 49 y no 59, y
   las puertas lo dejaron pasar porque `vault_doc_counts` vigila el total y no
   el desglose. Ni el rango ni el conteo se codifican en la skill: se derivan

@@ -34,8 +34,7 @@ import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_norms_catalog import status_frontmatter_lines
-from vault_lib import yaml_scalar, slugify_strict, utcnow
-from datetime import datetime, timezone
+from vault_lib import slugify_strict, utcnow
 from vault_io import (
     indice_compartido,
     write_report,
@@ -259,9 +258,8 @@ def vault_test_save(
                 "message": str(exc),
             }
 
-        tags_list = list(tags or [])
-
-        tags_list.extend([safe_project, "test", test_type, status])
+        tags_list = _repo().tags_de_guardado(
+            [*(tags or []), safe_project, "test", test_type, status])
 
         frontmatter = Frontmatter()
 

@@ -6,7 +6,6 @@ carpetas enteras; `--impact` leía un fichero de fuera. Todo con `ok: true`, y
 por MCP, sobre cualquier ruta del disco del usuario.
 """
 
-from pathlib import Path
 
 import pytest
 

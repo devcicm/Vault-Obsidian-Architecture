@@ -21,7 +21,6 @@ from pathlib import Path
 
 import pytest
 
-from apoyo import ROOT as REPO_ROOT  # el conftest ya pone el path
 
 import vault_insights
 from vault.gobernanza.insights import ESQUEMA, SnapshotInvalido

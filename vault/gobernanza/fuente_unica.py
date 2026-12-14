@@ -219,7 +219,15 @@ def _medir(raiz: Optional[Path] = None):
             "notas_afectadas": sum(len(ns) for ns in valores.values()),
         }
         (desacuerdos if desacuerdo_declarado(valores, pares) else conflictos).append(fila)
-    return conflictos, desacuerdos
+    # C-10 / G-7 (2026-12-13): el universo medido. Un cero de conflictos en
+    # un vault sin pares tipados no dice nada sobre la fuente unica: el
+    # envelope publica cuantas claves se compararon para que se pueda leer.
+    universo = {
+        "notas_leidas": len(relativas),
+        "claves_tipadas": len([k for k, v in visto.items() if len(v) > 1]),
+        "pares_tipados": len(pares),
+    }
+    return conflictos, desacuerdos, universo
 
 
 def _firma(c: Dict[str, Any]) -> str:
@@ -238,10 +246,11 @@ def _baseline() -> List[str]:
 
 
 def check(raiz: Optional[Path] = None) -> Dict[str, Any]:
-    conflictos, desacuerdos = _medir(raiz)
+    conflictos, desacuerdos, universo = _medir(raiz)
     firmas = {_firma(c) for c in conflictos}
     base = set(_baseline())
     nuevos = sorted(firmas - base)
+    vacio = universo["claves_tipadas"] == 0
     return {
         "ok": not nuevos,
         "tool": "vault_fuente_unica",
@@ -255,7 +264,16 @@ def check(raiz: Optional[Path] = None) -> Dict[str, Any]:
         # PAT-7: declared with `contradicts:`, so not debt. Published, not
         # hidden: a declaration is a decision someone can review.
         "declared_disagreements": desacuerdos,
+        # C-10 / G-7: lo que se midio. Sin esto, un cero en un vault sin
+        # pares tipados sale verde sin que nadie sepa que no se midio nada.
+        "universo": universo,
+        "universo_vacio": vacio,
         "hint": (
+            "Este vault no tiene pares tipados con dos valores: el criterio no "
+            "tiene nada que medir aqui y su verde no prueba una sola fuente de "
+            "verdad (no hay divergencia que decidir). Midelo en un vault de "
+            "contenido."
+            if vacio else
             "Se salda con PAT-1: una nota canónica declara el dato y las demás "
             "la enlazan. Verde aquí no prueba una sola fuente de verdad: prueba "
             "que no hay divergencia de la clase decidible sin interpretar."

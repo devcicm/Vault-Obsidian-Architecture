@@ -16,7 +16,6 @@ alcance de la medida sea parte del resultado**.
 
 from pathlib import Path
 
-import pytest
 
 
 import vault_audit  # noqa: E402

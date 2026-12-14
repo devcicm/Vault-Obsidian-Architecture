@@ -70,6 +70,9 @@ cada cambio.
 | [Glosario del baúl](GLOSARIO.md) | Cada concepto (memoria, recuerdo, dueño, origen, estado, grafo, norma, guard, hook…) uno a uno con su mecanismo, y las brechas medidas |
 | [RDD del baúl](RDD.md) | Qué es VOA, ventajas y límites, y los requisitos de dominio derivados del glosario (borrador) |
 | [Plan de cierre](PLAN-DE-CIERRE.md) | Cada brecha del glosario y requisito del RDD con su cambio, su prueba, su carril y su estado |
+| [Plan de robustez del onboarding](PLAN-ONBOARD-ROBUSTEZ.md) | Soluciones a los hallazgos de la prueba real (morluto/rea): timeout, residuo de 0 bytes, tests como módulos y curación del vault |
+| [Plan de curación del repo](PLAN-CURE.md) | Puesta en orden del repo y del vault: planeación de los dos análisis del 2026-12-04; no ejecuta nada sin OK por sprint |
+| [Hallazgos de `rea`](HALLAZGOS-REA-2026-12.md) | Iteración con evidencia sobre el repo y el vault de `rea`: código, normas, onboarding, texto, grafo y salud, con 10 propuestas priorizadas |
 | [Seis capas conceptuales](architecture/layers.md) | Piezas y responsabilidades |
 | [Mapa de capas](architecture/MAPA-CAPAS.md) | Inventario y control por capas (1–6) y dónde se edita cada pieza |
 | [Constitución arquitectónica](architecture/CONSTITUCION-ARQUITECTONICA.md) | Principios de arquitectura que no se negocian |
@@ -101,6 +104,11 @@ cada cambio.
 | [0017](adr/0017-created-como-alias-de-createdat.md) | `created` como alias de lectura de `createdAt` (RDD-1, aceptado B) |
 | [0018](adr/0018-direccion-de-memoria.md) | Dirección de memoria: zona › estante › nota › sección (RDD-22, aceptado D) |
 | [0019](adr/0019-transparencia.md) | Transparencia: nada se omite sin un campo que lo diga (RDD-23, aceptado C) |
+| [0020](adr/0020-topico-del-conocimiento.md) | Tópico del conocimiento: de qué trata un recuerdo (RDD-24, aceptado B) |
+| [0021](adr/0021-idioma-de-los-identificadores.md) | Idioma de los identificadores (MP-12, aceptado B) |
+| [0022](adr/0022-un-solo-significado-de-capa.md) | Un solo significado para «Capa N» (DISP-1, propuesto) |
+| [0023](adr/0023-calentamiento-que-cambia-garantias.md) | Tres ahorros de latencia que cambian una garantía (ESC-9, D1 y D2 aceptadas A) |
+| [0024](adr/0024-d3-traza-sobre-1mb-y-cold-start-linux.md) | D3 sale de C: la traza supera 1 MB y el cold-start de Linux se declara (D3-A aceptada) |
 
 ## Producto
 

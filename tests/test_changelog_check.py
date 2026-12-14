@@ -377,7 +377,6 @@ def test_sellar_dos_veces_es_un_no_op(tmp_path, monkeypatch):
     El no-op dice explicitamente que version es y que no hay nada que hacer:
     callar tambien seria mentir, solo que de otra manera.
     """
-    import json as _json
 
     import vault_changelog_check as cc
 

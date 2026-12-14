@@ -41,4 +41,4 @@ dato canónico vive en `vault/kernel/redaccion.py` y ninguna tool lo duplica.
 - **El diagnóstico sin penalización**:
   `scripts/vault_audit.py::_detect_redaccion_y_citas`.
 - **Tests**: `tests/test_write_shape_presupuesto.py`,
-  `tests/test_redaccion_presupuestos.py`, `normas/PAT-12/test_pat12_norma.py`.
+  `tests/test_redaccion_presupuestos.py`, `tests/`tests/test_pat12_norma.py`.

@@ -25,13 +25,13 @@ módulo dependa de él para cargar.
 """
 
 import importlib
-import os
 import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Dict, Iterator
 
 from vault_entorno import leer as _env
+import os
 
 # Los errores internos de los módulos de ``vault.kernel`` deben seguir siendo
 # visibles: aquí no se captura nada.

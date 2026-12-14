@@ -20,12 +20,11 @@ Usage:
 import argparse
 import json
 import re
-import subprocess
 
 import vault_grafo_import
 import vault_subproceso
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_io import get_vault_root

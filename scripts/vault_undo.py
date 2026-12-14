@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from vault_errors import emit_error, emit_fallo, wrap_main
+from vault_errors import emit_error, wrap_main
 from vault_entorno import agente_por_defecto
 from vault_io import assert_within_vault, atomic_write_text, tomar_lock
 from vault_lib import utcnow

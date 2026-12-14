@@ -26,13 +26,11 @@ import argparse
 
 import json
 
-import re
 
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
 from vault_lib import slugify_strict, utcnow
-from datetime import datetime, timezone
 from pathlib import Path
 
 

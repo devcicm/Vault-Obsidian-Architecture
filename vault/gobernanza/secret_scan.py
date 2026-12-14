@@ -23,7 +23,7 @@ Usage:
 
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 
 SECRET_PATTERNS = [

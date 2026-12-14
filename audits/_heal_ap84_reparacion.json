@@ -1,0 +1,15 @@
+{
+ "restaurados": [
+  "scripts/vault_ingest.py::strip_code_blocks",
+  "scripts/vault_lib.py::valor_de_frontmatter",
+  "scripts/vault_mermaid_check.py::MERMAID_TYPES",
+  "scripts/vault_spec_memory.py::resolve_tool_spec",
+  "scripts/vault_spec_memory.py::vault_grafo_import",
+  "tests/test_c03_clasificacion_de_tests.py::gi",
+  "tests/test_firma_de_sitio.py::contrato",
+  "tests/test_noop_audit.py::pytest",
+  "tests/test_onboard_envelope_honesto.py::PROYECTO",
+  "tests/test_protocolo_perfiles_y_caminos.py::tools_del_perfil",
+  "vault/uninstall.py::subprocess"
+ ]
+}

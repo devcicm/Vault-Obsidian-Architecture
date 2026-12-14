@@ -82,7 +82,12 @@ _RE_VAULT_DOC_SYNC_1 = re.compile('--[A-Za-z][\\w-]*')
 README = Path(__file__).resolve().parent / "README.md"
 DISPONIBILIDAD = Path(__file__).resolve().parent.parent / rutas.DOCS / "DISPONIBILIDAD-DE-TOOLS.md"
 TOOL_SPEC = Path(__file__).resolve().parent.parent / "vault-sandbox" / "00_System" / "tool-spec.json"
-AUDITORIA = Path(__file__).resolve().parent / "toolkit-audit-last.json"
+#: C-8 (2026-12-13): el veredicto por tool sale del REGISTRO estable
+#: (`toolkit-audit-verificados.json`), no del last-run. El last-run es el
+#: artefacto de la última corrida (165 KB) y se regenera en cada auditoría:
+#: si el documento derivado lo leyera, se desincronizaría en cada corrida y
+#: el árbol se ensuciaría. El registro solo cambia cuando un veredicto cambia.
+AUDITORIA = Path(__file__).resolve().parent / "toolkit-audit-verificados.json"
 README_RAIZ = Path(__file__).resolve().parent.parent / "README.md"
 CATALOGO_MCP = Path(__file__).resolve().parent.parent / "mcp" / "nodejs" / "tools-catalog.json"
 
@@ -339,6 +344,100 @@ def enlaces_relativos_rotos(raiz: Path = None, zonas=None) -> List[Dict]:
     return problemas
 
 
+# Novena comprobación (2026-12-12, inventario de gaps C-5). El inverso de la
+# AP-72: allá el código cita un ADR que no existe; aquí el ADR existe y el
+# índice `docs/README.md` no lo nombra. Medido ese día: 5 ADR (0020..0024) y
+# PLAN-CURE.md sin fila — el mapa de docs quedaba cojo y el lector del índice
+# no descubría la decisión. No es auto-reparable (`fix()` no la toca): el
+# resumen de la fila es contenido de una persona, no derivado.
+DOCS_README = "docs/README.md"
+
+
+def indices_sin_enlace(raiz: Path = None) -> List[Dict]:
+    """Todo `docs/adr/NNNN-*.md` y todo `docs/PLAN*.md` se nombra en docs/README.md."""
+    raiz = Path(raiz) if raiz is not None else REPO_ROOT
+    texto = (raiz / DOCS_README).read_bytes().decode("utf-8", "replace")
+    problemas: List[Dict] = []
+    for p in sorted((raiz / rutas.DOCS / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
+        if p.name not in texto:
+            problemas.append({"kind": "adr_sin_enlace_en_readme",
+                              "detail": f"docs/adr/{p.name} existe y {DOCS_README} no lo nombra"})
+    for p in sorted((raiz / rutas.DOCS).glob("PLAN*.md")):
+        if p.name not in texto:
+            problemas.append({"kind": "plan_sin_enlace_en_readme",
+                              "detail": f"docs/{p.name} existe y {DOCS_README} no lo nombra"})
+    return problemas
+
+
+# Décima comprobación (2026-12-12, inventario de gaps G-4/C-7). Las firmas
+# `#### vault_X(param?, ...)` del manifiesto son el contrato público del
+# parámetro. Medido ese día: 18 firmas documentaban parámetros que ni el
+# esquema MCP ni el CLI aceptan — `vault_code_tag` publicaba `sync_vault`/
+# `dry_run`, `vault_quality_check` firmaba `project` que nunca aceptó,
+# `vault_standard_upgrade` documentaba `from_version/to_version/check_only/
+# init_version` donde el CLI dice `--from/--to/--check/--init`. Un cliente
+# que sigue el contrato falla la llamada. La corrección fue del manifiesto —
+# derivado del CLI, no al revés: renombrar flags rompe usuarios. `...` es
+# abreviatura de la firma y `a|b` son formas de un mismo parámetro: no son
+# hallazgos. La comparación normaliza `_` a `-`: el manifiesto escribe en
+# snake y el catálogo conserva el formato del flag.
+RE_FIRMA_MANIFIESTO = re.compile(r"^#{3,4}\s+`?(vault_[a-z0-9_]+)\(([^)`]*)\)", re.M)
+# La abreviatura opcional de la firma: `param?` -> `param`. Compilada fuera
+# del bucle (test_filtro_de_expresiones_regulares: la cache de `re` no es
+# gratis por elemento).
+RE_ABBREVIATURA = re.compile(r"\?+$")
+
+
+def firmas_del_manifiesto(raiz: Path = None) -> List[Dict]:
+    """Toda firma del manifiesto nombra parámetros que el catálogo o el CLI aceptan."""
+    raiz = Path(raiz) if raiz is not None else REPO_ROOT
+    # AP-57: el criterio "qué es el manifiesto" tiene dueño
+    # (`vault_audit_catalog.manifiesto_del_estandar`); no se re-busca por nombre.
+    from vault_audit_catalog import manifiesto_del_estandar
+
+    ruta_manifiesto = manifiesto_del_estandar(raiz)
+    if ruta_manifiesto is None or not ruta_manifiesto.is_file():
+        return []  # silencio: default; su existencia la vigila su dueño
+    texto = ruta_manifiesto.read_bytes().decode("utf-8", "replace")
+    ruta_catalogo = raiz / "mcp" / "nodejs" / "tools-catalog.json"
+    catalogo = json.loads(ruta_catalogo.read_text(encoding="utf-8"))["tools"] if ruta_catalogo.is_file() else {}
+    problemas: List[Dict] = []
+    for m in RE_FIRMA_MANIFIESTO.finditer(texto):
+        stem, params = m.group(1), m.group(2)
+        nombres = []
+        for par in (p.strip() for p in params.split(",")):
+            if not par or par in ("...", "…"):
+                continue
+            for alternativa in par.split("|"):
+                alternativa = RE_ABBREVIATURA.sub("", alternativa.strip())
+                if alternativa:
+                    nombres.append(alternativa)
+        if not nombres:
+            continue
+        entrada = catalogo.get(stem) or {}
+        esquema = set((entrada.get("inputSchema") or {}).get("properties") or {})
+        script = entrada.get("script")
+        reales_cli = set()
+        if script:
+            ruta_script = raiz / "scripts" / script
+            if ruta_script.is_file():
+                reales_cli = {f[2:] for f in _flags_declarados(ruta_script)}
+        aceptados = esquema | {f.replace("_", "-") for f in reales_cli} | reales_cli
+        fantasmas = sorted(
+            n for n in nombres
+            if n not in aceptados and n.replace("_", "-") not in aceptados
+        )
+        if fantasmas:
+            linea = texto.count("\n", 0, m.start()) + 1
+            problemas.append({
+                "kind": "firma_con_parametro_fantasma",
+                "detail": (f"vault-obsidian-architecture.md:{linea} firma "
+                           f"{stem}({', '.join(nombres)}) con parámetros que "
+                           f"ni el esquema MCP ni el CLI aceptan: {', '.join(fantasmas)}"),
+            })
+    return problemas
+
+
 # Séptima comprobación (2026-10-02). La sexta medía los `.md` escritos a mano y
 # era ciega a las recetas que de verdad llegan al agente: el `example` del
 # catálogo MCP, `nextActions` del audit, el `tool_hint` del registro de
@@ -492,12 +591,21 @@ def _catalogo_mcp() -> Dict[str, Dict]:
 
 
 def _veredictos_de_auditoria() -> Dict[str, Dict]:
-    """Veredicto y motivos por tool de la última corrida de `vault_toolkit_audit`."""
+    """Veredicto y motivos por tool del REGISTRO de la auditoría (C-8).
+
+    El registro estable (`toolkit-audit-verificados.json`) lo escribe el dueño
+    —`vault_toolkit_audit`— solo cuando un veredicto cambia. El last-run es el
+    artefacto de la última corrida: leerlo aquí haría que el documento
+    derivado cambiara en cada auditoría.
+    """
     try:
-        resultados = json.loads(AUDITORIA.read_text(encoding="utf-8")).get("results", [])
+        datos = json.loads(AUDITORIA.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # silencio: default
         return {}
-    return {r["tool"]: r for r in resultados if "tool" in r}
+    verificados = datos.get("verificados")
+    if not isinstance(verificados, dict):
+        return {}
+    return {n: r for n, r in verificados.items() if isinstance(r, dict)}
 
 
 def _reemplazo(t: Dict) -> str:
@@ -536,8 +644,10 @@ def disponibilidad_texto() -> str:
     w = out.append
     w("# Disponibilidad de las tools\n")
     w("> **Documento derivado.** Sale de `vault_mcp_catalog.TOOLS_CATALOG`, del catálogo de producto "
-      "(`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y de "
-      "`scripts/toolkit-audit-last.json`. Se regenera con `python scripts/vault_doc_sync.py --fix` y "
+      "(`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y del "
+      "registro de veredictos `scripts/toolkit-audit-verificados.json` (estable: lo escribe "
+      "`vault_toolkit_audit` solo cuando un veredicto cambia). Se regenera con "
+      "`python scripts/vault_doc_sync.py --fix` y "
       "`--check` falla si diverge: lo escrito a mano aquí se pierde. El motivo de cada tool «de cuidado» "
       "vive en `vault_doc_sync.TOOLS_DE_CUIDADO`.\n")
     w("Responde tres preguntas sobre cada tool: **dónde se puede usar**, **si hay evidencia de que "
@@ -664,6 +774,8 @@ def scan() -> Dict:
     problems.extend(comandos_publicados())
     problems.extend(adr_citados_sin_fichero())  # AP-72
     problems.extend(enlaces_relativos_rotos())  # SD-10
+    problems.extend(indices_sin_enlace())  # C-5: el inverso de AP-72
+    problems.extend(firmas_del_manifiesto())  # G-4/C-7: firma ≠ contrato real
     problems.extend(auditoria_de_prompts.auditar_skills(REPO_ROOT / "agent" / "skills", REPO_ROOT))  # RSC-3
     problems.extend(disponibilidad_problemas())
     problems.extend(tabla_del_readme_raiz())

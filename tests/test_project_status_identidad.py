@@ -9,7 +9,6 @@ nuevo; si el ilegible era `changelog.md`, la excepción escapaba después de
 reescribir `status.md`. Ahora no escribe nada: FILE_READ_ERROR (AP-51).
 """
 
-from pathlib import Path
 
 import pytest
 

@@ -7,10 +7,8 @@ renunciar a `pytest tests/` como corrida completa única.
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 
 from apoyo import ROOT
 

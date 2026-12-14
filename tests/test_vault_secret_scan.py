@@ -5,10 +5,8 @@ Run from repo root:
     python -m pytest tests/test_vault_secret_scan.py -v
 """
 
-import os
 
 
-import pytest
 
 from vault_secret_scan import scan_content, has_blocking_findings, vault_write_hook
 

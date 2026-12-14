@@ -9,7 +9,6 @@ El resultado tiene que ser el de la fuerza bruta, par a par y en el mismo orden.
 """
 
 import random
-from pathlib import Path
 
 import pytest
 

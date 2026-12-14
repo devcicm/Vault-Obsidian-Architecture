@@ -7,7 +7,6 @@ este repo ya se llevó dos sustos por ahí — el cero de ciclos de v40.17 y el
 `grafo()` no devuelve y se cumplía solo.
 """
 
-from pathlib import Path
 
 import pytest
 

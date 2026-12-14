@@ -31,7 +31,6 @@ from vault_norms_catalog import status_frontmatter_lines
 from vault_lib import parse_frontmatter, utcnow
 import uuid
 
-from pathlib import Path
 
 
 # Configuration

@@ -90,7 +90,7 @@ NORMAS_INTERNAS_ESTANDAR = frozenset({
     "AP-40", "AP-42", "AP-43", "AP-46", "AP-48", "AP-49", "AP-50",
     "AP-51", "AP-52", "AP-53", "AP-54", "AP-55", "AP-57", "AP-58",
     "AP-59", "AP-60", "AP-61", "AP-62", "AP-66", "AP-68", "AP-69",
-    "AP-82", "AP-83",
+    "AP-82", "AP-83", "AP-84",
 })
 
 
@@ -118,14 +118,23 @@ def forma_de_paquetes(raiz: Optional[Path] = None,
                       raiz_repo: Optional[Path] = None) -> List[Dict[str, str]]:
     """Qué paquetes de norma no tienen la forma declarada.
 
-    Falla si falta `norma.py`, `porque.md`, `guard.py`, `heal.py` o un
-    `test_*.py`; si el `code` no es
-    el nombre de la carpeta; si la carpeta no la carga el catálogo, o la carga
-    dos veces; y si `porque.md` cita una cara `ruta::símbolo` que no existe.
+    Falla si falta `norma.py`, `porque.md`, `guard.py` o `heal.py`; si el
+    `code` no es el nombre de la carpeta; si la carpeta no la carga el
+    catálogo, o la carga dos veces; y si `porque.md` cita una cara
+    `ruta::símbolo` que no existe.
 
-    El test y las caras solo se exigen con `raiz_repo`, que es el checkout: la
-    wheel no lleva ni los `test_*.py` ni el código de gobernanza que citan, y
-    exigirlos allí daría un problema que no lo es.
+    C-12 (2026-12-13): el `test_*.py` del paquete deja de ser OBLIGATORIO.
+    Exigirlo obligaba a copiar la misma plantilla en 79 de los 108 paquetes
+    (98,7 KB de repetición sobre 145 KB): un test copiado no es cobertura, y
+    el contenido de la copia no distinguía una norma de otra. Ahora los tests
+    que son de la norma viven en su paquete (`normas/<código>/test_*.py`) y
+    los que son la forma se comprueban UNA vez, parametrizados, en
+    `tests/test_c12_los_tests_de_paquete_no_se_copian.py`. Un paquete con
+    tests propios los conserva.
+
+    Las caras solo se exigen con `raiz_repo`, que es el checkout: la wheel no
+    lleva ni el código de gobernanza que citan, y exigirlos allí daría un
+    problema que no lo es.
     """
     raiz = Path(raiz) if raiz else RAIZ_NORMAS
     cargadas = list(NORMAS_EN_PAQUETE if cargadas is None else cargadas)
@@ -145,8 +154,6 @@ def forma_de_paquetes(raiz: Optional[Path] = None,
         for cara in ("norma.py", "porque.md", "guard.py", "heal.py"):
             if not (carpeta / cara).is_file():
                 falta(nombre, f"falta {cara}")
-        if raiz_repo is not None and not list(carpeta.glob("test_*.py")):
-            falta(nombre, "falta un test_*.py")
         if (carpeta / "norma.py").is_file():
             try:
                 code = _leer_norma(carpeta / "norma.py").get("code")
@@ -327,6 +334,8 @@ NORM_CATALOG: List[Dict[str, Any]] = [
     _desde_paquete("AP-82"),
     # ── Anti-patrón AP-83 — orquestación/lote sin DAG, Saga pre-SHA ni checkpoint (privada, SPEC-05, 2026-11-26)
     _desde_paquete("AP-83"),
+    # ── Anti-patrón AP-84 — nombres importados o definidos sin consumidor (C-9, 2026-12-12)
+    _desde_paquete("AP-84"),
     # ── Patrón PAT-6 ───────────────────────────────────────────────────────────
     _desde_paquete("PAT-6"),
     # ── Patrón PAT-7 — desacuerdo declarado (LLM Wiki, 2026-11-16) ─────────────

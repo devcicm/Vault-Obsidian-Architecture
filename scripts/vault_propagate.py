@@ -24,7 +24,6 @@ Usage:
 
 import argparse
 import json
-import subprocess
 
 import vault_subproceso
 import sys

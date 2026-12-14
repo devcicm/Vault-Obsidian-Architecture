@@ -63,9 +63,7 @@ import hashlib
 import json
 import os
 import statistics
-import subprocess
 
-import vault_subproceso
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -101,6 +99,7 @@ if str(RAIZ_REPO) not in sys.path:
     sys.path.insert(0, str(RAIZ_REPO))
 
 from vault.kernel.escalon import escalon  # noqa: E402
+import subprocess  # noqa: F401  (deliberado: los tests lo consumen por atributo via el alias vault_kernel)
 
 
 # ── K3: churn, y el `desconocido` que impide el cero fabricado ────────────────

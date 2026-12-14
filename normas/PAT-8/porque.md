@@ -20,4 +20,4 @@ catálogo no lo encontraba.
   `recordar`; `vault_preferences --adapters` lo publica en el esquema que lee el
   agente.
 - **Tests**: `tests/test_parte_a_normas.py`, `tests/test_karpathy_ingest.py` y
-  `test_pat8_norma.py`.
+  `tests/test_pat8_norma.py`.

@@ -24,7 +24,6 @@ import hashlib
 
 import json
 
-import os
 
 import re
 
@@ -618,6 +617,51 @@ def _detect_convenciones_cn01_cn04(
     return cn01, cn04
 
 
+
+
+def _detect_aspiracional_en_presente(notes: List[Path]) -> List[Dict[str, Any]]:
+    """AP-04: notas que describen en presente lo que su estado no da por entregado.
+
+    Detectable hoy, y cierra el hueco que el propio paquete declara en
+    `cobertura_descubierta`: una nota con `status` de trabajo no terminado
+    (`planned`, `in-progress`) o SIN `status`, que ademas describe en
+    presente -"es", "soporta", "permite"...- en su entrada. Informativo y
+    sin peso: el audit no bloquea por heuristica de texto (lo que la norma
+    declara en su `porque.md`); lo que hace es nombrar el hallazgo para que
+    la curacion lo revise.
+    """
+    from vault.kernel.frontmatter_parsing import parse_frontmatter
+    from vault.kernel.contenido import lead_de
+
+    marcas = re.compile(
+        r"\b(es|son|tiene|tienen|hace|hacen|soporta|soportan|permite|permiten|"
+        r"expone|ofrece|ofrecen|genera|generan|gestiona|gestionan|"
+        r"incluye|incluyen|proporciona|proporcionan|integra|integran)\b",
+        re.IGNORECASE,
+    )
+    estados_de_trabajo = {"planned", "in-progress", "in_progress", ""}
+    hallazgos: List[Dict[str, Any]] = []
+    for n in notes:
+        texto = _leer_nota(n, errors="replace")
+        if texto is None or es_andamio(texto):
+            continue
+        frontmatter = parse_frontmatter(texto) or {}
+        status = str((frontmatter or {}).get("status") or "").strip().lower()
+        if status not in estados_de_trabajo:
+            continue
+        lead = lead_de((separar_frontmatter(texto)[1] if separar_frontmatter(texto) else "") or "")
+        coincidencias = marcas.findall(lead)
+        if not coincidencias:
+            continue
+        hallazgos.append({
+            "norm_code": "AP-04",
+            "path": str(n.relative_to(_raiz())).replace("\\", "/"),
+            "status": status or "(sin status)",
+            "evidencia": ", ".join(sorted(set(coincidencias))),
+        })
+    return hallazgos
+
+
 def _detect_profundidad(
     notes: List[Path],
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
@@ -1170,7 +1214,6 @@ def _detect_riesgos_ia_vencidos(barrido: Optional[List[Path]] = None) -> Dict[st
     is listed apart (`without_review`), never judged in date. Read-only:
     overdue is work, not failure.
     """
-    from datetime import date as _date
 
     import vault_norms_catalog
 
@@ -2210,6 +2253,60 @@ def _detect_empty_indexes(
     return empty
 
 
+def _detect_empty_files(
+    barrido: Optional[List[Path]] = None,
+) -> List[Dict[str, Any]]:
+    """AP-11: `.md` de 0 bytes, residuo y no nota.
+
+    Un fichero vacío no tiene frontmatter ni cuerpo: pedirle metadatos lo
+    convierte en deuda de nota y cuarentenarlo lo vuelve una nota. Se mide como
+    lo que es -un residuo que el lector no puede usar- y se publica aparte.
+
+    No se excluye de `all_notes`: el índice de enlaces debe seguir resolviendo
+    como Obsidian, para que una colisión de nombre con una nota real se vea como
+    AP-21 (criterio del consumidor, AP-44).
+    """
+    vacios: List[Dict[str, Any]] = []
+    try:
+        raiz = _raiz()
+        for p in sorted(_barrido_md() if barrido is None else barrido):
+            if p.suffix.lower() != ".md" or _is_skipped(p):
+                continue
+            try:
+                if p.stat().st_size == 0:
+                    vacios.append({
+                        "norm_code": "AP-11",
+                        "path": str(p.relative_to(raiz)).replace("\\", "/"),
+                        "bytes": 0,
+                    })
+            except OSError as exc:  # noqa: PERF203 — un fichero ilegible no aborta el barrido
+                _detector_caido("AP-11", exc)
+    except Exception as exc:  # noqa: BLE001 — se declara en degraded[], no se calla
+        _detector_caido("AP-11", exc)
+    return vacios
+
+
+def _notas_auditables(
+    content_notes: List[Path], barrido: Optional[List[Path]] = None,
+) -> Tuple[List[Path], List[Dict[str, Any]]]:
+    """Separa el residuo AP-11 de las notas que se auditan.
+
+    Devuelve las notas auditables y los `.md` de 0 bytes detectados. El set de
+    rutas vacías se usa solo aquí; el residuo sigue en `all_notes` para que los
+    enlaces resuelvan como Obsidian (ver `_detect_empty_files`).
+    """
+    raiz = _raiz()
+    empty_files = _detect_empty_files(barrido)
+    vacios = {e["path"] for e in empty_files}
+    notas = [
+        p for p in content_notes
+        if str(p.relative_to(raiz)).replace("\\", "/") not in vacios
+        and clase_de_nota(str(p.relative_to(raiz)).replace("\\", "/"), raiz)
+        not in ("sin_seccion", "derivada")
+    ]
+    return notas, empty_files
+
+
 def _detect_mermaid_errors() -> List[Dict[str, Any]]:
     """AP-25: detect Mermaid diagram syntax errors.
 
@@ -3094,6 +3191,10 @@ _GUIA_PENALIZACION: Dict[str, Dict[str, str]] = {
         "reason": "Secciones obligatorias del vault vacias sin contenido real (AP-03)",
         "remediation": "Poblar cada seccion vacia con su tool duena o revisar si corresponde inicializarla con `vault_init`.",
     },
+    "empty_files": {
+        "reason": "Ficheros .md de 0 bytes: residuos, no notas (AP-11)",
+        "remediation": "Eliminar el fichero (0 bytes no es informacion) o escribirlo con `vault_write`; no cuarentenar un residuo vacio.",
+    },
     "mermaid_errors": {
         "reason": "Diagramas Mermaid con errores de sintaxis (AP-25)",
         "remediation": "Ejecutar `vault_mermaid_check --fix` y corregir los bloques reportados en `issues.mermaidErrors`.",
@@ -3411,11 +3512,7 @@ def vault_audit(
     # artefactos declarados—). Contarlos como notas hacía que
     # `99_Index/tag-index.md` saliera como huérfana en un vault real
     # (medido el 2026-10-21): un índice generado no es una nota que nadie cita.
-    notas_del_vault = [
-        p for p in content_notes
-        if clase_de_nota(str(p.relative_to(_raiz())).replace("\\", "/"),
-                         _raiz()) not in ("sin_seccion", "derivada")
-    ]
+    notas_del_vault, empty_files = _notas_auditables(content_notes, barrido)
     carpetas_fuera = _carpetas_fuera_de_seccion()
 
     # Indexes construidos desde all_notes para que index.md contribuya backlinks
@@ -3448,6 +3545,27 @@ def vault_audit(
     # AP-79: the layered note, measured by the kernel owner. Informative and
     # without weight: it never enters `calcular_salud` below.
     profundidad, sin_lead = _detect_profundidad(notas_del_vault)
+
+    # C-10 / G-10: que detectores midieron cero (universo vacio, no fallo).
+    sin_universo = sorted(
+        nombre for nombre, valor in (
+            ("aiDecisionsWithoutPartyAssessment", impacto_sin_evaluacion),
+            ("aiRisksReviewOverdue", riesgos_ia_vencidos),
+            ("archivedSourcesModified", fuentes_alteradas),
+            ("ingestsWithoutLog", ingestas_sin_bitacora),
+            ("writingAndCitations", redaccion_y_citas),
+        )
+        if isinstance(valor, dict) and valor.get("checked") == 0
+    )
+    if (isinstance(redaccion_y_citas, dict)
+            and isinstance(redaccion_y_citas.get("shapes"), dict)
+            and redaccion_y_citas["shapes"].get("checked") == 0):
+        sin_universo.append("writingAndCitations.shapes")
+        sin_universo.sort()
+
+    # AP-04: notas que describen en presente lo que no está entregado.
+    # Informativo y sin peso: la heurística es de texto y el audit no bloquea.
+    aspiracionales = _detect_aspiracional_en_presente(notas_del_vault)
 
     stale = _detect_stale(notas_del_vault)
 
@@ -3532,6 +3650,7 @@ def vault_audit(
         "ap22": ap22_count,
         "ap24": ap24_count,
         "empty_indexes": len(empty_indexes),
+        "empty_files": len(empty_files),
         "stubs_sin_plazo": len(stubs_sin_plazo),
         "mermaid_errors": len(mermaid_errors),
         "poison": len(poison),
@@ -3685,6 +3804,7 @@ def vault_audit(
                 "ap22": [m.get("path", "") for m in malformed_wikilinks if m.get("norm_code") == "AP-22"],
                 "ap24": [m.get("path", "") for m in malformed_wikilinks if m.get("norm_code") == "AP-24"],
                 "empty_indexes": [e.get("folder", "") for e in empty_indexes if e.get("folder")],
+                "empty_files": [e.get("path", "") for e in empty_files if e.get("path")],
                 "mermaid_errors": [m.get("path", "") for m in mermaid_errors if m.get("path")],
                 "poison": [m.get("path", "") for m in poison if m.get("path")],
                 "missing_agent": [m.get("path", "") for m in missing_agent if m.get("path")],
@@ -3739,12 +3859,29 @@ def vault_audit(
         # del vault: es el alcance de la medida. Un `healthScore` de 95 con
         # `degraded` no vacío es un 95 sobre menos vault del que dice, y quien lo
         # lea tiene derecho a saberlo antes de decidir nada (AP-37).
+        # C-10 / G-10 (2026-12-13): los detectores que NO midieron nada, y
+        # por que. Un `checked: 0` sin motivo es un verde que no dice nada:
+        # en el sandbox (un vault de pruebas) no hay fuentes archivadas que
+        # medir. La lista va en el envelope, no enterrada: quien lee el score
+        # tiene derecho a saber sobre cuanto vault se calculo (AP-37).
+        "detectores_sin_universo": {
+            "total": len(sin_universo),
+            "detectores": sin_universo,
+            "motivo": ("El vault no tiene el contenido que estos detectores "
+                       "miden (es un vault de pruebas, no de contenido). No es "
+                       "un fallo del detector: su medicion real ocurre en un "
+                       "vault de contenido."),
+        },
         "degraded": degradaciones(),
         "issues": {
             "orphans": orphans,
             "notIntegrated": no_integradas,
             "cn01NotKebab": cn01_no_kebab,
             "cn04NoTitle": cn04_sin_titulo,
+            # AP-04, informativo y sin peso: notas que describen en presente lo
+            # que su status no da por entregado (la norma declara el hueco en su
+            # `cobertura_descubierta`; este detector lo nombra desde 2026-12-12).
+            "aspirationalInPresent": aspiracionales,
             "notesWithoutLead": sin_lead,
             "stale": stale,
             "stuckPatterns": stuck_patterns,
@@ -3779,6 +3916,7 @@ def vault_audit(
                 {"norm_code": "AP-22", **e} for e in malformed_wikilinks
             ],
             "emptyIndexes": empty_indexes,
+            "emptyFiles": empty_files,
         # O9: carpetas de primer nivel que no son sección. No penalizan
         # (CN-02 lo informa); lo que no puede es que su contenido se
         # audite como notas del vault.
@@ -3806,6 +3944,7 @@ def vault_audit(
             },
         },
         "norm_refs": {
+            "AP-11": "Contenido vacio: fichero .md de 0 bytes o nota sin cuerpo",
             "AP-14": "Wiki-links rotos o vacios",
             "AP-16": "Missing agent attribution",
             "AP-17": "Canonical-shadow duplication",
@@ -4354,6 +4493,20 @@ def informe_procesos_iso() -> Dict[str, Any]:
         **datos,
         "evaluaciones": registros,
         "evaluaciones_invalidas": invalidas,
+        # C-10 / G-11 (2026-12-13): el nivel de capacidad (ISO/IEC 33020) es
+        # un DATO DECLARADO, no uno que la tool deduzca: se declara por proceso
+        # y se publica. Hoy no hay ninguna declaracion, y el envelope lo dice
+        # en vez de dejar que `niveles_capacidad` prometa una capacidad que
+        # nadie ha declarado.
+        "capacidad": {
+            "estado": ("sin declaraciones" if not registros else "declarada"),
+            "evaluaciones": registros,
+            "quien_declara": ("el propietario del proceso (ISO/IEC 33020 es "
+                               "organativo: no lo deduce una tool)"),
+            "por_que": ("Publicar los seis niveles sin ninguna declaracion "
+                        "promete una medida que no existe: el cero de "
+                        "evaluaciones es falta de dato, no un fallo."),
+        },
         "summary": (
             f"12207: {p['con_registro']}/{p['total']} procesos con registro, "
             f"{p['evaluados']} con nivel de capacidad · 20000: "

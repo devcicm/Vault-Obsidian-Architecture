@@ -79,6 +79,12 @@ LAST_RUN_PATH = SCRIPTS_DIR / "toolkit-audit-last.json"
 #: veredictos de corridas distintas bajo un solo `timestamp`; la corrida acotada
 #: va aquí, con su alcance, y el global solo lo escribe un barrido completo.
 LAST_RUN_PARCIAL_PATH = SCRIPTS_DIR / "toolkit-audit-last-parcial.json"
+#: C-8 (2026-12-13): el REGISTRO estable de veredictos. Es lo que alimenta
+#: la columna «Ejemplo verificado» de `docs/DISPONIBILIDAD-DE-TOOLS.md`. A
+#: diferencia del last-run (el artefacto de la última corrida), este solo se
+#: reescribe cuando un veredicto cambia: así el documento derivado no se
+#: desincroniza en cada auditoría y el last-run puede dejar de versionarse.
+VERIFICADOS_PATH = SCRIPTS_DIR / "toolkit-audit-verificados.json"
 DOC_PATH = REPO_ROOT / "docs" / "auditorias" / "auditoria-toolkit.md"
 
 #: Flags que miran sin hacer. Una tool que declara side effects y cuyo ejemplo
@@ -567,6 +573,45 @@ def _emitir(ok: bool, payload: Dict[str, Any]) -> int:
     return 0 if ok else 1
 
 
+def _publicar_registro_de_verificados(resultados: List[Dict[str, Any]],
+                                      completo: bool) -> bool:
+    """C-8: escribe el REGISTRO estable de veredictos si alguno cambió.
+
+    Devuelve True si el registro se reescribió. Una corrida ACOTADA no lo
+    toca: las tools que no corrieron no pueden perder su veredicto porque
+    nadie las miró. El registro solo cambia cuando un veredicto cambia, que
+    es lo que permite que `docs/DISPONIBILIDAD-DE-TOOLS.md` sea un derivado
+    estable y que el last-run deje de versionarse.
+    """
+    if not completo:
+        return False
+    verificados = {
+        r["tool"]: {"veredicto": r.get("veredicto", "sin dato"),
+                    "motivos": r.get("motivos") or []}
+        for r in resultados if r.get("tool")
+    }
+    actual = {}
+    if VERIFICADOS_PATH.is_file():
+        try:
+            actual = json.loads(
+                VERIFICADOS_PATH.read_text(encoding="utf-8")).get("verificados") or {}
+        except (OSError, ValueError):  # silencio: default
+            actual = {}
+    if actual == verificados:
+        return False
+    _publicar(VERIFICADOS_PATH, json.dumps({
+        "herramienta": "vault_toolkit_audit",
+        "que": ("Veredicto funcional por tool. Registro estable: lo escribe el "
+                "dueño (vault_toolkit_audit) SOLO cuando un veredicto cambia, "
+                "para que el documento derivado no se desincronice en cada "
+                "auditoria. El last-run (scripts/toolkit-audit-last.json) es el "
+                "artefacto de la ultima corrida y no se versiona."),
+        "actualizado_en": time.strftime("%Y-%m-%d", time.gmtime()),
+        "verificados": dict(sorted(verificados.items())),
+    }, ensure_ascii=False, indent=1))
+    return True
+
+
 def _publicar(path: Path, texto: str) -> None:
     """Escribe el last-run o el informe derivado por el dueño de la escritura (AP-57).
 
@@ -715,11 +760,19 @@ def main() -> int:
     completo = set(tools_pedidas) >= set(mc.TOOLS_CATALOG)
     destino = LAST_RUN_PATH if completo else LAST_RUN_PARCIAL_PATH
     _publicar(destino, json.dumps(cache, ensure_ascii=False, indent=1))
+    # C-8: el registro estable de veredictos. Solo se reescribe cuando un
+    # veredicto cambia: es lo que lee `docs/DISPONIBILIDAD-DE-TOOLS.md`, y
+    # si cambiara en cada corrida el documento derivado se desincronizaría
+    # (y el árbol se ensuciaría) sin que nadie hubiera tocado nada.
+    registro_cambiado = _publicar_registro_de_verificados(resultados, completo)
 
     respuesta: Dict[str, Any] = {
         "ok": True, "tool": "vault_toolkit_audit",
         "total": len(tools_pedidas),
         "last_run": destino.name,
+        "registro_verificados": (
+            "actualizado" if registro_cambiado else "sin cambios"
+        ),
         "alcance": {
             "total": len(tools_pedidas),
             **{veredicto: resumen.get(veredicto, 0)

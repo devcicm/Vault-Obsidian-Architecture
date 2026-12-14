@@ -1,0 +1,75 @@
+#!/bin/sh
+# Carril dev en el push (F-7/F-8 del estudio de flujos, 2026-12-11).
+#
+# `docs/CARRILES.md` promete que el carril dev "bloquea el push en la rama de
+# trabajo", pero el pre-commit solo cierra el drift de derivados: ni
+# `vault_test_scope` ni `vault_gate` corrían aquí, y el carril merge no tenía
+# última línea de defensa local (un push directo a main solo lo frenaba la
+# CI, si el runner vivía).
+#
+# Este hook es esa última línea: la puerta rápida (29 puertas) siempre, y el
+# alcance de tests que `vault_test_scope` derive de lo cambiado. El alcance
+# cae a la suite entera cuando el cambio no tiene subconjunto honesto (kernel,
+# configuración de la suite): entonces la puerta de merge es la suite, y el
+# hook la corre —es lo que el carril dev promete— en vez de dejar pasar el
+# push sin comprobarla.
+#
+# Los derivados ya vienen cerrados por el pre-commit; aquí no se toca nada
+# del árbol de trabajo: solo se mide y se deja pasar o no.
+
+set -e
+
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "[pre-push] No se pudo resolver un checkout Git activo." >&2
+    exit 1
+}
+
+cd "$repo_root" || {
+    echo "[pre-push] No se pudo entrar al checkout: $repo_root" >&2
+    exit 1
+}
+
+export PYTHONIOENCODING="utf-8"
+
+PYTHON=${PYTHON:-python}
+
+echo "[pre-push] carril dev: puerta rápida (29 puertas)..."
+"$PYTHON" scripts/vault_gate.py --strict --nivel rapida || {
+    echo "[pre-push] La puerta rápida falló: arregla o congela antes de pushear." >&2
+    exit 1
+}
+
+echo "[pre-push] carril dev: tests del alcance..."
+# El carril dev es `--correr --sin-suite`: los tests acotados cuando hay
+# subconjunto honesto, y la AVISA (salida 3) cuando el cambio cae a la suite
+# entera (kernel, configuracion de la suite). Sin `--sin-suite` el alcance
+# lanzaba la suite entera en el push, contra el presupuesto de 120 s que
+# declara el registro de carriles (G-6 del inventario de 2026-12-12).
+salida=$("$PYTHON" scripts/vault_test_scope.py --changed --correr --sin-suite 2>&1)
+codigo=$?
+printf '%s\n' "$salida"
+if [ $codigo -ne 0 ]; then
+    echo "[pre-push] El carril dev no quedo verde (salida $codigo)." >&2
+    case "$salida" in
+        *"pide la suite entera"*)
+            echo "[pre-push] Este cambio cae a la suite entera: la puerta es" >&2
+            echo "[pre-push] merge, no dev. Corre en serie antes de pushear:" >&2
+            echo "[pre-push]   python -m pytest tests/ -q -n 4 --tb=short -p no:cacheprovider" >&2
+            ;;
+    esac
+    exit 1
+fi
+
+case "$salida" in
+    *"(sin tests directos)"*)
+        # El carril dev con 0 tests directos no tiene nada que correr: el
+        # cambio no alcanza ningún test por el mapa. No es un verde mudo: la
+        # puerta de este caso es merge (suite entera en serie o la CI), y el
+        # hook la dice en vez de dejar pasar el push sin avisar.
+        echo "[pre-push] 0 tests directos: este cambio no tiene cobertura en el" >&2
+        echo "[pre-push] carril dev. La puerta es merge: suite completa en serie" >&2
+        echo "[pre-push] o la CI (docs/AGENTES/CIERRE.md)." >&2
+        ;;
+esac
+
+echo "[pre-push] carril dev verde."

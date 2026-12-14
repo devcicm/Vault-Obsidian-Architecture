@@ -6,12 +6,10 @@ Run with: python -m pytest tests/test_vault_model_profile.py -v
 """
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"

@@ -12,7 +12,6 @@ repo, que es lo que la hace algo más que una opinión bien redactada.
 """
 
 import ast
-import json
 from pathlib import Path
 
 

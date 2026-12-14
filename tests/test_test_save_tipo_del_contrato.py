@@ -7,7 +7,6 @@ agente habia ejecutado). `type` es el canonico de la seccion (`test`), y
 `test_type` es la granularidad fina.
 """
 
-import json
 import sys
 from pathlib import Path
 

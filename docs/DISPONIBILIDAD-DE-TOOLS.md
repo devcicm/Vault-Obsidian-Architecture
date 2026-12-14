@@ -1,6 +1,6 @@
 # Disponibilidad de las tools
 
-> **Documento derivado.** Sale de `vault_mcp_catalog.TOOLS_CATALOG`, del catálogo de producto (`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y de `scripts/toolkit-audit-last.json`. Se regenera con `python scripts/vault_doc_sync.py --fix` y `--check` falla si diverge: lo escrito a mano aquí se pierde. El motivo de cada tool «de cuidado» vive en `vault_doc_sync.TOOLS_DE_CUIDADO`.
+> **Documento derivado.** Sale de `vault_mcp_catalog.TOOLS_CATALOG`, del catálogo de producto (`vault.meta_toolkit.catalogo_producto`), de `vault-sandbox/00_System/tool-spec.json` y del registro de veredictos `scripts/toolkit-audit-verificados.json` (estable: lo escribe `vault_toolkit_audit` solo cuando un veredicto cambia). Se regenera con `python scripts/vault_doc_sync.py --fix` y `--check` falla si diverge: lo escrito a mano aquí se pierde. El motivo de cada tool «de cuidado» vive en `vault_doc_sync.TOOLS_DE_CUIDADO`.
 
 Responde tres preguntas sobre cada tool: **dónde se puede usar**, **si hay evidencia de que funciona** y **cuándo no debe usarse y por qué**.
 
@@ -58,7 +58,7 @@ Las 132 activas son 100 + 2 + 30. Expuestas por el servidor MCP: **101**; las ot
 | `vault_frontmatter_heal` | Corrección Automática | sí | sí | OK |
 | `vault_fuente_unica` | Salud del Vault | sí | sí | OK |
 | `vault_fundamentals` | Data Quality | sí | sí | OK |
-| `vault_gobernanza` | Salud del Vault | sí | no | NO-VERIFICABLE |
+| `vault_gobernanza` | Salud del Vault | sí | no | OK |
 | `vault_graph` | Salud del Vault | sí | sí | OK |
 | `vault_graph_fix` | Corrección Automática | sí | sí | OK |
 | `vault_graph_inspect` | Salud del Vault | sí | no | OK |
@@ -133,8 +133,8 @@ Las sirve el servidor MCP con JavaScript nativo; `vault run` responde que no est
 
 | Tool | Grupo | MCP | Escribe | Ejemplo verificado |
 |---|---|---|---|---|
-| `vault_backup_base64` | Backups | sí | sí | NO-VERIFICABLE |
-| `vault_restore_base64` | Backups | sí | sí | NO-VERIFICABLE |
+| `vault_backup_base64` | Backups | sí | sí | OK |
+| `vault_restore_base64` | Backups | sí | sí | OK |
 
 ### 1.3 Mantenimiento del estándar (solo en el checkout)
 
@@ -175,13 +175,7 @@ Comprueban o regeneran este repositorio. **No** operan el vault de nadie y no es
 
 ## 2. Sin evidencia de ejemplo
 
-Activas, pero `vault_toolkit_audit` no puede ejercitarlas con un ejemplo de CLI. No significa que fallen: significa que esa puerta no las prueba, y el motivo es:
-
-| Tool | Veredicto | Motivo |
-|---|---|---|
-| `vault_backup_base64` | NO-VERIFICABLE | c0: runtime node: su despacho lo ejercita el servidor MCP, no un smoke de CLI (vault_smoke.run_one lo exime por lo que es); c2: runtime node: su despacho lo ejercita el servidor MCP, no un smoke de CLI (vault_smoke.run_one lo exime por lo que es) |
-| `vault_gobernanza` | NO-VERIFICABLE | c0: sin script propio: invocada por __module__ desde el servidor MCP; c2: sin script propio: invocada por __module__ desde el servidor MCP |
-| `vault_restore_base64` | NO-VERIFICABLE | c0: runtime node: su despacho lo ejercita el servidor MCP, no un smoke de CLI (vault_smoke.run_one lo exime por lo que es); c2: runtime node: su despacho lo ejercita el servidor MCP, no un smoke de CLI (vault_smoke.run_one lo exime por lo que es) |
+Ninguna: todas las activas tienen un ejemplo que se ejecuta y cubre su contrato.
 
 ## 3. Úsalas con cuidado
 

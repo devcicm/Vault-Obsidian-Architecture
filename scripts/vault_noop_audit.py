@@ -57,7 +57,6 @@ thread-local, y la tool solo expande `**write_report()` en su return. Un
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple

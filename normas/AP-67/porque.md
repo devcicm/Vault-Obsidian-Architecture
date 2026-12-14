@@ -60,7 +60,7 @@ operó**, y para eso el enlace tiene que ir en los dos sentidos.
   fichero—, pero la otra mitad (qué material merece nota) es una decisión que
   las tools no pueden tomar: la ejecuta `vault_code_module` o
   `vault_test_save`, con criterio humano o del agente.
-- **Tests:** `test_ap67_norma.py`, en este paquete, y
+- **Tests:** `tests/test_ap67_norma.py`, en este paquete, y
   `tests/test_ap67_conocimiento_del_material.py`.
 
 ## Lo que la norma no dice

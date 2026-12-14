@@ -10,7 +10,6 @@ resumen generico) y las reglas, y la memoria declara lo que es y lo que no.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 

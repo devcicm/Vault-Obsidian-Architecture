@@ -172,6 +172,31 @@ def arch_check_real():
     return memoizar(vault_arch.check)
 
 
+@pytest.fixture(scope="session")
+def inventario_arquitectura(tmp_path_factory):
+    """El inventario maestro de arquitectura, GENERADO (no el que quedó en el repo).
+
+    C-8 (2026-12-13): `audits/architecture/inventario-maestro.yaml` (1,3 MB) y
+    su grafo leave de versionarse —eran la foto de un árbol de 663 commits
+    atrás— y los tests que los miden generan los suyos. Así el test mide el
+    estado real del repo en vez de un artefacto rancio que siempre daba verde.
+
+    El generador lee el árbol GIT (inmutable), no el workspace mutable: el
+    resultado depende del commit, no de lo que haya sin commitear. Cuesta
+    ~20 s y se paga una vez por sesión.
+    """
+    import subprocess
+
+    destino = tmp_path_factory.mktemp("inventario-arquitectura")
+    generador = REPO_ROOT / "audits" / "architecture" / "generar_inventario.py"
+    p = subprocess.run(
+        [sys.executable, str(generador), "--salida-dir", str(destino)],
+        cwd=str(REPO_ROOT), capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=3600)
+    assert p.returncode == 0, (p.stdout or "")[-800:] + (p.stderr or "")[-800:]
+    return destino
+
+
 @pytest.fixture
 def repo_root() -> Path:
     """Path to the repository root."""

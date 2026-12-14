@@ -15,7 +15,6 @@ solo proyecta su esquema: `type: "wiki-link"` en `graph.json`,
 """
 
 import json
-from pathlib import Path
 
 import pytest
 

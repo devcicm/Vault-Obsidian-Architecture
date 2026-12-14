@@ -13,7 +13,6 @@ por el único camino que un agente usa.
 """
 
 import json
-import re
 import sys
 from pathlib import Path
 

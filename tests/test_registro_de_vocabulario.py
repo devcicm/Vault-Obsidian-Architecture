@@ -15,7 +15,6 @@ El criterio de aceptación de este cambio es que ninguna lista cambie de valores
 ni de orden — varias son ordinales y el índice **es** el nivel.
 """
 
-import ast
 import subprocess
 import sys
 from pathlib import Path

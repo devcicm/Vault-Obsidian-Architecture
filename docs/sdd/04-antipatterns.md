@@ -1,15 +1,15 @@
 # Antipatterns -- Antipatrones
 
-> Documento bilingüe. Catálogo de normas completo: antipatrones AP-01..AP-83 más
-> las familias PAT, SP y CN. Por familia: AP 83, CN 5, PAT 12, SP 7.
-> Bilingual document. Full norm catalog: antipatterns AP-01..AP-83 plus the PAT,
-> SP and CN families. By family: AP 83, CN 5, PAT 12, SP 7.
+> Documento bilingüe. Catálogo de normas completo: antipatrones AP-01..AP-84 más
+> las familias PAT, SP y CN. Por familia: AP 84, CN 5, PAT 12, SP 7.
+> Bilingual document. Full norm catalog: antipatterns AP-01..AP-84 plus the PAT,
+> SP and CN families. By family: AP 84, CN 5, PAT 12, SP 7.
 
 ---
 
 ## ES
 
-Total de normas registradas: 107 (AP 83, CN 5, PAT 12, SP 7)
+Total de normas registradas: 108 (AP 84, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -45,7 +45,7 @@ Nota con contenido real pero incompleto (≥3 líneas reales) sin fecha de expan
 
 - **Severidad:** high
 - **Enforcement:** audit
-- **Detectado por:** sin detector -- Ninguna tool la detecta. `vault_drift_detect` compara hashes y git; distinguir "lo describe en presente" de "ya está deployado" exige leer el cuerpo de la nota contra el estado real, que hoy no hace nadie. Probado en v41.3 al reformular AP-01: la única señal decidible --la nota declara en `files:` un fichero que no está en el repo-- ya sale como AP-01 en `codigo_inexistente`, y lo que separa las dos normas es la intención (planeada frente a inventada), que no está escrita en ningún campo. Nombrarla AP-04 también sería contar el mismo hallazgo dos veces con un criterio adivinado. La hipótesis de que la intención quedara escrita en la **historia** del `status` --una nota entregada que en git tuvo antes un estado planificado-- se midió el 2026-10-09 contra la copia de /ans, la única con git, normalizando con `normalize_status`: 12 notas entregadas, las 12 con historia, ninguna con un estado previo de la clase planificada. Señal nula: queda descubierta por eso, no por no haberla probado.
+- **Detectado por:** vault_audit
 
 Documentar comportamientos futuros o planeados como si ya existieran. Confunde al agente sobre el estado real del sistema.
 
@@ -115,11 +115,13 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 - **Severidad:** critical
 - **Enforcement:** guard
-- **Detectado por:** vault_norms
+- **Detectado por:** vault_norms, vault_audit
 
-Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
+Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevención:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas.
+**Prevención:** vault_write exige ≥3 líneas y ≥10 palabras de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+
+El criterio de "contenido real" tiene un dueño: `vault.kernel.contenido` (`lineas_reales` y `palabras_reales`), el mismo que mide la profundidad de AP-79. Los umbrales son distintos y a propósito: esta puerta bloquea la nota que no dice nada; AP-79 informa del nivel de la nota que ya existe. Lo que no puede ser es que las dos medidas diverjan sobre qué es contenido (AP-57). El guard solo mide el cuerpo que se escribe: actualizar el frontmatter de una nota existente no vuelve a exigir su cuerpo.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
@@ -320,6 +322,10 @@ Nota sin `cia_integrity` / `cia_availability` / `cia_sensitivity`. Sin clasifica
 Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semántica: depends_on, implements, extends, calls, documents, etc. Sin predicates tipados, el analisis de impacto y las busquedas semanticas no pueden filtrar por tipo de relacion. La solucion es mergear las relaciones de entidad (vault_relation_add) y codigo (vault_code_relation) en el grafo para enriquecerlo con predicates.
 
 **Prevención:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
+
+El onboarding ya contributes las relaciones que el repo declara: registra en `11_Code/.code-index.json` los modulos que documenta y los imports que existen entre ellos, y declara en el registro de entidades que el proyecto es dueno de sus modulos (P3). Con eso, un vault onboardeado nace con aristas semanticas de verdad y no con un esqueleto de modulos sin relacion entre si.
+
+El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 
 ### AP-32: Relaciones tipadas sin predicate valido en la ontologia
 
@@ -931,7 +937,11 @@ Una nota que abre con una o tres líneas cortas obliga a quien no estuvo en la c
 
 **Prevención:** Escribir primero la entrada y después las capas, solo cuando hay algo que decir en ellas: lo que todavía falta se declara en la nota como esbozo (`status: stub` con `expand_by`, PAT-2) y no se rellena (AP-45). Un registro de evento corto enlaza con su nota padre. `vault_audit` publica la profundidad en `notesDepth` (recuento por nivel, por tipo y la mediana de palabras de la entrada), la lista en `issues.notesWithoutLead` y las primeras en `nextActions` (categoría `note_without_lead`).
 
+La nota que viene de una fuente la cita: `## Fuentes` dice de dónde sale. Una nota que afirma sin decir de dónde es una opinión con formato de nota, y por eso las tools que escriben desde el repo --el onboarding, `vault_code_module`, `vault_requirement_save`-- ponen la capa con la ruta, el documento o el fichero de donde sale.
+
 Límites declarados: la norma sabe que la entrada existe y tiene cuerpo, no que sea cierta ni que resuma bien la nota; las notas que ya existían se informan para subirlas, nunca se rechazan, y `vault_write` no gana ninguna puerta nueva.
+
+El criterio de "contenido real" es el de AP-11 y el del núcleo (`vault.kernel.contenido`): las mismas líneas y las mismas palabras. Los umbrales sí difieren y a propósito --la puerta bloquea la nota vacía, esta mide el nivel de una nota que ya existe--, pero las dos medidas no pueden divergir sobre qué es contenido (AP-57).
 
 ### AP-80: Arista de grafo sin sello epistémico ni confianza
 
@@ -972,6 +982,16 @@ Adquirir recursos escasos (archivos, locks, timers, subprocesos o temporales) si
 Ejecutar pipelines de múltiples pasos con un orden lineal implícito o aplicar lotes destructivos sin punto de compensación ni checkpoints deja el repositorio o el vault en estados intermedios inconsistentes tras un fallo parcial. Los pipelines internos del estándar declaran su DAG explícito validado con `graphlib.TopologicalSorter` (`vault_fix_all.DEPENDENCIAS_PASOS`) y las primitivas de lote usan `SagaPreSha` y `CheckpointLog` en `00_System/` (AP-36).
 
 **Prevención:** Validar el orden de pasos mediante `vault_fix_all.orden_topologico_pasos` (`TopologicalSorter`) y respaldar lotes críticos con `vault.kernel.ciclo_ejecucion.SagaPreSha` y `CheckpointLog`.
+
+### AP-84: Nombres importados o definidos sin consumidor
+
+- **Severidad:** medium
+- **Enforcement:** guard
+- **Detectado por:** sin detector declarado
+
+Un import que su módulo no usa es una arista falsa del grafo de imports: infla la medida de acoplamiento y miente al que lee. Una definición privada que nadie referencia es una promesa de API que nadie puede tomar y que nadie mantiene.
+
+**Prevención:** No importar por si acaso: quien necesite el nombre lo importa. Los re-exports deliberados se declaran en `__all__` o viven en `__init__.py`, y quedan en la baseline fundacional con su motivo mientras el guard no lea `__all__` de todo paquete. Los nombres consumidos por string (`mock.patch`, registros por nombre) se saldan a mano con la confirmación de que alguien los toma.
 
 ### CN-01: Kebab-case filenames -- nombres de archivo en minúsculas con guiones
 
@@ -1217,7 +1237,7 @@ Esperar a que la ventana se llene al 100% para resumir 'todo o nada' y confiar �
 
 ## EN
 
-Total registered norms: 107 (AP 83, CN 5, PAT 12, SP 7)
+Total registered norms: 108 (AP 84, CN 5, PAT 12, SP 7)
 
 ### AP-01: Documentación alucinada
 
@@ -1253,7 +1273,7 @@ Nota con contenido real pero incompleto (≥3 líneas reales) sin fecha de expan
 
 - **Severity:** high
 - **Enforcement:** audit
-- **Detected by:** sin detector -- Ninguna tool la detecta. `vault_drift_detect` compara hashes y git; distinguir "lo describe en presente" de "ya está deployado" exige leer el cuerpo de la nota contra el estado real, que hoy no hace nadie. Probado en v41.3 al reformular AP-01: la única señal decidible --la nota declara en `files:` un fichero que no está en el repo-- ya sale como AP-01 en `codigo_inexistente`, y lo que separa las dos normas es la intención (planeada frente a inventada), que no está escrita en ningún campo. Nombrarla AP-04 también sería contar el mismo hallazgo dos veces con un criterio adivinado. La hipótesis de que la intención quedara escrita en la **historia** del `status` --una nota entregada que en git tuvo antes un estado planificado-- se midió el 2026-10-09 contra la copia de /ans, la única con git, normalizando con `normalize_status`: 12 notas entregadas, las 12 con historia, ninguna con un estado previo de la clase planificada. Señal nula: queda descubierta por eso, no por no haberla probado.
+- **Detected by:** vault_audit
 
 Documentar comportamientos futuros o planeados como si ya existieran. Confunde al agente sobre el estado real del sistema.
 
@@ -1323,11 +1343,13 @@ Ejecutar vault_migrate_docs sin tener vault_migrate_rollback disponible o sin sn
 
 - **Severity:** critical
 - **Enforcement:** guard
-- **Detected by:** vault_norms
+- **Detected by:** vault_norms, vault_audit
 
-Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
+Nota creada con frontmatter correcto pero cuerpo vacío o solo con TODO/placeholders. El agente indexa la nota pero no recibe información útil de ella. Su caso extremo es el fichero `.md` de 0 bytes: no tiene ni frontmatter ni cuerpo, es un residuo y no una nota; se elimina o se escribe, no se cuarentena. Distinción con AP-03: AP-11 = 0 líneas reales; AP-03 = ≥3 líneas reales pero incompleto.
 
-**Prevention:** vault_write exige ≥3 líneas de contenido real (00_System exempt). No crear notas que no estén listas.
+**Prevention:** vault_write exige ≥3 líneas y ≥10 palabras de contenido real (00_System exempt). No crear notas que no estén listas; no dejar ficheros de 0 bytes en el vault.
+
+El criterio de "contenido real" tiene un dueño: `vault.kernel.contenido` (`lineas_reales` y `palabras_reales`), el mismo que mide la profundidad de AP-79. Los umbrales son distintos y a propósito: esta puerta bloquea la nota que no dice nada; AP-79 informa del nivel de la nota que ya existe. Lo que no puede ser es que las dos medidas diverjan sobre qué es contenido (AP-57). El guard solo mide el cuerpo que se escribe: actualizar el frontmatter de una nota existente no vuelve a exigir su cuerpo.
 
 ### AP-12: Frontmatter inconsistente entre notas del mismo tipo
 
@@ -1528,6 +1550,10 @@ Nota sin `cia_integrity` / `cia_availability` / `cia_sensitivity`. Sin clasifica
 Todas las aristas del grafo usan el mismo tipo 'wiki-link' sin distinguir semántica: depends_on, implements, extends, calls, documents, etc. Sin predicates tipados, el analisis de impacto y las busquedas semanticas no pueden filtrar por tipo de relacion. La solucion es mergear las relaciones de entidad (vault_relation_add) y codigo (vault_code_relation) en el grafo para enriquecerlo con predicates.
 
 **Prevention:** Ejecutar vault_graph --typed o vault_graph_merge periodicamente para enriquecer el grafo con predicates. Toda relacion registrada via vault_relation_add o vault_code_relation debe reflejarse en graph-enriched.json.
+
+El onboarding ya contributes las relaciones que el repo declara: registra en `11_Code/.code-index.json` los modulos que documenta y los imports que existen entre ellos, y declara en el registro de entidades que el proyecto es dueno de sus modulos (P3). Con eso, un vault onboardeado nace con aristas semanticas de verdad y no con un esqueleto de modulos sin relacion entre si.
+
+El umbral del ratio (10 % de aristas tipadas) lo cumple un vault cuyo grafo tiene relacion semantica declarada; uno construido solo con wikilinks no puede alcanzarlo declarando una por una, y esa deuda se documenta con su norma en vez de forzarse.
 
 ### AP-32: Relaciones tipadas sin predicate valido en la ontologia
 
@@ -2139,7 +2165,11 @@ Una nota que abre con una o tres líneas cortas obliga a quien no estuvo en la c
 
 **Prevention:** Escribir primero la entrada y después las capas, solo cuando hay algo que decir en ellas: lo que todavía falta se declara en la nota como esbozo (`status: stub` con `expand_by`, PAT-2) y no se rellena (AP-45). Un registro de evento corto enlaza con su nota padre. `vault_audit` publica la profundidad en `notesDepth` (recuento por nivel, por tipo y la mediana de palabras de la entrada), la lista en `issues.notesWithoutLead` y las primeras en `nextActions` (categoría `note_without_lead`).
 
+La nota que viene de una fuente la cita: `## Fuentes` dice de dónde sale. Una nota que afirma sin decir de dónde es una opinión con formato de nota, y por eso las tools que escriben desde el repo --el onboarding, `vault_code_module`, `vault_requirement_save`-- ponen la capa con la ruta, el documento o el fichero de donde sale.
+
 Límites declarados: la norma sabe que la entrada existe y tiene cuerpo, no que sea cierta ni que resuma bien la nota; las notas que ya existían se informan para subirlas, nunca se rechazan, y `vault_write` no gana ninguna puerta nueva.
+
+El criterio de "contenido real" es el de AP-11 y el del núcleo (`vault.kernel.contenido`): las mismas líneas y las mismas palabras. Los umbrales sí difieren y a propósito --la puerta bloquea la nota vacía, esta mide el nivel de una nota que ya existe--, pero las dos medidas no pueden divergir sobre qué es contenido (AP-57).
 
 ### AP-80: Arista de grafo sin sello epistémico ni confianza
 
@@ -2180,6 +2210,16 @@ Adquirir recursos escasos (archivos, locks, timers, subprocesos o temporales) si
 Ejecutar pipelines de múltiples pasos con un orden lineal implícito o aplicar lotes destructivos sin punto de compensación ni checkpoints deja el repositorio o el vault en estados intermedios inconsistentes tras un fallo parcial. Los pipelines internos del estándar declaran su DAG explícito validado con `graphlib.TopologicalSorter` (`vault_fix_all.DEPENDENCIAS_PASOS`) y las primitivas de lote usan `SagaPreSha` y `CheckpointLog` en `00_System/` (AP-36).
 
 **Prevention:** Validar el orden de pasos mediante `vault_fix_all.orden_topologico_pasos` (`TopologicalSorter`) y respaldar lotes críticos con `vault.kernel.ciclo_ejecucion.SagaPreSha` y `CheckpointLog`.
+
+### AP-84: Nombres importados o definidos sin consumidor
+
+- **Severity:** medium
+- **Enforcement:** guard
+- **Detected by:** sin detector declarado
+
+Un import que su módulo no usa es una arista falsa del grafo de imports: infla la medida de acoplamiento y miente al que lee. Una definición privada que nadie referencia es una promesa de API que nadie puede tomar y que nadie mantiene.
+
+**Prevention:** No importar por si acaso: quien necesite el nombre lo importa. Los re-exports deliberados se declaran en `__all__` o viven en `__init__.py`, y quedan en la baseline fundacional con su motivo mientras el guard no lea `__all__` de todo paquete. Los nombres consumidos por string (`mock.patch`, registros por nombre) se saldan a mano con la confirmación de que alguien los toma.
 
 ### CN-01: Kebab-case filenames -- nombres de archivo en minúsculas con guiones
 

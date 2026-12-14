@@ -12,8 +12,6 @@ la nota, como `files:`; el detector no adivina qué librería menciona el cuerpo
 """
 
 import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 

@@ -48,7 +48,6 @@ import json
 import re
 import shutil
 import sys
-from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Dict, List, Optional

@@ -13,7 +13,6 @@ el mismo criterio que aplica `vault_validate`, no una lista propia (AP-57).
 """
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 

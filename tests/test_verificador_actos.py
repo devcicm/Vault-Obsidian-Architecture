@@ -20,10 +20,8 @@ exigiria una fuente declarada Y ratificada por el propietario (DEC-03).
 """
 import importlib.util
 import subprocess
-import sys
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HUELLA = "c" * 64

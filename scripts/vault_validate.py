@@ -47,7 +47,6 @@ from vault_fundamentals_catalog import cia_valores
 from vault_contrato_nota import (VERSIONES_CON_CONTRATO, VERSIONES_SELECCIONABLES,
                                  contrato_de_version, errores_de_valor, faltantes)
 
-import yaml
 
 from pathlib import Path
 

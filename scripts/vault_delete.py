@@ -16,17 +16,19 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from vault_errors import emit_error, fuera_de_sesion, wrap_main
 from vault_entorno import agente_por_defecto
 from vault_io import (
     actualizar_indices_de_dominio, assert_within_vault, atomic_write_json, atomic_write_text,
-    refrescar_grafo,
+    is_snapshot_path, refrescar_grafo, tomar_lock,
     motivo_proteccion_nota,  # guard único AP-73/AP-75/no_borrar/inmutable
     nota_no_se_borra,  # politica de no-borrado del vault
     nota_es_inmutable, PoliticaInvalidaError,  # politica de inmutabilidad del vault
+    NotaInmutableError,
 )
+from vault_lib import desenlazar_enlaces, indice_de_nombres, reescribir_enlaces
 from vault_registry import es_artefacto_derivado
 from vault_move import notas_que_enlazan, refrescar_seccion
 from vault_quarantine import vault_quarantine_add  # puerto `poner_en_cuarentena`
@@ -131,6 +133,216 @@ def _guardar_lo_que_se_borra(note_path: Path, rel_path: str) -> str:
     return destino.name
 
 
+#: La misma espera que `vault_move` y `vault_write`: compiten por las mismas notas.
+_LOCK_TIMEOUT = 10.0
+
+
+def _destino_de_links(
+    to_path: Optional[str], rel_path: str, vault_root: Path,
+) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+    """`(ruta_relativa_del_destino, None)` o `(None, envelope_de_error)`.
+
+    El destino de los enlaces tiene que ser una nota `.md` que exista y viva
+    dentro del vault (AP-36): un destino fuera del vault escribiría enlaces
+    fuera, y uno que no existe dejaría el mismo enlace roto que se quería
+    arreglar.
+    """
+    if to_path is None:
+        return None, None
+    destino = vault_root / to_path
+    try:
+        assert_within_vault(destino, vault_root)
+    except ValueError as exc:
+        return None, emit_error("vault_delete", "INVALID_PATH", str(exc))
+    if destino.suffix.lower() != ".md":
+        return None, emit_error(
+            "vault_delete", "INVALID_PATH",
+            f"AP-36: el destino de los enlaces tiene que ser .md: {to_path}")
+    if not destino.is_file():
+        return None, emit_error(
+            "vault_delete", "FILE_NOT_FOUND", f"La nota destino no existe: {to_path}")
+    to_rel = destino.resolve().relative_to(vault_root.resolve()).as_posix()
+    if to_rel == rel_path:
+        return None, emit_error(
+            "vault_delete", "INVALID_INPUT",
+            "`--to` no puede ser la nota que se está borrando.")
+    return to_rel, None
+
+
+def _reescritura_de_entrantes(
+    entrantes: List[str], rel_path: str, to_path: Optional[str],
+    dry_run: bool, vault_root: Path,
+) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """`(lo que pasó con los enlaces, None)` o `(None, envelope_de_error)`.
+
+    Si alguna nota entrante no se puede reescribir (lock, política o ilegible),
+    el borrado no se hace: dejar el enlace roto sería lo contrario de lo pedido.
+    """
+    to_rel, error = _destino_de_links(to_path, rel_path, vault_root)
+    if error:
+        return {}, error
+    reescritura = _reescribir_entrantes(entrantes, rel_path, to_rel, dry_run)
+    if reescritura["rewrite_failures"]:
+        return reescritura, {
+            **emit_error(
+                "vault_delete", "LINK_REWRITE_FAILED",
+                f"{len(reescritura['rewrite_failures'])} nota(s) no se pudieron "
+                "reescribir; no se borró nada.",
+                pista="Resolver los locks o la política de esas notas, o borrar sin --rewrite-links.",
+            ),
+            **reescritura,
+        }
+    return reescritura, None
+
+
+def _campos_de_reescritura(
+    reescritura: Dict[str, Any], rewrite_links: bool, to_path: Optional[str],
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """Los campos del sobre que cuentan lo que pasó con los enlaces entrantes."""
+    campos = dict(reescritura)
+    if rewrite_links:
+        campos["links_rewrite_mode"] = "to" if to_path else "unlink"
+        if dry_run:
+            campos["would_rewrite_links"] = reescritura.get("links_rewritten", 0)
+    return campos
+
+
+def _reescribir_entrantes(
+    entrantes: List[str], rel_path: str, to_rel: Optional[str], dry_run: bool,
+) -> Dict[str, Any]:
+    """Reescribe o desenlaza los enlaces entrantes antes de borrar la nota.
+
+    Con `to_rel`, cada enlace que resuelve a la nota borrada apunta al destino;
+    sin él, se sustituye por su texto visible. El criterio de resolución es el
+    del dueño (`vault_lib.reescribir_enlaces` / `desenlazar_enlaces`, AP-44):
+    alias, ancla, `.md`, enlace markdown y barra escapada de tabla se tratan
+    igual que en un movimiento. Un ambiguo no se toca y se reporta (AP-17).
+    Si una nota no se puede reescribir, se devuelve el fallo y quien llama
+    aborta el borrado: dejar el enlace roto sería lo contrario de lo pedido.
+    """
+    raiz = _raiz()
+    notas = [md for md in raiz.rglob("*.md") if not is_snapshot_path(md)]
+    indice = indice_de_nombres(sorted(md.relative_to(raiz).as_posix() for md in notas))
+    reescritas = 0
+    ambiguas: List[str] = []
+    fallos: List[str] = []
+    avisos: List[str] = []
+
+    for rel in entrantes:
+        md = raiz / rel
+        try:
+            contenido = md.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            fallos.append(f"{rel}: {type(exc).__name__}: {exc}")
+            continue
+        if to_rel:
+            nuevo, cambios, ambiguo = reescribir_enlaces(
+                contenido, rel, rel_path, to_rel, indice)
+        else:
+            nuevo, cambios, ambiguo = desenlazar_enlaces(
+                contenido, rel, rel_path, indice)
+        if ambiguo:
+            ambiguas.append(rel)
+        if not cambios or nuevo == contenido:
+            continue
+        if dry_run:
+            reescritas += 1
+            continue
+
+        try:
+            proteccion = motivo_proteccion_nota(md, raiz, accion="write")
+        except PoliticaInvalidaError as exc:
+            fallos.append(f"{rel}: {exc}")
+            continue
+        if proteccion:
+            fallos.append(f"{rel}: {proteccion[1]}")
+            continue
+        lock = tomar_lock(md, _LOCK_TIMEOUT)
+        if lock is None:
+            fallos.append(f"{rel}: NOTE_LOCKED")
+            continue
+        with lock:
+            # Se relee bajo el lock: un append concurrente no se pisa.
+            try:
+                contenido = md.read_text(encoding="utf-8")
+                if to_rel:
+                    nuevo, _, _ = reescribir_enlaces(contenido, rel, rel_path, to_rel, indice)
+                else:
+                    nuevo, _, _ = desenlazar_enlaces(contenido, rel, rel_path, indice)
+                if nuevo != contenido:
+                    atomic_write_text(md, nuevo)
+            except (OSError, NotaInmutableError) as exc:
+                fallos.append(f"{rel}: {type(exc).__name__}: {exc}")
+                continue
+        try:
+            refrescar_grafo(md)
+        except Exception as exc:  # noqa: BLE001 - el enlace ya está reescrito
+            avisos.append(f"{rel}: graph: {type(exc).__name__}: {exc}")
+        reescritas += 1
+
+    return {"links_rewritten": reescritas, "rewrite_ambiguous": ambiguas,
+            "rewrite_failures": fallos,
+            **({"rewrite_warnings": avisos} if avisos else {})}
+
+
+def _papelera(
+    rel_path: str, path: str, reason: str, agent: str, force: bool,
+    comunes: Dict[str, Any],
+) -> Dict[str, Any]:
+    """La papelera: retener en cuarentena por su dueño y devolver el sobre.
+
+    QA-FL-06: the trash is the quarantine, through its owner. Moving the
+    file here by hand left it out of the ledger, so `vault_quarantine
+    --list` did not see it and `--restore` answered NOT_QUARANTINED: the
+    only way back was an undocumented `vault_move`. The owner records
+    the origin and the reason, and the adapter moves the indexes along.
+    B2: untouched bytes, as the plain move of base kept them.
+    """
+    retenida = vault_quarantine_add(rel_path, reason, "unclassified", agent,
+                                    conservar_bytes=True)
+    if not retenida.get("ok"):
+        return emit_error("vault_delete", retenida.get("error_code") or "WRITE_ERROR",
+                          retenida.get("error") or retenida.get("message") or "")
+    change_logged = False
+    sp01_note = "papelera: movida a cuarentena"
+    if not force:
+        from vault_change_log import vault_change_log_add
+
+        anotada = vault_change_log_add(
+            action="moved", path=rel_path, new_path=retenida["path"],
+            reason=f"papelera (vault_delete --trash-only): {reason}", agent=agent,
+        )
+        change_logged = bool(anotada.get("ok"))
+        sp01_note = ("papelera: movida a cuarentena y anotada en change-log como `moved`"
+                     if change_logged else "papelera: movida a cuarentena; el change-log no se pudo escribir")
+    indices = retenida.get("indexes", {})
+    secciones = indices.get("section_index") or [{}]
+    return {
+        "ok": True,
+        "action": "moved_to_quarantine",
+        "note": path,
+        "quarantined_to": retenida["path"],
+        "deleted": False,
+        "trashed": True,
+        "change_logged": change_logged,
+        "sp01_status": sp01_note,
+        "recoverable": {
+            "quarantine": retenida["path"],
+            "restore": f'vault_quarantine --restore "{retenida["path"]}"',
+        },
+        **comunes,
+        # The origin section's refresh, as before; the others go in `indexes`.
+        "section_index": secciones[0],
+        # B3: the fields and meanings of base. `domain_indexes` lives inside
+        # `search_index` as on a hard delete; `graph_index.path` is the origin.
+        "search_index": {**(indices.get("search_index") or {}),
+                         "domain_indexes": indices.get("domain_indexes")},
+        "graph_index": indices.get("graph_index"),
+        "degraded": indices.get("degraded", []),
+    }
+
+
 def vault_delete(
     path: str,
     reason: str,
@@ -139,6 +351,8 @@ def vault_delete(
     dry_run: bool = False,
     force: bool = False,
     refuse_if_linked: bool = False,
+    rewrite_links: bool = False,
+    to_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     AP-70: la politica invalida impide la mutacion gobernada.
@@ -156,11 +370,24 @@ def vault_delete(
         trash_only: retener en 20_Quarantine/ por vault_quarantine en vez de eliminar
         dry_run: no escribir nada, solo reportar
         force: omitir la verificacion SP-01 (para uso interno)
+        rewrite_links: antes de borrar, reescribir los enlaces entrantes
+        to_path: con rewrite_links, destino de los enlaces; sin él, se desenlazan
     """
     if not reason or not reason.strip():
         return emit_error(
             "vault_delete", "MISSING_REQUIRED_ARG",
             "`--reason` es obligatorio y no puede estar vacio",
+        )
+    if to_path is not None and not rewrite_links:
+        return emit_error(
+            "vault_delete", "INVALID_INPUT",
+            "`--to` solo vale con `--rewrite-links`: sin reescribir, el destino no se usa.",
+        )
+    if rewrite_links and refuse_if_linked:
+        return emit_error(
+            "vault_delete", "INVALID_INPUT",
+            "`--rewrite-links` y `--refuse-if-linked` se contradicen: "
+            "el primero arregla los enlaces, el segundo se niega a tocarlos.",
         )
 
     vault_root = _raiz()
@@ -231,13 +458,27 @@ def vault_delete(
     rel_path = note_path.resolve().relative_to(vault_root.resolve()).as_posix()
 
     already_logged = _already_deleted(path)
-    # AP-14: borrar deja rotos los enlaces que llegaban a la nota. No se
-    # reescriben —no hay destino—, pero el sobre los nombra: hasta 2026-10-10
-    # el consumidor se enteraba al auditar el grafo, no al borrar.
+    # AP-14: borrar deja rotos los enlaces que llegaban a la nota. Por defecto
+    # no se reescriben —no hay destino—, pero el sobre los nombra: hasta
+    # 2026-10-10 el consumidor se enteraba al auditar el grafo, no al borrar.
+    # Con `--rewrite-links` sí se arreglan antes de borrar (P9).
     ilegibles: List[str] = []
     entrantes = notas_que_enlazan(rel_path, ilegibles)
     # RDD-23: una nota ilegible puede enlazar y no consta; el sobre lo dice.
     sin_leer = {"unreadable_notes": sorted(ilegibles)} if ilegibles else {}
+
+    reescritura: Dict[str, Any] = {}
+    if rewrite_links:
+        reescritura, error = _reescritura_de_entrantes(
+            entrantes, rel_path, to_path, dry_run, vault_root)
+        if error:
+            return error
+    campos = _campos_de_reescritura(reescritura, rewrite_links, to_path, dry_run)
+    comunes: Dict[str, Any] = {
+        "inbound_links": entrantes,
+        **sin_leer,
+        **campos,
+    }
     # CRUD-7 (2026-11-29): quien no quiere dejar enlaces rotos lo pide y la
     # tool se niega antes de escribir nada; sin el flag se conserva el
     # comportamiento de siempre (borrar y nombrar los enlaces).
@@ -272,8 +513,7 @@ def vault_delete(
             "deleted": False,
             "trashed": False,
             "change_logged": False,
-            "inbound_links": entrantes,
-            **sin_leer,
+            **comunes,
         }
 
     # CRUD-5 (2026-11-29): la papelera no borra, mueve a cuarentena. Se
@@ -293,53 +533,7 @@ def vault_delete(
         sp01_note = "SP-01: forzado con --force (sin change-log)"
 
     if trash_only:
-        # QA-FL-06: the trash is the quarantine, through its owner. Moving the
-        # file here by hand left it out of the ledger, so `vault_quarantine
-        # --list` did not see it and `--restore` answered NOT_QUARANTINED: the
-        # only way back was an undocumented `vault_move`. The owner records
-        # the origin and the reason, and the adapter moves the indexes along.
-        # B2: untouched bytes, as the plain move of base kept them.
-        retenida = vault_quarantine_add(rel_path, reason, "unclassified", agent,
-                                        conservar_bytes=True)
-        if not retenida.get("ok"):
-            return emit_error("vault_delete", retenida.get("error_code") or "WRITE_ERROR",
-                              retenida.get("error") or retenida.get("message") or "")
-        if not force:
-            from vault_change_log import vault_change_log_add
-
-            anotada = vault_change_log_add(
-                action="moved", path=rel_path, new_path=retenida["path"],
-                reason=f"papelera (vault_delete --trash-only): {reason}", agent=agent,
-            )
-            change_logged = bool(anotada.get("ok"))
-            sp01_note = ("papelera: movida a cuarentena y anotada en change-log como `moved`"
-                         if change_logged else "papelera: movida a cuarentena; el change-log no se pudo escribir")
-        indices = retenida.get("indexes", {})
-        secciones = indices.get("section_index") or [{}]
-        return {
-            "ok": True,
-            "action": "moved_to_quarantine",
-            "note": path,
-            "quarantined_to": retenida["path"],
-            "deleted": False,
-            "trashed": True,
-            "change_logged": change_logged,
-            "sp01_status": sp01_note,
-            "recoverable": {
-                "quarantine": retenida["path"],
-                "restore": f'vault_quarantine --restore "{retenida["path"]}"',
-            },
-            "inbound_links": entrantes,
-            **sin_leer,
-            # The origin section's refresh, as before; the others go in `indexes`.
-            "section_index": secciones[0],
-            # B3: the fields and meanings of base. `domain_indexes` lives inside
-            # `search_index` as on a hard delete; `graph_index.path` is the origin.
-            "search_index": {**(indices.get("search_index") or {}),
-                             "domain_indexes": indices.get("domain_indexes")},
-            "graph_index": indices.get("graph_index"),
-            "degraded": indices.get("degraded", []),
-        }
+        return _papelera(rel_path, path, reason, agent, force, comunes)
     else:
         guardada = _guardar_lo_que_se_borra(note_path, rel_path)
         note_path.unlink()
@@ -356,8 +550,7 @@ def vault_delete(
                 "history": guardada,
                 "restore": f'vault_undo --restore "{rel_path}"',
             },
-            "inbound_links": entrantes,
-            **sin_leer,
+            **comunes,
             "section_index": seccion,
             "search_index": _indice_tras_borrar(rel_path),
             "graph_index": _grafo_tras_borrar(note_path),
@@ -387,11 +580,21 @@ Ejemplos:
   # Forzar eliminacion sin change-log (uso interno)
   python vault_delete.py --path "07_Knowledge/old-note.md" --reason "Test" --force
 
+  # Fusionar: reapuntar los enlaces entrantes al destino y borrar
+  python vault_delete.py --path "07_Knowledge/duplicada.md" --reason "Fusionada" \
+      --rewrite-links --to "07_Knowledge/canonica.md"
+
+  # Borrar sin dejar enlaces rotos: desenlazar conservando el texto visible
+  python vault_delete.py --path "07_Knowledge/old-note.md" --reason "Outdated" --rewrite-links
+
 Notas:
   - --reason es OBLIGATORIO
   - Si la nota ya fue registrada como deleted en change-log, no escribira entrada duplicada
   - --trash-only retiene la nota en 20_Quarantine/unclassified/ por el dueño de la
     cuarentena; se devuelve con vault_quarantine --restore (recoverable.restore)
+  - --rewrite-links reescribe los enlaces entrantes antes de borrar: con --to apuntan
+    al destino; sin --to se sustituyen por su texto visible. Los ambiguos no se tocan
+    y se reportan en rewrite_ambiguous
   - --force omite la creacion de change-log (para recovery de la propia tool)
 """,
         allow_abbrev=False,
@@ -407,6 +610,10 @@ Notas:
                         help="Omitir creacion de change-log (uso interno)")
     parser.add_argument("--refuse-if-linked", action="store_true",
                         help="No borrar si otras notas la enlazan (evita enlaces rotos)")
+    parser.add_argument("--rewrite-links", action="store_true",
+                        help="Antes de borrar, reescribir los enlaces entrantes")
+    parser.add_argument("--to", dest="to_path", type=str,
+                        help="Con --rewrite-links: nota a la que apuntar los enlaces")
 
     args = parser.parse_args()
     result = vault_delete(
@@ -417,6 +624,8 @@ Notas:
         dry_run=args.dry_run,
         force=args.force,
         refuse_if_linked=args.refuse_if_linked,
+        rewrite_links=args.rewrite_links,
+        to_path=args.to_path,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result.get("ok") else 1

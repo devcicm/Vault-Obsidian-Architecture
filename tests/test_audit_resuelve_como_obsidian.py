@@ -26,7 +26,6 @@ listas YAML que el estándar escribe.
 
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 

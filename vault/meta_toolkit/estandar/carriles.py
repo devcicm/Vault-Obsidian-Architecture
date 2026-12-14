@@ -12,7 +12,9 @@ release**. Tres momentos, tres preguntas distintas:
   contra `main`, una rama de reestructura alcanza a media suite (medido: 247
   ficheros de test), y eso ya es la pregunta de `merge`.
 - `merge` — ¿la rama entera cumple todo? La suite completa y todas las
-  puertas, en serie. Bloquea la integración en `main`.
+  puertas, en serie. Bloquea la integración en `main`. En local comparten
+  `vault-sandbox/` y por eso van en serie; la CI replica los dos carriles en
+  jobs paralelos porque cada job tiene checkout y sandbox propios (F-9).
 - `release` — ¿esto se puede publicar? `merge` más lo que solo existe sobre el
   producto construido: el candidato autorizado, la wheel instalada con sus
   puertas, el SBOM y los recibos del colector QG. Bloquea la publicación, y
@@ -45,8 +47,11 @@ SUITE_COMPLETA: Tuple[str, ...] = (
 
 CARRILES: Dict[str, Dict[str, Any]] = {
     "dev": {
-        "cuando": "cada cambio en una rama de trabajo, antes de su commit",
-        "bloquea": "el commit en la rama de trabajo",
+        "cuando": "cada cambio en una rama de trabajo, antes de su push",
+        "bloquea": "el push en la rama de trabajo: `.githooks/pre-push` corre los "
+                   "dos pasos. El pre-commit solo cierra el drift de derivados "
+                   "(F-7: la promesa de bloquear el commit sin correr el carril era "
+                   "documental y el estudio de flujos la midió)",
         "donde": "local",
         "presupuesto_s": 120,
         "pasos": [

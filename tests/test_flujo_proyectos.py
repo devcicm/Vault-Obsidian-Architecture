@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from apoyo import correr_tool, entorno, escribir_nota, git_en
+from apoyo import correr_tool, escribir_nota, git_en
 from vault_base import copiar_vault
 
 TOOL = "vault_project"

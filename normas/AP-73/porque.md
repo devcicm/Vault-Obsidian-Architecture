@@ -19,7 +19,7 @@ apuntando a un texto que ya no era el que llegó.
   dueño de la escritura, así que lo hereda todo escritor.
 - **Registro de la huella**: `scripts/vault_ingest.py::_nota_de_fuente`.
 - **Audit**: `scripts/vault_audit.py::_detect_fuentes_alteradas`.
-- **Tests**: `tests/test_parte_a_normas.py` y `test_ap73_norma.py`.
+- **Tests**: `tests/test_parte_a_normas.py` y `tests/test_ap73_norma.py`.
 
 ## Lo que no dice
 

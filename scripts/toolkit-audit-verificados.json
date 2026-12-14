@@ -1,0 +1,535 @@
+{
+ "herramienta": "vault_toolkit_audit",
+ "que": "Veredicto funcional por tool. Registro estable: lo escribe el dueño (vault_toolkit_audit) SOLO cuando un veredicto cambia, para que el documento derivado no se desincronice en cada auditoria. El last-run (scripts/toolkit-audit-last.json) es el artefacto de la ultima corrida y no se versiona.",
+ "actualizado_en": "2026-12-13",
+ "verificados": {
+  "vault_ai_decision": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_append": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_arch": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_arquitectura_en": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_audit": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_backup": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_backup_base64": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_backup_list": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_bibliography_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_blame_audit": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_blueprint": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_bug_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_change_log": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_changelog_check": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_ciclos": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_clones": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_map": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_module": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_query": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_relation": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_review": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_sync": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_code_tag": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_context_pack": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_criterios": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_delete": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_delta": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_diagram_export": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_diagram_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_diff": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_doc_counts": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_doc_staleness": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_doc_sync": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_drift_detect": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_env_matrix": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_env_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_error_contract": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_esquema": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_excepcion_declarada": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_fix_all": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_fix_brackets": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_flow_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_folder_registry": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_foreign_check": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_frontmatter_completar": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_frontmatter_heal": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_fuente_unica": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_fundamentals": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_gate": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_gobernanza": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_graph": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_graph_fix": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_graph_inspect": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_graph_merge": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_history_compact": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_impact": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_incident_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_infografia": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_infra_map": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_infra_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_ingest": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_init": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_kernel": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_knowledge_get": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_knowledge_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_list": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_log_error": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_master_index": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_merge": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_mermaid_check": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_metricas": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_migrate_docs": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_migrate_rollback": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_model_profile": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_move": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_ncr_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_noop_audit": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_norms": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_norms_coherence": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_onboard": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_pattern_list": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_pattern_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_preferences": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_privacy_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_procesos_git": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_produccion": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_project": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_project_overview": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_project_status": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_propagate": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_qa_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_quality_check": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_quality_dashboard": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_quarantine": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_query_parse": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_read": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_recursos": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_reindex": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_relation_add": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_release_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_requirement_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_restore": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_restore_base64": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_risk_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_ronda": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_runbook_log": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_runbook_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_sanacion": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_sdd_init": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_search": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_section": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_section_index": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_security_scan": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_servicio": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_silencio": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_slo_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_smoke": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_standard_upgrade": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_subgraph": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_supersede": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_tags": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_test_save": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_tests_higiene": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_timeline": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_token_counter": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_token_service": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_tokens": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_toolkit_audit": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_undo": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_validate": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_voice": {
+   "veredicto": "OK",
+   "motivos": []
+  },
+  "vault_write": {
+   "veredicto": "OK",
+   "motivos": []
+  }
+ }
+}

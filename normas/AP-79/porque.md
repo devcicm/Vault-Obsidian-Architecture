@@ -22,7 +22,7 @@ líneas solo como registro de un evento que enlaza con el artículo completo.
 - **Audit**: `scripts/vault_audit.py::_detect_profundidad`, publicado en
   `notesDepth`, `issues.notesWithoutLead`, `stats.notesWithoutLead` y, las
   primeras, en `nextActions` (`note_without_lead`).
-- **Tests**: `tests/test_ap79_profundidad_audit.py` y `test_ap79_norma.py`.
+- **Tests**: `tests/test_ap79_profundidad_audit.py` y `tests/test_ap79_norma.py`.
 
 ## Por qué no es una puerta
 

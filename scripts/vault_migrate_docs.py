@@ -47,7 +47,6 @@ from vault_io import (
 )
 import uuid
 
-from datetime import datetime, timezone
 
 from pathlib import Path
 
@@ -97,6 +96,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vault.ciclo_de_vida.repositorio import RepositorioCicloDeVida  # noqa: E402
 from vault.kernel import construir  # noqa: E402
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
+from vault.kernel.registry import assert_folder_owner  # noqa: E402
 
 
 def _raiz() -> Path:
@@ -477,6 +477,14 @@ def vault_migrate_docs(
         # agente (fase 3 del modo agentico de onboarding).
         carpeta_destino = _migrated_dir() / dest_folder.replace("10_Migrated/", "")
         sugerencia = dest_folder if not dest_folder.startswith("10_Migrated/") else None
+
+        # G-5/C-6 (2026-12-12): el guard de ownership en el punto en que la
+        # migración decide el destino REAL. Las sugerencias de otras secciones
+        # son del informe, no escrituras: el guard solo mira lo que se escribe.
+        assert_folder_owner(
+            "vault_migrate_docs",
+            f"10_Migrated/{dest_folder.replace('10_Migrated/', '')}",
+        )
 
         dest_path = carpeta_destino / dest_name
 

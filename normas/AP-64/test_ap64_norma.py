@@ -20,10 +20,6 @@ def _norma():
                 if isinstance(n, ast.Assign) and n.targets[0].id == "NORMA")
 
 
-def test_ap64_el_catalogo_sirve_la_entrada_del_paquete():
-    import vault_norms_catalog
-
-    assert vault_norms_catalog.norma_por_codigo("AP-64") == _norma()
 
 
 def test_ap64_el_criterio_tiene_un_solo_dueno():

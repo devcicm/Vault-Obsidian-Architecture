@@ -7,7 +7,6 @@ from a list typed in the renderer. It stays delivery, not enforcement, and it
 never overwrites a user's file without `--force`.
 """
 
-from pathlib import Path
 
 import pytest
 

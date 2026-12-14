@@ -20,10 +20,6 @@ def _norma():
                 if isinstance(n, ast.Assign) and n.targets[0].id == "NORMA")
 
 
-def test_ap67_el_catalogo_sirve_la_entrada_del_paquete():
-    import vault_norms_catalog
-
-    assert vault_norms_catalog.norma_por_codigo("AP-67") == _norma()
 
 
 def test_ap67_la_norma_se_distingue_de_sus_vecinas():

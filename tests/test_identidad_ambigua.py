@@ -13,7 +13,6 @@ rutas; las notas cuyo nombre colapsa a la misma clave salen en
 """
 
 import json
-from pathlib import Path
 
 import pytest
 

@@ -50,7 +50,7 @@ import re
 import sys
 from vault_errors import emit_error, wrap_main
 from vault_version import CURRENT_VERSION  # generator_version de los artefactos (AP-47)
-from vault_io import atomic_write_json, file_lock, normalize_stem
+from vault_io import atomic_write_json, file_lock
 from vault_lib import cargar_bloque_tolerante, parse_frontmatter, separar_frontmatter
 from vault.kernel.frontmatter_escritura import Frontmatter  # noqa: E402
 from vault.kernel.contenido import (  # noqa: E402
@@ -63,7 +63,7 @@ from vault.kernel.contenido import (  # noqa: E402
 from vault_vocabulario import valores as _vocabulario  # noqa: E402
 from vault_registry import regimen_de_estado  # noqa: E402
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional
 
 # ─── Reexportación: la superficie que el repo consumía antes del corte ─────────
 # Lo de aquí abajo no lo usa este fichero: lo usan los llamadores. Un import

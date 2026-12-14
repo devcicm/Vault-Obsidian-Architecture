@@ -1,6 +1,4 @@
 """Checkpoints: una sesion interrumpida no repite todo ni declara PASS de mas."""
-import json
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

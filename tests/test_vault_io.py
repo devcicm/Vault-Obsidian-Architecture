@@ -8,9 +8,7 @@ These tests cover the B1 fix (atomic_write_text temp leak) and basic
 file_lock behavior. They MUST pass before any release.
 """
 
-import os
 import threading
-from pathlib import Path
 
 
 import pytest

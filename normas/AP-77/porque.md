@@ -20,7 +20,7 @@ vence.
   calendario de su dueño (`vault/kernel/registry.py::conservacion_de`) y la
   aritmética de las normas
   (`vault/kernel/normativa/norms_catalog.py::estado_de_revision`).
-- **Tests**: `tests/test_iso_15489_conservacion.py` y `test_ap77_norma.py`.
+- **Tests**: `tests/test_iso_15489_conservacion.py` y `tests/test_ap77_norma.py`.
 
 ## Por qué no destruye
 

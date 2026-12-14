@@ -12,8 +12,6 @@ del dominio —es la mitad del valor del registro— y se ata al símbolo que lo
 implementa.
 """
 
-import ast
-import sys
 from pathlib import Path
 
 import pytest

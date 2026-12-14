@@ -157,6 +157,17 @@ class RepositorioAutoria:
 
         return aplicar_vocabulario(RepositorioIndices(self._ctx), tags, note=note, agent=agent)
 
+    def tags_de_guardado(self, tags: list) -> list:
+        """Los tags ya resueltos por el dueño, para escribir (AP-39, AP-57).
+
+        Es `aplicar_vocabulario` sin el segundo valor: las tools de save solo
+        necesitan la lista resuelta. Lo tienen todas: `vault_write` y las
+        cuatro de dominio escribían tags cada una a su manera, y dos
+        vocabularios convivieron en el mismo vault (medido en la curación de
+        `rea`: `not_run` y `not-run` para lo mismo).
+        """
+        return self.aplicar_vocabulario(tags)[0]
+
     def anotar_etiquetas(self, terminos: list) -> int:
         """Anota en la bitácora los términos nuevos ya persistidos (AP-39)."""
         from ..indices.repositorio import RepositorioIndices

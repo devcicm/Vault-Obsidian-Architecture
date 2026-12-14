@@ -24,10 +24,9 @@ from __future__ import annotations
 
 import hashlib
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 from .registry import SCRIPTS_DIR, Fragment  # noqa: F401  (SCRIPTS_DIR: sys.path)
 

@@ -22,7 +22,6 @@ import argparse
 import json
 import sys
 from collections import deque, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 

@@ -14,7 +14,6 @@ Estos tests cubren: servidor silencioso, respuesta valida, mensajes con otro id,
 notificaciones continuas sin la respuesta esperada y terminacion del proceso.
 NO son un fallo del servidor MCP: son fallos del harness.
 """
-import json
 import os
 import shutil
 import sys

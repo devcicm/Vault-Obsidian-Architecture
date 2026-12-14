@@ -133,7 +133,6 @@ def _resolve_budget_from_profile() -> int:
     variable existe se usa; si no, se recurre al perfil activo. El floor
     de 2000 tokens asegura que cualquier modelo recibir contexto.
     """
-    import os
     import subprocess
     try:
         profile_script = Path(__file__).resolve().parent / "vault_model_profile.py"

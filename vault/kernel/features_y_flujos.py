@@ -922,3 +922,81 @@ def detectar_features_y_flujos(
         "features": features,
         "flows": flujos,
     }
+
+
+# ?? Workflows de CI: los disparadores y los jobs, le?dos por estructura ??????
+#
+# Un workflow de GitHub Actions separa dos cosas que un patr?n no distingue:
+# `on:` dice qu? lo dispara y `jobs:` dice qu? ejecuta. Contando claves de dos
+# espacios, las dos se mezclaban en la misma lista: la nota de un pipeline
+# declaraba como job sus propios disparadores, y un workflow con `workflow_run`
+# o `workflow_call` no declaraba ninguno, porque el patr?n solo conoc?a cinco
+# eventos. El lector es de estructura ?la clave buscada a sangr?a 0 y sus hijas
+# a la primera sangr?a mayor? y por eso sigue siendo una hoja pura: no necesita
+# un parser YAML.
+
+
+#: La clave de primer nivel de un bloque YAML: `jobs:` y sus hijas.
+_RE_CLAVE_YAML = re.compile(r"^\s*([\w.\-/]+):")
+
+
+def _claves_de_bloque(lineas: List[str], clave: str) -> List[str]:
+    """Las claves de primer nivel del bloque `clave:` de un YAML por l?neas."""
+    nombres: List[str] = []
+    dentro = False
+    sangria_hija: Optional[int] = None
+    for linea in lineas:
+        if not linea.strip() or linea.lstrip().startswith("#"):
+            continue
+        sangria = len(linea) - len(linea.lstrip())
+        if sangria == 0:
+            if dentro:
+                break
+            if linea.rstrip() == f"{clave}:" or linea.startswith(f"{clave}:"):
+                dentro = True
+            continue
+        if not dentro:
+            continue
+        if sangria_hija is None:
+            sangria_hija = sangria
+        if sangria != sangria_hija:
+            continue
+        m = _RE_CLAVE_YAML.match(linea)
+        if m:
+            nombres.append(m.group(1))
+    return nombres
+
+
+def _lista_en_flujo(texto: str) -> List[str]:
+    """Los elementos de `[a, b, c]`, si el texto es una lista en flujo."""
+    limpio = texto.strip()
+    if not (limpio.startswith("[") and limpio.endswith("]")):
+        return []
+    interior = limpio[1:-1]
+    return [p.strip().strip("'\"") for p in interior.split(",") if p.strip()]
+
+
+def disparadores_y_jobs_de_workflow(texto: str) -> Tuple[List[str], List[str]]:
+    """`(disparadores, jobs)` de un workflow de GitHub Actions.
+
+    Se lee por estructura: `on:` da los disparadores y `jobs:` da los jobs. Un
+    workflow escrito en una linea (`on: [push, pull_request]`) tambien se lee;
+    lo que no se reconoce se queda vacio, y quien llama lo declara: un hueco
+    declarado es informacion, un dato inventado no.
+    """
+    if not texto or not texto.strip():
+        return [], []
+    lineas = texto.splitlines()
+
+    disparadores = _claves_de_bloque(lineas, "on")
+    if not disparadores:
+        # `on:` en una linea: lista en flujo o escalar.
+        for linea in lineas:
+            if linea.startswith("on:"):
+                resto = linea[3:].strip()
+                if resto:
+                    disparadores = _lista_en_flujo(resto) or [resto.strip("'\"")]
+                break
+
+    jobs = _claves_de_bloque(lineas, "jobs")
+    return sorted(dict.fromkeys(disparadores)), sorted(dict.fromkeys(jobs))

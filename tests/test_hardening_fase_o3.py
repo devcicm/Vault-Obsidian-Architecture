@@ -3,7 +3,6 @@ punto ciego de es_documentacion_del_estandar y cero overfitting en patrones_dise
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from apoyo import ROOT, correr_python
 from vault.consulta import safety as v_safety

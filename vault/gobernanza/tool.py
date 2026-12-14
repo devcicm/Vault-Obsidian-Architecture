@@ -24,7 +24,6 @@ from typing import Any, Dict, List
 from vault.kernel.puertos import CatalogoTools
 
 from .mcp_gobernanza import GobernanzaMCP
-from .base import ValidationResult
 
 TOOL_NAME = "vault_gobernanza"
 

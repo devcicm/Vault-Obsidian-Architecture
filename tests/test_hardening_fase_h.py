@@ -27,8 +27,6 @@ import pytest
 
 import vault_append
 import vault_code_review
-import vault_code_tag
-import vault_context_pack
 import vault_delete
 import vault_ingest
 import vault_io

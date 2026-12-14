@@ -10,7 +10,6 @@ propio servidor detecta antes de lanzar la tool— lo marcaba.
 Lo encontró una sesión de agente consumidor por stdio el 2026-10-14.
 """
 
-import pytest
 
 from test_mcp_instalado import _entorno, _instalacion, _sesion, _vault, requiere_node
 

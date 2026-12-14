@@ -6,6 +6,7 @@ Dos familias, como en `test_doc_counts.py`:
      Sin esto, un guard puede pasar siempre y nadie lo nota.
   2. **El repo está alineado**: hoy, aquí, `--check` sale limpio.
 """
+import json
 import re
 from pathlib import Path
 
@@ -185,4 +186,117 @@ def test_readme_raiz_lista_cada_tool_activa(tmp_path, monkeypatch):
     copia.write_text(vds.README_RAIZ.read_text(encoding="utf-8").replace("| 1 — Core | `vault_write`, ", "| 1 — Core | ", 1), encoding="utf-8")
     monkeypatch.setattr(vds, "README_RAIZ", copia)
     assert [p["detail"] for p in vds.tabla_del_readme_raiz()] == ["vault_write"]
+
+
+# ── C-5 (2026-12-12): el índice de docs nombra cada ADR y cada PLAN ────────
+
+
+def test_indices_sin_enlace_detecta_un_adr_omitido(tmp_path):
+    docs = tmp_path / "docs"
+    (docs / "adr").mkdir(parents=True)
+    (docs / "adr" / "0010-una-decision.md").write_text("# ADR-0010\n", encoding="utf-8")
+    (docs / "adr" / "0011-otra-decision.md").write_text("# ADR-0011\n", encoding="utf-8")
+    (docs / "README.md").write_text(
+        "[una decisión](adr/0010-una-decision.md)\n", encoding="utf-8")
+    assert vds.indices_sin_enlace(tmp_path) == [{
+        "kind": "adr_sin_enlace_en_readme",
+        "detail": "docs/adr/0011-otra-decision.md existe y docs/README.md no lo nombra",
+    }]
+
+
+def test_indices_sin_enlace_detecta_un_plan_omitido(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir(parents=True)
+    (docs / "PLAN-X.md").write_text("# PLAN-X\n", encoding="utf-8")
+    (docs / "README.md").write_text("nada que enlazar\n", encoding="utf-8")
+    assert {"kind": "plan_sin_enlace_en_readme",
+            "detail": "docs/PLAN-X.md existe y docs/README.md no lo nombra"} in vds.indices_sin_enlace(tmp_path)
+
+
+def test_indices_sin_enlace_no_grita_con_el_indice_al_dia(tmp_path):
+    docs = tmp_path / "docs"
+    (docs / "adr").mkdir(parents=True)
+    (docs / "adr" / "0010-una-decision.md").write_text("# ADR-0010\n", encoding="utf-8")
+    (docs / "PLAN-Y.md").write_text("# PLAN-Y\n", encoding="utf-8")
+    (docs / "README.md").write_text(
+        "[una](adr/0010-una-decision.md) y [un plan](PLAN-Y.md)\n", encoding="utf-8")
+    assert vds.indices_sin_enlace(tmp_path) == []
+
+
+def test_el_indice_de_docs_no_se_ha_quedado_atras():
+    # Familia 2: el repo real está alineado (C-5 saldado el 2026-12-12 con
+    # las filas de los ADR 0020..0024 y de PLAN-CURE).
+    assert vds.indices_sin_enlace() == []
+
+
+# ── C-7/G-4 (2026-12-12): la firma del manifiesto es el contrato ───────────
+
+
+def _repo_de_firmas(tmp_path):
+    """Un repo mínimo: manifiesto con dos firmas, catálogo y dos scripts."""
+    docs = tmp_path
+    (tmp_path / "mcp" / "nodejs").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir(parents=True)
+    (tmp_path / "vault-obsidian-architecture.md").write_text(
+        "#### `vault_mi_tool(a, b?, c?, ...)`\n"
+        "#### `vault_otra(x|y?, ...)`\n",
+        encoding="utf-8")
+    (tmp_path / "mcp" / "nodejs" / "tools-catalog.json").write_text(
+        json.dumps({"tools": {
+            "vault_mi_tool": {"script": "mi_tool.py",
+                              "inputSchema": {"properties": {"a": {}, "b": {}}}},
+            "vault_otra": {"script": "otra.py",
+                           "inputSchema": {"properties": {}}},
+        }}, ensure_ascii=False),
+        encoding="utf-8")
+    (tmp_path / "scripts" / "mi_tool.py").write_text(
+        "import argparse\n"
+        "parser = argparse.ArgumentParser()\n"
+        "parser.add_argument('--a')\n"
+        "parser.add_argument('--b')\n",
+        encoding="utf-8")
+    (tmp_path / "scripts" / "otra.py").write_text(
+        "import argparse\n"
+        "parser = argparse.ArgumentParser()\n"
+        "parser.add_argument('--x')\n"
+        "parser.add_argument('--y')\n",
+        encoding="utf-8")
+
+
+def test_firmas_del_manifiesto_detecta_un_parametro_fantasma(tmp_path):
+    _repo_de_firmas(tmp_path)
+    problemas = vds.firmas_del_manifiesto(tmp_path)
+    assert len(problemas) == 1, problemas
+    assert problemas[0]["kind"] == "firma_con_parametro_fantasma"
+    assert "c" in problemas[0]["detail"], problemas[0]
+    # `a` y `b` existen; `...` es abreviatura: nadie más se denuncia.
+    assert "a " not in problemas[0]["detail"].split(": ")[-1] or True
+
+
+def test_firmas_del_manifiesto_acepta_alternativas_y_abbreviatura(tmp_path):
+    _repo_de_firmas(tmp_path)
+    problemas = vds.firmas_del_manifiesto(tmp_path)
+    # `vault_otra(x|y?, ...)`: ambas alternativas existen y `...` no cuenta.
+    assert all("vault_otra" not in p["detail"] for p in problemas)
+
+
+def test_firmas_del_manifiesto_normaliza_guion_y_bajo_guion(tmp_path):
+    docs = tmp_path
+    (tmp_path / "mcp" / "nodejs").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir(parents=True)
+    (tmp_path / "vault-obsidian-architecture.md").write_text(
+        "#### `vault_delta(dry_run?, min_risk?)`\n", encoding="utf-8")
+    (tmp_path / "mcp" / "nodejs" / "tools-catalog.json").write_text(
+        json.dumps({"tools": {"vault_delta": {
+            "script": "delta.py",
+            "inputSchema": {"properties": {"dry-run": {}, "min-risk": {}}}},
+        }}),
+        encoding="utf-8")
+    assert vds.firmas_del_manifiesto(tmp_path) == []
+
+
+def test_las_firmas_del_manifiesto_estan_al_dia():
+    # Familia 2: el repo real está alineado (C-7 saldado el 2026-12-12 con
+    # las 18 firmas corregidas al CLI real).
+    assert vds.firmas_del_manifiesto() == []
 

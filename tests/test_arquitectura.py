@@ -11,7 +11,6 @@ inyección es decorativa: `VaultContext` sería un envoltorio bonito sobre el
 mismo estado global que ya había.
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -21,7 +20,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 import vault_arch as arch  # noqa: E402
-from vault.kernel import VaultContext, construir  # noqa: E402
+from vault.kernel import construir  # noqa: E402
+
 
 
 # ── El registro y su guard ───────────────────────────────────────────────────

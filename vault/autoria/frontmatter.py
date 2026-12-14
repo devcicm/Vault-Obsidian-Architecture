@@ -44,7 +44,8 @@ from __future__ import annotations
 # superseded_by: vault.kernel.frontmatter_parsing.yaml_scalar (v40.34, AP-57).
 # Era una copia idéntica de la de `vault_lib`; el nombre se conserva aquí
 # porque es la API que consumen los `*_save`.
-from ..kernel.frontmatter_parsing import es_instante, yaml_scalar  # noqa: E402,F401
+from ..kernel.frontmatter_parsing import es_instante  # noqa: E402,F401
+
 
 
 # superseded_by: vault.kernel.frontmatter_parsing.es_instante (v40.34, AP-57).
@@ -60,6 +61,7 @@ _es_instante = es_instante
 # un cruce de frontera. Se conserva el nombre porque es la API que importan los
 # `*_save`; una segunda clase sería el AP-57 que esto cierra.
 from ..kernel.frontmatter_escritura import Frontmatter  # noqa: E402,F401
+from ..kernel.frontmatter_parsing import es_instante, yaml_scalar  # noqa: E402,F401
 
 
 def firmante(explicito: object = None, entorno: object = None) -> str:

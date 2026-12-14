@@ -3,7 +3,6 @@
 Negativas obligatorias: si el impacto no se puede determinar con seguridad, el
 plan AMPLIA o exige la suite completa. Un test no seleccionado es NOT_RUN.
 """
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,15 +124,24 @@ def test_el_plan_cumple_el_contrato():
         assert clave in plan, clave
 
 
-def test_el_plan_real_sobre_el_inventario_versionado():
+def test_el_plan_real_sobre_el_inventario_versionado(inventario_arquitectura):
     """Con el inventario real, un cambio de vault_init selecciona sus tests."""
     mod = _modulo()
-    plan = mod.planificar(["scripts/vault_init.py"], "b" * 40)
-    assert plan["selected_tests"], plan
+    import json
     import yaml
 
-    datos = yaml.safe_load((BASE / "inventario-maestro.yaml").read_text(
-        encoding="utf-8")) or {}
+    # C-8: el inventario ya no se versiona (era la foto de un árbol rancio);
+    # el test mide sobre el que genera, que es el del árbol actual.
+    datos = yaml.safe_load(
+        (inventario_arquitectura / "inventario-maestro.yaml").read_text(
+            encoding="utf-8")) or {}
+    grafo = json.loads(
+        (inventario_arquitectura / "grafo-trazabilidad.json").read_text(
+            encoding="utf-8"))
+    plan = mod.planificar(["scripts/vault_init.py"], "b" * 40,
+                          inventario={r["id"]: r for r in datos.get("recursos", [])},
+                          grafo=grafo)
+    assert plan["selected_tests"], plan
     por_id = {r["id"]: r for r in datos.get("recursos", [])}
     nombres = {por_id[t]["name"] for t in plan["selected_tests"] if t in por_id}
     assert any("init" in n for n in nombres), nombres

@@ -16,7 +16,6 @@ no puede cambiar por descuido:
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from apoyo import ROOT as REPO_ROOT
 
@@ -41,7 +40,6 @@ def test_el_status_del_contrato_esta_en_el_vocabulario_del_registro():
 
 def test_la_fuerza_es_la_misma_que_la_de_las_preferencias():
     """Dos vocabularios de fuerza en el mismo vault obligarían a adivinar."""
-    import vault_preferences
 
     fuentes = []
     for nombre in ("vault_preferences.py",):

@@ -24,16 +24,15 @@ import argparse
 
 import json
 
-import re
 
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
-from vault_lib import yaml_scalar, utcnow, slugify
+from vault_lib import utcnow, slugify
 from vault_encoding import sanitize_content
-from vault_io import assert_within_vault, safe_wikilink, write_report
+from vault_io import assert_within_vault, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio
-from vault_registry import section_default_type
+from vault_registry import assert_folder_owner, section_default_type
 from vault_norms_catalog import status_frontmatter_lines
 import uuid
 
@@ -106,6 +105,11 @@ def vault_runbook_save(
     if category not in CATEGORIES:
         return emit_error("vault_runbook_save", "INVALID_VALUE", f"Categoría inválida: {category}. Válidas: {CATEGORIES}")
 
+    # G-5/C-6 (2026-12-12): el guard de ownership vive, no es código muerto.
+    # Si otro tool declara exclusividad sobre 08_Runbooks/<category>, esto
+    # lo declara aquí y no como colisión descubierta después.
+    assert_folder_owner("vault_runbook_save", f"08_Runbooks/{category}")
+
     safe_project = slugify(project)
 
     safe_title = slugify(title)
@@ -162,7 +166,7 @@ def vault_runbook_save(
 
     frontmatter.set("cia_sensitivity", "internal")
 
-    frontmatter.set("tags", [safe_project, "runbook", category])
+    frontmatter.set("tags", _repo().tags_de_guardado([safe_project, "runbook", category]))
 
     if bia:
         for campo, valor in bia.items():

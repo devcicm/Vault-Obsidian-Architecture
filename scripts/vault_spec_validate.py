@@ -49,7 +49,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from vault_errors import emit_error, wrap_main
 from vault_io import resolve_tool_spec, tool_spec_path
-from vault_registry import folder_owner, check_folder_collisions
+from vault_registry import folder_owner
 from vault_mcp_catalog import NATIVE_JS_TOOLS, TOOLS_CATALOG
 import vault_grafo_import
 
@@ -269,7 +269,15 @@ def validate_tool(name: str, spec_entry: Dict[str, Any],
     spec_required: List[str] = spec_entry.get("required_args", [])
     if spec_required:
         impl_flags = _extract_argparse_flags(source)
-        missing_args = [a for a in spec_required if a not in impl_flags]
+        # G-1 (AP-57): el `--command` de una CLI con subparsers lo acepta el
+        # shim que rellena el servidor MCP; el mismo extractor del esquema
+        # dice si el script tiene subparsers y con eso se declara aceptado.
+        con_subparsers = bool(flags_cli.subcomandos(source))
+        missing_args = [
+            a for a in spec_required
+            if a not in impl_flags
+            and not (a == "--command" and con_subparsers)
+        ]
         if missing_args:
             result["drifts"].append({
                 "check": "args_match",

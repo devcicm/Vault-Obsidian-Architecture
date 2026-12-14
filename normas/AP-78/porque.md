@@ -21,7 +21,7 @@ no lo hace.
   decisión que no usa la opción se escribe byte a byte como antes.
 - **Audit**: `scripts/vault_audit.py::_detect_impacto_sin_evaluacion_por_afectado`,
   publicado en `aiDecisionsWithoutPartyAssessment`.
-- **Tests**: `tests/test_iso_42005_impacto_ia.py` y `test_ap78_norma.py`.
+- **Tests**: `tests/test_iso_42005_impacto_ia.py` y `tests/test_ap78_norma.py`.
 
 ## Por qué no es una puerta
 

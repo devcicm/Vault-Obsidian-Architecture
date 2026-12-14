@@ -35,7 +35,6 @@ autorizados en `MUTADORES_AUTORIZADOS` con el motivo escrito, y `checkout`/
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 

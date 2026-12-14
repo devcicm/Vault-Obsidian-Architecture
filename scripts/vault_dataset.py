@@ -20,19 +20,16 @@ import argparse
 
 from pathlib import Path
 
-from datetime import datetime, timezone
 
-from collections import Counter, defaultdict
+from collections import Counter
 
 
 try:
-    import nltk
 
     from nltk.corpus import stopwords
 
     from nltk.tokenize import word_tokenize
 
-    from nltk.stem import SnowballStemmer
 
     NLTK_AVAILABLE = True
 

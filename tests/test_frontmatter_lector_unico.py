@@ -15,7 +15,6 @@ lee con YAML y solo degrada a lectura por líneas —diciéndolo— cuando YAML
 rechaza el bloque.
 """
 
-import os
 from pathlib import Path
 
 import yaml

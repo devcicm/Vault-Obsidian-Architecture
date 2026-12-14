@@ -74,7 +74,6 @@ def test_sin_junit_el_script_falla(tmp_path):
 
 def test_la_piramide_versionada_es_coherente_con_sus_cortes():
     """El artefacto publicado no puede declarar niveles que no sean los suyos."""
-    import statistics
 
     ruta = BASE / "piramide-niveles.json"
     assert ruta.is_file(), "la pirámide no está publicada"

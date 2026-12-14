@@ -10,16 +10,16 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 
 ## Las cuatro familias de normas
 
-107 normas vivas, cada una un paquete en `normas/<código>/`. El catálogo derivado completo está en [docs/sdd/04-antipatterns.md](sdd/04-antipatterns.md).
+108 normas vivas, cada una un paquete en `normas/<código>/`. El catálogo derivado completo está en [docs/sdd/04-antipatterns.md](sdd/04-antipatterns.md).
 
-- **AP** · Anti-patrón — Un fallo con nombre, señal, prevención y límites. La unidad normativa principal. (83 vigentes).
+- **AP** · Anti-patrón — Un fallo con nombre, señal, prevención y límites. La unidad normativa principal. (84 vigentes).
 - **PAT** · Patrón — La forma recomendada de resolver algo que el estándar ya resolvió mal una vez. (12 vigentes).
 - **SP** · Protocolo de sesión — Reglas de proceso entre el agente y el vault durante una sesión. (7 vigentes).
 - **CN** · Convención — Un acuerdo de nomenclatura o forma que mantiene el vault legible y predecible. (5 vigentes).
 
 ## La escalera de enforcement
 
-- **guard** (22 normas) — Falla en el punto de uso: la tool se niega a hacerlo mal.
+- **guard** (23 normas) — Falla en el punto de uso: la tool se niega a hacerlo mal.
 - **guard+audit** (37 normas) — Y además una puerta la mide sobre el repo entero.
 - **audit** (36 normas) — Una puerta la mide; se arregla en el siguiente ciclo.
 - **recommended** (12 normas) — Se publica, no se fuerza. La cobertura débil se declara.
@@ -27,11 +27,11 @@ _Derivado de los registros canónicos. Se regenera con `python scripts/vault_ser
 ## Qué es ley para quién
 
 - **Para quien usa el vault**: las 84 normas de consumidor, aplicadas por las tools de escritura y consulta — contrato de nota, vocabulario de estados, protocolo de borrado y buenas prácticas.
-- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 23 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (30), que miden este repo y no el vault de nadie, por las 31 puertas de `docs/PUERTAS.md`.
+- **Para quien mantiene este repositorio**: la gobernanza del meta-toolkit — las 24 normas internas del estándar (separadas por audiencia para no mezclarse con la superficie del consumidor) y el conjunto de tools cuya naturaleza es `meta_estandar` (30), que miden este repo y no el vault de nadie, por las 31 puertas de `docs/PUERTAS.md`.
 
 ## La superficie que ve el agente por MCP
 
-El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 30 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 16 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
+El catálogo marca `exposed_via_mcp` y el servidor MCP lo respeta: las 30 tools de gobernanza **no** llegan al cliente (el recorte lo deriva de la capacidad `gobernanza_del_estandar`, no de una lista escrita a mano). `VAULT_MCP_PERFIL=agente` reduce el menú a las 17 del protocolo de sesión, y el servidor poda además en runtime las tools cuyo script no existe.
 
 ## El mapa: capacidad → grupo → tool
 

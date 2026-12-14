@@ -410,12 +410,40 @@ def informe_estado() -> str:
     return "\n".join(lineas) + "\n"
 
 
+def _asegurar_fuentes_generadas() -> None:
+    """Genera el inventario y su grafo si no estan (C-8, 2026-12-13).
+
+    `inventario-maestro.yaml` y `grafo-trazabilidad.json` ya no se versionan:
+    eran la foto de un arbol de 663 commits atras y el repo pagaba 1,5 MB por
+    ellos. El informe se deriva de esas fuentes, asi que si no estan, su dueno
+    (`generar_inventario.py`) las genera. El informe sigue sin escribir
+    hechos propios: deriva.
+    """
+    import subprocess
+    import sys
+
+    faltan = [n for n in ("inventario-maestro.yaml", "grafo-trazabilidad.json")
+              if not (BASE / n).is_file()]
+    if not faltan:
+        return
+    generador = BASE / "generar_inventario.py"
+    p = subprocess.run(
+        [sys.executable, str(generador), "--salida-dir", str(BASE)],
+        cwd=str(RAIZ), capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=3600)
+    if p.returncode != 0:
+        raise SystemExit(
+            "no se pudieron generar las fuentes del informe "
+            f"({', '.join(faltan)}): {(p.stderr or p.stdout)[-400:]}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--salida-dir", default=str(BASE))
     args = ap.parse_args()
     salida = Path(args.salida_dir)
     salida.mkdir(parents=True, exist_ok=True)
+    _asegurar_fuentes_generadas()
     salidas = {
         "divergencias-archify.md": informe_divergencias(),
         "hallazgos-qg02.md": informe_hallazgos(),

@@ -29,8 +29,7 @@ import re
 import sys
 
 from vault_errors import emit_error, wrap_main, proyecto_registrado
-from vault_lib import yaml_scalar, slugify_strict, utcnow, campos_de_texto
-from datetime import datetime, timezone
+from vault_lib import slugify_strict, utcnow, campos_de_texto
 from vault_encoding import sanitize_content
 from vault_io import assert_within_vault, write_report
 from vault.autoria.nota_de_dominio import escribir_nota_de_dominio

@@ -35,7 +35,6 @@ Usage:
 
 import argparse
 import json
-import os
 import re
 import sys
 import uuid
@@ -56,7 +55,7 @@ from vault.kernel.normativa.transiciones_dominio import rechazo_de_transicion
 from vault.kernel.errores import envelope_de_fallo
 from vault.kernel.fallos import FalloDeDominio
 from vault.kernel.proyectos import leer_registro
-from vault_lib import yaml_scalar, slug_acotado, utcnow
+from vault_lib import slug_acotado, utcnow
 
 
 #: Fases del defecto. El nombre es la subcarpeta: la fase y la ubicación no
@@ -330,7 +329,7 @@ def vault_bug_save(
                 os.replace(ruta_previa, note_path)
                 movida_desde = str(entrada_previa["relPath"])
 
-        tags_list = list(dict.fromkeys([*(tags or []), safe_project, "bug", severity]))
+        tags_list = _repo().tags_de_guardado([*(tags or []), safe_project, "bug", severity])
 
         frontmatter = Frontmatter()
         frontmatter.set("title", title, texto=True)

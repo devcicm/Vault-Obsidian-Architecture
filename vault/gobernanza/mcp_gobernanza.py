@@ -17,7 +17,6 @@ la tool valida, porque un agente puede generar contenido problemático.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..kernel.regex import RE_WIKILINK

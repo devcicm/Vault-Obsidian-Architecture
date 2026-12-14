@@ -13,7 +13,6 @@ Cada escritor se ejecuta como lo haría un cliente —subproceso, con
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path

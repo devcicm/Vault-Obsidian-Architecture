@@ -35,4 +35,4 @@ El presupuesto no es el mismo para los dos usos del esquema:
   `vault.meta_toolkit.estandar.contexto_agentes.LIMITES` y
   `scripts/vault_doc_counts.py::contexto_de_agentes`.
 - **Tests**: `tests/test_parte_a_normas.py`, `tests/test_torti_documentacion.py`,
-  `tests/test_contexto_agentes.py` y `test_pat9_norma.py`.
+  `tests/test_contexto_agentes.py` y `tests/test_pat9_norma.py`.

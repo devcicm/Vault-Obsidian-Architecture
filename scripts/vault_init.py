@@ -488,7 +488,6 @@ def _vault_init_sin_clean(
 
     # Step 2: run vault_standard_upgrade --init <target>
     # We invoke the script as a subprocess to reuse its full logic
-    import subprocess
     import vault_subproceso
 
     scripts_dir = Path(__file__).parent

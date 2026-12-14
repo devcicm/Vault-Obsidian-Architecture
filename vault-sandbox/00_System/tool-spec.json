@@ -4723,7 +4723,8 @@
       "status": "active",
       "required_args": [
         "--flow-id",
-        "--text"
+        "--text",
+        "--command"
       ],
       "declared_returns": [
         "error",

@@ -29,7 +29,7 @@ alguna deja de existir.
   `vault/gobernanza/auditoria_runtime.py::auditar_runtime`.
 - **Heal**: no tiene. Quién responde de una decisión lo escribe esa persona; un
   programa que lo rellenara pasaría la norma sin nadie detrás.
-- **Tests**: `test_ap64_norma.py`, en este paquete, y
+- **Tests**: `tests/test_ap64_norma.py`, en este paquete, y
   `tests/test_ap64_responsable.py::test_ap64_scan_y_auditoria_marcan_lo_mismo`.
 
 ## Por qué es la segunda

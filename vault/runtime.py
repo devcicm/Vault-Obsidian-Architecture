@@ -40,7 +40,7 @@ proceso no lo carga.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Optional
+from typing import Any, Dict, Optional
 
 #: Los productores que el runtime sabe ofrecer. La clave es el nombre del
 #: puerto; el valor es el módulo que lo implementa.

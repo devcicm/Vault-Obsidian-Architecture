@@ -18,7 +18,6 @@ Dos huecos que las seis puertas del checklist no miraban:
 import json
 from pathlib import Path
 
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"

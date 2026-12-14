@@ -316,6 +316,20 @@ Operational rule:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    # La forma nombrada que rellena el servidor MCP: `--command=<subcomando>`
+    # es equivalente al subcomando posicional, porque MCP compone flags y un
+    # subparser no es un flag (G-1 del inventario de 2026-12-12: sin esta
+    # forma, la tool fallaba en el 100 % de las llamadas por MCP). Se traduce
+    # antes de parsear, conservando el posicional para la CLI.
+    argv = list(sys.argv[1:])
+    for i, arg in enumerate(argv):
+        if arg.startswith("--command="):
+            subcomando = arg.split("=", 1)[1].strip()
+            if subcomando:
+                del argv[i]
+                argv.insert(0, subcomando)
+            break
+
     p_start = sub.add_parser("start-service", allow_abbrev=False)
     p_start.add_argument("--port", type=int, default=DEFAULT_PORT,
                         help=f"Puerto del servicio de tokens (default: {DEFAULT_PORT})")
@@ -361,7 +375,7 @@ Operational rule:
     p_end.add_argument("--flow-id", required=True,
                         help="Identificador del flujo cuyos tokens se cuentan")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
         if args.command == "start-service":

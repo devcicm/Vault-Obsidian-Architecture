@@ -152,6 +152,16 @@ def _build_class_diagram(classes: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _lista_de_simbolos(titulo: str, elementos: List[str], marca: str = "") -> str:
+    """La sección de una lista de símbolos: exportaciones, imports o responsabilidades.
+
+    El `marca` envuelve cada elemento entre comillas invertidas; vacío la
+    deja como está.
+    """
+    lineas = [f"- {marca}{elemento}{marca}" for elemento in elementos]
+    return f"## {titulo}\n" + "\n".join(lineas)
+
+
 def vault_code_module(
     project: str,
     file_path: str,
@@ -409,28 +419,19 @@ def vault_code_module(
         body_sections.append("\n".join(rows))
 
     if exports:
-        body_sections.append("## Exportaciones\n")
-        lines = []
-        for exp in exports:
-            lines.append(f"- {exp}")
-        body_sections.append("\n".join(lines))
+        body_sections.append(_lista_de_simbolos("Exportaciones", exports, "`"))
 
     if imports_from:
-        body_sections.append("## Importaciones desde\n")
-        lines = []
-        for imp in imports_from:
-            lines.append(f"- `{imp}`")
-        body_sections.append("\n".join(lines))
+        body_sections.append(_lista_de_simbolos("Importaciones desde", imports_from, "`"))
 
     if responsibilities:
-        body_sections.append("## Responsabilidades\n")
-        lines = []
-        for resp in responsibilities:
-            lines.append(f"- {resp}")
-        body_sections.append("\n".join(lines))
+        body_sections.append(_lista_de_simbolos("Responsabilidades", responsibilities, ""))
 
     if notes:
         body_sections.append(f"## Notas\n\n{notes}")
+
+    # La capa `## Fuentes` va al final: es de donde sale la nota (P16).
+    body_sections.append(f"## Fuentes\n\n- `{file_path}`")
 
     # nota-escalonada S4: the lead says what the file is from its arguments.
     lead = f"`{file_path}` es un fichero de código"

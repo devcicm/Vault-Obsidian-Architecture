@@ -22,11 +22,8 @@ Componentes (split D2):
 
 import io
 import json
-import os
 import queue
-import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 # Adaptador legacy: las tools históricas se ejecutan como ficheros dentro de
@@ -42,7 +39,7 @@ from vault.kernel import tiempo as _tiempo  # noqa: E402
 from vault_entorno import leer as _env
 from vault_raiz import (RaizNoIdentificada, client_cwd, get_vault_root, raiz_es_el_estandar,
                         raiz_es_el_programa, vault_root_origin)
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional
 
 from vault_errors_catalog import (
     ERROR_CATALOG, completar_envelope, construir_error, get_error, mensaje_de, problemas_de_forma,
@@ -57,10 +54,12 @@ TOOL_TIMEOUT_SECONDS: int = _env("VAULT_TOOL_TIMEOUT")
 def presupuesto_de_vault() -> int:
     """Presupuesto de las herramientas que recorren el vault ENTERO (init,
     reindex, audit, quality_check, graph, master_index, merge dedup,
-    frontmatter_heal). El default de 60 s existe para detectar una tool
-    COLGADA, no para acotar trabajo legítimo: medido en un vault ajeno real de
-    15.785 ficheros, el init y el reindex lo superaban y morían a mitad de
-    escritura.
+    frontmatter_heal) o un proyecto entero (onboarding). El default de 60 s
+    existe para detectar una tool COLGADA, no para acotar trabajo legítimo:
+    medido en un vault ajeno real de 15.785 ficheros, el init y el reindex lo
+    superaban y morían a mitad de escritura; el onboarding de un monorepo de
+    10.400 ficheros murió con `VAULT_TOOL_TIMEOUT=600` y terminó con 3600;
+    el default real del registro es 60 s.
 
     Función y no constante por la misma razón que `leer()`: se resuelve AL
     LLAMARSE (AP-49) — una constante evaluada al importar congelaría el

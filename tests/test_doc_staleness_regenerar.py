@@ -8,7 +8,6 @@ regenerarlo.
 """
 
 import json
-import sys
 from pathlib import Path
 
 from apoyo import correr_en_proceso  # noqa: E402

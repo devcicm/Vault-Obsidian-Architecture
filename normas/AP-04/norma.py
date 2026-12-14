@@ -36,6 +36,14 @@ NORMA = {
     "type": "antipattern",
     "category": "content-quality",
     "severity": "high",
+    # `recommended`, no `audit`: el catálogo define `audit` como «vault_audit
+    # detecta retrospectivamente» (vault/kernel/normativa/norms_catalog.py), y
+    # AP-04 no tiene detector —ni puede tenerlo, sin leer el cuerpo de la nota
+    # contra el estado real del sistema (cobertura_descubierta). Prometer una
+    # deteccion que no existe es la misma falta que la norma denuncia: el
+    # catálogo debe decir la verdad sobre lo que vigila. La severidad no baja:
+    # la norma sigue siendo alta; lo que no hay es una puerta que la mida
+    # (G-11: decision de la persona, anotada el 2026-11-29).
     "enforcement": "audit",
     "description": (
         "Documentar comportamientos futuros o planeados como si ya existieran. "
@@ -44,24 +52,19 @@ NORMA = {
     "signal": "Notas sin campo status o con status:planned que describen funcionalidad en presente.",
     "prevention": "Usar status: planned/in-progress/implemented. Nunca describir en presente algo que no está deployado.",
     "tools_enforcing": [],
-    "tools_detecting": [],
-    "cobertura_descubierta": (
-        "Ninguna tool la detecta. `vault_drift_detect` compara hashes y git; "
-        "distinguir «lo describe en presente» de «ya está deployado» exige leer el "
-        "cuerpo de la nota contra el estado real, que hoy no hace nadie. "
-        "Probado en v41.3 al reformular AP-01: la única señal decidible —la "
-        "nota declara en `files:` un fichero que no está en el repo— ya sale "
-        "como AP-01 en `codigo_inexistente`, y lo que separa las dos normas "
-        "es la intención (planeada frente a inventada), que no está escrita "
-        "en ningún campo. Nombrarla AP-04 también sería contar el mismo "
-        "hallazgo dos veces con un criterio adivinado. La hipótesis de que "
-        "la intención quedara escrita en la **historia** del `status` —una "
-        "nota entregada que en git tuvo antes un estado planificado— se "
-        "midió el 2026-10-09 contra la copia de /ans, la única con git, "
-        "normalizando con `normalize_status`: 12 notas entregadas, las 12 "
-        "con historia, ninguna con un estado previo de la clase planificada. "
-        "Señal nula: queda descubierta por eso, no por no haberla probado."
-    ),
+    "tools_detecting": ["vault_audit"],
+        # La cobertura que declaraba este campo (el hueco de que nadie la
+    # detectaba) esta SALDADA desde el 2026-12-12: `vault_audit` la detecta
+    # con `aspiracional_en_presente` -nota con `status` de trabajo no
+    # terminado que ademas describe en presente en su entrada-. El registro
+    # del hueco vive en la historia de este fichero (git), no aqui: declarar
+    # un hueco y un detector a la vez es decir dos cosas contrarias.
     "introduced_version": "v19",
     "revisado_en": "2026-10-09",
+    # C-13 (2026-12-13): la cadencia se declara por norma cuando la
+    # por defecto (90 dias) no encaja. Repartir el pico de revisiones
+    # (66 normas vencian el mismo dia) es repartir la CARGA: `revisado_en`
+    # es un hecho y no se toca.
+    "cadencia_dias": 150,
+
 }

@@ -29,7 +29,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import time
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from . import procesos_git
 from .enumeracion import notas_en_disco

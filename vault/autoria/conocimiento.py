@@ -9,7 +9,6 @@ Por eso esta frontera recibe la raíz explícitamente y no importa ``scripts``.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 from vault.kernel import tiempo as _tiempo  # noqa: E402
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Union

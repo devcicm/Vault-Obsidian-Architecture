@@ -54,7 +54,6 @@ import re
 import subprocess
 
 import vault_grafo_import
-import vault_subproceso
 from vault.kernel import procesos_git
 from datetime import date, datetime
 from pathlib import Path

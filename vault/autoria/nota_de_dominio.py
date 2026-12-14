@@ -43,7 +43,7 @@ from ..kernel.frontmatter_parsing import (
     separar_frontmatter,
 )
 from .ronda import round_id_activo
-from ..kernel.registry import ORIGENES_DE_NOTA, OWNER_SIN_ASIGNAR
+from ..kernel.registry import ORIGENES_DE_NOTA
 from ..kernel.entorno import agente_por_defecto
 
 _RE_LINEA_ROUND_ID = re.compile(r"(?m)^round_id:[^\n]*\n?")

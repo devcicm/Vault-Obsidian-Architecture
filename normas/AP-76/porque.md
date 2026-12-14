@@ -17,7 +17,7 @@ pudiera consultar.
   criterio de su dueño
   (`vault/kernel/normativa/norms_catalog.py::estado_de_revision`).
 - **Tests**: `tests/test_parte_a_normas.py`, `tests/test_torti_documentacion.py`
-  y `test_ap76_norma.py`.
+  y `tests/test_ap76_norma.py`.
 
 ## Por qué no es una puerta
 

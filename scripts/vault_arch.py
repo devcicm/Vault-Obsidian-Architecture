@@ -1291,6 +1291,442 @@ def funciones_largas(raiz: Path | None = None, tope: int = LINEAS_FUNCION_LARGA)
     return dict(sorted(largas.items()))
 
 
+#: AP-84 — nombres sin consumidor (C-9, 2026-12-12). Dónde se miden: los
+#: módulos de producción y los tests — un test que llama a una función privada
+#: es un consumidor, no un fantasma. `_archived/` no se ejecuta y no cuenta
+#: (no-derogación: su código muerto es museo, no deuda viva).
+DIRECTORIOS_NOMBRES = ("scripts", "vault", "cli", "vault_toolkit", "tests")
+
+
+#: Los modulos raiz del checkout: el primer segmento de una ruta. Quitandolo
+#: se pasa de `vault/autoria/x.py` a `autoria/x.py`.
+MODULOS_RAIZ = ("scripts", "vault", "vault_toolkit", "cli", "tests")
+
+
+def _nombre_de_modulo(clave: str) -> str:
+    """`vault/autoria/x.py::f` -> `autoria/x.py::f`; una clave ya relativa no
+    se toca.
+
+    El registro de objetivos guarda la ruta RELATIVA al modulo (el nombre de
+    fichero es unico en el repo y su dueño lo resuelve con
+    `vault_grafo_import.fuente_de`). No es una ruta que se resuelva en
+    runtime: por eso no viaja como literal de layout.
+    """
+    ruta, _, simbolo = clave.partition("::")
+    partes = ruta.split("/", 1)
+    relativo = partes[1] if len(partes) > 1 and partes[0] in MODULOS_RAIZ else ruta
+    return f"{relativo}::{simbolo}" if simbolo else relativo
+
+
+def nombres_muertos(raiz: Path | None = None) -> dict[str, str]:
+    """AP-84: `{"ruta::nombre": "import" | "definicion"}` sin consumidor.
+
+    Un import que el módulo no usa es una arista falsa del grafo de imports;
+    una definición privada que nadie referencia es una promesa de API que no
+    existe. El detector es AST puro (sin dependencias fuera de stdlib) y mira
+    ids de `ast.Name`, no texto, para no cazar comentarios. Se equivoca hacia
+    el lado que no bloquea: una referencia por string —`mock.patch("mod._x")`,
+    un registro por nombre— no la ve; esos nombres entran a la baseline
+    fundacional y se saldan a mano cuando se confirma que nadie los toma por
+    nombre. Los re-exports viven en `__all__`: un nombre que el módulo
+    publica no está muerto aunque su cuerpo no lo use.
+    """
+    raiz = raiz or REPO_ROOT
+    ficheros: dict[Path, tuple[set, set, set]] = {}
+    for d in DIRECTORIOS_NOMBRES:
+        for ruta in sorted((raiz / d).rglob("*.py")):
+            rel = ruta.relative_to(raiz).as_posix()
+            if "/_archived/" in f"/{rel}" or "/node_modules/" in f"/{rel}":
+                continue
+            try:
+                arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):  # silencio: default
+                continue
+            ligados: set[str] = set()
+            usados: set[str] = set()
+            privados: set[tuple[str, str]] = set()
+            publica: set[str] = set()
+            lineas_texto = ruta.read_text(encoding="utf-8").splitlines()
+
+            def recorre(nodo, en_typechecking=False):
+                """Recorrido con pila: los imports bajo `if TYPE_CHECKING:`
+                no se auditan — su consumidor son las anotaciones de tipo."""
+                if isinstance(nodo, ast.If) and isinstance(nodo.test, ast.Name) \
+                        and nodo.test.id == "TYPE_CHECKING":
+                    usados.add(nodo.test.id)  # el guardia del bloque es un uso
+                    for hijo in nodo.body:
+                        recorre(hijo, True)
+                    for hijo in nodo.orelse:
+                        recorre(hijo, en_typechecking)
+                    return
+                if isinstance(nodo, (ast.Import, ast.ImportFrom)):
+                    if getattr(nodo, "module", None) == "__future__":
+                        return  # activa el parser: no se usa por nombre
+                    linea_import = (lineas_texto[nodo.lineno - 1]
+                                    if nodo.lineno <= len(lineas_texto) else "")
+                    if "noqa" in linea_import.lower():
+                        # La directiva `noqa`: la declaración humana de un import deliberado.
+                        # Un noqa F401 puede estar anclando el path (el fallo
+                        # del 2026-12-12: borrar el import con noqa de
+                        # vault_regex en vault_encoding dejó que un `vault` de
+                        # site-packages ganara al del repo). No se audita.
+                        for alias in nodo.names:
+                            if alias.name != "*":
+                                usados.add(alias.asname or alias.name.split(".")[0])
+                        return
+                    if not en_typechecking:
+                        for alias in nodo.names:
+                            if alias.name == "*" or alias.name.startswith("_"):
+                                continue  # `import *` y privados ajenos no se auditan
+                            ligados.add(alias.asname or alias.name.split(".")[0])
+                elif isinstance(nodo, ast.Name):
+                    usados.add(nodo.id)
+                elif isinstance(nodo, ast.Attribute):
+                    usados.add(nodo.attr)
+                elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if nodo.name.startswith("__"):
+                        pass  # dunder: protocolo, no API
+                    elif nodo.name.startswith("_"):
+                        privados.add((nodo.name, f"{ruta.relative_to(raiz).as_posix()}::{nodo.name}"))
+                elif isinstance(nodo, ast.Assign):
+                    for objetivo in nodo.targets:
+                        if isinstance(objetivo, ast.Name) and objetivo.id.startswith("_"):
+                            privados.add((objetivo.id, f"{ruta.relative_to(raiz).as_posix()}::{objetivo.id}"))
+                for hijo in ast.iter_child_nodes(nodo):
+                    recorre(hijo, en_typechecking)
+
+            recorre(arbol)
+            # `__all__` publica aunque el cuerpo no use el nombre.
+            for nodo in ast.walk(arbol):
+                if isinstance(nodo, ast.Assign) and any(
+                        isinstance(t, ast.Name) and t.id == "__all__" for t in nodo.targets):
+                    for elemento in ast.walk(nodo.value):
+                        if isinstance(elemento, ast.Constant) and isinstance(elemento.value, str):
+                            publica.add(elemento.value)
+            ficheros[ruta] = (ligados, usados | publica, privados)
+
+    todos_usados = set()
+    for ligados, usados, _ in ficheros.values():
+        todos_usados |= usados
+
+    muertos: dict[str, str] = {}
+    for ruta, (ligados, usados, privados) in ficheros.items():
+        rel = ruta.relative_to(raiz).as_posix()
+        # AP-84, cara 1: import sin consumidor en su propio módulo. En un
+        # `__init__.py` un import sin uso es re-export de paquete: vivo.
+        if ruta.name != "__init__.py":
+            for nombre in sorted(ligados - usados):
+                muertos[f"{rel}::{nombre}"] = "import"
+        # AP-84, cara 2: definición privada que nadie referencia en el repo.
+        for nombre, rel_nombre in privados:
+            if nombre not in todos_usados:
+                muertos[rel_nombre] = "definicion"
+    return dict(sorted(muertos.items()))
+
+
+#: C-11 (2026-12-13): el OBJETIVO declarado de cada funcion larga.
+#:
+#: Una funcion larga sin objetivo es deuda que ningun contador ve: la
+#: baseline (`long_functions`) congela el TAMANO, no la INTENCION. Cada
+#: ficha dice que hay que extraer y hasta donde, con datos medidos de la
+#: propia funcion (lineas, ramas y las unidades internas que ya son
+#: candidatas), para que el objetivo sea accionable y no una plantilla.
+#:
+#: El registro se escribe con su dueno (`--freeze` lo conserva y solo
+#: puede encoger: una funcion que deja de ser larga sale de aqui).
+#: C-11 (2026-12-13): el OBJETIVO declarado de cada funcion larga.
+#:
+#: Una funcion larga sin objetivo es deuda que ningun contador ve: la
+#: baseline (`long_functions`) congela el TAMANO, no la INTENCION. Cada
+#: ficha dice que hay que extraer y hasta donde, con datos medidos de la
+#: propia funcion (lineas, ramas y las unidades internas que ya son
+#: candidatas a extraerse), para que el objetivo sea accionable y no una
+#: plantilla.
+#:
+#: La clave es la ruta RELATIVA al modulo (`durabilidad/restauracion.py`,
+#: `x.py`): el nombre de fichero es unico en el repo y su dueno lo
+#: resuelve (`vault_grafo_import.fuente_de`). No es una ruta que se
+#: resuelva en runtime, y por eso no viaja como literal de layout.
+OBJETIVOS_DE_FUNCIONES: dict[str, str] = {
+    "vault_ai_decision.py::main": (
+        "172 lineas, 4 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (parse_json_arg); el comportamiento no cambia y lo fijan los tests de vault_ai_decision.py."
+    ),
+    "vault_ai_decision.py::vault_ai_decision": (
+        "275 lineas, 25 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_ai_decision.py."
+    ),
+    "vault_arch.py::check": (
+        "259 lineas, 0 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_arch.py."
+    ),
+    "vault_audit.py::_detect_malformed_wikilinks": (
+        "228 lineas, 22 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_audit.py."
+    ),
+    "vault_audit.py::vault_audit": (
+        "917 lineas, 59 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_audit.py."
+    ),
+    "vault_bibliography_save.py::vault_bibliography_save": (
+        "166 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_bibliography_save.py."
+    ),
+    "vault_blueprint.py::blueprint": (
+        "195 lineas, 12 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_blueprint.py."
+    ),
+    "vault_bug_save.py::vault_bug_save": (
+        "342 lineas, 48 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_bug_save.py."
+    ),
+    "vault_change_log.py::main": (
+        "172 lineas, 6 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_change_log.py."
+    ),
+    "vault_change_log.py::vault_change_log_add": (
+        "153 lineas, 25 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_change_log.py."
+    ),
+    "vault_code_module.py::main": (
+        "209 lineas, 14 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (parse_json_arg); el comportamiento no cambia y lo fijan los tests de vault_code_module.py."
+    ),
+    "vault_code_module.py::vault_code_module": (
+        "376 lineas, 54 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_code_module.py."
+    ),
+    "vault_code_sync.py::vault_code_sync": (
+        "309 lineas, 46 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_code_sync.py."
+    ),
+    "vault_context_pack.py::vault_context_pack": (
+        "386 lineas, 62 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (codigo_busqueda); el comportamiento no cambia y lo fijan los tests de vault_context_pack.py."
+    ),
+    "vault_delete.py::vault_delete": (
+        "212 lineas, 22 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_delete.py."
+    ),
+    "vault_drift_detect.py::_find_coverage": (
+        "167 lineas, 15 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_note_covers_file); el comportamiento no cambia y lo fijan los tests de vault_drift_detect.py."
+    ),
+    "vault_drift_detect.py::vault_drift_detect": (
+        "174 lineas, 9 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_drift_detect.py."
+    ),
+    "vault_drift_detect.py::vault_drift_vigencia": (
+        "199 lineas, 27 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_drift_detect.py."
+    ),
+    "vault_errors.py::_wrap_main_local": (
+        "152 lineas, 23 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_run, _target, _writes); el comportamiento no cambia y lo fijan los tests de vault_errors.py."
+    ),
+    "vault_flow_save.py::main": (
+        "182 lineas, 6 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_flow_save.py."
+    ),
+    "vault_flow_save.py::vault_flow_save": (
+        "159 lineas, 15 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_flow_save.py."
+    ),
+    "vault_foreign_check.py::contrastar": (
+        "152 lineas, 10 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_foreign_check.py."
+    ),
+    "vault_fundamentals.py::check_note": (
+        "155 lineas, 16 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_fundamentals.py."
+    ),
+    "vault_graph_merge.py::vault_graph_merge": (
+        "193 lineas, 18 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_graph_merge.py."
+    ),
+    "vault_incident_save.py::vault_incident_save": (
+        "226 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_incident_save.py."
+    ),
+    "vault_infra_save.py::vault_infra_save": (
+        "260 lineas, 24 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_infra_save.py."
+    ),
+    "vault_ingest.py::vault_ingest": (
+        "279 lineas, 37 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_ingest.py."
+    ),
+    "vault_init.py::_preparar_clean": (
+        "167 lineas, 31 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_fase); el comportamiento no cambia y lo fijan los tests de vault_init.py."
+    ),
+    "vault_init.py::_vault_init_sin_clean": (
+        "334 lineas, 37 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_init.py."
+    ),
+    "vault_init.py::main": (
+        "261 lineas, 14 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_init.py."
+    ),
+    "vault_manifest.py::main": (
+        "178 lineas, 12 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_manifest.py."
+    ),
+    "vault_mcp_catalog.py::check_contracts": (
+        "183 lineas, 24 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (problema); el comportamiento no cambia y lo fijan los tests de vault_mcp_catalog.py."
+    ),
+    "vault_mcp_catalog.py::check_sync": (
+        "177 lineas, 32 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_mcp_catalog.py."
+    ),
+    "vault_mermaid_check.py::main": (
+        "178 lineas, 27 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_diagnosticar); el comportamiento no cambia y lo fijan los tests de vault_mermaid_check.py."
+    ),
+    "vault_mermaid_check.py::sanar_bloques": (
+        "168 lineas, 17 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (id_de, verificar); el comportamiento no cambia y lo fijan los tests de vault_mermaid_check.py."
+    ),
+    "vault_migrate_docs.py::vault_migrate_docs": (
+        "348 lineas, 23 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_migrate_docs.py."
+    ),
+    "vault_migrate_rollback.py::vault_migrate_rollback": (
+        "208 lineas, 14 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_migrate_rollback.py."
+    ),
+    "vault_move.py::_mover_nota": (
+        "161 lineas, 18 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_safe); el comportamiento no cambia y lo fijan los tests de vault_move.py."
+    ),
+    "vault_ncr_save.py::vault_ncr_save": (
+        "246 lineas, 20 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_ncr_save.py."
+    ),
+    "vault_norms.py::main": (
+        "160 lineas, 12 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_norms.py."
+    ),
+    "vault_norms.py::vault_norms_scan": (
+        "194 lineas, 32 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_add); el comportamiento no cambia y lo fijan los tests de vault_norms.py."
+    ),
+    "vault_norms_coherence.py::scan": (
+        "288 lineas, 27 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_norms_coherence.py."
+    ),
+    "vault_onboard.py::_extract_git_history": (
+        "174 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_onboard.py."
+    ),
+    "vault_onboard.py::_onboard_01_projects": (
+        "163 lineas, 5 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_onboard.py."
+    ),
+    "vault_onboard.py::_onboard_03_decisions": (
+        "267 lineas, 12 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_onboard.py."
+    ),
+    "vault_onboard.py::_onboard_05_patterns": (
+        "161 lineas, 6 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_onboard.py."
+    ),
+    "vault_onboard.py::vault_onboard": (
+        "456 lineas, 42 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_acumular, _record); el comportamiento no cambia y lo fijan los tests de vault_onboard.py."
+    ),
+    "vault_pattern_save.py::vault_pattern_save": (
+        "232 lineas, 27 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_pattern_save.py."
+    ),
+    "vault_preferences.py::vault_preferences_set": (
+        "171 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_preferences.py."
+    ),
+    "vault_privacy_save.py::vault_privacy_save": (
+        "252 lineas, 16 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_fila, _lista); el comportamiento no cambia y lo fijan los tests de vault_privacy_save.py."
+    ),
+    "vault_project_overview.py::vault_project_overview": (
+        "154 lineas, 21 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_project_overview.py."
+    ),
+    "vault_propagate.py::main": (
+        "197 lineas, 12 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_aplicar); el comportamiento no cambia y lo fijan los tests de vault_propagate.py."
+    ),
+    "vault_read.py::vault_read": (
+        "161 lineas, 18 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_read.py."
+    ),
+    "vault_reindex.py::main": (
+        "160 lineas, 9 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (requirement_scoped); el comportamiento no cambia y lo fijan los tests de vault_reindex.py."
+    ),
+    "vault_release.py::main": (
+        "161 lineas, 6 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_release.py."
+    ),
+    "vault_release_save.py::vault_release_save": (
+        "297 lineas, 15 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_bandera_previa, _previa_dice, _steps_md); el comportamiento no cambia y lo fijan los tests de vault_release_save.py."
+    ),
+    "vault_requirement_save.py::main": (
+        "162 lineas, 7 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (parse_json_arg); el comportamiento no cambia y lo fijan los tests de vault_requirement_save.py."
+    ),
+    "vault_requirement_save.py::vault_requirement_save": (
+        "374 lineas, 50 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_requirement_save.py."
+    ),
+    "vault_risk_save.py::vault_risk_save": (
+        "299 lineas, 27 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_risk_save.py."
+    ),
+    "vault_runbook_save.py::vault_runbook_save": (
+        "166 lineas, 15 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_runbook_save.py."
+    ),
+    "vault_sdd_init.py::main": (
+        "184 lineas, 10 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (traza); el comportamiento no cambia y lo fijan los tests de vault_sdd_init.py."
+    ),
+    "vault_search.py::vault_search": (
+        "231 lineas, 23 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_search.py."
+    ),
+    "vault_section_index.py::vault_section_index": (
+        "223 lineas, 23 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_section_index.py."
+    ),
+    "vault_servicio.py::check": (
+        "165 lineas, 15 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_servicio.py."
+    ),
+    "vault_servicio.py::documento": (
+        "224 lineas, 8 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_servicio.py."
+    ),
+    "vault_slo_save.py::vault_slo_save": (
+        "175 lineas, 4 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_slo_save.py."
+    ),
+    "vault_spec_memory.py::build_spec_memory": (
+        "164 lineas, 14 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_spec_memory.py."
+    ),
+    "vault_standard_upgrade.py::vault_standard_upgrade": (
+        "335 lineas, 33 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_standard_upgrade.py."
+    ),
+    "vault_test_save.py::main": (
+        "152 lineas, 6 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (parse_json_arg); el comportamiento no cambia y lo fijan los tests de vault_test_save.py."
+    ),
+    "vault_test_save.py::vault_test_save": (
+        "261 lineas, 28 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_test_save.py."
+    ),
+    "vault_toolkit_audit.py::main": (
+        "183 lineas, 15 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_una); el comportamiento no cambia y lo fijan los tests de vault_toolkit_audit.py."
+    ),
+    "vault_validate.py::vault_validate": (
+        "165 lineas, 28 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_validate.py."
+    ),
+    "vault_write.py::main": (
+        "308 lineas, 30 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_write.py."
+    ),
+    "vault_write.py::vault_write": (
+        "798 lineas, 83 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de vault_write.py."
+    ),
+    "autoria/fix_brackets.py::_analyze_note": (
+        "179 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de fix_brackets.py."
+    ),
+    "autoria/listar.py::vault_list": (
+        "171 lineas, 17 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_coincide); el comportamiento no cambia y lo fijan los tests de listar.py."
+    ),
+    "autoria/project_status.py::vault_project_status": (
+        "181 lineas, 10 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de project_status.py."
+    ),
+    "ciclo_de_vida/curacion.py::aplicar_curacion": (
+        "171 lineas, 17 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de curacion.py."
+    ),
+    "ciclo_de_vida/sanacion.py::plan_de_sanacion": (
+        "199 lineas, 17 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_por_contador, _stat); el comportamiento no cambia y lo fijan los tests de sanacion.py."
+    ),
+    "consulta/subgraph.py::vault_subgraph": (
+        "172 lineas, 17 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de subgraph.py."
+    ),
+    "durabilidad/restauracion.py::ServicioRestauracion.restaurar": (
+        "171 lineas, 0 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de restauracion.py."
+    ),
+    "gobernanza/auditoria_runtime.py::auditar_runtime": (
+        "616 lineas, 111 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_flag, _registrar_check); el comportamiento no cambia y lo fijan los tests de auditoria_runtime.py."
+    ),
+    "grafo/env_matrix.py::vault_env_matrix": (
+        "175 lineas, 3 ramas. Extraer por unidades con nombre hasta <= 150: las candidatas ya estan en el cuerpo (_vars_section); el comportamiento no cambia y lo fijan los tests de env_matrix.py."
+    ),
+    "grafo/graph_fix.py::main": (
+        "236 lineas, 16 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de graph_fix.py."
+    ),
+    "kernel/code_review.py::_escanear_seguridad_python_ast": (
+        "160 lineas, 30 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de code_review.py."
+    ),
+    "kernel/code_review.py::ejecutar_code_review": (
+        "463 lineas, 44 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de code_review.py."
+    ),
+    "kernel/features_y_flujos.py::_indexar_multilenguaje": (
+        "152 lineas, 13 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de features_y_flujos.py."
+    ),
+    "kernel/raiz.py::_detect_vault_root": (
+        "163 lineas, 14 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de raiz.py."
+    ),
+    "kernel/trazabilidad_codigo.py::construir_matriz_rdd": (
+        "161 lineas, 42 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de trazabilidad_codigo.py."
+    ),
+    "kernel/trazabilidad_codigo.py::renderizar_visor_html": (
+        "196 lineas, 9 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de trazabilidad_codigo.py."
+    ),
+    "kernel/trazabilidad_codigo.py::resolver_referencia_vault": (
+        "161 lineas, 22 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de trazabilidad_codigo.py."
+    ),
+    "meta_toolkit/mcp.py::main": (
+        "240 lineas, 35 ramas, sin unidades internas: el objetivo es dividirla por rama (cada rama es una unidad con nombre) hasta <= 150 lineas, sin cambiar el comportamiento; lo fijan los tests de mcp.py."
+    ),
+}
+
+
 def logica_en_el_puente() -> dict[str, int]:
     """Líneas de lógica que siguen en `scripts/`, por módulo que viaja en la wheel.
 
@@ -3162,6 +3598,18 @@ def check(strict: bool = False) -> dict:
     # encoge: una nueva bloquea y una congelada no puede crecer.
     base_largas = _leer_baseline().get("long_functions", {})
     largas = funciones_largas()
+    # C-11 (2026-12-13): el objetivo declarado de cada funcion larga. La
+    # baseline congela el TAMANO; el objetivo dice que hay que hacer con ella.
+    # Sin ficha, la funcion es deuda que ningun contador ve.
+    # La clave del registro es el NOMBRE del modulo (unico en el repo) y su
+    # simbolo; la de `funciones_largas()` lleva la ruta. Se comparan por
+    # nombre: el registro no guarda rutas, que es lo que hacia que el guard de
+    # rutas del repo los viera como literales de layout fuera de su dueno.
+    _por_nombre = {_nombre_de_modulo(k): k for k in OBJETIVOS_DE_FUNCIONES}
+    sin_objetivo = sorted(k for k in largas if _nombre_de_modulo(k) not in _por_nombre)
+    objetivos_huerfanos = sorted(
+        k for k in OBJETIVOS_DE_FUNCIONES
+        if k not in {_nombre_de_modulo(x) for x in largas})
     largas_nuevas = sorted(k for k in largas if k not in base_largas)
     largas_crecen = sorted(k for k in largas if k in base_largas and largas[k] > base_largas[k])
     largas_saldadas = sorted(k for k in base_largas
@@ -3169,6 +3617,14 @@ def check(strict: bool = False) -> dict:
 
     # AP-66, sin baseline: se midió cero al declararla.
     crecen = costes_que_crecen()
+
+    # AP-84 — nombres sin consumidor (C-9, 2026-12-12). Baseline que solo
+    # encoge: un nombre muerto nuevo bloquea en el commit que lo introduce;
+    # el que se quita sale de la baseline al congelar, como la deuda saldada.
+    base_muertos = _leer_baseline().get("dead_names", {})
+    muertos = nombres_muertos()
+    muertos_nuevos = sorted(k for k in muertos if k not in base_muertos)
+    muertos_saldados = sorted(k for k in base_muertos if k not in muertos)
 
     return {
         "ok": not nuevos and not huerfanos and not ausentes and not vinc_nuevos
@@ -3182,9 +3638,12 @@ def check(strict: bool = False) -> dict:
               and not contrato_puente["ancla_con_hogar"]
               and not crecen
               and not largas_nuevas and not largas_crecen
+              and not sin_objetivo and not objetivos_huerfanos
+              and not muertos_nuevos
               and not (strict and (saldados or vinc_saldados or rutas_saldadas
                                    or puerto_saldados or sis_saldadas
-                                   or puente_saldados or largas_saldadas)),
+                                   or puente_saldados or largas_saldadas
+                                   or muertos_saldados)),
         "tool": "vault_arch",
         "contexts": len(CONTEXTS),
         "modules": len(_mapa_modulos()),
@@ -3284,11 +3743,20 @@ def check(strict: bool = False) -> dict:
         "long_functions_total": len(largas),
         "long_functions_baseline": len(base_largas),
         "new_long_functions": largas_nuevas,
+        # C-11: el objetivo de cada funcion larga, y las que se quedan sin el.
+        "objectives_total": len(OBJETIVOS_DE_FUNCIONES),
+        "long_functions_without_objective": sin_objetivo,
+        "objectives_without_function": objetivos_huerfanos,
         "grown_long_functions": largas_crecen,
         "settled_long_functions": largas_saldadas,
         # AP-66 — un bucle cuyo coste crece con algo que no es lo medido.
         "growing_costs": crecen,
         "crossings": actuales,
+        # AP-84: la foto de nombres muertos que la baseline fundacional congela.
+        "new_dead_names": muertos_nuevos,
+        "settled_dead_names": muertos_saldados,
+        "dead_names_total": len(muertos),
+        "dead_names_baseline": len(base_muertos),
     }
 
 
@@ -3320,6 +3788,12 @@ def freeze() -> dict:
                                      for e in escrituras_de_sistema_ajenas()}),
             "bridge_modules": modulos_sin_hogar(),
             "long_functions": funciones_largas(),
+            # AP-84 (C-9, 2026-12-12): los nombres muertos que ya había al
+            # estrenar el guard —re-exports de facto, imports en paréntesis
+            # multilínea y definiciones privadas consumidas por string—
+            # entran congelados con su baseline fundacional y solo pueden
+            # encoger: cada heal los saca.
+            "dead_names": nombres_muertos(),
         },
         campo_descripcion="note",
     )

@@ -11,7 +11,6 @@ usa `vault_subgraph` para declarar el desfase.
 """
 
 import json
-from pathlib import Path
 
 import pytest
 

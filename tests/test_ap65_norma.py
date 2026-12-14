@@ -1,0 +1,34 @@
+"""AP-65 desde su paquete: la entrada que sirve el catálogo es la de aquí.
+
+Sin fixtures: lo ejecuta `tests/test_normas_paquete.py`, que es lo que corren
+la CI y el `Makefile`, y también `pytest normas/`.
+"""
+
+import ast
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def _norma():
+    arbol = ast.parse((RAIZ / "normas" / "AP-65" / "norma.py").read_text(encoding="utf-8"))
+    return next(ast.literal_eval(n.value) for n in arbol.body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "NORMA")
+
+
+
+
+def test_ap65_el_criterio_tiene_un_solo_dueno():
+    from vault.kernel.contenido import falta_de_evaluacion_de_impacto
+
+    exigidos = ("critical", "high")
+    nota = "16_AI_Governance/decisiones/d.md"
+    assert falta_de_evaluacion_de_impacto(nota, {"impact_level": "high"}, exigidos)
+    assert not falta_de_evaluacion_de_impacto(
+        nota, {"impact_level": "high", "impact_assessment": "completa"}, exigidos)
+    assert not falta_de_evaluacion_de_impacto(nota, {"impact_level": "low"}, exigidos)
+
+
+def test_ap65_lo_detecta_quien_el_catalogo_dice():
+    for tool in _norma()["tools_detecting"]:
+        assert (RAIZ / "scripts" / f"{tool}.py").is_file()

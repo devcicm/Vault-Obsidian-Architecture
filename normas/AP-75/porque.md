@@ -20,7 +20,7 @@ avisara de la decisión reescrita.
   sobre el historial de la nota (`vault/kernel/historia.py::versiones`) y la
   huella del cuerpo (`vault/kernel/contenido.py::huella_de_cuerpo`).
 - **Tests**: `tests/test_parte_a_normas.py`, `tests/test_torti_documentacion.py`
-  y `test_ap75_norma.py`.
+  y `tests/test_ap75_norma.py`.
 
 ## Lo que no dice
 

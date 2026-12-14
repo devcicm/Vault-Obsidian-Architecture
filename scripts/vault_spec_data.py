@@ -25,7 +25,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
-from vault_errors import emit_error
 from vault_io import resolve_tool_spec
 
 _RE_VAULT_SPEC_DATA_1 = re.compile('"error_code"\\s*:\\s*"([^"]+)"')
